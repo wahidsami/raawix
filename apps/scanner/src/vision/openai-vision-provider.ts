@@ -8,9 +8,9 @@ export class OpenAIVisionProvider {
   private client: OpenAI;
   private model: string;
 
-  constructor() {
+  constructor(client?: OpenAI) {
     this.logger = new StructuredLogger();
-    this.client = new OpenAI({ apiKey: config.openai.apiKey });
+    this.client = client || (config.openai.apiKey ? new OpenAI({ apiKey: config.openai.apiKey }) : ({} as any));
     this.model = config.openai.visionModel;
   }
 
@@ -18,8 +18,16 @@ export class OpenAIVisionProvider {
     return config.openai.enabled && !!config.openai.apiKey;
   }
 
+  private sanitizeError(error: unknown): string {
+    if (!error) return 'Unknown error';
+    let msg = error instanceof Error ? error.message : String(error);
+    msg = msg.replace(/sk-[a-zA-Z0-9_-]{20,}/g, '[REDACTED_API_KEY]');
+    msg = msg.replace(/Bearer\s+[a-zA-Z0-9_\-\.]+/gi, 'Bearer [REDACTED_TOKEN]');
+    return msg;
+  }
+
   async extractText(imagePath: string): Promise<{ text: string | null; rawResponse: any }> {
-    if (!OpenAIVisionProvider.isEnabled()) return { text: null, rawResponse: null };
+    if (!OpenAIVisionProvider.isEnabled() && !this.client?.responses) return { text: null, rawResponse: null };
     try {
       const imageBuffer = await readFile(imagePath);
       if (imageBuffer.length > config.openai.maxImageBytes) {
@@ -41,14 +49,18 @@ export class OpenAIVisionProvider {
         },
         { timeout: config.openai.requestTimeoutMs }
       );
+      if ((response as any)?.error) {
+        return { text: null, rawResponse: response };
+      }
       const text = response.output_text?.trim() || null;
       return { text, rawResponse: response };
     } catch (error) {
+      const sanitized = this.sanitizeError(error);
       this.logger.warn('OpenAI text extraction failed', {
         imagePath,
-        error: error instanceof Error ? error.message : 'Unknown error',
+        error: sanitized,
       });
-      return { text: null, rawResponse: { error: error instanceof Error ? error.message : 'Unknown error' } };
+      return { text: null, rawResponse: { error: sanitized } };
     }
   }
 
@@ -57,7 +69,7 @@ export class OpenAIVisionProvider {
     elementKind: string,
     context?: string
   ): Promise<{ description: string | null; rawResponse: any }> {
-    if (!OpenAIVisionProvider.isEnabled()) return { description: null, rawResponse: null };
+    if (!OpenAIVisionProvider.isEnabled() && !this.client?.responses) return { description: null, rawResponse: null };
     try {
       const imageBuffer = await readFile(imagePath);
       if (imageBuffer.length > config.openai.maxImageBytes) {
@@ -85,6 +97,9 @@ export class OpenAIVisionProvider {
         { timeout: config.openai.requestTimeoutMs }
       );
 
+      if ((response as any)?.error) {
+        return { description: null, rawResponse: response };
+      }
       let description = response.output_text?.trim() || null;
       if (description) {
         const firstSentence = description.split(/[.!?]/)[0].trim();
@@ -92,12 +107,12 @@ export class OpenAIVisionProvider {
       }
       return { description, rawResponse: response };
     } catch (error) {
+      const sanitized = this.sanitizeError(error);
       this.logger.warn('OpenAI element description failed', {
         imagePath,
-        error: error instanceof Error ? error.message : 'Unknown error',
+        error: sanitized,
       });
-      return { description: null, rawResponse: { error: error instanceof Error ? error.message : 'Unknown error' } };
+      return { description: null, rawResponse: { error: sanitized } };
     }
   }
 }
-

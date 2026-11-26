@@ -30,7 +30,7 @@ export interface LabelOverride {
   selector: string;
   label: string;
   confidence: 'high' | 'medium' | 'low';
-  source: 'vision' | 'gemini' | 'dom';
+  source: 'vision' | 'gemini' | 'openai' | 'dom';
   safetyNote?: string;
 }
 
@@ -38,7 +38,7 @@ export interface ImageDescription {
   selector: string;
   alt: string;
   confidence: 'high' | 'medium' | 'low';
-  source: 'gemini' | 'dom' | 'vision';
+  source: 'gemini' | 'openai' | 'dom' | 'vision';
   safetyNote?: string;
   imageArtifactPath?: string; // Path to cropped image
   imageVisualHash?: string; // SHA256 hash of image bytes for deduplication
@@ -50,7 +50,7 @@ export interface ActionIntent {
   intent: string; // What the action does
   description: string; // Longer description
   confidence: 'high' | 'medium' | 'low';
-  source: 'vision' | 'gemini' | 'dom';
+  source: 'vision' | 'gemini' | 'openai' | 'dom';
 }
 
 export interface ConfidenceSummary {
@@ -72,19 +72,63 @@ export class AssistiveMapGenerator {
   private scanId?: string;
   private geminiImageCount: number = 0; // Track images processed per scan for rate limiting
 
-  constructor(scanId?: string) {
+  constructor(scanId?: string, provider?: VisionModelProvider) {
     this.logger = new StructuredLogger(scanId);
     this.scanId = scanId;
 
-    if (GeminiVisionProvider.isEnabled()) {
-      this.geminiProvider = new GeminiVisionProvider(this.scanId);
-      this.providerName = 'gemini';
-    } else if (OpenAIVisionProvider.isEnabled()) {
+    if (provider) {
+      this.geminiProvider = provider;
+      this.providerName = provider instanceof GeminiVisionProvider ? 'gemini' : (provider instanceof OpenAIVisionProvider ? 'openai' : 'none');
+      return;
+    }
+
+    const providerSelection = config.aiProvider;
+
+    if (providerSelection === 'openai') {
+      if (!OpenAIVisionProvider.isEnabled()) {
+        const errorMsg = !config.openai.apiKey
+          ? 'AI_PROVIDER is set to "openai", but OPENAI_API_KEY is not configured'
+          : 'AI_PROVIDER is set to "openai", but OpenAI is disabled in configuration';
+        this.logger.error(errorMsg);
+        throw new Error(errorMsg);
+      }
       this.geminiProvider = new OpenAIVisionProvider();
       this.providerName = 'openai';
+      this.logger.info('OpenAI Vision provider explicitly selected for AssistiveMapGenerator');
+    } else if (providerSelection === 'gemini') {
+      if (!GeminiVisionProvider.isEnabled()) {
+        const errorMsg = !config.gemini.apiKey
+          ? 'AI_PROVIDER is set to "gemini", but GEMINI_API_KEY is not configured'
+          : 'AI_PROVIDER is set to "gemini", but Gemini is disabled in configuration';
+        this.logger.error(errorMsg);
+        throw new Error(errorMsg);
+      }
+      this.geminiProvider = new GeminiVisionProvider(this.scanId);
+      this.providerName = 'gemini';
+      this.logger.info('Gemini Vision provider explicitly selected for AssistiveMapGenerator');
+    } else if (providerSelection !== '') {
+      const errorMsg = `Unsupported AI_PROVIDER: "${providerSelection}". Supported providers are "openai" and "gemini".`;
+      this.logger.error(errorMsg);
+      throw new Error(errorMsg);
     } else {
-      this.providerName = 'none';
+      // Legacy fallback when AI_PROVIDER is unset: Gemini first, then OpenAI
+      if (GeminiVisionProvider.isEnabled()) {
+        this.geminiProvider = new GeminiVisionProvider(this.scanId);
+        this.providerName = 'gemini';
+      } else if (OpenAIVisionProvider.isEnabled()) {
+        this.geminiProvider = new OpenAIVisionProvider();
+        this.providerName = 'openai';
+      } else {
+        this.providerName = 'none';
+      }
     }
+  }
+
+  private getEffectiveProviderName(): ProviderName {
+    if (!this.geminiProvider) return 'none';
+    if (this.geminiProvider instanceof OpenAIVisionProvider) return 'openai';
+    if (this.geminiProvider instanceof GeminiVisionProvider) return 'gemini';
+    return this.providerName !== 'none' ? this.providerName : 'gemini';
   }
 
   /**
@@ -95,9 +139,7 @@ export class AssistiveMapGenerator {
     visionFindings: VisionFinding[],
     scanId?: string
   ): Promise<{ map: AssistiveMap; confidenceSummary: ConfidenceSummary }> {
-    const providerName: ProviderName = this.geminiProvider
-      ? (this.geminiProvider instanceof GeminiVisionProvider ? 'gemini' : (this.geminiProvider instanceof OpenAIVisionProvider ? 'openai' : this.providerName))
-      : 'none';
+    const providerName = this.getEffectiveProviderName();
 
     const telemetry: AssistiveMapProviderTelemetry = {
       provider: providerName,
@@ -175,19 +217,20 @@ export class AssistiveMapGenerator {
         // Try to get label from vision finding
         let label: string | null = finding.detectedText || null;
         let confidence: 'high' | 'medium' | 'low' = finding.confidence as 'high' | 'medium' | 'low';
-        let source: 'vision' | 'gemini' | 'dom' = 'vision';
+        let source: 'vision' | 'gemini' | 'openai' | 'dom' = 'vision';
 
-        // Safe Layer 2 reuse: If Layer 2 already generated a Gemini description, reuse it
-        const l2GeminiDesc = finding.evidenceJson?.geminiDescription?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (!label && l2GeminiDesc && typeof l2GeminiDesc === 'string' && l2GeminiDesc.trim().length > 0) {
-          label = l2GeminiDesc.trim();
-          source = 'gemini';
+        // Safe Layer 2 reuse: If Layer 2 already generated an AI description, reuse it
+        const l2Desc = finding.evidenceJson?.geminiDescription?.candidates?.[0]?.content?.parts?.[0]?.text;
+        const l2Provider = finding.evidenceJson?.descriptionDiagnostics?.provider || (this.geminiProvider instanceof OpenAIVisionProvider ? 'openai' : 'gemini');
+        if (!label && l2Desc && typeof l2Desc === 'string' && l2Desc.trim().length > 0) {
+          label = l2Desc.trim();
+          source = l2Provider === 'openai' ? 'openai' : 'gemini';
           confidence = 'medium';
           if (map.providerTelemetry) {
             map.providerTelemetry.labelOverridesAttempted++;
             map.providerTelemetry.labelOverridesSucceeded++;
           }
-          this.logger.info('Reusing Layer 2 Gemini description for label override', {
+          this.logger.info(`Reusing Layer 2 ${source === 'openai' ? 'OpenAI' : 'Gemini'} description for label override`, {
             selector,
             label,
           });
@@ -195,8 +238,7 @@ export class AssistiveMapGenerator {
 
         // If provider enabled and no label found, try AI vision description
         if (!label && this.geminiProvider && artifact.screenshotPath) {
-          const providerName: ProviderName =
-            this.geminiProvider instanceof GeminiVisionProvider ? 'gemini' : 'openai';
+          const providerName = this.getEffectiveProviderName();
           if (map.providerTelemetry) {
             map.providerTelemetry.labelOverridesAttempted++;
           }
@@ -220,7 +262,7 @@ export class AssistiveMapGenerator {
 
             if (geminiResult.description) {
               label = geminiResult.description;
-              source = 'gemini';
+              source = providerName === 'openai' ? 'openai' : 'gemini';
               confidence = 'medium'; // AI vision outputs are medium confidence
               if (map.providerTelemetry) {
                 map.providerTelemetry.labelOverridesSucceeded++;
@@ -255,7 +297,7 @@ export class AssistiveMapGenerator {
             label,
             confidence,
             source,
-            safetyNote: source === 'gemini' ? 'AI-generated label - verify accuracy' : undefined,
+            safetyNote: (source === 'gemini' || source === 'openai') ? 'AI-generated label - verify accuracy' : undefined,
           };
         }
       }
@@ -290,9 +332,10 @@ export class AssistiveMapGenerator {
 
       // If Gemini or OpenAI enabled, generate alt text
       if (this.geminiProvider && artifact.screenshotPath) {
-        const maxImages = GeminiVisionProvider.isEnabled()
-          ? config.gemini.maxImagesPerScan
-          : config.openai.maxImagesPerScan;
+        const providerName = this.getEffectiveProviderName();
+        const maxImages = providerName === 'openai'
+          ? config.openai.maxImagesPerScan
+          : config.gemini.maxImagesPerScan;
 
         // E) Safety controls: Rate limit per scan
         if (this.geminiImageCount >= maxImages) {
@@ -335,8 +378,7 @@ export class AssistiveMapGenerator {
             }
             this.logger.info('Using cached image description', { visualHash, selector });
           } else {
-            const providerName: ProviderName =
-              this.geminiProvider instanceof GeminiVisionProvider ? 'gemini' : 'openai';
+            const providerName = this.getEffectiveProviderName();
             // Call AI provider with constrained prompt
             const context = ImageCandidateSelector.getNearbyContext(img);
             const geminiResult = await this.geminiProvider.describeElement(
@@ -375,11 +417,12 @@ export class AssistiveMapGenerator {
           }
 
           if (description) {
+            const providerName = this.getEffectiveProviderName();
             map.imageDescriptions[selector] = {
               selector,
               alt: description,
               confidence,
-              source: 'gemini',
+              source: providerName === 'openai' ? 'openai' : 'gemini',
               safetyNote: imageSource === 'crop'
                 ? 'AI-generated description - verify accuracy'
                 : 'AI-generated description (viewport fallback) - verify accuracy',

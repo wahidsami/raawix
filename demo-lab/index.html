@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Raawi X — Local Accessibility Demonstration Lab</title>
+  <style>
+    :root {
+      --primary: #0d9488;
+      --primary-hover: #0f766e;
+      --bg: #0f172a;
+      --card-bg: #1e293b;
+      --card-border: #334155;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #2dd4bf;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+
+    header {
+      background: #020617;
+      padding: 24px 32px;
+      border-bottom: 2px solid var(--card-border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .header-brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-shield {
+      width: 44px;
+      height: 44px;
+      background: linear-gradient(135deg, #0d9488, #059669);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 1.4rem;
+      box-shadow: 0 4px 12px rgba(13, 148, 136, 0.4);
+    }
+
+    .header-text h1 {
+      margin: 0;
+      font-size: 1.4rem;
+      color: #ffffff;
+    }
+
+    .header-text p {
+      margin: 0;
+      font-size: 0.85rem;
+      color: var(--accent);
+    }
+
+    .lab-tag {
+      background: rgba(13, 148, 136, 0.2);
+      border: 1px solid var(--primary);
+      color: var(--accent);
+      padding: 6px 14px;
+      border-radius: 9999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    main.container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 40px 24px;
+    }
+
+    .intro-banner {
+      background: linear-gradient(180deg, #1e293b, #0f172a);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 32px;
+      margin-bottom: 36px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+    }
+
+    .intro-banner h2 {
+      margin-top: 0;
+      font-size: 1.8rem;
+      color: #ffffff;
+      margin-bottom: 12px;
+    }
+
+    .intro-banner p {
+      font-size: 1.05rem;
+      color: #cbd5e1;
+      max-width: 880px;
+      margin-bottom: 0;
+    }
+
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+      gap: 28px;
+      margin-bottom: 48px;
+    }
+
+    @media (max-width: 600px) {
+      .cards-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .portal-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 32px;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.25);
+    }
+
+    .portal-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 6px;
+    }
+
+    .portal-card.card-good::before {
+      background: linear-gradient(90deg, #10b981, #059669);
+    }
+
+    .portal-card.card-bad::before {
+      background: linear-gradient(90deg, #ef4444, #b91c1c);
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .card-title {
+      font-size: 1.4rem;
+      margin: 0;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .pill-badge {
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 9999px;
+    }
+
+    .pill-good {
+      background: rgba(16, 185, 129, 0.2);
+      color: #6ee7b7;
+      border: 1px solid #10b981;
+    }
+
+    .pill-bad {
+      background: rgba(239, 68, 68, 0.2);
+      color: #fca5a5;
+      border: 1px solid #ef4444;
+    }
+
+    .card-desc {
+      color: var(--text-muted);
+      font-size: 0.95rem;
+      margin-bottom: 24px;
+      flex-grow: 1;
+    }
+
+    .features-list {
+      list-style: none;
+      padding: 0;
+      margin: 0 0 28px 0;
+    }
+
+    .features-list li {
+      padding: 8px 0;
+      font-size: 0.9rem;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
+
+    .features-list li:last-child {
+      border-bottom: none;
+    }
+
+    .btn-launch {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 14px 24px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 1.05rem;
+      text-decoration: none;
+      transition: all 0.2s ease;
+    }
+
+    .btn-launch-good {
+      background: #0d9488;
+      color: #ffffff;
+    }
+    .btn-launch-good:hover {
+      background: #0f766e;
+      transform: translateY(-2px);
+    }
+
+    .btn-launch-bad {
+      background: #b91c1c;
+      color: #ffffff;
+    }
+    .btn-launch-bad:hover {
+      background: #991b1b;
+      transform: translateY(-2px);
+    }
+
+    .matrix-section {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 32px;
+      margin-bottom: 40px;
+    }
+
+    .matrix-section h3 {
+      font-size: 1.4rem;
+      margin-top: 0;
+      margin-bottom: 8px;
+      color: #ffffff;
+    }
+
+    .matrix-section p {
+      color: var(--text-muted);
+      font-size: 0.95rem;
+      margin-bottom: 24px;
+    }
+
+    table.matrix-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+
+    table.matrix-table th,
+    table.matrix-table td {
+      padding: 12px 16px;
+      text-align: left;
+      border-bottom: 1px solid var(--card-border);
+    }
+
+    table.matrix-table th {
+      background: rgba(0,0,0,0.25);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    table.matrix-table tr:hover {
+      background: rgba(255,255,255,0.02);
+    }
+
+    .code-tag {
+      font-family: Consolas, monospace;
+      background: rgba(0,0,0,0.3);
+      padding: 2px 6px;
+      border-radius: 4px;
+      color: #38bdf8;
+    }
+
+    .pass-tag {
+      color: #4ade80;
+      font-weight: 600;
+    }
+
+    .defect-tag {
+      color: #f87171;
+      font-weight: 600;
+    }
+
+    .guide-section {
+      background: #020617;
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 32px;
+    }
+
+    .guide-section h3 {
+      font-size: 1.3rem;
+      color: #ffffff;
+      margin-top: 0;
+      margin-bottom: 16px;
+    }
+
+    .guide-steps {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 20px;
+    }
+
+    .guide-step {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 10px;
+      padding: 20px;
+    }
+
+    .step-num {
+      width: 32px;
+      height: 32px;
+      background: var(--primary);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 0.9rem;
+      margin-bottom: 12px;
+      color: #ffffff;
+    }
+
+    .guide-step h4 {
+      margin: 0 0 6px 0;
+      color: #ffffff;
+      font-size: 1.05rem;
+    }
+
+    .guide-step p {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      line-height: 1.5;
+    }
+
+    footer {
+      border-top: 1px solid var(--card-border);
+      padding: 24px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-brand">
+      <div class="brand-shield">R</div>
+      <div class="header-text">
+        <h1>Raawi X Local Demonstration Lab</h1>
+        <p>Inclusion Shield UI &amp; Accessibility Verification Hub</p>
+      </div>
+    </div>
+    <div class="lab-tag">Local Port: 4180</div>
+  </header>
+
+  <main class="container">
+    <div class="intro-banner">
+      <h2>Controlled Accessibility Testing Environment</h2>
+      <p>
+        This lab allows engineers, evaluators, and product managers to visually and interactively test the complete <strong>Raawi X Accessibility Widget</strong> against two identical-looking web pages with sharply contrasting underlying DOM architectures.
+      </p>
+    </div>
+
+    <!-- Portal Comparison Cards -->
+    <div class="cards-grid">
+      <!-- Card A: Good DOM -->
+      <div class="portal-card card-good">
+        <div class="card-header">
+          <h3 class="card-title">
+            <span style="color: #10b981;">&#x2714;</span> Page A: Good DOM
+          </h3>
+          <span class="pill-badge pill-good">WCAG 2.1 AA Baseline</span>
+        </div>
+        <p class="card-desc">
+          An intentionally accessible government citizen portal built strictly according to W3C WAI standards.
+        </p>
+        <ul class="features-list">
+          <li><span>&#x2714;</span> Semantic HTML5 Landmarks (<span class="code-tag">&lt;header&gt;</span>, <span class="code-tag">&lt;main&gt;</span>, <span class="code-tag">&lt;footer&gt;</span>)</li>
+          <li><span>&#x2714;</span> Strict, Logical Heading Hierarchy (H1 &rarr; H2 &rarr; H3)</li>
+          <li><span>&#x2714;</span> Explicitly Associated Form Labels (<span class="code-tag">&lt;label for="..."&gt;</span>)</li>
+          <li><span>&#x2714;</span> Descriptive Actionable Link Text &amp; Button Names</li>
+          <li><span>&#x2714;</span> High Text Contrast (&gt; 4.5:1 AA / 7:1 AAA)</li>
+          <li><span>&#x2714;</span> High-Visibility Focus Rings (<span class="code-tag">:focus-visible</span>)</li>
+          <li><span>&#x2714;</span> Full Arabic RTL &amp; Cairo Font Integration</li>
+        </ul>
+        <a href="good-dom.html" class="btn-launch btn-launch-good">
+          Launch Good DOM Page &rarr;
+        </a>
+      </div>
+
+      <!-- Card B: Bad DOM -->
+      <div class="portal-card card-bad">
+        <div class="card-header">
+          <h3 class="card-title">
+            <span style="color: #ef4444;">&#x2718;</span> Page B: Bad DOM
+          </h3>
+          <span class="pill-badge pill-bad">8 Documented Defects</span>
+        </div>
+        <p class="card-desc">
+          Reproduces the identical visual styling and content, but riddled with realistic, documented DOM flaws.
+        </p>
+        <ul class="features-list">
+          <li><span style="color: #f87171;">&#x2718;</span> <strong>D-01:</strong> Generic <span class="code-tag">&lt;div&gt;</span> replacing all landmarks</li>
+          <li><span style="color: #f87171;">&#x2718;</span> <strong>D-02:</strong> Skipped headings (Fake H1, H4 &rarr; H6 &rarr; H5)</li>
+          <li><span style="color: #f87171;">&#x2718;</span> <strong>D-03:</strong> Unassociated labels (<span class="code-tag">&lt;span class="label"&gt;</span>)</li>
+          <li><span style="color: #f87171;">&#x2718;</span> <strong>D-04:</strong> Vague repeated links ("Click here", "Details")</li>
+          <li><span style="color: #f87171;">&#x2718;</span> <strong>D-05:</strong> Non-interactive <span class="code-tag">&lt;div class="btn"&gt;</span> fake button</li>
+          <li><span style="color: #f87171;">&#x2718;</span> <strong>D-06:</strong> Missing alternative text on informative media</li>
+          <li><span style="color: #f87171;">&#x2718;</span> <strong>D-07:</strong> Poor text contrast (#94a3b8 on #f8fafc, 2.4:1)</li>
+          <li><span style="color: #f87171;">&#x2718;</span> <strong>D-08:</strong> Keyboard outline suppressed (<span class="code-tag">outline: none !important</span>)</li>
+        </ul>
+        <a href="bad-dom.html" class="btn-launch btn-launch-bad">
+          Launch Bad DOM Page &rarr;
+        </a>
+      </div>
+    </div>
+
+    <!-- Comparative Matrix -->
+    <div class="matrix-section">
+      <h3>Defect Traceability &amp; Widget Observation Matrix</h3>
+      <p>Compare how the underlying DOM structure affects assistive technology and how Raawi X responds:</p>
+
+      <table class="matrix-table">
+        <thead>
+          <tr>
+            <th>Accessibility Category</th>
+            <th>Page A (Good DOM)</th>
+            <th>Page B (Bad DOM)</th>
+            <th>What to Observe in Raawi X Widget</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Landmarks</strong></td>
+            <td><span class="pass-tag">PASS:</span> <span class="code-tag">&lt;header&gt;</span>, <span class="code-tag">&lt;nav&gt;</span>, <span class="code-tag">&lt;main&gt;</span></td>
+            <td><span class="defect-tag">DEFECT D-01:</span> All generic <span class="code-tag">&lt;div&gt;</span></td>
+            <td>In Assist tab, Page Insights can detect clean semantic structure vs missing landmarks.</td>
+          </tr>
+          <tr>
+            <td><strong>Headings Hierarchy</strong></td>
+            <td><span class="pass-tag">PASS:</span> H1 &rarr; H2 &rarr; H3 strict order</td>
+            <td><span class="defect-tag">DEFECT D-02:</span> Skipped levels (H4, H6, H5)</td>
+            <td>Open <strong>Tools tab &rarr; Headings Navigator</strong>: Observe clean tree on Good DOM vs broken indentation on Bad DOM!</td>
+          </tr>
+          <tr>
+            <td><strong>Form Control Names</strong></td>
+            <td><span class="pass-tag">PASS:</span> <span class="code-tag">&lt;label for="..."&gt;</span></td>
+            <td><span class="defect-tag">DEFECT D-03:</span> Unassociated text spans</td>
+            <td>Screen readers announce generic "edit text" on Bad DOM; DOM Remediation can safely supply labels when active.</td>
+          </tr>
+          <tr>
+            <td><strong>Link Accessibility</strong></td>
+            <td><span class="pass-tag">PASS:</span> Meaningful action text</td>
+            <td><span class="defect-tag">DEFECT D-04:</span> "Click here", "Details"</td>
+            <td>Magnified Reading Strip mirrors link text; notice lack of standalone context on Bad DOM.</td>
+          </tr>
+          <tr>
+            <td><strong>Keyboard Activation</strong></td>
+            <td><span class="pass-tag">PASS:</span> Native <span class="code-tag">&lt;button&gt;</span></td>
+            <td><span class="defect-tag">DEFECT D-05:</span> Non-focusable <span class="code-tag">&lt;div class="btn"&gt;</span></td>
+            <td>Tab key skips fake button entirely on Bad DOM; cannot be triggered via keyboard Space or Enter.</td>
+          </tr>
+          <tr>
+            <td><strong>Visual Focus</strong></td>
+            <td><span class="pass-tag">PASS:</span> 3px teal visible outline</td>
+            <td><span class="defect-tag">DEFECT D-08:</span> <span class="code-tag">outline: none !important</span></td>
+            <td>Open <strong>Vision tab &rarr; Focus Highlight</strong>: Observe how Raawi X restores a visible active outline!</td>
+          </tr>
+          <tr>
+            <td><strong>Color Contrast</strong></td>
+            <td><span class="pass-tag">PASS:</span> 4.5:1 to 14.5:1</td>
+            <td><span class="defect-tag">DEFECT D-07:</span> Muted text at 2.4:1</td>
+            <td>Open <strong>Vision tab &rarr; High Contrast Mode</strong>: Restores solid 21:1 black/yellow contrast across both pages.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Step by Step Testing Guide -->
+    <div class="guide-section">
+      <h3>Recommended Demonstration Workflow</h3>
+      <div class="guide-steps">
+        <div class="guide-step">
+          <div class="step-num">1</div>
+          <h4>Launch Baseline</h4>
+          <p>Open Page A in your browser. Verify keyboard tab navigation, visible focus rings, and clean reading flow.</p>
+        </div>
+        <div class="guide-step">
+          <div class="step-num">2</div>
+          <h4>Compare Bad DOM</h4>
+          <p>Open Page B. Notice that visually it looks identical, but keyboard navigation fails on the submit button and has no focus indicators.</p>
+        </div>
+        <div class="guide-step">
+          <div class="step-num">3</div>
+          <h4>Activate Widget</h4>
+          <p>Click the Raawi X launcher button (or press Alt+A) at bottom-right. Test Vision, Reading, and Tools tabs on both pages.</p>
+        </div>
+        <div class="guide-step">
+          <div class="step-num">4</div>
+          <h4>Observe Tools</h4>
+          <p>In Tools tab, open the Headings Navigator: compare how the clean H1-H3 tree displays on Page A vs the disordered headings on Page B.</p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    Raawi X Accessibility Demonstration Lab &copy; 2026 &mdash; Built with Inclusion Shield UI (Direction C Palette)
+  </footer>
+</body>
+</html>

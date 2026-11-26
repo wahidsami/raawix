@@ -96,6 +96,7 @@ export const config = {
     ocrEnabled: process.env.VISION_OCR_ENABLED === 'true', // Default disabled
     maxCandidatesPerPage: parseInt(process.env.VISION_MAX_CANDIDATES_PER_PAGE || '80', 10),
   },
+  aiProvider: (process.env.AI_PROVIDER || '').trim().toLowerCase() as 'openai' | 'gemini' | '',
   gemini: {
     enabled: process.env.GEMINI_ENABLED === 'true', // Default disabled
     apiKey: process.env.GEMINI_API_KEY || '',
@@ -121,14 +122,16 @@ export const config = {
     enabled: process.env.OPENAI_ENABLED !== 'false', // Default enabled
     apiKey: process.env.OPENAI_API_KEY || '',
     // Default text model for translation/report text.
-    model: process.env.OPENAI_MODEL || 'gpt-4.1-mini',
+    model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
     // Default multimodal model for OCR/image descriptions.
-    visionModel: process.env.OPENAI_VISION_MODEL || process.env.OPENAI_MODEL || 'gpt-4.1-mini',
+    visionModel: process.env.OPENAI_VISION_MODEL || process.env.OPENAI_MODEL || 'gpt-4o-mini',
     maxChars: parseInt(process.env.OPENAI_MAX_CHARS || '4000', 10),
     maxImageBytes: parseInt(process.env.OPENAI_MAX_IMAGE_BYTES || '10485760', 10),
     maxImagesPerScan: parseInt(process.env.OPENAI_MAX_IMAGES_PER_SCAN || '50', 10),
     requestTimeoutMs: parseInt(process.env.OPENAI_REQUEST_TIMEOUT_MS || '15000', 10),
-    visionElementEnrichment: process.env.OPENAI_VISION_ELEMENT_ENRICHMENT === 'true', // Default off; per-element calls can be slow.
+    visionElementEnrichment: process.env.OPENAI_VISION_ELEMENT_ENRICHMENT !== undefined
+      ? process.env.OPENAI_VISION_ELEMENT_ENRICHMENT === 'true'
+      : (process.env.AI_PROVIDER || '').trim().toLowerCase() === 'openai',
   },
   agentAnalyst: {
     enabled: process.env.AGENT_ANALYST_ENABLED !== 'false', // Default enabled

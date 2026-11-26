@@ -1841,3 +1841,97 @@
 - **Viewport Collision & Reversible Docking (Section 5):** Bottom-fixed strips can collide with host sticky footers, mobile bottom bars, or cookie banners. A user-operable Dock Toggle (`#raawi-strip-dock-toggle`, `data-testid="raawi-strip-dock-btn"`, SVG `⬆`/`⬇`) was implemented. Toggling adds `.raawi-strip-dock-top`, pinning the strip to `top: 0` with a bottom teal border and shadow. Tested in real browser: host bottom sticky footer remains 100% visible and interactive when top-docked. Fully reversible and zero host `body` padding mutations.
 - **Mobile Experience Polish (Section 6):** For viewports < 768px, `.raawi-panel-container` renders as an accessible bottom sheet (`width: 100vw`, `border-radius: 18px 18px 0 0`, `max-height: 85vh`, `padding-bottom: env(safe-area-inset-bottom, 12px)`). Added `.raawi-grab-handle` (44×4px pill handle) at panel top. Zoom and dock buttons maintain ≥44px touch targets. Reading strip and widget panel coexist cleanly.
 - **Verification Evidence:** 216/216 total widget unit tests passing across all 12 test files (including 18/18 in `phase4-reading-strip.test.ts`). TypeScript check clean (0 errors). Production bundle rebuilt cleanly (`dist/widget.iife.js` 226.67 kB, gzip 69.98 kB). 9 genuine Chromium screenshots captured and verified across desktop, mobile, Arabic RTL (Cairo), long English scroll, and collision resolution.
+
+
+# Tasks - Raawi X Local Accessibility Demonstration Lab
+
+- [x] 1. Preflight & Architecture Inspection
+  - [x] Verify repo branch (`feature/semantic-core`), clean working tree, and recent commits
+  - [x] Verify fresh production bundle in `apps/widget/dist/widget.iife.js`
+  - [x] Confirm strict boundaries: zero scanner, AI API, or backend changes
+- [x] 2. Create Two Controlled Test Pages
+  - [x] Implement `demo-lab/good-dom.html` (Accessible Citizen Portal: semantic landmarks, H1-H3 hierarchy, associated labels, descriptive links/buttons, alt text, keyboard focus indicators, high contrast, EN/AR sections)
+  - [x] Implement `demo-lab/bad-dom.html` (Defective Citizen Portal: identical visual styling, with 8 documented defects: generic divs, skipped heading levels, unassociated form inputs, vague links, fake div button, missing alt, low contrast, outline: none)
+  - [x] Document all intentional defects with defect IDs (D-01 to D-08) and test notes
+- [x] 3. Create Lab Portal Hub & Standalone Server
+  - [x] Implement `demo-lab/index.html` (Lab switcher hub, instructions, comparison matrix)
+  - [x] Implement `demo-lab/server.js` (Zero-dependency Node HTTP server serving `demo-lab/` and `apps/widget/dist/` on port 4180)
+  - [x] Add `"demo:lab"` script to root `package.json`
+- [x] 4. Automated Browser Verification & Screenshot Evidence
+  - [x] Implement `test-results/accessibility-lab/capture-lab.js` using local Chromium
+  - [x] Capture required screenshots:
+    1. Good DOM with widget closed (`lab_02_good_dom_closed.png`)
+    2. Good DOM with widget open (`lab_03_good_dom_widget_assist.png`)
+    3. Good DOM with Vision tab active (`lab_04_good_dom_widget_vision.png`)
+    4. Good DOM with Tools tab & Headings Navigator (`lab_05_good_dom_widget_tools_headings.png`)
+    5. Bad DOM with widget closed (`lab_06_bad_dom_closed.png`)
+    6. Bad DOM with widget open (`lab_07_bad_dom_widget_open.png`)
+    7. Bad DOM with Tools tab & Headings Navigator (`lab_08_bad_dom_widget_tools_headings.png`)
+    8. Bad DOM with Reading Strip active (`lab_09_bad_dom_reading_strip.png`)
+    9. Arabic RTL view with Cairo font (`lab_10_good_dom_arabic_rtl.png`)
+    10. Mobile viewport (< 768px) with bottom sheet (`lab_11_good_dom_mobile_bottom_sheet.png`)
+    11. Mobile viewport on Bad DOM with strip (`lab_12_bad_dom_mobile_strip.png`)
+    12. Lab Hub switcher overview (`lab_01_hub_overview.png`)
+  - [x] Generate `test-results/accessibility-lab/manifest.json`
+- [x] 5. Regression Check & Final Report
+  - [x] Run widget TypeScript type-check (`tsc --noEmit` exits 0)
+  - [x] Produce `LOCAL_ACCESSIBILITY_DEMO_LAB_REPORT.md`
+
+## Execution Review (Raawi X Local Accessibility Demonstration Lab)
+- **Controlled Environments Created:** Built two locally served web pages (`demo-lab/good-dom.html` and `demo-lab/bad-dom.html`) sharing identical visual styling, layout, typography, and content.
+- **Page A (Good DOM):** Fully accessible government citizen services portal adhering strictly to W3C WAI standards. Features HTML5 semantic landmarks (`<header>`, `<nav>`, `<main>`, `<section>`, `<article>`, `<footer>`), logical H1-H3 heading hierarchy, explicitly bound form labels (`<label for="...">`), descriptive link text, native `<button>` controls, informative image alternative text, Cairo Arabic RTL section, and `:focus-visible` indicators.
+- **Page B (Bad DOM):** Reproduces the identical visual layout while introducing 8 isolated, documented accessibility defects:
+  1. `D-01`: Generic `<div>` elements replacing all semantic landmarks (`<header>`, `<nav>`, `<main>`, `<article>`, `<footer>`).
+  2. `D-02`: Broken heading structure: Missing `<h1>`, skipping straight to `<h4 class="h1">`, followed by `<h3>`, then skipping to `<h6>`.
+  3. `D-03`: Unassociated form labels (`<span class="label">` detached from `<input>` without `for` or `aria-label`).
+  4. `D-04`: Vague repeated links ("Click here", "Read more", "Details").
+  5. `D-05`: Non-semantic, non-interactive button (`<div class="btn">Submit Application</div>`) without `tabindex`, `role="button"`, or keyboard handlers.
+  6. `D-06`: Missing alternative text on informative images (`<img>` without `alt` attribute).
+  7. `D-07`: Severely degraded text contrast (`#94a3b8` on `#f8fafc` giving 2.4:1 contrast ratio, failing WCAG AA).
+
+  8. `D-08`: Keyboard focus suppression (`outline: none !important; box-shadow: none !important;`).
+- **Zero-Dependency Local Server:** Implemented `demo-lab/server.js` using Node.js built-in `http`, `fs`, and `path` modules. Binds to port `4180`, serves static pages from `demo-lab/` and widget production bundle from `apps/widget/dist/`. Added `"demo:lab": "node demo-lab/server.js"` to `package.json`.
+- **Headings Navigator Diagnostic Power:** The widget's Headings Navigator under the Tools tab visually proves the disparity between the two architectures:
+  - On Good DOM, it renders a clean, hierarchical tree with 9 headings correctly nested from H1 to H3.
+  - On Bad DOM, it immediately exposes the absence of any H1 and displays the chaotic jumps from H4 to H6 and H5, providing instant human diagnostic value.
+- **Genuine Evidence:** 12 genuine Chromium screenshots captured and verified via Playwright automation script `test-results/accessibility-lab/capture-lab.js`. Manifest saved to `test-results/accessibility-lab/manifest.json`.
+- **Zero Regressions:** Zero changes made to widget core, scanner, or backend code. TypeScript check passes cleanly (`pnpm --filter @raawi-x/widget type-check`).
+
+# Tasks - Mission 02: OpenAI Vision Activation & Three-Layer Demonstration Preparation
+
+- [x] 1. Preflight & Baseline Verification
+  - [x] Verify baseline HEAD SHA (`6567a98`) on `feature/semantic-core`
+  - [x] Inspect existing working tree and preserve user modifications
+  - [x] Inspect `demo-lab/bad-dom.html` and `demo-lab/good-dom.html` actual element selectors
+- [x] 2. Phase A: Provider Configuration & Explicit Provider Selection
+  - [x] Add `config.aiProvider` (`'openai' | 'gemini' | ''`) in `apps/scanner/src/config.ts`
+  - [x] Update `visionElementEnrichment` default to true when `AI_PROVIDER=openai` unless explicitly disabled
+  - [x] Update `VisionAnalyzer` constructor to explicitly select requested provider and reject missing credentials
+  - [x] Update `AssistiveMapGenerator` constructor to explicitly select requested provider and reject missing credentials
+  - [x] Update `VisionAnalyzer.processImagesForAssistiveMap` to respect selected provider
+- [x] 3. Phase B: Verify & Harden `OpenAIVisionProvider` (Responses API)
+  - [x] Harden `OpenAIVisionProvider` error handling without exposing API keys or secrets
+  - [x] Handle response error property and empty/malformed text
+  - [x] Ensure request timeout and rate limiting compatibility
+  - [x] Enable test client injection in constructor for zero-quota mocking
+- [x] 4. Phase C: Automated Tests & Verification
+  - [x] Create/update tests verifying `AI_PROVIDER=openai` selects OpenAI and never Gemini
+  - [x] Verify `AI_PROVIDER=gemini` selects Gemini and never OpenAI
+  - [x] Verify missing credentials fail with clear, actionable errors
+  - [x] Verify AssistiveMap preserves OpenAI provenance (`source: 'openai'`)
+  - [x] Run scanner test suite (198/198 passed across 26 test files) and widget test suite (21/21 passed) with zero regressions
+- [x] 5. Phase D: Prepare Staging Hosting Plan
+  - [x] Document smallest safe hosting path for `demo-lab/` on staging infrastructure
+  - [x] Specify CORS, Entity/Property registration, and SSRF configuration requirements
+- [x] 6. Phase E: Live Acceptance Plan & Review
+  - [x] Formulate Bad DOM test plan with exact element IDs and defect separation
+  - [x] Review complete git diff
+  - [x] Commit and push to `feature/semantic-core` and report commit SHA
+
+## Execution Review (Mission 02: OpenAI Vision Activation & Three-Layer Prep)
+- **Minimal Explicit Provider Selection:** Added `AI_PROVIDER` (`'openai' | 'gemini' | ''`) to `apps/scanner/src/config.ts`. Both `VisionAnalyzer` and `AssistiveMapGenerator` explicitly validate and enforce provider routing. When `AI_PROVIDER=openai`, OpenAI is selected and Gemini is completely locked out; missing credentials throw immediate actionable errors without silent fallbacks.
+- **Provenance Preservation:** Updated `AssistiveMapGenerator` to record `source: 'openai'` in both `map.imageDescriptions` and `map.labelOverrides` when OpenAI generates descriptions, and sets `map.providerTelemetry.provider = 'openai'`.
+- **OpenAI Responses API Verified & Hardened:** Retained the official Responses API (`this.client.responses.create`) with structured text extraction and element description prompts, added defensive error sanitization (`[REDACTED_API_KEY]`, `[REDACTED_TOKEN]`), response error property detection, and constructor injection for zero-quota testing.
+- **Automated Verification:** 26/26 scanner test suites (198 tests) passed. 21/21 Phase 5.4 widget contract and safe remediation tests passed. 0 API quota consumed. All packages built cleanly across the monorepo.
+
+

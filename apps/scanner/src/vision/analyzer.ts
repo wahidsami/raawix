@@ -21,21 +21,63 @@ export class VisionAnalyzer {
   private geminiProvider?: VisionModelProvider;
   private providerName: ProviderName = 'none';
 
-  constructor(scanId?: string) {
+  constructor(scanId?: string, provider?: VisionModelProvider) {
     this.scanId = scanId;
     this.logger = new StructuredLogger(scanId);
 
+    if (provider) {
+      this.geminiProvider = provider;
+      this.providerName = provider instanceof GeminiVisionProvider ? 'gemini' : (provider instanceof OpenAIVisionProvider ? 'openai' : 'none');
+      return;
+    }
+
     // Optional per-element AI vision enrichment.
-    if (GeminiVisionProvider.isEnabled()) {
+    const providerSelection = config.aiProvider;
+
+    if (providerSelection === 'openai') {
+      if (!OpenAIVisionProvider.isEnabled()) {
+        const errorMsg = !config.openai.apiKey
+          ? 'AI_PROVIDER is set to "openai", but OPENAI_API_KEY is not configured'
+          : 'AI_PROVIDER is set to "openai", but OpenAI is disabled in configuration';
+        this.logger.error(errorMsg);
+        throw new Error(errorMsg);
+      }
+      if (config.openai.visionElementEnrichment) {
+        this.geminiProvider = new OpenAIVisionProvider();
+        this.providerName = 'openai';
+        this.logger.info('OpenAI Vision provider enabled via explicit AI_PROVIDER=openai');
+      } else {
+        this.providerName = 'none';
+        this.logger.info('AI_PROVIDER=openai selected, but visionElementEnrichment is disabled');
+      }
+    } else if (providerSelection === 'gemini') {
+      if (!GeminiVisionProvider.isEnabled()) {
+        const errorMsg = !config.gemini.apiKey
+          ? 'AI_PROVIDER is set to "gemini", but GEMINI_API_KEY is not configured'
+          : 'AI_PROVIDER is set to "gemini", but Gemini is disabled in configuration';
+        this.logger.error(errorMsg);
+        throw new Error(errorMsg);
+      }
       this.geminiProvider = new GeminiVisionProvider(this.scanId);
       this.providerName = 'gemini';
-      this.logger.info('Gemini Vision provider enabled');
-    } else if (OpenAIVisionProvider.isEnabled() && config.openai.visionElementEnrichment) {
-      this.geminiProvider = new OpenAIVisionProvider();
-      this.providerName = 'openai';
-      this.logger.info('OpenAI Vision provider enabled');
+      this.logger.info('Gemini Vision provider enabled via explicit AI_PROVIDER=gemini');
+    } else if (providerSelection !== '') {
+      const errorMsg = `Unsupported AI_PROVIDER: "${providerSelection}". Supported providers are "openai" and "gemini".`;
+      this.logger.error(errorMsg);
+      throw new Error(errorMsg);
     } else {
-      this.providerName = 'none';
+      // Legacy fallback when AI_PROVIDER is unset: Gemini first, then OpenAI
+      if (GeminiVisionProvider.isEnabled()) {
+        this.geminiProvider = new GeminiVisionProvider(this.scanId);
+        this.providerName = 'gemini';
+        this.logger.info('Gemini Vision provider enabled (legacy fallback)');
+      } else if (OpenAIVisionProvider.isEnabled() && config.openai.visionElementEnrichment) {
+        this.geminiProvider = new OpenAIVisionProvider();
+        this.providerName = 'openai';
+        this.logger.info('OpenAI Vision provider enabled (legacy fallback)');
+      } else {
+        this.providerName = 'none';
+      }
     }
   }
 
@@ -648,8 +690,15 @@ export class VisionAnalyzer {
     pageNumber: number,
     outputDir: string
   ): Promise<void> {
-    if (!GeminiVisionProvider.isEnabled() && !OpenAIVisionProvider.isEnabled()) {
-      return; // Skip if AI vision not enabled
+    const isAiVisionActive =
+      config.aiProvider === 'openai'
+        ? OpenAIVisionProvider.isEnabled()
+        : config.aiProvider === 'gemini'
+          ? GeminiVisionProvider.isEnabled()
+          : (GeminiVisionProvider.isEnabled() || OpenAIVisionProvider.isEnabled());
+
+    if (!isAiVisionActive) {
+      return; // Skip if active AI vision provider not enabled
     }
 
     try {

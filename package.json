@@ -26,7 +26,8 @@
     "test:widget:e2e": "playwright test tests/widget-e2e/smoke.spec.ts",
     "test:widget:e2e:full": "playwright test",
     "test:widget:e2e:ui": "playwright test --ui",
-    "test:widget:e2e:summary": "tsx tests/widget-e2e/generate-summary.ts"
+    "test:widget:e2e:summary": "tsx tests/widget-e2e/generate-summary.ts",
+    "demo:lab": "node demo-lab/server.js"
   },
   "devDependencies": {
     "@playwright/test": "^1.57.0",

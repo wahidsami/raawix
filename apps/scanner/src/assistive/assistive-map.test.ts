@@ -1,9 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { JSDOM } from 'jsdom';
 import { AssistiveMapGenerator } from './assistive-map-generator.js';
+import { VisionAnalyzer } from '../vision/analyzer.js';
 import { config } from '../config.js';
 import { GeminiVisionProvider } from '../vision/gemini-provider.js';
 import { OpenAIVisionProvider } from '../vision/openai-vision-provider.js';
+import type { PageArtifact, VisionFinding } from '@raawi-x/core';
 import dashboardRouter from '../api/dashboard.js';
 import * as dbClient from '../db/client.js';
 import type { Request, Response } from 'express';
@@ -286,6 +288,255 @@ describe('Vision AI Provider Selection & Provenance in AssistiveMapGenerator', (
       config.openai.enabled = origOpenai.enabled;
       config.openai.apiKey = origOpenai.apiKey;
     }
+  });
+
+  it('explicit AI_PROVIDER=openai selects OpenAIVisionProvider and ignores Gemini even if configured', () => {
+    const origProvider = config.aiProvider;
+    const origGemini = { ...config.gemini };
+    const origOpenai = { ...config.openai };
+
+    try {
+      config.aiProvider = 'openai';
+      config.openai.enabled = true;
+      config.openai.apiKey = 'sk-mock-valid-openai-key';
+      config.gemini.enabled = true;
+      config.gemini.apiKey = 'mock-valid-gemini-key';
+
+      const generator = new AssistiveMapGenerator('test-scan-openai-explicit');
+      const provider = (generator as any).geminiProvider;
+
+      expect(provider).toBeInstanceOf(OpenAIVisionProvider);
+      expect(provider).not.toBeInstanceOf(GeminiVisionProvider);
+      expect((generator as any).getEffectiveProviderName()).toBe('openai');
+    } finally {
+      config.aiProvider = origProvider;
+      config.gemini.enabled = origGemini.enabled;
+      config.gemini.apiKey = origGemini.apiKey;
+      config.openai.enabled = origOpenai.enabled;
+      config.openai.apiKey = origOpenai.apiKey;
+    }
+  });
+
+  it('explicit AI_PROVIDER=gemini selects GeminiVisionProvider and ignores OpenAI even if configured', () => {
+    const origProvider = config.aiProvider;
+    const origGemini = { ...config.gemini };
+    const origOpenai = { ...config.openai };
+
+    try {
+      config.aiProvider = 'gemini';
+      config.openai.enabled = true;
+      config.openai.apiKey = 'sk-mock-valid-openai-key';
+      config.gemini.enabled = true;
+      config.gemini.apiKey = 'mock-valid-gemini-key';
+
+      const generator = new AssistiveMapGenerator('test-scan-gemini-explicit');
+      const provider = (generator as any).geminiProvider;
+
+      expect(provider).toBeInstanceOf(GeminiVisionProvider);
+      expect(provider).not.toBeInstanceOf(OpenAIVisionProvider);
+      expect((generator as any).getEffectiveProviderName()).toBe('gemini');
+    } finally {
+      config.aiProvider = origProvider;
+      config.gemini.enabled = origGemini.enabled;
+      config.gemini.apiKey = origGemini.apiKey;
+      config.openai.enabled = origOpenai.enabled;
+      config.openai.apiKey = origOpenai.apiKey;
+    }
+  });
+
+  it('explicit AI_PROVIDER=openai throws clear actionable error when OpenAI credentials are missing', () => {
+    const origProvider = config.aiProvider;
+    const origOpenai = { ...config.openai };
+
+    try {
+      config.aiProvider = 'openai';
+      config.openai.apiKey = '';
+
+      expect(() => new AssistiveMapGenerator('test-scan-missing-openai')).toThrow(
+        'AI_PROVIDER is set to "openai", but OPENAI_API_KEY is not configured'
+      );
+    } finally {
+      config.aiProvider = origProvider;
+      config.openai.apiKey = origOpenai.apiKey;
+    }
+  });
+
+  it('explicit AI_PROVIDER=gemini throws clear actionable error when Gemini credentials are missing', () => {
+    const origProvider = config.aiProvider;
+    const origGemini = { ...config.gemini };
+
+    try {
+      config.aiProvider = 'gemini';
+      config.gemini.apiKey = '';
+
+      expect(() => new AssistiveMapGenerator('test-scan-missing-gemini')).toThrow(
+        'AI_PROVIDER is set to "gemini", but GEMINI_API_KEY is not configured'
+      );
+    } finally {
+      config.aiProvider = origProvider;
+      config.gemini.apiKey = origGemini.apiKey;
+    }
+  });
+
+  it('unsupported AI_PROVIDER throws clear actionable error', () => {
+    const origProvider = config.aiProvider;
+
+    try {
+      (config as any).aiProvider = 'unsupported-provider';
+
+      expect(() => new AssistiveMapGenerator('test-scan-invalid-prov')).toThrow(
+        'Unsupported AI_PROVIDER: "unsupported-provider". Supported providers are "openai" and "gemini".'
+      );
+    } finally {
+      config.aiProvider = origProvider;
+    }
+  });
+
+  it('VisionAnalyzer respects explicit AI_PROVIDER=openai and AI_PROVIDER=gemini', () => {
+    const origProvider = config.aiProvider;
+    const origGemini = { ...config.gemini };
+    const origOpenai = { ...config.openai };
+
+    try {
+      // 1. OpenAI explicit
+      config.aiProvider = 'openai';
+      config.openai.enabled = true;
+      config.openai.apiKey = 'sk-mock-key';
+      config.openai.visionElementEnrichment = true;
+      config.gemini.enabled = true;
+      config.gemini.apiKey = 'mock-key';
+
+      const analyzerOpenAI = new VisionAnalyzer('test-scan-analyzer-openai');
+      expect((analyzerOpenAI as any).providerName).toBe('openai');
+      expect((analyzerOpenAI as any).geminiProvider).toBeInstanceOf(OpenAIVisionProvider);
+
+      // 2. Gemini explicit
+      config.aiProvider = 'gemini';
+      const analyzerGemini = new VisionAnalyzer('test-scan-analyzer-gemini');
+      expect((analyzerGemini as any).providerName).toBe('gemini');
+      expect((analyzerGemini as any).geminiProvider).toBeInstanceOf(GeminiVisionProvider);
+
+      // 3. OpenAI missing key
+      config.aiProvider = 'openai';
+      config.openai.apiKey = '';
+      expect(() => new VisionAnalyzer('test-scan-err')).toThrow(
+        'AI_PROVIDER is set to "openai", but OPENAI_API_KEY is not configured'
+      );
+    } finally {
+      config.aiProvider = origProvider;
+      config.gemini.enabled = origGemini.enabled;
+      config.gemini.apiKey = origGemini.apiKey;
+      config.openai.enabled = origOpenai.enabled;
+      config.openai.apiKey = origOpenai.apiKey;
+      config.openai.visionElementEnrichment = origOpenai.visionElementEnrichment;
+    }
+  });
+
+  it('preserves OpenAI provenance in generated AssistiveMap imageDescriptions and telemetry', async () => {
+    const mockOpenaiProvider = {
+      describeElement: vi.fn().mockResolvedValue({
+        description: 'A blue submit button with an arrow icon.',
+        rawResponse: { id: 'resp-123' },
+      }),
+    };
+
+    // Inject mock OpenAI provider via constructor
+    const generator = new AssistiveMapGenerator('test-scan-prov-openai', mockOpenaiProvider as any);
+    (generator as any).providerName = 'openai';
+
+    const mockArtifact: PageArtifact = {
+      pageNumber: 1,
+      url: 'https://example.com/demo',
+      htmlPath: '/dummy/demo.html',
+      html: `
+        <html>
+          <body>
+            <img src="https://example.com/logo.png" alt="" width="150" height="150" id="brand-logo">
+          </body>
+        </html>
+      `,
+      screenshotPath: '/dummy/screenshot.png',
+    };
+
+    const { map } = await generator.generateAssistiveMap(mockArtifact, []);
+
+    const imageEntry = map.imageDescriptions['#brand-logo'];
+    expect(imageEntry).toBeDefined();
+    expect(imageEntry.alt).toBe('A blue submit button with an arrow icon.');
+    expect(imageEntry.source).toBe('openai');
+    expect(imageEntry.confidence).toBe('medium');
+    expect(map.providerTelemetry?.provider).toBe('openai');
+    expect(map.providerTelemetry?.imageDescriptionsAttempted).toBe(1);
+    expect(map.providerTelemetry?.imageDescriptionsSucceeded).toBe(1);
+  });
+
+  it('preserves OpenAI provenance in labelOverrides when Layer 2 evidence is from OpenAI', async () => {
+    const generator = new AssistiveMapGenerator('test-scan-prov-l2');
+
+    const mockArtifact: PageArtifact = {
+      pageNumber: 1,
+      url: 'https://example.com/demo',
+      htmlPath: '/dummy/demo.html',
+      html: `
+        <html>
+          <body>
+            <button id="icon-search-btn"></button>
+          </body>
+        </html>
+      `,
+      screenshotPath: '/dummy/screenshot.png',
+    };
+
+    const visionFindings: VisionFinding[] = [
+      {
+        id: 'finding-1',
+        pageNumber: 1,
+        url: 'https://example.com/demo',
+        kind: 'icon_button_unlabeled',
+        confidence: 'medium',
+        bbox: { x: 10, y: 10, width: 30, height: 30 },
+        correlatedSelector: '#icon-search-btn',
+        detectedText: '',
+        evidence: [],
+        suggestedWcagIds: ['4.1.2'],
+        evidenceJson: {
+          geminiDescription: {
+            candidates: [
+              {
+                content: {
+                  parts: [{ text: 'Search catalog' }],
+                },
+              },
+            ],
+          },
+          descriptionDiagnostics: {
+            provider: 'openai',
+            operation: 'describe_element',
+            status: 'ok',
+            incorporated: true,
+          },
+        },
+      },
+    ];
+
+    const { map } = await generator.generateAssistiveMap(mockArtifact, visionFindings);
+
+    const labelEntry = map.labelOverrides['#icon-search-btn'];
+    expect(labelEntry).toBeDefined();
+    expect(labelEntry.label).toBe('Search catalog');
+    expect(labelEntry.source).toBe('openai');
+    expect(labelEntry.confidence).toBe('medium');
+  });
+
+  it('OpenAIVisionProvider error sanitization redacts secret tokens and API keys', () => {
+    const provider = new OpenAIVisionProvider();
+    const sensitiveError = new Error('HTTP 401 Unauthorized for sk-abcdef1234567890abcdef12345 with Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.xyz');
+    const sanitized = (provider as any).sanitizeError(sensitiveError);
+
+    expect(sanitized).not.toContain('sk-abcdef1234567890abcdef12345');
+    expect(sanitized).toContain('[REDACTED_API_KEY]');
+    expect(sanitized).not.toContain('Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.xyz');
+    expect(sanitized).toContain('Bearer [REDACTED_TOKEN]');
   });
 });
 
