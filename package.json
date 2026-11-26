@@ -27,7 +27,9 @@
     "test:widget:e2e:full": "playwright test",
     "test:widget:e2e:ui": "playwright test --ui",
     "test:widget:e2e:summary": "tsx tests/widget-e2e/generate-summary.ts",
-    "demo:lab": "node demo-lab/server.js"
+    "demo:lab": "node demo-lab/server.js",
+    "sync:demo-sites": "node scripts/prepare-demo-sites.mjs",
+    "test:demo-sites": "node tests/demo-sites/verify-demo-sites.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.57.0",

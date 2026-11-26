@@ -1934,4 +1934,46 @@
 - **OpenAI Responses API Verified & Hardened:** Retained the official Responses API (`this.client.responses.create`) with structured text extraction and element description prompts, added defensive error sanitization (`[REDACTED_API_KEY]`, `[REDACTED_TOKEN]`), response error property detection, and constructor injection for zero-quota testing.
 - **Automated Verification:** 26/26 scanner test suites (198 tests) passed. 21/21 Phase 5.4 widget contract and safe remediation tests passed. 0 API quota consumed. All packages built cleanly across the monorepo.
 
+# Tasks - Mission 03: Split Good DOM and Bad DOM into Two Independent Coolify Resources
+
+- [x] 1. Phase 1 — Preflight & Dependency Inspection
+  - [x] Verify baseline HEAD SHA (`5e7c02f`) on `feature/semantic-core`
+  - [x] Inspect `demo-lab/good-dom.html` and `demo-lab/bad-dom.html` markup, inline styles, assets, and script tags
+  - [x] Inspect widget build artifact (`apps/widget/dist/widget.iife.js`) and build script
+  - [x] Inspect Coolify Docker/Nginx deployment conventions across existing apps/test-sites
+- [x] 2. Phase 2 — Create Independent Deployment Packages
+  - [x] Freshly rebuild production widget bundle via `pnpm --filter @raawi-x/widget build`
+  - [x] Create `demo-sites/good-dom/` structure with `index.html`, `widget.iife.js`, `nginx.conf`, and `Dockerfile`
+  - [x] Create `demo-sites/bad-dom/` structure with `index.html`, `widget.iife.js`, `nginx.conf`, and `Dockerfile`
+  - [x] Verify widget script attributes (`api-url="https://test-api.unifinitylab.com"`, `entity-code="DEMO-LAB"`) on both
+  - [x] Verify Bad DOM preserves all 8 intentional defects (D-01 to D-08) untouched
+  - [x] Verify Good DOM preserves accessible standards baseline untouched
+- [x] 3. Phase 3 — Database Schema & Property Domain Identity
+  - [x] Inspect Prisma schema for `Entity` and `Property` models
+  - [x] Document exact staging property registration for `good-demo.unifinitylab.com` and `bad-demo.unifinitylab.com`
+  - [x] Provide idempotent SQL / Prisma execution snippet for product owner
+- [x] 4. Phase 4 — Widget & API Integration Validation
+  - [x] Inspect CORS allowlist logic in `apps/scanner/src/index.ts`
+  - [x] Specify `WIDGET_ORIGINS` for Coolify environment
+  - [x] Verify URL matching and freshness check behavior for independent domains
+- [x] 5. Phase 5 — Local Verification & Screenshot Capture
+  - [x] Start independent local servers for both packages on separate ports
+  - [x] Verify root page HTTP 200, widget bundle 200, and correct custom element rendering
+  - [x] Capture Playwright screenshot evidence with widget loaded on both sites
+  - [x] Verify packages have zero runtime cross-dependency
+- [x] 6. Phase 6 — Review, Commit & Coolify Instructions
+  - [x] Run full monorepo build and regression check
+  - [x] Review git diff for minimal impact and strict standards compliance
+  - [x] Commit and push to `feature/semantic-core`
+  - [x] Provide comprehensive delivery report and Coolify resource instructions
+
+## Execution Review (Mission 03: Split Good DOM and Bad DOM into Independent Resources)
+- **Independent Package Structure:** Created `demo-sites/good-dom/` and `demo-sites/bad-dom/`. Each package contains its own `index.html`, `widget.iife.js` (229.5 KB freshly built bundle), `nginx.conf`, and `Dockerfile`.
+- **Integrations & Configuration:** Configured both sites with `data-raawi-api-url="https://test-api.unifinitylab.com"`, `data-raawi-entity-code="DEMO-LAB"`, and global window properties. Widget bundle loaded via `/widget.iife.js` directly from the resource root.
+- **Defect Integrity Preserved:** Verified 100% byte-for-byte preservation of all 8 intentional accessibility defects (`D-01` to `D-08`) in `demo-sites/bad-dom/index.html`.
+- **Database Mapping:** Designed idempotent SQL script registering single Entity `DEMO-LAB` and two Property records (`good-demo.unifinitylab.com` and `bad-demo.unifinitylab.com`), eliminating domain confusion.
+- **Local Playwright Verification:** Automated Playwright test `tests/demo-sites/verify-demo-sites.mjs` proved HTTP 200 on both roots, widget custom element mounting and shadow root attachment, all 8 Bad DOM defects present, and complete runtime independence when either server is stopped. Screenshots captured to `test-results/demo-sites/`.
+- **Coolify Ready:** Authored container configuration supporting both repository root build context and base directory context. Added `"sync:demo-sites"` and `"test:demo-sites"` scripts to `package.json`.
+
+
 

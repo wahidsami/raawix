@@ -1,0 +1,49 @@
+import fs from 'node:fs';
+
+// Good DOM
+let goodHtml = fs.readFileSync('demo-lab/good-dom.html', 'utf8');
+goodHtml = goodHtml.replace(
+  '<html lang="en" dir="ltr">',
+  '<html lang="en" dir="ltr" data-raawi-api-url="https://test-api.unifinitylab.com" data-raawi-entity-code="DEMO-LAB">'
+);
+goodHtml = goodHtml.replace(
+  '</head>',
+  '  <script>\n    window.RAAWI_API_URL = "https://test-api.unifinitylab.com";\n    window.RAAWI_ENTITY_CODE = "DEMO-LAB";\n  </script>\n</head>'
+);
+goodHtml = goodHtml.replace(
+  '<a href="bad-dom.html" class="btn-compare">Switch to Page B: Bad DOM &rarr;</a>',
+  '<a href="https://bad-demo.unifinitylab.com" class="btn-compare">Switch to Page B: Bad DOM &rarr;</a>'
+);
+goodHtml = goodHtml.replace(
+  '<script src="/apps/widget/dist/widget.iife.js"></script>',
+  '<script src="/widget.iife.js" async></script>'
+);
+fs.writeFileSync('demo-sites/good-dom/index.html', goodHtml, 'utf8');
+
+// Bad DOM
+let badHtml = fs.readFileSync('demo-lab/bad-dom.html', 'utf8');
+badHtml = badHtml.replace(
+  '<html lang="en">',
+  '<html lang="en" data-raawi-api-url="https://test-api.unifinitylab.com" data-raawi-entity-code="DEMO-LAB">'
+);
+badHtml = badHtml.replace(
+  '</head>',
+  '  <script>\n    window.RAAWI_API_URL = "https://test-api.unifinitylab.com";\n    window.RAAWI_ENTITY_CODE = "DEMO-LAB";\n  </script>\n</head>'
+);
+badHtml = badHtml.replace(
+  '<a href="good-dom.html" class="btn-compare">&larr; Switch to Page A: Good DOM</a>',
+  '<a href="https://good-demo.unifinitylab.com" class="btn-compare">&larr; Switch to Page A: Good DOM</a>'
+);
+badHtml = badHtml.replace(
+  '<script src="/apps/widget/dist/widget.iife.js"></script>',
+  '<script src="/widget.iife.js" async></script>'
+);
+fs.writeFileSync('demo-sites/bad-dom/index.html', badHtml, 'utf8');
+
+// Also synchronize latest widget.iife.js
+if (fs.existsSync('apps/widget/dist/widget.iife.js')) {
+  fs.copyFileSync('apps/widget/dist/widget.iife.js', 'demo-sites/good-dom/widget.iife.js');
+  fs.copyFileSync('apps/widget/dist/widget.iife.js', 'demo-sites/bad-dom/widget.iife.js');
+}
+
+console.log('Successfully prepared demo-sites/good-dom and demo-sites/bad-dom');
