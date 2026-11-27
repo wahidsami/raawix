@@ -15,6 +15,7 @@
 import type { StateManager } from '../core/state';
 import type { I18nManager } from '../core/i18n';
 import type { SpeechReader } from '../core/speech-reader';
+import { detectSpeechCapabilities } from '../core/speech-capability';
 import type { GuidedFormAssistant } from './guided-form-assistant';
 import type { PanelComponent } from './panel';
 
@@ -307,7 +308,11 @@ export class VoiceAssistantComponent {
   public stopListening(): void {
     if (this.speechRecognition) {
       try {
-        this.speechRecognition.stop();
+        if (typeof this.speechRecognition.abort === 'function') {
+          this.speechRecognition.abort();
+        } else {
+          this.speechRecognition.stop();
+        }
       } catch (e) {}
       this.speechRecognition = null;
     }
@@ -648,6 +653,14 @@ export class VoiceAssistantComponent {
         statusIcon = '⏳';
     }
 
+    const speechCaps = detectSpeechCapabilities();
+    let privacyNoticeText = t.voicePrivacyBrowserManaged;
+    if (speechCaps.recognitionMode === 'on-device') {
+      privacyNoticeText = t.voicePrivacyOnDevice;
+    } else if (speechCaps.recognitionMode === 'unavailable') {
+      privacyNoticeText = t.voicePrivacyUnavailable;
+    }
+
     this.element.innerHTML = `
       <div class="raawi-voice-assistant-modal" style="direction: ${isRtl ? 'rtl' : 'ltr'};">
         <!-- In-dialog ARIA Live Region -->
@@ -738,9 +751,9 @@ export class VoiceAssistantComponent {
           </button>
         </div>
 
-        <!-- Privacy & Local Processing Notice -->
-        <div style="margin-top: 14px; padding-top: 10px; border-top: 1px solid #e2e8f0; font-size: 0.75rem; color: #64748b; text-align: center;">
-          🔒 ${escapeHtml(t.voicePrivacyNotice || 'Voice processing is handled entirely in your browser using native Web Speech APIs. No audio is recorded or sent to external servers.')}
+        <!-- Privacy & Honest Processing Notice -->
+        <div id="raawi-voice-privacy-notice" style="margin-top: 14px; padding-top: 10px; border-top: 1px solid #e2e8f0; font-size: 0.75rem; color: #64748b; text-align: center;">
+          🔒 ${escapeHtml(privacyNoticeText)}
         </div>
       </div>
     `;

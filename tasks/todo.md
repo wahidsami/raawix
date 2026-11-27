@@ -2217,3 +2217,34 @@
 
 
 
+
+
+## Execution Review (Mission 05.2-A: Voice Processing Privacy Verification & Sensitive-Data Protection)
+- **Objective:** Eliminate inaccurate on-device claims, establish technical truth regarding Web Speech API privacy, implement dynamic honest messaging, and protect sensitive form data.
+- **Forensic Findings:**
+  1. Web Speech API STT (`SpeechRecognition` / `webkitSpeechRecognition`) in standard Chromium, WebKit, and Gecko browsers streams raw microphone audio frames to cloud vendor servers (`google.com`, `microsoft.com`, `apple.com`).
+  2. Disconnection from network throws `event.error === 'network'`, demonstrating network dependency.
+  3. `processLocally` is not a standard W3C Web Speech API property and evaluates to `undefined`/`false` in standard browsers.
+  4. TTS (`window.speechSynthesis`) is synthesized strictly in memory using system voices without microphone access or audio transmission.
+- **Architectural Enhancements:**
+  1. Created `apps/widget/src/core/speech-capability.ts`:
+     - `detectSpeechCapabilities()`: Dynamically classifies speech recognition into `'on-device'`, `'browser-managed'`, or `'unavailable'`.
+     - `isSensitiveFormField()`: Comprehensive identification of passwords, national ID, civil ID, resident ID (Iqama), SSN, passport, payment cards, CVV, and IBAN in both English and Arabic.
+  2. Updated `apps/widget/src/core/i18n.ts`:
+     - Added bilingual keys for honest privacy modes (`voicePrivacyOnDevice`, `voicePrivacyBrowserManaged`, `voicePrivacyUnavailable`, `ttsPrivacyNotice`, `sensitiveVoiceDisabledNotice`).
+     - Replaced unconditional false claims with honest browser-managed warnings.
+  3. Updated `apps/widget/src/components/guided-form-assistant.ts`:
+     - Automatically disables microphone button (`disabled`, `aria-disabled="true"`) when active field is sensitive and recognition is not verified on-device.
+     - Displays inline warning banner explaining that voice input is disabled for the sensitive field to protect privacy.
+     - Review step masks sensitive values (`••••••••`) by default, requiring explicit user consent checkbox before unmasking.
+     - Answers remain strictly in transient memory (`this.answers`) — zero `localStorage` calls, zero console logging of sensitive data, zero transmission to AI providers.
+     - Immediate microphone abort on cancel, close, or exit.
+  4. Updated `apps/widget/src/components/voice-assistant.ts`:
+     - Renders dynamic honest privacy warning in modal footer.
+     - Halts audio capture immediately via `abort()` on exit or cancel.
+- **Verification:**
+  - Authored unit test suite in `apps/widget/test/voice-privacy.test.ts` (6 of 6 tests pass).
+  - All existing widget tests (24 of 24 tests pass).
+  - Authored Playwright verification script `tests/demo-sites/verify-mission-05-2-a.mjs` (100% pass on Good DOM & Bad DOM, English & Arabic).
+  - Full demo-sites test suite `verify-demo-sites.mjs` passes 100%. All 9 Bad DOM defects (D-01 to D-09) strictly preserved.
+  - Widget bundle compiled (300,887 bytes) and synchronized byte-for-byte across `apps/widget/dist/`, `demo-sites/good-dom/`, and `demo-sites/bad-dom/` with identical SHA-256 hash `5A67BCB7FCD9EAB558978C304F659A29C4D33CF59536F6C9B5FDAB3E970CC0BB`.

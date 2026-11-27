@@ -182,6 +182,11 @@ export interface TranslationDictionary {
   stopListening: string;
   exitVoiceAssistant: string;
   voicePrivacyNotice: string;
+  voicePrivacyOnDevice: string;
+  voicePrivacyBrowserManaged: string;
+  voicePrivacyUnavailable: string;
+  ttsPrivacyNotice: string;
+  sensitiveVoiceDisabledNotice: string;
   voicePermissionPrompt: string;
   voiceCommandNotRecognized: string;
   voiceCommandsList: string;
@@ -403,7 +408,12 @@ export const translations: Record<Locale, TranslationDictionary> = {
     startListening: 'بدء الاستماع',
     stopListening: 'إيقاف الاستماع',
     exitVoiceAssistant: 'الخروج من المساعد الصوتي',
-    voicePrivacyNotice: 'تتم معالجة الصوت بالكامل داخل متصفحك باستخدام واجهات برمجة المتصفح القياسية. لا يتم تسجيل أو إرسال أي صوت إلى خوادم خارجية.',
+    voicePrivacyNotice: 'قد يستخدم متصفحك خدمة خارجية للتعرف على الصوت لمعالجة صوت الميكروفون. يرجى مراجعة إعدادات خصوصية متصفحك قبل استخدام الإدخال الصوتي.',
+    voicePrivacyOnDevice: 'تتم معالجة صوت الميكروفون محلياً على جهازك.',
+    voicePrivacyBrowserManaged: 'قد يستخدم متصفحك خدمة خارجية للتعرف على الصوت لمعالجة صوت الميكروفون. يرجى مراجعة إعدادات خصوصية متصفحك قبل استخدام الإدخال الصوتي.',
+    voicePrivacyUnavailable: 'خدمة التعرف على الصوت غير متاحة. يمكنك متابعة الاستخدام عبر لوحة المفاتيح أو قارئ الشاشة.',
+    ttsPrivacyNotice: 'تتم قراءة النصوص صوتياً عبر نظام الصوت في جهازك، دون الوصول إلى الميكروفون أو نقل أي صوت.',
+    sensitiveVoiceDisabledNotice: 'تم تعطيل الإدخال الصوتي لهذا الحقل الحساس لحماية خصوصيتك. يرجى استخدام لوحة المفاتيح.',
     voicePermissionPrompt: 'يلزم السماح بالوصول إلى الميكروفون لاستقبال أوامرك الصوتية.',
     voiceCommandNotRecognized: 'عذراً، لم أتعرف على هذا الأمر. يمكنك قول "اقرأ هذه الصفحة"، أو "كبر الخط"، أو "افتح مساعد النماذج"، أو "توقف عن الاستماع".',
     voiceCommandsList: 'الأوامر المتاحة: اقرأ الصفحة، توقف عن القراءة، كبر/صغر الخط، افتح أدوات القراءة، افتح مساعد النماذج، السؤال التالي/السابق، أعد قراءة السؤال، إلغاء، إغلاق راوي.',
@@ -623,7 +633,12 @@ export const translations: Record<Locale, TranslationDictionary> = {
     startListening: 'Start Listening',
     stopListening: 'Stop Listening',
     exitVoiceAssistant: 'Exit Voice Assistant',
-    voicePrivacyNotice: 'Voice processing is handled entirely in your browser using native Web Speech APIs. No audio is recorded or sent to external servers.',
+    voicePrivacyNotice: "Your browser may use an external speech recognition service to process microphone audio. Check your browser's privacy settings before using voice input.",
+    voicePrivacyOnDevice: 'The microphone audio is processed on your device.',
+    voicePrivacyBrowserManaged: "Your browser may use an external speech recognition service to process microphone audio. Check your browser's privacy settings before using voice input.",
+    voicePrivacyUnavailable: 'Voice recognition is unavailable. You can continue using your keyboard or screen reader.',
+    ttsPrivacyNotice: "Text reading outputs audio using your device's synthesized voice. No microphone audio is accessed or transmitted.",
+    sensitiveVoiceDisabledNotice: 'Voice input is disabled for this sensitive field to protect your privacy. Please use the keyboard.',
     voicePermissionPrompt: 'Microphone access is required to receive your voice commands.',
     voiceCommandNotRecognized: 'Sorry, I did not recognize that command. You can say "Read this page", "Increase text size", "Open form assistant", or "Stop listening".',
     voiceCommandsList: 'Available commands: Read page, Stop reading, Increase/Decrease text size, Open reading tools, Open form assistant, Next/Previous question, Repeat question, Cancel, Close Raawi.',

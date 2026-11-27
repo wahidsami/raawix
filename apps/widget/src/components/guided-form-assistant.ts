@@ -17,6 +17,7 @@ import type { I18nManager } from '../core/i18n';
 import type { StateManager } from '../core/state';
 import type { MapApiClient } from '../core/api-client';
 import type { SpeechReader } from '../core/speech-reader';
+import { detectSpeechCapabilities, isSensitiveFormField } from '../core/speech-capability';
 
 export interface DiscoveredFormField {
   id: string;
@@ -158,11 +159,6 @@ export class GuidedFormAssistant {
       const selector = el.id ? `#${el.id}` : `${tag}[name="${name}"]`;
       const required = el.hasAttribute('required') || el.getAttribute('aria-required') === 'true';
 
-      // Sensitive data detection
-      const isSensitive =
-        rawType === 'password' ||
-        /password|secret|national[-_]?id|ssn|passport|credit|cvv|pin/i.test(name + ' ' + id);
-
       let label = '';
       let source: 'semantic-dom' | 'assistive-map' | 'unnamed-fallback' = 'unnamed-fallback';
 
@@ -208,6 +204,15 @@ export class GuidedFormAssistant {
         label = `${t.unnamedFieldFallback || 'Unnamed field'} (${selector})`;
         source = 'unnamed-fallback';
       }
+
+      // Sensitive data detection across English and Arabic conventions
+      const isSensitive = isSensitiveFormField({
+        type: rawType,
+        name,
+        id,
+        label: source !== 'unnamed-fallback' ? label : (el.getAttribute('placeholder') || ''),
+        autocomplete: el.getAttribute('autocomplete') || '',
+      });
 
       // Determine options if select
       let options: Array<{ value: string; label: string }> | undefined;
@@ -356,10 +361,11 @@ export class GuidedFormAssistant {
     }
 
     const t = this.i18n.t();
+    const capabilities = detectSpeechCapabilities();
 
-    // Sensitive data safeguard: disable voice input on password fields
-    if (field.type === 'password') {
-      this.micNotice = t.micPasswordDisabled || 'Voice input is disabled for password fields to protect your security.';
+    // Sensitive data safeguard: disable voice input on sensitive fields when not verified on-device
+    if (field.isSensitive && capabilities.recognitionMode !== 'on-device') {
+      this.micNotice = t.sensitiveVoiceDisabledNotice || 'Voice input is disabled for this sensitive field to protect your privacy. Please use the keyboard.';
       this.announce(this.micNotice);
       this.updateMicUi();
       return;
@@ -433,7 +439,11 @@ export class GuidedFormAssistant {
     this.isListening = false;
     if (this.speechRecognition) {
       try {
-        this.speechRecognition.stop();
+        if (typeof this.speechRecognition.abort === 'function') {
+          this.speechRecognition.abort();
+        } else {
+          this.speechRecognition.stop();
+        }
       } catch (e) {}
       this.speechRecognition = null;
     }
@@ -611,6 +621,14 @@ export class GuidedFormAssistant {
     const isReview = this.currentStepIndex >= totalFields;
     const currentField = !isReview ? this.fields[this.currentStepIndex] : null;
 
+    const capabilities = detectSpeechCapabilities();
+    let privacyNoticeText = t.voicePrivacyBrowserManaged;
+    if (capabilities.recognitionMode === 'on-device') {
+      privacyNoticeText = t.voicePrivacyOnDevice;
+    } else if (capabilities.recognitionMode === 'unavailable') {
+      privacyNoticeText = t.voicePrivacyUnavailable;
+    }
+
     let contentHtml = '';
 
     if (isReview) {
@@ -781,21 +799,28 @@ export class GuidedFormAssistant {
           </div>
 
           <!-- Voice Dictation Button (Microphone) -->
-          <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 16px;">
-            <button
-              type="button"
-              id="raawi-assistant-mic-btn"
-              class="btn ${this.isListening ? 'raawi-btn-danger' : 'raawi-btn-secondary'}"
-              style="padding: 6px 14px; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 6px;"
-              aria-label="${this.isListening ? escapeHtml(t.micStop || 'Stop Listening') : escapeHtml(t.micStart || 'Voice Input')}"
-              aria-pressed="${this.isListening ? 'true' : 'false'}"
-              ${currentField.type === 'password' ? 'disabled' : ''}
-            >
-              🎤 ${this.isListening ? escapeHtml(t.micListening || 'Listening...') : escapeHtml(t.micStart || 'Voice Input')}
-            </button>
-            <span id="raawi-assistant-mic-indicator" style="font-size: 0.8rem; color: #dc2626; font-weight: 600; display: ${this.isListening ? 'inline' : 'none'}; animation: pulse 1s infinite;">
-              ${this.isListening ? (locale === 'ar' ? '● جارٍ تسجيل الصوت...' : '● Recording speech...') : ''}
-            </span>
+          <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px;">
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <button
+                type="button"
+                id="raawi-assistant-mic-btn"
+                class="btn ${this.isListening ? 'raawi-btn-danger' : 'raawi-btn-secondary'}"
+                style="padding: 6px 14px; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 6px;"
+                aria-label="${this.isListening ? escapeHtml(t.micStop || 'Stop Listening') : escapeHtml(t.micStart || 'Voice Input')}"
+                aria-pressed="${this.isListening ? 'true' : 'false'}"
+                ${currentField.isSensitive && capabilities.recognitionMode !== 'on-device' ? 'disabled aria-disabled="true"' : ''}
+              >
+                🎤 ${this.isListening ? escapeHtml(t.micListening || 'Listening...') : escapeHtml(t.micStart || 'Voice Input')}
+              </button>
+              <span id="raawi-assistant-mic-indicator" style="font-size: 0.8rem; color: #dc2626; font-weight: 600; display: ${this.isListening ? 'inline' : 'none'}; animation: pulse 1s infinite;">
+                ${this.isListening ? (locale === 'ar' ? '● جارٍ تسجيل الصوت...' : '● Recording speech...') : ''}
+              </span>
+            </div>
+            ${
+              currentField.isSensitive && capabilities.recognitionMode !== 'on-device'
+                ? `<div id="raawi-assistant-sensitive-warning" style="font-size: 0.8rem; color: #b45309; background: #fffbeb; border: 1px solid #fef3c7; border-radius: 6px; padding: 6px 10px;">🛡️ ${escapeHtml(t.sensitiveVoiceDisabledNotice || 'Voice input is disabled for this sensitive field to protect your privacy. Please use the keyboard.')}</div>`
+                : ''
+            }
           </div>
 
           <!-- Feedback / Error Notice -->
@@ -867,9 +892,9 @@ export class GuidedFormAssistant {
         <!-- Body Content -->
         ${contentHtml}
 
-        <!-- Privacy & Local Processing Notice -->
-        <div style="margin-top: 14px; padding-top: 10px; border-top: 1px solid #e2e8f0; font-size: 0.75rem; color: #64748b; text-align: center;">
-          🔒 ${escapeHtml(t.voicePrivacyNotice || 'Voice processing is handled entirely in your browser using native Web Speech APIs. No audio is recorded or sent to external servers.')}
+        <!-- Privacy & Honest Processing Notice -->
+        <div id="raawi-assistant-privacy-notice" style="margin-top: 14px; padding-top: 10px; border-top: 1px solid #e2e8f0; font-size: 0.75rem; color: #64748b; text-align: center;">
+          🔒 ${escapeHtml(privacyNoticeText)}
         </div>
       </div>
     `;
