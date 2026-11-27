@@ -132,9 +132,9 @@ export interface WidgetSettings {
   hideImages: boolean;
   activePreset: 'none' | 'blind' | 'low-vision' | 'dyslexia';
   remediationEnabled: boolean; // Phase 5.4: opt-in DOM remediation
-  quickVoiceActivation: boolean; // Mission 05.3-A: Alt + R shortcut enabled (default: true)
+  quickVoiceActivation: boolean; // Mission 05.3-B: Ctrl + F10 shortcut enabled (default: true)
   quickVoiceAutoListen: boolean; // Whether microphone should automatically start listening after welcome speech (default: false)
-  quickVoiceShortcut: string; // Configured shortcut display/string (default: 'Alt+R')
+  quickVoiceShortcut: string; // Configured shortcut display/string (default: 'Ctrl+F10')
 }
 
 export const DEFAULT_SETTINGS: WidgetSettings = {
@@ -158,6 +158,6 @@ export const DEFAULT_SETTINGS: WidgetSettings = {
   remediationEnabled: false,
   quickVoiceActivation: true,
   quickVoiceAutoListen: false,
-  quickVoiceShortcut: 'Alt+R',
+  quickVoiceShortcut: 'Ctrl+F10',
 };
 

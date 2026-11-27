@@ -123,7 +123,7 @@ export class RaawiAccessibilityWidget extends HTMLElement {
       this.panel
     );
 
-    // Initialize Desktop Quick Activation Shortcut Manager (Mission 05.3-A: Alt + R)
+    // Initialize Desktop Quick Activation Shortcut Manager (Mission 05.3-B: Ctrl + F10)
     this.shortcutManager = new ShortcutManager(
       this.state,
       this.i18n,
@@ -336,7 +336,7 @@ export class RaawiAccessibilityWidget extends HTMLElement {
   }
 
   /**
-   * Handles desktop quick voice activation (Mission 05.3-A: Alt + R)
+   * Handles desktop quick voice activation (Mission 05.3-B: Ctrl + F10)
    */
   public handleQuickVoiceTrigger(autoListen?: boolean): void {
     const t = this.i18n.t();
@@ -425,7 +425,7 @@ export class RaawiAccessibilityWidget extends HTMLElement {
   }
 
   private handleKeyDown(e: KeyboardEvent): void {
-    // 0. Desktop Quick Activation Shortcut (Mission 05.3-A: Alt + R)
+    // 0. Desktop Quick Activation Shortcut (Mission 05.3-B: Ctrl + F10)
     if (this.shortcutManager && this.shortcutManager.handleKeyDown(e)) {
       return;
     }

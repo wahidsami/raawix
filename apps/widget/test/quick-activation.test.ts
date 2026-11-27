@@ -62,18 +62,18 @@ describe('Mission 05.3: Desktop Quick Activation & Hands-Free Entry', () => {
     i18n = new I18nManager(state);
   });
 
-  test('1. ShortcutManager matches Alt + R via physical code (KeyR) on English layout', () => {
+  test('1. ShortcutManager matches Ctrl + F10 via physical code (F10) on English layout', () => {
     let triggeredWithAutoListen: boolean | null = null;
     const manager = new ShortcutManager(state, i18n, (autoListen) => {
       triggeredWithAutoListen = autoListen;
     });
 
     const event = {
-      code: 'KeyR',
-      key: 'r',
-      altKey: true,
+      code: 'F10',
+      key: 'F10',
+      ctrlKey: true,
+      altKey: false,
       shiftKey: false,
-      ctrlKey: false,
       metaKey: false,
       repeat: false,
       preventDefault: () => {},
@@ -86,19 +86,19 @@ describe('Mission 05.3: Desktop Quick Activation & Hands-Free Entry', () => {
     assert.strictEqual(triggeredWithAutoListen, false); // Default quickVoiceAutoListen is false
   });
 
-  test('2. ShortcutManager matches Alt + R on Arabic 101/102 keyboard layout (key = ق)', () => {
+  test('2. ShortcutManager matches Ctrl + F10 layout-independently on Arabic 101/102 keyboard layout', () => {
     let triggered = false;
     const manager = new ShortcutManager(state, i18n, () => {
       triggered = true;
     });
 
-    // On standard Arabic keyboard layout, pressing physical KeyR produces Arabic character 'ق'
+    // F10 is a dedicated physical hardware function key identical across all keyboard layouts
     const event = {
-      code: 'KeyR',
-      key: 'ق',
-      altKey: true,
+      code: 'F10',
+      key: 'F10',
+      ctrlKey: true,
+      altKey: false,
       shiftKey: false,
-      ctrlKey: false,
       metaKey: false,
       repeat: false,
       preventDefault: () => {},
@@ -109,13 +109,13 @@ describe('Mission 05.3: Desktop Quick Activation & Hands-Free Entry', () => {
     assert.strictEqual(manager.handleKeyDown(event), true);
     assert.strictEqual(triggered, true);
 
-    // Also fallback match when code is empty/undefined but key is 'ق'
+    // Also fallback match when code is empty/undefined but key is 'F10'
     const fallbackEvent = {
       code: '',
-      key: 'ق',
-      altKey: true,
+      key: 'F10',
+      ctrlKey: true,
+      altKey: false,
       shiftKey: false,
-      ctrlKey: false,
       metaKey: false,
       repeat: false,
       preventDefault: () => {},
@@ -127,6 +127,18 @@ describe('Mission 05.3: Desktop Quick Activation & Hands-Free Entry', () => {
 
   test('3. Rejection of modifier collisions and non-matching keys', () => {
     const manager = new ShortcutManager(state, i18n, () => {});
+
+    // Alt + R (NVIDIA Performance Overlay collision - must be strictly rejected!)
+    const altR = {
+      code: 'KeyR',
+      key: 'r',
+      altKey: true,
+      shiftKey: false,
+      ctrlKey: false,
+      metaKey: false,
+      repeat: false,
+    } as unknown as KeyboardEvent;
+    assert.strictEqual(manager.matches(altR), false);
 
     // Alt + Shift + R (Windows input-language switch collision - must be strictly rejected!)
     const altShiftR = {
@@ -140,65 +152,65 @@ describe('Mission 05.3: Desktop Quick Activation & Hands-Free Entry', () => {
     } as unknown as KeyboardEvent;
     assert.strictEqual(manager.matches(altShiftR), false);
 
-    // Ctrl + Shift + R (Hard browser reload - must never trigger)
-    const ctrlShiftR = {
-      code: 'KeyR',
-      key: 'R',
-      altKey: false,
-      shiftKey: true,
-      ctrlKey: true,
-      metaKey: false,
-      repeat: false,
-    } as unknown as KeyboardEvent;
-    assert.strictEqual(manager.matches(ctrlShiftR), false);
-
-    // Ctrl + Alt + R (Fallback candidate / AltGr - rejected in favor of Alt + R)
-    const ctrlAltR = {
-      code: 'KeyR',
-      key: 'r',
-      altKey: true,
-      shiftKey: false,
-      ctrlKey: true,
-      metaKey: false,
-      repeat: false,
-    } as unknown as KeyboardEvent;
-    assert.strictEqual(manager.matches(ctrlAltR), false);
-
-    // Meta + R (Win+R / Cmd+R)
-    const metaR = {
-      code: 'KeyR',
-      key: 'r',
-      altKey: false,
-      shiftKey: false,
-      ctrlKey: false,
-      metaKey: true,
-      repeat: false,
-    } as unknown as KeyboardEvent;
-    assert.strictEqual(manager.matches(metaR), false);
-
-    // Shift + R without Alt
-    const shiftR = {
-      code: 'KeyR',
-      key: 'R',
-      altKey: false,
-      shiftKey: true,
-      ctrlKey: false,
-      metaKey: false,
-      repeat: false,
-    } as unknown as KeyboardEvent;
-    assert.strictEqual(manager.matches(shiftR), false);
-
-    // Standalone modifier press (Alt)
-    const altOnly = {
-      code: 'AltLeft',
-      key: 'Alt',
+    // Alt + F10 (NVIDIA Instant Replay hotkey - must be strictly rejected!)
+    const altF10 = {
+      code: 'F10',
+      key: 'F10',
       altKey: true,
       shiftKey: false,
       ctrlKey: false,
       metaKey: false,
       repeat: false,
     } as unknown as KeyboardEvent;
-    assert.strictEqual(manager.matches(altOnly), false);
+    assert.strictEqual(manager.matches(altF10), false);
+
+    // Shift + F10 (Windows Context Menu hotkey - must be strictly rejected!)
+    const shiftF10 = {
+      code: 'F10',
+      key: 'F10',
+      altKey: false,
+      shiftKey: true,
+      ctrlKey: false,
+      metaKey: false,
+      repeat: false,
+    } as unknown as KeyboardEvent;
+    assert.strictEqual(manager.matches(shiftF10), false);
+
+    // Ctrl + Shift + F10 (Collision - must be rejected)
+    const ctrlShiftF10 = {
+      code: 'F10',
+      key: 'F10',
+      altKey: false,
+      shiftKey: true,
+      ctrlKey: true,
+      metaKey: false,
+      repeat: false,
+    } as unknown as KeyboardEvent;
+    assert.strictEqual(manager.matches(ctrlShiftF10), false);
+
+    // F10 alone without Ctrl (Browser menu activation - must not trigger Raawi)
+    const f10Alone = {
+      code: 'F10',
+      key: 'F10',
+      altKey: false,
+      shiftKey: false,
+      ctrlKey: false,
+      metaKey: false,
+      repeat: false,
+    } as unknown as KeyboardEvent;
+    assert.strictEqual(manager.matches(f10Alone), false);
+
+    // Standalone modifier press (Control)
+    const ctrlOnly = {
+      code: 'ControlLeft',
+      key: 'Control',
+      altKey: false,
+      shiftKey: false,
+      ctrlKey: true,
+      metaKey: false,
+      repeat: false,
+    } as unknown as KeyboardEvent;
+    assert.strictEqual(manager.matches(ctrlOnly), false);
   });
 
   test('4. Hardware repeat suppression (e.repeat === true)', () => {
@@ -208,11 +220,11 @@ describe('Mission 05.3: Desktop Quick Activation & Hands-Free Entry', () => {
     });
 
     const heldEvent = {
-      code: 'KeyR',
-      key: 'r',
-      altKey: true,
+      code: 'F10',
+      key: 'F10',
+      ctrlKey: true,
+      altKey: false,
       shiftKey: false,
-      ctrlKey: false,
       metaKey: false,
       repeat: true, // Key held down by user
       preventDefault: () => {},
@@ -233,11 +245,11 @@ describe('Mission 05.3: Desktop Quick Activation & Hands-Free Entry', () => {
     });
 
     const event = {
-      code: 'KeyR',
-      key: 'r',
-      altKey: true,
+      code: 'F10',
+      key: 'F10',
+      ctrlKey: true,
+      altKey: false,
       shiftKey: false,
-      ctrlKey: false,
       metaKey: false,
       repeat: false,
     } as unknown as KeyboardEvent;
@@ -257,11 +269,11 @@ describe('Mission 05.3: Desktop Quick Activation & Hands-Free Entry', () => {
     });
 
     const event = {
-      code: 'KeyR',
-      key: 'r',
-      altKey: true,
+      code: 'F10',
+      key: 'F10',
+      ctrlKey: true,
+      altKey: false,
       shiftKey: false,
-      ctrlKey: false,
       metaKey: false,
       repeat: false,
       preventDefault: () => {},
@@ -298,7 +310,7 @@ describe('Mission 05.3: Desktop Quick Activation & Hands-Free Entry', () => {
     assert.strictEqual(assessment.wakePhraseAr, 'مرحباً راوي');
     assert.ok(assessment.technicalLimitation.length > 20);
     assert.ok(assessment.privacyEvaluation.length > 20);
-    assert.ok(assessment.recommendedActivation.includes('Alt + R'));
+    assert.ok(assessment.recommendedActivation.includes('Ctrl + F10'));
   });
 
   test('9. Panel Assist Tab renders quick activation toggles and updates state', () => {

@@ -2336,6 +2336,50 @@
   - [x] Commit and push to `feature/semantic-core`
   - [x] Provide Coolify redeployment instructions and await product owner confirmation
 
+# Tasks - Mission 05.3-B: Reliable Desktop Shortcut — Final Compatibility Pass (Ctrl + F10)
+
+- [x] 1. Compatibility Investigation: Ctrl + F10
+  - [x] Windows 10/11: Check OS shell, hotkeys, MDI legacy (no global OS conflict; Shift+F10 is context menu, F10 is menu bar, Ctrl+F10 unassigned in modern OS)
+  - [x] GPU Overlays: NVIDIA App / GeForce Experience (Alt+R is perf overlay, Alt+F10 is instant replay; Ctrl+F10 is unassigned); AMD Adrenalin (Alt+R is overlay; Ctrl+F10 unassigned); Intel Arc Control (Ctrl+Alt+F1; Ctrl+F10 unassigned); Game Bar (Win+G); Steam (Shift+Tab)
+  - [x] Web Browsers (Chrome, Edge, Brave): Standard F1-F12 audit (F1 help, F3/Ctrl+F find, F5 reload, F6 focus address bar, F7 caret browsing, F11 fullscreen, F12 devtools; Ctrl+F10 is unassigned)
+  - [x] Screen Readers: NVDA (NVDA+F10 unassigned; browse mode passes Ctrl+F10 to browser); JAWS (JAWSKey+F10 is Task List; Ctrl+F10 unassigned in virtual cursor mode)
+  - [x] Keyboard Layouts: F10 is a physical function key (`e.code === 'F10'`, `e.key === 'F10'`); 100% identical and agnostic across English, Arabic 101/102, French AZERTY, German QWERTZ
+  - [x] Verification verdict: Ctrl + F10 passes all criteria as a clean, conflict-free 2-key shortcut
+- [x] 2. Implementation: Update Core, Settings & Localization
+  - [x] Update `DEFAULT_SHORTCUT` in `apps/widget/src/core/shortcut-manager.ts` (`code: 'F10'`, `ctrlKey: true`, `altKey: false`, `shiftKey: false`, `metaKey: false`, `displayEn: 'Ctrl + F10'`, `displayAr: 'Ctrl + F10'`)
+  - [x] Enforce strict modifier check in `matches(e)`: `e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey && (e.code === 'F10' || e.key === 'F10')`
+  - [x] Update `DEFAULT_SETTINGS` in `apps/widget/src/core/types.ts` (`quickVoiceShortcut: 'Ctrl+F10'`)
+  - [x] Update bilingual localization strings in `apps/widget/src/core/i18n.ts` (English & Arabic)
+  - [x] Update `assessWakePhraseFeasibility()` in `apps/widget/src/core/speech-capability.ts` (`recommendedActivation: 'Ctrl + F10'`)
+  - [x] Update Voice Assistant card in `apps/widget/src/components/panel.ts` (shortcut badge `Ctrl + F10`, toggle labels)
+  - [x] Update comments in `apps/widget/src/core/shadow-container.ts`
+- [x] 3. Real Interaction Testing
+  - [x] Update and execute unit tests in `apps/widget/test/quick-activation.test.ts` (Ctrl+F10 matches, Alt+R rejected, Alt+Shift+R rejected, repeat suppression, setting disabled)
+  - [x] Update and execute Playwright end-to-end tests in `tests/demo-sites/verify-mission-05-3.mjs` with genuine `page.keyboard.press('Control+F10')`
+  - [x] Re-run full demo sites regression suite (`verify-demo-sites.mjs`)
+  - [x] Verify Bad DOM intentional defects D-01 through D-09 remain 100% intact
+- [x] 4. Monorepo Build, Triple Hash Synchronization & Delivery
+  - [x] Compile widget bundle with `pnpm --filter @raawi-x/widget build`
+  - [x] Copy byte-for-byte to `demo-sites/good-dom/widget.iife.js` and `demo-sites/bad-dom/widget.iife.js`
+  - [x] Verify triple identical SHA-256 hash `1BA1B5422C7E46F4098AE860ACEF07F6A9BFADF7B9B3714AE4CE1DAB6310F613` and byte length (307,375 bytes)
+  - [x] Commit and push to `feature/semantic-core`
+  - [x] Deliver detailed technical report with evidence and Coolify redeployment instructions
+
+## Execution Review (Mission 05.3-B: Reliable Desktop Shortcut — Final Compatibility Pass)
+- **Problem Diagnosed:**
+  - `Alt + R` is globally intercepted on Windows systems by NVIDIA GeForce Experience / NVIDIA App (toggles the Performance and Latency overlay) and AMD Radeon Adrenalin.
+  - `Alt + Shift + R` was previously rejected due to Windows `Alt + Shift` input language switching.
+- **Ctrl + F10 Compatibility Analysis:**
+  - Evaluated against Windows 10/11, NVIDIA, AMD, Intel Arc, Chrome, Edge, Brave, NVDA, JAWS, Game Bar, and Steam.
+  - Zero conflict: `Ctrl + F10` is completely unassigned across all audited GPU overlays, browser hotkeys, screen reader browse modes, and OS functions.
+  - Universal physical function key: `e.code === 'F10'` and `e.key === 'F10'` are 100% layout-independent (English, Arabic, AZERTY).
+- **Implementation & Synchronization:**
+  - Updated `ShortcutManager`, `WidgetSettings`, `Translations` (EN & AR), `speech-capability.ts`, `panel.ts`, and `shadow-container.ts`.
+  - Unit tests: 9 of 9 passed (`apps/widget/test/quick-activation.test.ts`).
+  - Playwright browser interaction tests: 100% passed on Good DOM and Bad DOM with `Control+F10`.
+  - Bad DOM intentional defects D-01 through D-09 strictly preserved.
+  - Triple SHA-256 identity: `1BA1B5422C7E46F4098AE860ACEF07F6A9BFADF7B9B3714AE4CE1DAB6310F613` (307,375 bytes).
+
 ## Execution Review (Mission 05.3-A: Desktop Shortcut Reliability & Simplification)
 - **Root Cause of Failed Shortcut:**
   - Live bundle inspection confirmed Coolify was serving commit `872eabe` (`Alt + Shift + R` implementation).

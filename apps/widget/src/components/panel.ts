@@ -1392,7 +1392,7 @@ export class PanelComponent {
           </div>
           <div style="margin-top: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
             <span class="raawi-badge raawi-badge-neutral" style="font-size: 11px;">
-              ⌨️ <kbd style="background: rgba(0,0,0,0.06); padding: 2px 6px; border-radius: 4px; font-family: inherit; font-weight: 600;">Alt + R</kbd> — ${t.quickVoiceBadge || 'Desktop shortcut (Alt + R)'}
+              ⌨️ <kbd style="background: rgba(0,0,0,0.06); padding: 2px 6px; border-radius: 4px; font-family: inherit; font-weight: 600;">Ctrl + F10</kbd> — ${t.quickVoiceBadge || 'Desktop shortcut (Ctrl + F10)'}
             </span>
             <button
               type="button"
@@ -1410,7 +1410,7 @@ export class PanelComponent {
           <div style="margin-top: 12px; padding-top: 10px; border-top: 1px dashed rgba(13, 148, 136, 0.2); display: flex; flex-direction: column; gap: 8px;">
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
               <label for="raawi-toggle-quick-voice" style="font-size: 0.8rem; font-weight: 500; color: var(--raawi-text, #0f172a); cursor: pointer; flex: 1;">
-                ${t.enableQuickVoice || 'Enable Desktop Shortcut (Alt + R)'}
+                ${t.enableQuickVoice || 'Enable Desktop Shortcut (Ctrl + F10)'}
               </label>
               <input
                 type="checkbox"

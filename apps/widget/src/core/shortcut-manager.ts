@@ -1,20 +1,22 @@
 /**
- * Desktop Quick Activation Shortcut Manager for Raawi X Widget (Mission 05.3-A)
+ * Desktop Quick Activation Shortcut Manager for Raawi X Widget (Mission 05.3-B)
  * 
- * Provides accessible, conflict-free desktop keyboard shortcut detection (Alt + R)
+ * Provides accessible, conflict-free desktop keyboard shortcut detection (Ctrl + F10)
  * to open the Raawi Voice Assistant directly, even when the widget is minimized.
  * 
  * Technical Design & Accessibility Guarantees:
- * - Two-key ergonomic combination: Alt + R is shorter, faster, and avoids the Windows OS
- *   input-language switching conflict associated with Alt + Shift.
- * - Physical key matching: uses 'e.code === KeyR' so the shortcut operates identically
- *   regardless of whether the active OS keyboard layout is English, Arabic (101/102), or AZERTY.
- * - Secondary key character matching: supports 'r', 'R', and Arabic 'ق' as fallbacks.
- * - Hardware key repeat suppression: ignores repeated events ('e.repeat === true') when a key is held down.
- * - Modifier exclusivity: strictly enforces Alt without Shift, Ctrl or Meta (Win/Cmd), avoiding
- *   clashes with browser refresh (Ctrl+R / Ctrl+Shift+R), system commands, or OS language switching.
- * - Screen reader friendly: avoids reserved NVDA and JAWS modifier keys (NVDA / Insert / CapsLock).
- * - Form field safety: prevents default and stops propagation so no character insertion or menu activation occurs.
+ * - Two-key ergonomic combination: Ctrl + F10 avoids:
+ *   1. NVIDIA & AMD GPU performance overlays (which bind Alt + R).
+ *   2. Windows OS language switching (which binds Alt + Shift).
+ *   3. Windows OS reserved system hotkeys (Win+R, Win+G, Alt+F4).
+ *   4. Screen reader reserved reading keys (NVDA uses NVDA+..., JAWS uses Insert+...).
+ * - Physical function key independence: F10 is a dedicated hardware function key (e.code === 'F10',
+ *   e.key === 'F10') that functions identically across all keyboard layouts in the world
+ *   (Arabic 101/102, English QWERTY, AZERTY, QWERTZ).
+ * - Hardware key repeat suppression: ignores repeated events ('e.repeat === true') when held down.
+ * - Modifier exclusivity: strictly enforces Ctrl without Alt, Shift or Meta (Win/Cmd), avoiding
+ *   clashes with browser refresh (Ctrl+R / Ctrl+Shift+R), system commands, or DevTools.
+ * - Form field safety: prevents default and stops propagation so no menu activation or character entry occurs.
  * - Touch-only suppression: gracefully no-ops on touch-only mobile devices where physical keys do not exist.
  */
 
@@ -22,7 +24,7 @@ import type { StateManager } from './state';
 import type { I18nManager } from './i18n';
 
 export interface ShortcutConfig {
-  code: string; // e.g. 'KeyR'
+  code: string; // e.g. 'F10'
   altKey: boolean;
   shiftKey: boolean;
   ctrlKey: boolean;
@@ -32,13 +34,13 @@ export interface ShortcutConfig {
 }
 
 export const DEFAULT_SHORTCUT: ShortcutConfig = {
-  code: 'KeyR',
-  altKey: true,
+  code: 'F10',
+  altKey: false,
   shiftKey: false,
-  ctrlKey: false,
+  ctrlKey: true,
   metaKey: false,
-  displayEn: 'Alt + R',
-  displayAr: 'Alt + R',
+  displayEn: 'Ctrl + F10',
+  displayAr: 'Ctrl + F10',
 };
 
 export function isDesktopPlatform(): boolean {
@@ -82,22 +84,14 @@ export class ShortcutManager {
       return false;
     }
 
-    // Strict modifier checking: Alt required; Shift, Ctrl & Meta strictly forbidden
-    if (!e.altKey || e.shiftKey || e.ctrlKey || e.metaKey) {
+    // Strict modifier checking: Ctrl required; Alt, Shift & Meta strictly forbidden
+    if (!e.ctrlKey || e.altKey || e.shiftKey || e.metaKey) {
       return false;
     }
 
-    // Physical key code check (works identically on Arabic and English layouts)
-    if (e.code === this.config.code) {
+    // Physical key code or key name check for F10 (layout independent across Arabic and English)
+    if (e.code === this.config.code || e.key === 'F10') {
       return true;
-    }
-
-    // Secondary fallback character check (English 'r'/'R' or Arabic 'ق' on standard 101/102 Arabic layout)
-    if (e.key) {
-      const k = e.key.toLowerCase();
-      if (k === 'r' || k === 'ق') {
-        return true;
-      }
     }
 
     return false;
