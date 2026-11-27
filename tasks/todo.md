@@ -2037,6 +2037,45 @@
   - [x] Push to `origin/feature/semantic-core`
   - [x] Provide commit SHA, Coolify redeployment instructions, and final report
 
+# Tasks - Mission 05.1-A: Synchronize Fixed Widget Bundle Across Both Demo Websites
+
+- [x] 1. Repository State Verification
+  - [x] Verify branch `feature/semantic-core`, clean working tree, HEAD `bad09cb`
+  - [x] Confirm commit `bad09cb` contains Guided Form Assistant positioning & z-index fixes
+- [x] 2. Build Authoritative Widget Bundle
+  - [x] Run fresh build `pnpm --filter @raawi-x/widget build`
+  - [x] Verify `apps/widget/dist/widget.iife.js` contains Mission 05.1 fixes (`raawi-assistant-dialog`, `z-index: 2147483645`)
+- [x] 3. Synchronize Both Demo Packages
+  - [x] Copy byte-for-byte to `demo-sites/good-dom/widget.iife.js` and `demo-sites/bad-dom/widget.iife.js`
+  - [x] Ensure HTML, CSS, assets, Dockerfiles remain 100% untouched
+- [x] 4. Verify Bundle Identity (Triple Hash Check)
+  - [x] Compute SHA-256 and byte sizes of all three bundles
+  - [x] Verify all three hashes match byte-for-byte (`d9fd18c4dce1d003c6c06ea32d4b66f048f6347edba36cd0da5c60fd22646031`)
+- [x] 5. Regression Verification
+  - [x] Run `node tests/demo-sites/verify-mission-05-1.mjs` (All 13 browser verification points)
+  - [x] Run `pnpm test:demo-sites` (Full demo sites verification)
+  - [x] Run widget test suite (`pnpm --filter @raawi-x/widget exec tsx --test test/guided-form-assistant.test.ts`)
+  - [x] Verify zero external scans, no AI quota consumed, D-01..D-09 preserved
+- [x] 6. Git Delivery & Reporting
+  - [x] Inspect git diff (only `widget.iife.js` if changed)
+  - [x] Commit and push to `origin/feature/semantic-core`
+  - [x] Deliver final report with hashes and Coolify instructions; STOP and wait for authorization
+
+## Execution Review (Mission 05.1-A: Synchronize Fixed Widget Bundle Across Both Demo Websites)
+- **Authoritative Build:** Ran `pnpm --filter @raawi-x/widget build` cleanly. Generated `apps/widget/dist/widget.iife.js` (260,553 bytes, gzip: 77.45 kB).
+- **Exact Triple Synchronization:**
+  - `apps/widget/dist/widget.iife.js` -> `d9fd18c4dce1d003c6c06ea32d4b66f048f6347edba36cd0da5c60fd22646031` (260,553 bytes)
+  - `demo-sites/good-dom/widget.iife.js` -> `d9fd18c4dce1d003c6c06ea32d4b66f048f6347edba36cd0da5c60fd22646031` (260,553 bytes)
+  - `demo-sites/bad-dom/widget.iife.js` -> `d9fd18c4dce1d003c6c06ea32d4b66f048f6347edba36cd0da5c60fd22646031` (260,553 bytes)
+  - Byte-for-byte identity confirmed across all three files.
+- **Content Verification:** Confirmed presence of `raawi-form-assistant-dialog`, `raawi-assistant-dialog`, `z-index: 2147483645`, `raawi-launch-form-assistant-btn`, and `raawi-launcher-btn`.
+- **Regression Verification:** Full suite passed:
+  - Playwright 13-point browser verification (`verify-mission-05-1.mjs`): 100% PASS
+  - Demo sites verification (`verify-demo-sites.mjs`): 100% PASS
+  - Guided Form Assistant unit tests (`guided-form-assistant.test.ts`): 5/5 PASS
+  - Widget Shadow DOM tests (`phase5-1.test.ts`): 12/12 PASS
+  - Zero external scans, zero AI calls, zero DB migrations. Bad DOM D-01 through D-09 fully preserved.
+
 # Tasks - Mission 05.1: Guided Form Assistant Launch Failure — Forensic Debug & Fix
 
 - [x] 1. Forensic Diagnosis & Root Cause Identification
