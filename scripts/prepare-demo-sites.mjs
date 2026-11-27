@@ -46,4 +46,11 @@ if (fs.existsSync('apps/widget/dist/widget.iife.js')) {
   fs.copyFileSync('apps/widget/dist/widget.iife.js', 'demo-sites/bad-dom/widget.iife.js');
 }
 
+// Synchronize hero image asset
+if (fs.existsSync('images/good_portal_hero.png')) {
+  fs.copyFileSync('images/good_portal_hero.png', 'demo-sites/good-dom/hero-service.png');
+  fs.copyFileSync('images/good_portal_hero.png', 'demo-sites/bad-dom/hero-service.png');
+  fs.copyFileSync('images/good_portal_hero.png', 'demo-lab/hero-service.png');
+}
+
 console.log('Successfully prepared demo-sites/good-dom and demo-sites/bad-dom');

@@ -97,8 +97,15 @@ async function runVerification() {
     summary.goodDom.widgetBundleSize = (await widgetRes.body()).length;
     console.log(`  Widget bundle status: ${widgetRes.status()} (${summary.goodDom.widgetBundleSize} bytes)`);
 
+    // Verify hero image response
+    const heroImgRes = await goodPage.request.get(`http://127.0.0.1:${GOOD_PORT}/hero-service.png`);
+    summary.goodDom.heroImgStatus = heroImgRes.status();
+    summary.goodDom.heroImgSize = (await heroImgRes.body()).length;
+    console.log(`  Hero image asset status: ${heroImgRes.status()} (${summary.goodDom.heroImgSize} bytes)`);
+
     // Verify config attributes
     const goodConfig = await goodPage.evaluate(() => {
+      const heroImg = document.querySelector('#fix-hero-img');
       return {
         docApiUrl: document.documentElement.getAttribute('data-raawi-api-url'),
         docEntityCode: document.documentElement.getAttribute('data-raawi-entity-code'),
@@ -115,6 +122,12 @@ async function runVerification() {
         },
         hasFormLabelAssociation: !!document.querySelector('label[for="applicant-name"]'),
         hasArabicSection: !!document.querySelector('section.arabic-section'),
+        heroImage: {
+          exists: !!heroImg,
+          hasAltAttribute: heroImg ? heroImg.hasAttribute('alt') : false,
+          altValue: heroImg ? heroImg.getAttribute('alt') : null,
+          src: heroImg ? heroImg.getAttribute('src') : null,
+        },
         compareLink: document.querySelector('a.btn-compare')?.getAttribute('href'),
       };
     });
@@ -127,6 +140,7 @@ async function runVerification() {
     console.log(`    Widget Shadow Root Initialized: ${goodConfig.hasShadowRoot}`);
     console.log(`    Landmarks (header, nav, main, footer, h1):`, goodConfig.landmarks);
     console.log(`    Form Label Explicit Association: ${goodConfig.hasFormLabelAssociation}`);
+    console.log(`    Hero Image (#fix-hero-img): exists=${goodConfig.heroImage.exists}, hasAlt=${goodConfig.heroImage.hasAltAttribute}, alt="${goodConfig.heroImage.altValue}"`);
     console.log(`    Compare Link Target: ${goodConfig.compareLink}`);
 
     // Wait a brief moment for widget badge animation
@@ -156,7 +170,13 @@ async function runVerification() {
     summary.badDom.widgetBundleSize = (await badWidgetRes.body()).length;
     console.log(`  Widget bundle status: ${badWidgetRes.status()} (${summary.badDom.widgetBundleSize} bytes)`);
 
-    // Verify config and all 8 defects
+    // Verify hero image response
+    const badHeroImgRes = await badPage.request.get(`http://127.0.0.1:${BAD_PORT}/hero-service.png`);
+    summary.badDom.heroImgStatus = badHeroImgRes.status();
+    summary.badDom.heroImgSize = (await badHeroImgRes.body()).length;
+    console.log(`  Hero image asset status: ${badHeroImgRes.status()} (${summary.badDom.heroImgSize} bytes)`);
+
+    // Verify config and all 9 defects
     const badDefects = await badPage.evaluate(() => {
       const compStyles = window.getComputedStyle(document.body);
       const heroLead = document.querySelector('.hero-lead');
@@ -166,6 +186,7 @@ async function runVerification() {
       const badEmailInput = document.querySelector('#bad-email-input');
       const badProgramSelect = document.querySelector('#bad-program-select');
       const badConsent = document.querySelector('#bad-consent');
+      const heroImg = document.querySelector('#fix-hero-img');
 
       // Check D-08 outline suppression
       const testBtn = document.querySelector('.btn');
@@ -221,6 +242,12 @@ async function runVerification() {
           d08_suppressedFocus: {
             outlineStyle: btnOutline,
           },
+          d09_missingImageAlt: {
+            heroImgExists: !!heroImg,
+            hasAltAttribute: heroImg ? heroImg.hasAttribute('alt') : false,
+            altValue: heroImg ? heroImg.getAttribute('alt') : null,
+            src: heroImg ? heroImg.getAttribute('src') : null,
+          },
         },
       };
     });
@@ -241,6 +268,7 @@ async function runVerification() {
     console.log(`    D-05 (Fake Div Button): tag=${badDefects.defects.d05_fakeDivButton.tagName}, hasRole=${badDefects.defects.d05_fakeDivButton.hasRole}, hasTabindex=${badDefects.defects.d05_fakeDivButton.hasTabindex}`);
     console.log(`    D-07 (Low Contrast): color=${badDefects.defects.d07_lowContrast.heroLeadColor}`);
     console.log(`    D-08 (Focus Suppression): outlineStyle=${badDefects.defects.d08_suppressedFocus.outlineStyle}`);
+    console.log(`    D-09 (Missing Image Alt): exists=${badDefects.defects.d09_missingImageAlt.heroImgExists}, hasAltAttribute=${badDefects.defects.d09_missingImageAlt.hasAltAttribute}, altValue=${badDefects.defects.d09_missingImageAlt.altValue}`);
 
     // Wait a brief moment for widget badge animation
     await badPage.waitForTimeout(600);

@@ -394,8 +394,8 @@
     <!-- Lab Control Banner -->
     <div class="lab-banner">
       <div class="lab-banner-text">
-        <h2>Demonstration Lab — Page B: Bad DOM (8 Documented Defects)</h2>
-        <p>This page introduces deliberate defects: missing landmarks (D-01), skipped headings (D-02), unassociated labels (D-03), vague links (D-04), fake div button (D-05), low contrast (D-07), and suppressed focus (D-08).</p>
+        <h2>Demonstration Lab — Page B: Bad DOM (9 Documented Defects)</h2>
+        <p>This page introduces deliberate defects: missing landmarks (D-01), skipped headings (D-02), unassociated labels (D-03), vague links (D-04), fake div button (D-05), low contrast (D-07), suppressed focus (D-08), and missing image alternative text (D-09).</p>
       </div>
       <a href="good-dom.html" class="btn-compare">&larr; Switch to Page A: Good DOM</a>
     </div>
@@ -410,6 +410,16 @@
         <!-- DEFECT D-04: Ambiguous link text without context -->
         <a href="#assistance-block" class="btn">Click here</a>
         <a href="#services-block" class="btn btn-secondary">Read more</a>
+      </div>
+      <!-- DEFECT D-09: Informative image missing alternative text (no alt attribute) -->
+      <div class="hero-media" style="margin-top: 24px;">
+        <img
+          id="fix-hero-img"
+          src="/hero-service.png"
+          width="720"
+          height="360"
+          style="width: 100%; max-width: 720px; height: auto; border-radius: 8px; border: 1px solid var(--border); display: block;"
+        />
       </div>
     </div>
 

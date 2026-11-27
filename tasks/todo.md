@@ -1975,5 +1975,45 @@
 - **Local Playwright Verification:** Automated Playwright test `tests/demo-sites/verify-demo-sites.mjs` proved HTTP 200 on both roots, widget custom element mounting and shadow root attachment, all 8 Bad DOM defects present, and complete runtime independence when either server is stopped. Screenshots captured to `test-results/demo-sites/`.
 - **Coolify Ready:** Authored container configuration supporting both repository root build context and base directory context. Added `"sync:demo-sites"` and `"test:demo-sites"` scripts to `package.json`.
 
+# Tasks - Mission 04: Image Alternative Text Remediation Fixture
+
+- [x] 1. Architectural & Pipeline Trace
+  - [x] Trace Layer 1 DOM inspection for missing alt (`img:not([alt])` or `img[alt=""]` candidate selector)
+  - [x] Trace Layer 2 `VisionAnalyzer.processImagesForAssistiveMap` (image cropping & bounds extraction)
+  - [x] Trace Layer 3 `AssistiveMapGenerator.processImages` (ImageCandidateSelector, visual hash cache, OpenAI provider call, and AssistiveMap entry generation with `source: 'openai'`)
+  - [x] Trace Widget `DomRemediator.remediateImages` (ensuring missing alt receives remediation and authored alt is preserved)
+  - [x] Identify any gaps or blockers in the chain (confirmed: full chain operational without gaps)
+- [x] 2. Create and Embed Meaningful Local Image Asset
+  - [x] Create/provide locally stored image asset (`hero-service.png` in both demo sites and demo-lab)
+  - [x] Embed image into `demo-sites/good-dom/index.html` with meaningful authored `alt` attribute
+  - [x] Embed image into `demo-sites/bad-dom/index.html` with `id="fix-hero-img"` and completely omit `alt` attribute (Defect D-09)
+  - [x] Update `demo-lab/good-dom.html` and `demo-lab/bad-dom.html` to keep fixtures in parity
+  - [x] Update Dockerfiles (`COPY ... hero-service.png`) and `scripts/prepare-demo-sites.mjs`
+- [x] 3. Author Focused Offline Automated Tests
+  - [x] Test scanner candidate discovery on `#fix-hero-img` (`image-remediation-fixture.test.ts`)
+  - [x] Test AssistiveMapGenerator produces `map.imageDescriptions['#fix-hero-img']` with `source: 'openai'`
+  - [x] Test DomRemediator applies generated alt on Bad DOM and preserves Good DOM authored alt (`image-remediation.test.ts`)
+  - [x] Test remediation lifecycle toggle (remediation ON sets alt, OFF reverts/removes attribute)
+- [x] 4. Local Verification & Playwright Validation
+  - [x] Update `tests/demo-sites/verify-demo-sites.mjs` to check `#fix-hero-img`, D-09, and Good DOM authored alt
+  - [x] Run `pnpm test:demo-sites` and full scanner test suite (27 scanner test suites passing, Playwright passing)
+- [x] 5. Review, Commit, Push & Deliver
+  - [x] Commit and push to `feature/semantic-core`
+  - [x] Provide commit SHA and redeployment instructions for Coolify
+
+## Execution Review (Mission 04: Image Alternative Text Remediation Fixture)
+- **Asset Integration:** Integrated real portal hero image asset `hero-service.png` (2,054,392 bytes) into `demo-sites/good-dom/`, `demo-sites/bad-dom/`, and `demo-lab/`. Configured Dockerfiles to copy the asset into `/usr/share/nginx/html/hero-service.png`.
+- **Good DOM Authorship:** In `good-dom`, embedded with `id="fix-hero-img"`, `src="/hero-service.png"`, and authored `alt="Modern civic building with accessible entrance representing national digital citizen services"`.
+- **Bad DOM Defect D-09:** In `bad-dom`, embedded the identical image with `id="fix-hero-img"`, `src="/hero-service.png"`, with the `alt` attribute completely omitted (`hasAttribute('alt') === false`). Documented as Defect D-09 in banner, while preserving all existing 8 defects (`D-01` to `D-08`).
+- **Complete 3-Layer Architecture Verification:**
+  - *Layer 1 (DOM Intelligence):* `ImageCandidateSelector.isCandidate(img)` flags `#fix-hero-img` on Bad DOM because `alt === null`, and rejects `#fix-hero-img` on Good DOM because authored alt is present (`reason: 'Has meaningful alt text'`).
+  - *Layer 2 (AI Vision):* `VisionAnalyzer.processImagesForAssistiveMap` crops candidate images > 24x24 px and prepares visual crops for multi-modal analysis.
+  - *Layer 3 (AssistiveMap Generation):* `AssistiveMapGenerator.processImages` computes SHA-256 visual hash, queries OpenAI Vision provider, and emits `map.imageDescriptions['#fix-hero-img']` with `source: 'openai'` and confidence metrics.
+  - *Widget (DOM Remediation):* `DomRemediator.remediateImage` checks `if (img.hasAttribute('alt')) return;` guaranteeing strict preservation of authored text. On Bad DOM, injects generated alt with `data-raawi-remediated-alt="true"` and cleanly restores initial state on `revert()`.
+- **Offline Automated Tests:** Authored offline unit tests in `apps/scanner/src/assistive/image-remediation-fixture.test.ts` and `apps/widget/test/image-remediation.test.ts`. All 6 offline scenarios pass with 0 live API calls.
+- **Playwright Verification:** `pnpm test:demo-sites` confirmed HTTP 200 for `/hero-service.png`, presence of authored alt on Good DOM, presence of Defect D-09 on Bad DOM, and full runtime independence.
+
+
+
 
 
