@@ -294,6 +294,55 @@ export const WIDGET_CSS = `
     }
   }
 
+  /* Mission 05.4: Live Microphone Meter and Pulsing Indicators */
+  .raawi-mic-meter-container {
+    width: 100%;
+    margin-top: 10px;
+    margin-bottom: 6px;
+  }
+
+  .raawi-mic-meter-bar {
+    width: 100%;
+    height: 8px;
+    background: #e2e8f0;
+    border-radius: 4px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .raawi-mic-meter-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #0d9488, #10b981, #f59e0b, #ef4444);
+    border-radius: 4px;
+    transition: width 0.08s ease-out;
+  }
+
+  .raawi-mic-pulsing {
+    animation: raawi-mic-pulse 1.2s infinite ease-in-out !important;
+  }
+
+  @keyframes raawi-mic-pulse {
+    0% {
+      box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.6);
+      transform: scale(1);
+    }
+    50% {
+      box-shadow: 0 0 0 8px rgba(220, 38, 38, 0);
+      transform: scale(1.02);
+    }
+    100% {
+      box-shadow: 0 0 0 0 rgba(220, 38, 38, 0);
+      transform: scale(1);
+    }
+  }
+
+  .raawi-voice-interim {
+    font-style: italic;
+    color: #64748b;
+    font-size: 0.95rem;
+  }
+
   /* Header Topbar */
   .raawi-panel-header {
     display: flex;

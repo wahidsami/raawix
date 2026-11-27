@@ -1,3 +1,36 @@
+# Tasks - Mission 05.4: Voice Recognition Reliability, Live Microphone Feedback & Modal Focus Remediation
+
+- [x] 1. Update i18n Translations (`apps/widget/src/core/i18n.ts`)
+  - [x] Add new `Translations` interface keys: voiceStatusReady, voiceStatusRequesting, voiceStatusSoundDetected, voiceStatusSpeechDetected, voiceStatusRecognizing, voiceStatusMatch, voiceStatusCompleted, voiceStatusNoSpeech, voiceStatusError, voiceTranscriptTitle, voiceResponseTitle, voiceHeardPrefix, micLevelLabel
+  - [x] Add natural Arabic translations for all new keys
+  - [x] Add English translations for all new keys
+- [x] 2. Symmetrical Arabic Normalization & Voice Command Registry
+  - [x] Enhance `normalizeVoiceText` in `apps/widget/src/components/voice-assistant.ts` (strip diacritics/tashkeel, tatweel, all punctuation, normalize alefs, taa marbuta/haa, yaa/alif maksura, waw, hamzas)
+  - [x] Symmetrically normalize all command patterns in `processVoiceCommand`
+  - [x] Fix `اقرأ الصفحة` command sequence: stop recognition, speak confirmation, close modal, and trigger `speechReader.read()` in callback without collision
+  - [x] Support rich Arabic command variants for reading, navigation, text size, and form assistance
+- [x] 3. Microphone Lifecycle, Non-Destructive DOM & Audio Level Feedback
+  - [x] Implement expanded `VoiceStatus` types
+  - [x] Wire full `SpeechRecognition` lifecycle: start, audiostart, soundstart, speechstart, speechend, audioend, result (interim + final), nomatch, error, end
+  - [x] Implement non-destructive `updateStatusDisplay()` and `updateTranscriptDisplay()` to preserve DOM focus
+  - [x] Implement real-time microphone audio meter (`AnalyserNode` / `getUserMedia`) with graceful fallback
+  - [x] Guarantee immediate microphone and audio context release on stop/exit
+- [x] 4. Modal Background Isolation (`inert`) & Keyboard Focus Trapping
+  - [x] Implement `isolateBackground()` and `restoreBackground()` setting `inert` and `aria-hidden="true"` on host siblings
+  - [x] Implement strict keyboard focus containment (Tab/Shift+Tab, Escape)
+  - [x] Restore focus to trigger element upon exit
+- [x] 5. Widget Styling & Visual Feedback (`widget-styles.ts`)
+  - [x] Add CSS for audio meter bar, mic level fill, pulsing animation, interim text styling, and status badge variants
+- [x] 6. Comprehensive Testing & Verification
+  - [x] Unit tests for Arabic normalization & command matching
+  - [x] Unit tests for recognition lifecycle, DOM preservation, focus trap, and background isolation
+  - [x] Playwright test verification on demo sites
+- [x] 7. Monorepo Build, Triple Sync & Verification
+  - [x] Build widget bundle
+  - [x] Copy to `demo-sites/good-dom/widget.iife.js` and `demo-sites/bad-dom/widget.iife.js`
+  - [x] Verify triple SHA-256 match
+  - [x] Push to `origin feature/semantic-core`
+
 # Tasks - Phase 2: Execute One Controlled End-to-End Scan
 
 - [x] 1. Pre-Launch Verification

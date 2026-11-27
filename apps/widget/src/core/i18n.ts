@@ -178,6 +178,20 @@ export interface TranslationDictionary {
   voiceStatusWaiting: string;
   voiceStatusPaused: string;
   voiceStatusUnavailable: string;
+  voiceStatusReady: string;
+  voiceStatusRequesting: string;
+  voiceStatusSoundDetected: string;
+  voiceStatusSpeechDetected: string;
+  voiceStatusRecognizing: string;
+  voiceStatusMatch: string;
+  voiceStatusCompleted: string;
+  voiceStatusNoSpeech: string;
+  voiceStatusError: string;
+  voiceTranscriptTitle: string;
+  voiceResponseTitle: string;
+  voiceHeardPrefix: string;
+  voiceInterimPrefix: string;
+  micLevelLabel: string;
   startListening: string;
   stopListening: string;
   exitVoiceAssistant: string;
@@ -415,6 +429,20 @@ export const translations: Record<Locale, TranslationDictionary> = {
     voiceStatusWaiting: 'في الانتظار',
     voiceStatusPaused: 'متوقف مؤقتاً',
     voiceStatusUnavailable: 'الخدمة الصوتية غير متاحة',
+    voiceStatusReady: 'جاهز للاستماع',
+    voiceStatusRequesting: 'طلب إذن الميكروفون...',
+    voiceStatusSoundDetected: 'تم رصد صوت...',
+    voiceStatusSpeechDetected: 'تم رصد كلام...',
+    voiceStatusRecognizing: 'جارٍ التعرف على الأمر...',
+    voiceStatusMatch: 'تم التعرف على الأمر',
+    voiceStatusCompleted: 'تم التنفيذ بنجاح',
+    voiceStatusNoSpeech: 'لم يتم رصد كلام',
+    voiceStatusError: 'خطأ في التعرف الصوتي',
+    voiceTranscriptTitle: 'الكلام الملتقط:',
+    voiceResponseTitle: 'رد راوي:',
+    voiceHeardPrefix: 'أنت قلت:',
+    voiceInterimPrefix: 'جارٍ الاستماع:',
+    micLevelLabel: 'مستوى صوت الميكروفون',
     startListening: 'بدء الاستماع',
     stopListening: 'إيقاف الاستماع',
     exitVoiceAssistant: 'الخروج من المساعد الصوتي',
@@ -650,6 +678,20 @@ export const translations: Record<Locale, TranslationDictionary> = {
     voiceStatusWaiting: 'Waiting',
     voiceStatusPaused: 'Paused',
     voiceStatusUnavailable: 'Speech Services Unavailable',
+    voiceStatusReady: 'Ready to Listen',
+    voiceStatusRequesting: 'Requesting Microphone...',
+    voiceStatusSoundDetected: 'Sound Detected...',
+    voiceStatusSpeechDetected: 'Speech Detected...',
+    voiceStatusRecognizing: 'Recognizing Command...',
+    voiceStatusMatch: 'Command Recognized',
+    voiceStatusCompleted: 'Action Completed',
+    voiceStatusNoSpeech: 'No Speech Detected',
+    voiceStatusError: 'Voice Recognition Error',
+    voiceTranscriptTitle: 'Captured Speech:',
+    voiceResponseTitle: 'Raawi Response:',
+    voiceHeardPrefix: 'You said:',
+    voiceInterimPrefix: 'Listening:',
+    micLevelLabel: 'Microphone Input Level',
     startListening: 'Start Listening',
     stopListening: 'Stop Listening',
     exitVoiceAssistant: 'Exit Voice Assistant',
