@@ -2248,3 +2248,30 @@
   - Authored Playwright verification script `tests/demo-sites/verify-mission-05-2-a.mjs` (100% pass on Good DOM & Bad DOM, English & Arabic).
   - Full demo-sites test suite `verify-demo-sites.mjs` passes 100%. All 9 Bad DOM defects (D-01 to D-09) strictly preserved.
   - Widget bundle compiled (300,887 bytes) and synchronized byte-for-byte across `apps/widget/dist/`, `demo-sites/good-dom/`, and `demo-sites/bad-dom/` with identical SHA-256 hash `5A67BCB7FCD9EAB558978C304F659A29C4D33CF59536F6C9B5FDAB3E970CC0BB`.
+
+
+## Execution Review (Mission 05.2-B: Voice Assistant Controls Completely Unresponsive — Live Interaction Diagnosis)
+- **Reported Live Failure:** On Good DOM (Arabic mode) and live redeployed demo sites, Voice Assistant dialog opened, but all 4 controls (`#raawi-voice-close-x`, `#raawi-voice-start-btn`, `#raawi-voice-stop-btn`, `#raawi-voice-exit-btn`) appeared completely unresponsive to mouse clicks.
+- **Root Cause Identified via Forensic Pointer Trace:**
+  1. `:host` defines `pointer-events: none` so that the inactive host layer allows clicks to fall through to the underlying webpage.
+  2. While `.raawi-launcher-container`, `.raawi-panel-container`, and `.raawi-backdrop.open` had explicit `pointer-events: auto`, the overlay dialogs `.raawi-voice-assistant-dialog` and `.raawi-assistant-dialog` (and their inner modals `.raawi-voice-assistant-modal`, `.raawi-assistant-modal`) LACKED `pointer-events: auto`.
+  3. Consequently, computed `pointer-events: none` inherited from `:host` across the entire modal and all its buttons.
+  4. In real browser hit-testing, the browser skipped the dialog entirely and passed mouse pointer events straight through to host DOM elements underneath (e.g. `<img id="fix-hero-img">`), leaving every button completely unresponsive to pointer clicks.
+  5. Synthetic JavaScript `element.click()` in mock tests bypassed browser hit-testing, explaining why earlier unit tests did not detect the pointer blockage.
+- **Surgical Implementation:**
+  1. Updated `apps/widget/src/styles/widget-styles.ts`:
+     - Added `pointer-events: auto !important;` to `.raawi-assistant-dialog`, `.raawi-voice-assistant-dialog`, `.raawi-assistant-modal`, and `.raawi-voice-assistant-modal`.
+  2. Defensively assigned `this.element.style.pointerEvents = 'auto';` in `VoiceAssistantComponent` and `GuidedFormAssistant`.
+  3. Enhanced `startListening()` to immediately transition UI status to `'listening'` upon explicit click activation.
+  4. Enhanced `stopListening()` to immediately halt ongoing TTS playback as well as speech recognition, and reliably update UI to `'waiting'`.
+- **Exhaustive Playwright & Pointer Verification (`tests/demo-sites/verify-mission-05-2-b.mjs`):**
+  - Tested all four controls with real Chromium mouse clicks (`locator.click()`), Tab/Shift+Tab, Enter/Space, and Escape across:
+    - Good DOM English (Desktop 1280x900): 100% PASS
+    - Good DOM Arabic (Desktop 1280x900): 100% PASS
+    - Bad DOM English (Desktop 1280x900): 100% PASS
+    - Bad DOM Arabic (Desktop 1280x900): 100% PASS
+    - Good DOM Arabic (Mobile 375x812): 100% PASS
+    - Bad DOM English (Mobile 375x812): 100% PASS
+  - All existing unit test suites (16 of 16 tests) passed.
+  - Full demo-sites test suite (`verify-demo-sites.mjs`) passed 100% with all 9 Bad DOM defects (D-01 to D-09) strictly preserved.
+  - Widget bundle compiled (301,184 bytes) and synchronized byte-for-byte with SHA-256 `53C4315A54A9CD39EDD26F28BA915FC2C1020511D4A0658AF1F216DA5D059FD8`.

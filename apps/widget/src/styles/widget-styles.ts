@@ -242,7 +242,7 @@ export const WIDGET_CSS = `
     }
   }
 
-  /* Guided Form Assistant Dialog & Modal (Mission 05.1) */
+  /* Guided Form Assistant Dialog & Modal (Mission 05.1 & Mission 05.2-B) */
   .raawi-assistant-dialog,
   .raawi-voice-assistant-dialog {
     position: fixed !important;
@@ -259,10 +259,12 @@ export const WIDGET_CSS = `
     padding: 16px !important;
     box-sizing: border-box !important;
     overflow-y: auto !important;
+    pointer-events: auto !important;
   }
 
   .raawi-voice-assistant-dialog {
     z-index: 2147483646 !important;
+    pointer-events: auto !important;
   }
 
   .raawi-assistant-modal,
@@ -278,6 +280,7 @@ export const WIDGET_CSS = `
     box-shadow: 0 20px 35px -8px rgba(15, 23, 42, 0.25), 0 10px 20px -5px rgba(0, 0, 0, 0.1) !important;
     box-sizing: border-box !important;
     animation: raawi-assistant-pop 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    pointer-events: auto !important;
   }
 
   @keyframes raawi-assistant-pop {

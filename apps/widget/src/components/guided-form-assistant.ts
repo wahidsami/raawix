@@ -93,6 +93,7 @@ export class GuidedFormAssistant {
     this.element.style.padding = '16px';
     this.element.style.boxSizing = 'border-box';
     this.element.style.background = 'rgba(15, 23, 42, 0.65)';
+    this.element.style.pointerEvents = 'auto';
 
     this.i18n.subscribe(() => {
       if (this.isModalOpen) {

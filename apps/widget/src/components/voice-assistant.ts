@@ -99,6 +99,7 @@ export class VoiceAssistantComponent {
     this.element.style.padding = '16px';
     this.element.style.boxSizing = 'border-box';
     this.element.style.background = 'rgba(15, 23, 42, 0.65)';
+    this.element.style.pointerEvents = 'auto';
 
     this.i18n.subscribe(() => {
       if (this.isModalOpen) {
@@ -225,6 +226,11 @@ export class VoiceAssistantComponent {
     // Cancel any active TTS playback so assistant does not hear itself
     this.speechReader.stop();
 
+    // Immediately reflect active listening state in UI upon explicit user activation
+    this.status = 'listening';
+    this.errorMessage = null;
+    this.render();
+
     const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 
     try {
@@ -306,6 +312,11 @@ export class VoiceAssistantComponent {
   }
 
   public stopListening(): void {
+    if (this.speechReader) {
+      try {
+        this.speechReader.stop();
+      } catch (e) {}
+    }
     if (this.speechRecognition) {
       try {
         if (typeof this.speechRecognition.abort === 'function') {
@@ -316,10 +327,8 @@ export class VoiceAssistantComponent {
       } catch (e) {}
       this.speechRecognition = null;
     }
-    if (this.status === 'listening') {
-      this.status = 'waiting';
-      this.render();
-    }
+    this.status = 'waiting';
+    this.render();
   }
 
   /**
