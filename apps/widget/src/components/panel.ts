@@ -914,6 +914,17 @@ export class PanelComponent {
       this.formAssistant?.open();
     });
 
+    // Quick Voice Activation Settings Toggles (Mission 05.3)
+    const quickVoiceToggle = this.element.querySelector('#raawi-toggle-quick-voice') as HTMLInputElement | null;
+    quickVoiceToggle?.addEventListener('change', () => {
+      this.state.updateSetting('quickVoiceActivation', quickVoiceToggle.checked);
+    });
+
+    const quickVoiceAutoListenToggle = this.element.querySelector('#raawi-toggle-quick-voice-autolisten') as HTMLInputElement | null;
+    quickVoiceAutoListenToggle?.addEventListener('change', () => {
+      this.state.updateSetting('quickVoiceAutoListen', quickVoiceAutoListenToggle.checked);
+    });
+
     // Hide images toggle
     const hideImagesToggle = this.element.querySelector('#raawi-toggle-hide-images') as HTMLInputElement | null;
     hideImagesToggle?.addEventListener('change', () => {
@@ -1381,7 +1392,7 @@ export class PanelComponent {
           </div>
           <div style="margin-top: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
             <span class="raawi-badge raawi-badge-neutral" style="font-size: 11px;">
-              🌐 ${this.state.getLocale() === 'ar' ? 'أوامر صوتية عربية وإنجليزية' : 'Arabic & English voice commands'}
+              ⌨️ <kbd style="background: rgba(0,0,0,0.06); padding: 2px 6px; border-radius: 4px; font-family: inherit; font-weight: 600;">Alt + Shift + R</kbd> — ${t.quickVoiceBadge || 'Desktop shortcut'}
             </span>
             <button
               type="button"
@@ -1393,6 +1404,34 @@ export class PanelComponent {
             >
               🎙️ ${t.startVoiceAssistant || 'Start Assistant'}
             </button>
+          </div>
+
+          <!-- Quick Voice Activation Toggles Section -->
+          <div style="margin-top: 12px; padding-top: 10px; border-top: 1px dashed rgba(13, 148, 136, 0.2); display: flex; flex-direction: column; gap: 8px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+              <label for="raawi-toggle-quick-voice" style="font-size: 0.8rem; font-weight: 500; color: var(--raawi-text, #0f172a); cursor: pointer; flex: 1;">
+                ${t.enableQuickVoice || 'Enable Desktop Shortcut (Alt + Shift + R)'}
+              </label>
+              <input
+                type="checkbox"
+                id="raawi-toggle-quick-voice"
+                data-testid="raawi-toggle-quick-voice"
+                ${settings.quickVoiceActivation ? 'checked' : ''}
+                style="width: 16px; height: 16px; accent-color: #0d9488; cursor: pointer;"
+              />
+            </div>
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+              <label for="raawi-toggle-quick-voice-autolisten" style="font-size: 0.8rem; font-weight: 500; color: var(--raawi-text, #0f172a); cursor: pointer; flex: 1;">
+                ${t.quickVoiceAutoListen || 'Start listening automatically after opening'}
+              </label>
+              <input
+                type="checkbox"
+                id="raawi-toggle-quick-voice-autolisten"
+                data-testid="raawi-toggle-quick-voice-autolisten"
+                ${settings.quickVoiceAutoListen ? 'checked' : ''}
+                style="width: 16px; height: 16px; accent-color: #0d9488; cursor: pointer;"
+              />
+            </div>
           </div>
         </div>
 

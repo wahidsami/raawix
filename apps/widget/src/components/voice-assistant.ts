@@ -14,7 +14,7 @@
 
 import type { StateManager } from '../core/state';
 import type { I18nManager } from '../core/i18n';
-import type { SpeechReader } from '../core/speech-reader';
+import { SpeechReader } from '../core/speech-reader';
 import { detectSpeechCapabilities } from '../core/speech-capability';
 import type { GuidedFormAssistant } from './guided-form-assistant';
 import type { PanelComponent } from './panel';
@@ -70,14 +70,14 @@ export class VoiceAssistantComponent {
     state: StateManager,
     i18n: I18nManager,
     shadow: ShadowRoot,
-    speechReader: SpeechReader,
-    formAssistant: GuidedFormAssistant,
-    panel: PanelComponent
+    speechReader?: SpeechReader,
+    formAssistant?: GuidedFormAssistant,
+    panel?: PanelComponent
   ) {
     this.state = state;
     this.i18n = i18n;
     this.shadow = shadow;
-    this.speechReader = speechReader;
+    this.speechReader = speechReader || new SpeechReader(state, i18n);
     this.formAssistant = formAssistant;
     this.panel = panel;
 
@@ -130,11 +130,20 @@ export class VoiceAssistantComponent {
       '[tabindex]:not([tabindex="-1"])',
     ].join(', ');
     return Array.from(this.element.querySelectorAll<HTMLElement>(selector)).filter((el) => {
-      return el.offsetWidth > 0 || el.offsetHeight > 0 || el === document.activeElement;
+      if (el.hasAttribute('disabled')) return false;
+      if (el.getAttribute('aria-hidden') === 'true') return false;
+      if (el.style.display === 'none') return false;
+      return true;
     });
   }
 
   public focusFirstElement(): void {
+    // Prioritize start listening button for immediate voice/spacebar interaction
+    const startBtn = this.element.querySelector<HTMLElement>('#raawi-voice-start-btn');
+    if (startBtn && !startBtn.hasAttribute('disabled')) {
+      startBtn.focus();
+      return;
+    }
     const focusables = this.getFocusableElements();
     if (focusables.length > 0) {
       focusables[0].focus();
@@ -158,7 +167,7 @@ export class VoiceAssistantComponent {
     );
   }
 
-  public open(): void {
+  public open(autoListenOverride?: boolean): void {
     this.isModalOpen = true;
     this.errorMessage = null;
     this.lastTranscript = '';
@@ -166,6 +175,11 @@ export class VoiceAssistantComponent {
     this.previouslyFocusedElement = (this.shadow.activeElement || document.activeElement) as HTMLElement;
 
     this.element.style.display = 'flex';
+
+    // Move initial focus into dialog
+    setTimeout(() => {
+      this.focusFirstElement();
+    }, 50);
 
     if (!VoiceAssistantComponent.isSynthesisSupported() && !VoiceAssistantComponent.isRecognitionSupported()) {
       this.status = 'unavailable';
@@ -186,13 +200,26 @@ export class VoiceAssistantComponent {
     this.render();
     this.announce(welcomeText);
 
+    const shouldAutoListen =
+      typeof autoListenOverride === 'boolean'
+        ? autoListenOverride
+        : this.state.getSettings().quickVoiceAutoListen;
+
     // Speak welcome message
     this.speechReader.speak(welcomeText, this.state.getLocale(), () => {
       if (!this.isModalOpen) return;
-      this.status = 'waiting';
-      this.render();
-      // Automatically attempt listening after welcome greeting completes
-      this.startListening();
+      if (shouldAutoListen) {
+        this.startListening();
+      } else {
+        this.status = 'waiting';
+        this.render();
+        const hintText =
+          t.quickVoiceWaitingNotice ||
+          (isAr
+            ? 'المساعد في الانتظار. اضغط زر بدء الاستماع أو مفتاح المسافة للتحدث.'
+            : 'Voice assistant is ready. Press Start Listening or press Space to speak a command.');
+        this.announce(hintText);
+      }
     });
   }
 

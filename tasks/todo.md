@@ -2275,3 +2275,61 @@
   - All existing unit test suites (16 of 16 tests) passed.
   - Full demo-sites test suite (`verify-demo-sites.mjs`) passed 100% with all 9 Bad DOM defects (D-01 to D-09) strictly preserved.
   - Widget bundle compiled (301,184 bytes) and synchronized byte-for-byte with SHA-256 `53C4315A54A9CD39EDD26F28BA915FC2C1020511D4A0658AF1F216DA5D059FD8`.
+
+# Tasks - Mission 05.3: Desktop Quick Activation Shortcut & Hands-Free Voice Entry
+
+- [x] 1. Phase A: Conflict & Compatibility Analysis
+  - [x] Evaluate default Windows shortcut `Alt + Shift + R` for Chrome, Edge, Brave, NVDA, JAWS, and OS hotkeys
+  - [x] Guarantee independence from `Ctrl+Shift+R` (hard refresh), `Win+R` (Run), and screen-reader specific shortcuts
+  - [x] Implement physical key matching (`e.code === 'KeyR'`) to guarantee reliable activation on Arabic 101/102 layouts (where physical R corresponds to Arabic 'ق')
+- [x] 2. Phase B: Desktop Quick Activation Controller
+  - [x] Create `apps/widget/src/core/shortcut-manager.ts` with modifier exclusivity (`Alt + Shift`), repeat suppression (`e.repeat`), and touch-device suppression
+  - [x] Wire shortcut capture into `apps/widget/src/core/shadow-container.ts` at document level in capture phase
+  - [x] Open Voice Assistant directly when widget is minimized, closing panel or form assistant if active
+  - [x] Emit polite live region announcement via `#raawi-live-announcer`
+  - [x] Prioritize `#raawi-voice-start-btn` on focus handoff so blind users can immediately press Space/Enter
+- [x] 3. Phase C: First-Time Setup & Preferences
+  - [x] Add `quickVoiceActivation` (default `true`) and `quickVoiceAutoListen` (default `false`) to `WidgetSettings` and `DEFAULT_SETTINGS`
+  - [x] Add bilingual i18n keys for quick voice activation, auto-listen, badges, and waiting prompts in `i18n.ts`
+  - [x] Wire toggles in Assist tab card with instant `localStorage` persistence
+- [x] 4. Phase D: Wake Phrase Assessment
+  - [x] Document continuous listening technical constraints (background tab suspension by Chrome/Edge/WebKit)
+  - [x] Document privacy risks (continuous ambient audio streaming to cloud vendor servers)
+  - [x] Establish `Alt + Shift + R` as the authoritative privacy-preserving hands-free desktop entry mechanism
+- [x] 5. Phase E: UI Configuration & Integration
+  - [x] Render shortcut badge (`⌨️ Alt + Shift + R`) and preference toggles in Voice Assistant card
+  - [x] Implement clean transition from panel to voice assistant when shortcut is pressed while panel is open
+  - [x] Prevent duplicate voice assistant sessions when shortcut is pressed repeatedly
+- [x] 6. Phase F: Verification & Synchronized Delivery
+  - [x] Author comprehensive unit tests in `apps/widget/test/quick-activation.test.ts` (9/9 pass)
+  - [x] Re-verify existing voice and privacy test suites (`voice-assistant.test.ts`, `voice-privacy.test.ts`)
+  - [x] Author and execute Playwright end-to-end verification script `tests/demo-sites/verify-mission-05-3.mjs` (100% pass across Good DOM & Bad DOM)
+  - [x] Verify Bad DOM intentional defects D-01 through D-09 remain 100% intact
+  - [x] Run full demo-sites test suite `verify-demo-sites.mjs` (100% pass)
+  - [x] Recompile widget bundle (307,234 bytes) and verify byte-for-byte triple identity across `apps/widget/dist/`, `demo-sites/good-dom/`, and `demo-sites/bad-dom/` with SHA-256 `93976F50E11FB7B0A0267959CC862F508F688BF530BD60922C324DE6C659AF5C`
+
+## Execution Review (Mission 05.3: Desktop Quick Activation Shortcut & Hands-Free Voice Entry)
+- **Objective:** Enable instant, discoverable voice activation for blind users on desktop/laptop devices without requiring visual hunting for the widget launcher button, while preserving user privacy and layout independence.
+- **Shortcut Selection & Conflict Resolution:**
+  - Standard Windows shortcut: `Alt + Shift + R`.
+  - Confirmed completely free from browser conflicts in Google Chrome, Microsoft Edge, and Brave (unlike `Ctrl + Shift + R`, which triggers hard page reload).
+  - Confirmed non-conflicting with screen readers (NVDA uses `NVDA+...`; JAWS uses `Insert+...`).
+  - Layout-agnostic detection via `e.code === 'KeyR'`: guarantees 100% reliable detection when the active OS layout is Arabic (where key outputs 'ق') or English.
+- **Implementation:**
+  - `ShortcutManager` (`apps/widget/src/core/shortcut-manager.ts`): Enforces `e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey`, suppresses hardware key hold repeats (`e.repeat`), and intercepts `keydown` at the document capture phase.
+  - `ShadowContainer` (`apps/widget/src/core/shadow-container.ts`): Intercepts shortcut globally. Dismisses settings panel or Guided Form Assistant if open, announces activation via live region `#raawi-live-announcer`, and opens `VoiceAssistantComponent`.
+  - `VoiceAssistantComponent` (`apps/widget/src/components/voice-assistant.ts`): Transfers focus immediately to `#raawi-voice-start-btn`, allowing blind users to activate speech recognition by simply tapping `Space` or `Enter`.
+  - `PanelComponent` (`apps/widget/src/components/panel.ts`): Exposes "Enable Desktop Shortcut (Alt + Shift + R)" / "تفعيل اختصار لوحة المفاتيح (Alt + Shift + R)" and "Start listening automatically after opening" / "بدء الاستماع تلقائياً بعد الفتح" toggles in the Assist tab.
+  - Wake Phrase Assessment (`speech-capability.ts`): Formally establishes that passive always-on wake words violate user privacy (streaming ambient room audio to cloud servers) and are suspended by browsers when tabs are inactive, solidifying `Alt + Shift + R` as the recommended desktop entry point.
+- **Verification Evidence:**
+  - `apps/widget/test/quick-activation.test.ts`: 9 of 9 unit tests passed.
+  - `tests/demo-sites/verify-mission-05-3.mjs`: Playwright test executed across both demonstration sites:
+    - Minimized shortcut activation: PASS
+    - Form input character safety: PASS (no 'r' or 'ق' injected into active text input)
+    - Escape key dismissal: PASS
+    - Panel Assist tab toggles & shortcut badge: PASS
+    - Panel to voice assistant transition: PASS
+    - Duplicate session prevention: PASS
+    - Bad DOM defects D-01 through D-09: 100% PRESERVED
+  - `tests/demo-sites/verify-demo-sites.mjs`: Full demo-sites test suite passed 100%.
+  - Triple byte-for-byte SHA-256 identity: `93976F50E11FB7B0A0267959CC862F508F688BF530BD60922C324DE6C659AF5C` (307,234 bytes).

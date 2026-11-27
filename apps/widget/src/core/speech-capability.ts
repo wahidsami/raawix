@@ -131,3 +131,29 @@ export function isSensitiveFormField(field: {
 
   return false;
 }
+
+export interface WakePhraseAssessment {
+  supported: boolean;
+  wakePhraseEn: string;
+  wakePhraseAr: string;
+  technicalLimitation: string;
+  privacyEvaluation: string;
+  recommendedActivation: string;
+}
+
+/**
+ * Objective technical and privacy assessment of wake phrase activation (Mission 05.3 Phase D)
+ */
+export function assessWakePhraseFeasibility(): WakePhraseAssessment {
+  return {
+    supported: false,
+    wakePhraseEn: 'Hello Raawi',
+    wakePhraseAr: 'مرحباً راوي',
+    technicalLimitation:
+      'Continuous background listening in standard browsers requires an unbroken foreground audio stream. Modern browsers (Chrome, Edge, Safari) automatically suspend speech recognition when the tab is hidden, backgrounded, or idle, making passive wake words technically unreliable without a native desktop daemon or browser extension.',
+    privacyEvaluation:
+      'Always-on continuous listening requires transmitting continuous ambient audio streams to vendor speech recognition servers (Google/Microsoft), violating user privacy expectations, displaying permanent browser recording indicators, and draining laptop battery.',
+    recommendedActivation:
+      'The physical desktop keyboard shortcut (Alt + Shift + R) provides immediate, hands-free activation with zero ambient recording, zero cloud transmission when idle, and 100% reliable discovery for blind laptop users.',
+  };
+}

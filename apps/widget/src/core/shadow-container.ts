@@ -22,6 +22,7 @@ import { SpeechReader } from './speech-reader';
 import { ReadingStripComponent } from '../components/reading-strip';
 import { GuidedFormAssistant } from '../components/guided-form-assistant';
 import { VoiceAssistantComponent } from '../components/voice-assistant';
+import { ShortcutManager } from './shortcut-manager';
 import { WIDGET_CSS } from '../styles/widget-styles';
 import type { Locale } from './types';
 
@@ -35,6 +36,7 @@ export class RaawiAccessibilityWidget extends HTMLElement {
   private panel: PanelComponent;
   private formAssistant: GuidedFormAssistant;
   private voiceAssistant: VoiceAssistantComponent;
+  private shortcutManager: ShortcutManager;
   private announcer: LiveAnnouncerComponent;
   private displayManager: DisplayManager;
   private apiClient: MapApiClient;
@@ -119,6 +121,13 @@ export class RaawiAccessibilityWidget extends HTMLElement {
       this.speechReader,
       this.formAssistant,
       this.panel
+    );
+
+    // Initialize Desktop Quick Activation Shortcut Manager (Mission 05.3: Alt + Shift + R)
+    this.shortcutManager = new ShortcutManager(
+      this.state,
+      this.i18n,
+      (autoListen) => this.handleQuickVoiceTrigger(autoListen)
     );
 
     container.appendChild(launcherWrapper);
@@ -322,8 +331,43 @@ export class RaawiAccessibilityWidget extends HTMLElement {
     return this.voiceAssistant;
   }
 
-  public openVoiceAssistant(): void {
-    this.voiceAssistant.open();
+  public openVoiceAssistant(autoListen?: boolean): void {
+    this.voiceAssistant.open(autoListen);
+  }
+
+  /**
+   * Handles desktop quick voice activation (Mission 05.3: Alt + Shift + R)
+   */
+  public handleQuickVoiceTrigger(autoListen?: boolean): void {
+    const t = this.i18n.t();
+    const isVoiceOpen = this.voiceAssistant && this.voiceAssistant.isOpen();
+
+    // If Voice Assistant is already open, simply refocus its primary control to avoid duplicate sessions
+    if (isVoiceOpen) {
+      this.voiceAssistant.focusFirstElement();
+      return;
+    }
+
+    // Dismiss active Guided Form Assistant if open
+    if (this.formAssistant && this.formAssistant.isOpen()) {
+      this.formAssistant.close();
+    }
+
+    // Close settings panel if open to avoid modal stacking
+    if (this.state.getIsOpen()) {
+      this.close();
+    }
+
+    // Polite live region announcement for blind users / screen readers
+    const announceMsg = t.quickVoiceActivatedAnnouncement || 'Raawi Voice Assistant activated';
+    this.announcer.announcePolite(announceMsg);
+
+    // Open Voice Assistant dialog (passing autoListen setting preference)
+    const shouldAutoListen = typeof autoListen === 'boolean'
+      ? autoListen
+      : this.state.getSettings().quickVoiceAutoListen;
+
+    this.voiceAssistant.open(shouldAutoListen);
   }
 
   private detectInitialLocale(): Locale {
@@ -381,6 +425,11 @@ export class RaawiAccessibilityWidget extends HTMLElement {
   }
 
   private handleKeyDown(e: KeyboardEvent): void {
+    // 0. Desktop Quick Activation Shortcut (Mission 05.3: Alt + Shift + R)
+    if (this.shortcutManager && this.shortcutManager.handleKeyDown(e)) {
+      return;
+    }
+
     const isVoiceOpen = this.voiceAssistant && this.voiceAssistant.isOpen();
     const isFormOpen = this.formAssistant && this.formAssistant.isOpen();
     const isWidgetOpen = this.state.getIsOpen();
