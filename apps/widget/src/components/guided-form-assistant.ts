@@ -76,12 +76,22 @@ export class GuidedFormAssistant {
 
     this.element = document.createElement('div');
     this.element.id = 'raawi-form-assistant-dialog';
-    this.element.className = 'raawi-assistant-dialog';
+    this.element.className = 'raawi-assistant-dialog raawi-assistant-overlay';
     this.element.setAttribute('data-testid', 'raawi-form-assistant-dialog');
     this.element.setAttribute('role', 'dialog');
     this.element.setAttribute('aria-modal', 'true');
     this.element.setAttribute('aria-labelledby', 'raawi-assistant-title');
+    this.element.style.position = 'fixed';
+    this.element.style.inset = '0';
+    this.element.style.width = '100vw';
+    this.element.style.height = '100vh';
+    this.element.style.zIndex = '2147483645';
     this.element.style.display = 'none';
+    this.element.style.alignItems = 'center';
+    this.element.style.justifyContent = 'center';
+    this.element.style.padding = '16px';
+    this.element.style.boxSizing = 'border-box';
+    this.element.style.background = 'rgba(15, 23, 42, 0.65)';
 
     this.i18n.subscribe(() => {
       if (this.isOpen) {
@@ -92,6 +102,20 @@ export class GuidedFormAssistant {
 
   public getElement(): HTMLElement {
     return this.element;
+  }
+
+  public getFocusableElements(): HTMLElement[] {
+    const selector = [
+      'a[href]',
+      'button:not([disabled])',
+      'input:not([disabled])',
+      'select:not([disabled])',
+      'textarea:not([disabled])',
+      '[tabindex]:not([tabindex="-1"])',
+    ].join(', ');
+    return Array.from(this.element.querySelectorAll<HTMLElement>(selector)).filter((el) => {
+      return !el.hasAttribute('disabled') && el.getAttribute('aria-hidden') !== 'true';
+    });
   }
 
   public getDiscoveredFieldsCount(): number {
@@ -237,6 +261,11 @@ export class GuidedFormAssistant {
     });
 
     this.previouslyFocusedElement = (this.shadow.activeElement || document.activeElement) as HTMLElement;
+    this.element.style.position = 'fixed';
+    this.element.style.inset = '0';
+    this.element.style.width = '100vw';
+    this.element.style.height = '100vh';
+    this.element.style.zIndex = '2147483645';
     this.element.style.display = 'flex';
     this.render();
 
@@ -624,7 +653,7 @@ export class GuidedFormAssistant {
           <!-- Prompt Header & Audio Trigger -->
           <div style="margin-bottom: 16px;">
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
-              <h4 style="margin: 0; font-size: 1.15rem; color: var(--raawi-text, #0f172a); line-height: 1.4;">
+              <h4 class="raawi-assistant-field-label" style="margin: 0; font-size: 1.15rem; color: var(--raawi-text, #0f172a); line-height: 1.4;">
                 ${escapeHtml(currentField.label)}
               </h4>
               <button
@@ -682,7 +711,15 @@ export class GuidedFormAssistant {
 
           <!-- Step Action Buttons -->
           <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #e2e8f0; padding-top: 14px; gap: 8px; flex-wrap: wrap;">
-            <div>
+            <div style="display: flex; gap: 8px;">
+              <button
+                type="button"
+                id="raawi-assistant-cancel-btn"
+                class="btn raawi-btn-secondary"
+                style="padding: 8px 12px; font-size: 0.9rem;"
+              >
+                ${escapeHtml(t.cancel || 'Cancel')}
+              </button>
               <button
                 type="button"
                 id="raawi-assistant-prev-btn"
@@ -714,22 +751,20 @@ export class GuidedFormAssistant {
     }
 
     this.element.innerHTML = `
-      <div class="raawi-assistant-overlay" style="position: absolute; inset: 0; background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(2px); z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 16px;">
-        <div class="raawi-assistant-modal" style="background: #ffffff; border: 1px solid var(--raawi-border, #cbd5e1); border-radius: 12px; width: 100%; max-width: 480px; max-height: 90vh; overflow-y: auto; padding: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); direction: ${isRtl ? 'rtl' : 'ltr'};">
-          <!-- Modal Header -->
-          <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding-bottom: 12px; margin-bottom: 16px;">
-            <div style="display: flex; align-items: center; gap: 8px;">
-              <span style="font-size: 1.25rem;">✨</span>
-              <h3 id="raawi-assistant-title" style="margin: 0; font-size: 1.15rem; color: #0f172a;">${escapeHtml(t.formAssistantTitle || 'Guided Form Assistant')}</h3>
-            </div>
-            <button type="button" id="raawi-assistant-close-x" style="background: none; border: none; font-size: 1.4rem; color: #64748b; cursor: pointer; padding: 0 4px;" aria-label="${escapeHtml(t.closeAssistant || 'Close')}">
-              ×
-            </button>
+      <div class="raawi-assistant-modal" style="direction: ${isRtl ? 'rtl' : 'ltr'};">
+        <!-- Modal Header -->
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding-bottom: 12px; margin-bottom: 16px;">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <span style="font-size: 1.25rem;">✨</span>
+            <h3 id="raawi-assistant-title" style="margin: 0; font-size: 1.15rem; color: #0f172a;">${escapeHtml(t.formAssistantTitle || 'Guided Form Assistant')}</h3>
           </div>
-
-          <!-- Body Content -->
-          ${contentHtml}
+          <button type="button" id="raawi-assistant-close-x" style="background: none; border: none; font-size: 1.4rem; color: #64748b; cursor: pointer; padding: 0 4px;" aria-label="${escapeHtml(t.closeAssistant || 'Close')}">
+            ×
+          </button>
         </div>
+
+        <!-- Body Content -->
+        ${contentHtml}
       </div>
     `;
 
@@ -737,8 +772,17 @@ export class GuidedFormAssistant {
   }
 
   private bindEvents(): void {
-    // Close button
+    // Close & Cancel buttons
     this.element.querySelector('#raawi-assistant-close-x')?.addEventListener('click', () => this.close());
+    this.element.querySelector('#raawi-assistant-cancel-btn')?.addEventListener('click', () => this.close());
+    this.element.querySelector('#raawi-assistant-close-btn')?.addEventListener('click', () => this.close());
+
+    // Backdrop click dismisses modal
+    this.element.onclick = (e: MouseEvent) => {
+      if (e.target === this.element) {
+        this.close();
+      }
+    };
 
     // Next / Previous / Skip
     this.element.querySelector('#raawi-assistant-next-btn')?.addEventListener('click', () => {

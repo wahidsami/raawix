@@ -204,6 +204,49 @@ export const WIDGET_CSS = `
     }
   }
 
+  /* Guided Form Assistant Dialog & Modal (Mission 05.1) */
+  .raawi-assistant-dialog {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    background: rgba(15, 23, 42, 0.65) !important;
+    backdrop-filter: blur(4px) !important;
+    -webkit-backdrop-filter: blur(4px) !important;
+    z-index: 2147483645 !important;
+    display: none;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 16px !important;
+    box-sizing: border-box !important;
+    overflow-y: auto !important;
+  }
+
+  .raawi-assistant-modal {
+    background: var(--surface, #ffffff) !important;
+    border: 1px solid var(--border, #cbd5e1) !important;
+    border-radius: var(--radius-lg, 16px) !important;
+    width: 100% !important;
+    max-width: 480px !important;
+    max-height: 90vh !important;
+    overflow-y: auto !important;
+    padding: 24px !important;
+    box-shadow: 0 20px 35px -8px rgba(15, 23, 42, 0.25), 0 10px 20px -5px rgba(0, 0, 0, 0.1) !important;
+    box-sizing: border-box !important;
+    animation: raawi-assistant-pop 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  @keyframes raawi-assistant-pop {
+    from {
+      opacity: 0;
+      transform: scale(0.96) translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+    }
+  }
+
   /* Header Topbar */
   .raawi-panel-header {
     display: flex;
@@ -1803,6 +1846,29 @@ export const WIDGET_CSS = `
 
     .raawi-reading-strip {
       max-height: 40vh;
+    }
+
+    .raawi-assistant-dialog {
+      align-items: flex-end !important;
+      padding: 0 !important;
+    }
+
+    .raawi-assistant-modal {
+      max-width: 100% !important;
+      max-height: 85vh !important;
+      border-radius: 18px 18px 0 0 !important;
+      padding: 20px 16px !important;
+      animation: raawi-assistant-slide-up 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes raawi-assistant-slide-up {
+      from {
+        transform: translateY(100%);
+      }
+      to {
+        transform: translateY(0);
+      }
+    }
     }
 
     .raawi-strip-toolbar {

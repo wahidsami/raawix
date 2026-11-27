@@ -153,6 +153,7 @@ export interface TranslationDictionary {
   applyToForm: string;
   formAppliedSuccess: string;
   closeAssistant: string;
+  cancel: string;
   sensitiveValueMasked: string;
   readSensitiveConsent: string;
   unnamedFieldFallback: string;
@@ -344,6 +345,7 @@ export const translations: Record<Locale, TranslationDictionary> = {
     applyToForm: 'تعبئة النموذج',
     formAppliedSuccess: 'تمت تعبئة حقول النموذج بنجاح. يرجى مراجعة النموذج وإرساله يدوياً.',
     closeAssistant: 'إغلاق المساعد',
+    cancel: 'إلغاء',
     sensitiveValueMasked: 'بيانات حساسة محجوبة',
     readSensitiveConsent: 'السماح بالقراءة الصوتية للحقول الحساسة',
     unnamedFieldFallback: 'حقل غير مسمى',
@@ -533,6 +535,7 @@ export const translations: Record<Locale, TranslationDictionary> = {
     applyToForm: 'Fill Form',
     formAppliedSuccess: 'Form fields filled successfully. Please review and submit manually.',
     closeAssistant: 'Close Assistant',
+    cancel: 'Cancel',
     sensitiveValueMasked: 'Sensitive value masked',
     readSensitiveConsent: 'Allow spoken read-back of sensitive information',
     unnamedFieldFallback: 'Unnamed field',

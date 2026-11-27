@@ -2037,7 +2037,41 @@
   - [x] Push to `origin/feature/semantic-core`
   - [x] Provide commit SHA, Coolify redeployment instructions, and final report
 
-## Execution Review (Mission 05: Bilingual Demonstration Websites & Guided Form Assistant)
+# Tasks - Mission 05.1: Guided Form Assistant Launch Failure — Forensic Debug & Fix
+
+- [x] 1. Forensic Diagnosis & Root Cause Identification
+  - [x] Inspect click interaction, event binding, component mounting, and DOM structure
+  - [x] Inspect modal positioning, CSS coordinates, stacking context, and visibility
+  - [x] Compare deployed Coolify bundles vs local build SHA `824409057121c80cee0d37fc527952ce58ee3900`
+- [x] 2. Implementation of Precise Corrections
+  - [x] Add robust `.raawi-assistant-dialog` and `.raawi-assistant-modal` styles in `widget-styles.ts` (fixed, viewport-centered, z-index 2147483645)
+  - [x] Fix `GuidedFormAssistant` element positioning, overlay structure, backdrop click, and Cancel button event wiring
+  - [x] Add mobile bottom-sheet styling in media queries (`max-width: 640px`)
+  - [x] Add `getFocusableElements()` to `GuidedFormAssistant` and wire Tab focus trapping in `shadow-container.ts`
+- [x] 3. Verification & Comprehensive Automated Testing
+  - [x] Verify Good DOM & Bad DOM (unscanned) launch via Playwright
+  - [x] Verify field completion, forward/backward navigation, Cancel/Escape closing
+  - [x] Verify unnamed field fallback handling on unscanned Bad DOM
+  - [x] Verify keyboard-only navigation and focus restoration
+  - [x] Verify Arabic mode assistant launch and RTL display
+  - [x] Verify mobile viewport bottom-sheet behavior (375x812)
+  - [x] Capture Playwright verification screenshots in `test-results/mission-05-1/`
+  - [x] Run full widget unit test suite and monorepo build
+- [x] 4. Bundle Sync, Git Commit & Delivery
+  - [x] Rebuild widget bundle (`apps/widget/dist/widget.iife.js`)
+  - [x] Sync demo sites via `scripts/prepare-demo-sites.mjs`
+  - [x] Commit to `feature/semantic-core` and push to origin
+  - [x] Deliver detailed forensic report with screenshots and Coolify redeployment instructions
+
+## Execution Review (Mission 05.1: Guided Form Assistant Launch Failure — Forensic Debug & Fix)
+- **Root Cause Identified:** The click handler `#raawi-launch-form-assistant-btn` was executing and invoking `this.formAssistant?.open()`, which set `this.element.style.display = 'flex'`. However, `#raawi-form-assistant-dialog` lacked `position: fixed` or viewport positioning, causing it to render in normal flow at the bottom of the host document (`y = 2552px`, width/height 0px) underneath `.raawi-panel-container` (`z-index: 2147483642`). Furthermore, an inner `.raawi-assistant-overlay` wrapper had `position: absolute; z-index: 1000`, which collapsed inside the static 0x0 element and rendered completely off-screen behind the panel.
+- **Precise Fixes Implemented:**
+  1. Added dedicated scoped CSS rules for `.raawi-assistant-dialog` and `.raawi-assistant-modal` in `apps/widget/src/styles/widget-styles.ts` with `position: fixed !important; inset: 0 !important; z-index: 2147483645 !important; display: none; align-items: center; justify-content: center;`.
+  2. Applied matching inline styling defensively to `this.element` in constructor and `open()`.
+  3. Added mobile bottom-sheet behavior via media query (`@media (max-width: 640px) { align-items: flex-end; border-radius: 18px 18px 0 0; }`).
+  4. Added Cancel button (`#raawi-assistant-cancel-btn`) with bilingual label (`t.cancel`), wired to `this.close()`, and added backdrop click dismissal.
+  5. Implemented `getFocusableElements()` on `GuidedFormAssistant` and updated `trapTabKey()` in `shadow-container.ts` to trap Tab focus strictly within the assistant dialog when active.
+- **Verification:** All 13 points in Phase 4 verified via Playwright (`tests/demo-sites/verify-mission-05-1.mjs`). Good DOM and unscanned Bad DOM confirmed. Unnamed field fallback preserved. Keyboard Escape and Tab trap confirmed. Arabic RTL layout confirmed. Mobile bottom sheet confirmed. All existing unit and demo-sites test suites passed. Monorepo built cleanly.
 - **Part A (Bilingual Demo Sites):** Full English and Arabic toggle implemented on both `demo-sites/good-dom` and `demo-sites/bad-dom` (as well as `demo-lab/*.html`). Local Cairo font (`.woff2`) embedded with zero CDN calls. Preserves `lang` in URL query params (`?lang=ar`) across compare links and in `localStorage`.
 - **Defect Integrity:** Bad DOM strictly preserves all 9 defects (D-01 to D-09) in Arabic mode. `#fix-hero-img` has NO alt attribute in both English and Arabic. Vague links rendered in Arabic ("اضغط هنا", "اقرأ المزيد", "التفاصيل"). Form labels remain unassociated `span.fake-label`. Generic div landmarks and skipped headings preserved.
 - **Part B (Forensic Audit):** Scanner had schema definitions for `formAssistPlans` and `guidance.formSteps`, but modern widget only had a passive guidance counter. Interactive step-by-step form assistance existed solely as inactive dead code in `widget.legacy.ts`.

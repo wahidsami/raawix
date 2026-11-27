@@ -380,10 +380,16 @@ export class RaawiAccessibilityWidget extends HTMLElement {
    * Complete bidirectional Tab key focus containment
    */
   private trapTabKey(e: KeyboardEvent): void {
-    const focusables = this.panel.getFocusableElements();
+    const isAssistantOpen = this.formAssistant && this.formAssistant.getElement().style.display !== 'none';
+    const focusables = isAssistantOpen
+      ? this.formAssistant.getFocusableElements()
+      : this.panel.getFocusableElements();
+
     if (focusables.length === 0) {
       e.preventDefault();
-      this.panel.focusFirstElement();
+      if (!isAssistantOpen) {
+        this.panel.focusFirstElement();
+      }
       return;
     }
 
