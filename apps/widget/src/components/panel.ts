@@ -77,6 +77,7 @@ export class PanelComponent {
   private remediator?: DomRemediator;
   private speechReader?: SpeechReader;
   private formAssistant?: GuidedFormAssistant;
+  private onOpenVoice?: () => void;
   private headingsCache: HeadingItem[] = [];
 
   private lastTab: TabId;
@@ -87,7 +88,8 @@ export class PanelComponent {
     apiClient?: MapApiClient,
     remediator?: DomRemediator,
     speechReader?: SpeechReader,
-    formAssistant?: GuidedFormAssistant
+    formAssistant?: GuidedFormAssistant,
+    onOpenVoice?: () => void
   ) {
     this.state = state;
     this.i18n = i18n;
@@ -95,6 +97,7 @@ export class PanelComponent {
     this.remediator = remediator;
     this.speechReader = speechReader;
     this.formAssistant = formAssistant;
+    this.onOpenVoice = onOpenVoice;
     this.lastTab = this.state.getActiveTab();
 
     this.element = document.createElement('section');
@@ -140,6 +143,10 @@ export class PanelComponent {
 
   public getElement(): HTMLElement {
     return this.element;
+  }
+
+  public setVoiceAssistantCallback(cb: () => void): void {
+    this.onOpenVoice = cb;
   }
 
   /**
@@ -263,6 +270,7 @@ export class PanelComponent {
             <button type="button" class="raawi-lang-btn ${locale === 'en' ? 'active' : ''}" data-lang="en" data-testid="raawi-lang-switch" aria-label="English">EN</button>
           </div>
 
+          <button type="button" class="raawi-icon-btn" id="raawi-header-voice-btn" data-testid="raawi-header-voice" aria-label="${t.startVoiceAssistant || 'Start Raawi Voice Assistance'}" title="${t.startVoiceAssistant || 'Start Raawi Voice Assistance'}">🎙️</button>
           <button type="button" class="raawi-icon-btn" id="raawi-reset-btn" data-testid="raawi-reset-all" aria-label="${t.resetAll}" title="${t.resetAll}">↻</button>
           <button type="button" class="raawi-icon-btn" id="raawi-close-btn" data-testid="raawi-close" aria-label="${t.closeOptions}" title="${t.closeOptions}">✕</button>
         </div>
@@ -885,6 +893,20 @@ export class PanelComponent {
       this.render();
     });
 
+    // Header voice assistant launcher
+    const headerVoiceBtn = this.element.querySelector('#raawi-header-voice-btn');
+    headerVoiceBtn?.addEventListener('click', (e) => {
+      e.preventDefault();
+      this.onOpenVoice?.();
+    });
+
+    // Panel voice assistant launcher
+    const panelVoiceBtn = this.element.querySelector('#raawi-panel-voice-btn');
+    panelVoiceBtn?.addEventListener('click', (e) => {
+      e.preventDefault();
+      this.onOpenVoice?.();
+    });
+
     // Guided Form Assistant launcher
     const launchFormBtn = this.element.querySelector('#raawi-launch-form-assistant-btn') as HTMLButtonElement | null;
     launchFormBtn?.addEventListener('click', (e) => {
@@ -1341,6 +1363,38 @@ export class PanelComponent {
             ${totalEnhancements > 0 ? `<span class="raawi-badge raawi-badge-neutral">✨ ${totalEnhancements} ${t.enhancementsAvailable || 'Enhancements'}</span>` : ''}
           </div>
         ` : ''}
+
+        <!-- Voice Assistant Card -->
+        <div class="raawi-control-card" style="background: linear-gradient(135deg, rgba(13, 148, 136, 0.08) 0%, rgba(20, 184, 166, 0.03) 100%); border: 1px solid rgba(13, 148, 136, 0.25); margin-top: 8px;" data-testid="raawi-voice-assistant-card">
+          <div class="raawi-control-header" style="align-items: flex-start;">
+            <div class="raawi-control-header-left">
+              <div class="raawi-control-icon-wrap" aria-hidden="true" style="background: #0d9488; color: #ffffff;">🎙️</div>
+              <div>
+                <div class="raawi-control-title" style="font-weight: 700; color: var(--raawi-text, #0f172a);">
+                  ${t.voiceAssistantTitle || 'Raawi Voice Assistant'}
+                </div>
+                <div class="raawi-control-desc">
+                  ${t.startVoiceAssistant || 'Start Raawi Voice Assistance'}
+                </div>
+              </div>
+            </div>
+          </div>
+          <div style="margin-top: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+            <span class="raawi-badge raawi-badge-neutral" style="font-size: 11px;">
+              🌐 ${this.state.getLocale() === 'ar' ? 'أوامر صوتية عربية وإنجليزية' : 'Arabic & English voice commands'}
+            </span>
+            <button
+              type="button"
+              class="btn raawi-btn-primary"
+              id="raawi-panel-voice-btn"
+              data-testid="raawi-panel-voice-btn"
+              style="padding: 6px 14px; font-size: 0.85rem; background: #0d9488; color: #ffffff; border-radius: 6px; font-weight: 600;"
+              aria-label="${t.startVoiceAssistant || 'Start Raawi Voice Assistance'}"
+            >
+              🎙️ ${t.startVoiceAssistant || 'Start Assistant'}
+            </button>
+          </div>
+        </div>
 
         <!-- Guided Form Assistant Launch Card -->
         <div class="raawi-control-card" style="background: linear-gradient(135deg, rgba(13, 148, 136, 0.08) 0%, rgba(20, 184, 166, 0.03) 100%); border: 1px solid rgba(13, 148, 136, 0.25); margin-top: 8px;" data-testid="raawi-form-assistant-card">

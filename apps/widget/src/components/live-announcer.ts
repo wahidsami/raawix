@@ -62,7 +62,7 @@ export class LiveAnnouncerComponent {
    */
   public announceOpen(): void {
     const isAr = this.i18n.getLocale() === 'ar';
-    this.announce(isAr ? 'تم فتح لوحة سهولة الاستخدام' : 'Accessibility options dialog opened');
+    this.announce(isAr ? 'تم فتح مساعد راوي لإمكانية الوصول' : 'Raawi X Accessibility Assistant opened');
   }
 
   /**
@@ -70,7 +70,7 @@ export class LiveAnnouncerComponent {
    */
   public announceClose(): void {
     const isAr = this.i18n.getLocale() === 'ar';
-    this.announce(isAr ? 'تم إغلاق لوحة سهولة الاستخدام' : 'Accessibility options dialog closed');
+    this.announce(isAr ? 'تم إغلاق مساعد راوي لإمكانية الوصول' : 'Raawi X Accessibility Assistant closed');
   }
 
   /**

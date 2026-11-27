@@ -354,6 +354,118 @@ export class SpeechReader {
   }
 
   /**
+   * Speaks a discrete prompt (e.g. form question, voice greeting, status confirmation).
+   * Ensures any active speech is cleanly cancelled, locale-appropriate voice is selected,
+   * and invokes the optional onEnd callback when speech completes.
+   */
+  public speak(
+    text: string,
+    locale?: Locale,
+    onEnd?: () => void
+  ): { success: boolean; message?: string } {
+    if (!SpeechReader.isSupported()) {
+      this.setState('unsupported');
+      return { success: false, message: 'Speech synthesis is not supported in this browser' };
+    }
+
+    // Cancel any previous speech synthesis first
+    this.stopInternal();
+
+    const cleanText = (text || '').trim();
+    if (!cleanText) {
+      return { success: false, message: 'No text provided to speak' };
+    }
+
+    const targetLocale = locale || this.locale;
+    this.currentText = cleanText;
+    this.currentSource = 'page';
+
+    try {
+      const UtteranceCtor =
+        typeof SpeechSynthesisUtterance !== 'undefined'
+          ? SpeechSynthesisUtterance
+          : typeof window !== 'undefined' && (window as any).SpeechSynthesisUtterance
+          ? (window as any).SpeechSynthesisUtterance
+          : null;
+
+      if (!UtteranceCtor) {
+        this.setState('unsupported');
+        return { success: false, message: 'SpeechSynthesisUtterance is not available' };
+      }
+
+      const utterance = new UtteranceCtor(cleanText);
+      utterance.rate = this.rate;
+
+      // Find appropriate voice for targetLocale
+      const voices = (typeof window !== 'undefined' && window.speechSynthesis && window.speechSynthesis.getVoices()) || [];
+      const prefix = targetLocale === 'ar' ? 'ar' : 'en';
+      const langCode = targetLocale === 'ar' ? 'ar-sa' : 'en-us';
+
+      let voice: SpeechSynthesisVoice | null = null;
+      if (this.selectedVoiceUri) {
+        voice = voices.find((v) => v.voiceURI === this.selectedVoiceUri) || null;
+      }
+      if (!voice && voices.length > 0) {
+        voice =
+          voices.find((v) => (v.lang || '').toLowerCase().replace('_', '-') === langCode) ||
+          voices.find((v) => (v.lang || '').toLowerCase().startsWith(prefix)) ||
+          voices.find((v) => v.default) ||
+          voices[0] ||
+          null;
+      }
+
+      if (voice) {
+        utterance.voice = voice;
+        utterance.lang = voice.lang;
+      } else {
+        utterance.lang = targetLocale === 'ar' ? 'ar-SA' : 'en-US';
+      }
+
+      utterance.onstart = () => {
+        this.setState('playing');
+      };
+
+      utterance.onpause = () => {
+        this.setState('paused');
+      };
+
+      utterance.onresume = () => {
+        this.setState('playing');
+      };
+
+      utterance.onend = () => {
+        this.clearHighlight();
+        this.currentUtterance = null;
+        this.setState('idle');
+        if (onEnd) {
+          try {
+            onEnd();
+          } catch (err) {
+            console.error('[RaawiX SpeechReader] onEnd callback error:', err);
+          }
+        }
+      };
+
+      utterance.onerror = (e: any) => {
+        if ((e as any).error === 'interrupted' || (e as any).error === 'canceled') {
+          this.setState('idle');
+        } else {
+          this.setState('error');
+        }
+        this.clearHighlight();
+        this.currentUtterance = null;
+      };
+
+      this.currentUtterance = utterance;
+      window.speechSynthesis.speak(utterance);
+      return { success: true };
+    } catch (err: any) {
+      this.setState('error');
+      return { success: false, message: err?.message || 'Error executing speech prompt' };
+    }
+  }
+
+  /**
    * Pauses active reading session.
    */
   public pause(): { success: boolean } {

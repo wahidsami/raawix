@@ -2037,7 +2037,91 @@
   - [x] Push to `origin/feature/semantic-core`
   - [x] Provide commit SHA, Coolify redeployment instructions, and final report
 
-# Tasks - Mission 05.1-A: Synchronize Fixed Widget Bundle Across Both Demo Websites
+# Tasks - Mission 05.2: Voice Accessibility & Guided Form Assistant Reliability
+
+- [x] 1. Forensic Diagnosis of Existing Failures
+  - [x] Investigate failure 1: "Listen to Question produces no audible speech" (missing `speak()` on SpeechReader)
+  - [x] Investigate failure 2: "Fill by Voice produces no microphone interaction" (SpeechRecognition onerror/permissions/DOM teardown)
+  - [x] Investigate failure 3: "Cancel does not close the assistant" (missing Cancel on Review step, event binding)
+  - [x] Investigate failure 4: "Keyboard navigation does not behave correctly" (handleFocusIn pulling focus out of modal)
+  - [x] Investigate failure 5: "Screen-reader announcements not heard" (aria-modal="true" silencing external live region)
+  - [x] Investigate failure 6: "Form assistant cannot be operated reliably"
+- [x] 2. Phase B: Accessible Raawi Launcher & Voice Assistant Entry Point
+  - [x] Update `LauncherComponent` accessible name: "Open Raawi X Accessibility Assistant" / "فتح مساعد راوي لإمكانية الوصول"
+  - [x] Update expanded state: "Close Raawi X Accessibility Assistant" / "إغلاق مساعد راوي لإمكانية الوصول"
+  - [x] Ensure `role="button"`, Tab reachable, Enter/Space activation, visible focus ring
+  - [x] Add dedicated discoverable control: "Start Raawi Voice Assistance" (`#raawi-voice-assist-launcher-btn` and in panel header)
+  - [x] Announce opening and closing of Raawi X via ARIA live region
+- [x] 3. Phase C: Voice Assistance Mode MVP (`VoiceAssistantComponent`)
+  - [x] Create `VoiceAssistantComponent` in `apps/widget/src/components/voice-assistant.ts`
+  - [x] Check browser support for SpeechSynthesis and SpeechRecognition
+  - [x] Provide explicit user activation and microphone permission explanation
+  - [x] Bilingual welcome audio:
+    - EN: "Hello! I'm Raawi, your accessibility assistant. What would you like me to help you with today?"
+    - AR: "مرحباً! أنا راوي، مساعدك لإمكانية الوصول. كيف يمكنني مساعدتك اليوم؟"
+  - [x] Visual and accessible status indicators: Speaking, Listening, Processing, Waiting, Paused, Unavailable
+  - [x] Implement deterministic allowlisted voice command registry (English & Arabic)
+  - [x] Unknown command handling with helpful spoken responses
+  - [x] Explicit Start Listening, Stop Listening, and Exit controls
+  - [x] Language switching (`en-US` and `ar-SA`), asynchronous `voiceschanged` handling
+- [x] 4. Phase D: Repair Guided Form Assistant Controls & Interaction
+  - [x] Add `speak(text, locale)` to `SpeechReader` with asynchronous voice resolution and `speechSynthesis.cancel()`
+  - [x] Wire `Listen to Question` (`#raawi-assistant-speak-prompt-btn`) to `SpeechReader.speak()`
+  - [x] Wire `Fill by Voice` (`#raawi-assistant-mic-btn`) with robust Web Speech API error handling (`not-allowed`, `no-speech`, `network`)
+  - [x] Add in-modal ARIA live region (`#raawi-assistant-live-region`) inside `#raawi-form-assistant-dialog`
+  - [x] Add Cancel button to Review step (`#raawi-assistant-review-cancel-btn`)
+  - [x] Ensure Repeat Question, Next, Previous, Apply Answers, Close are fully wired and functional
+  - [x] Fix `handleFocusIn` in `shadow-container.ts` to respect open assistant
+- [x] 5. Phase E: Sensitive-Data Safeguards & Privacy
+  - [x] Add privacy disclosure: speech recognition uses browser speech service, client-side only
+  - [x] Disable microphone input on password fields
+  - [x] Mask sensitive fields in review; require consent for spoken read-back
+  - [x] Immediate microphone stop on cancel/close
+- [x] 6. Phase F & G: Verification & Automated Regression Suite
+  - [x] Author unit tests in `apps/widget/test/voice-assistant.test.ts`
+  - [x] Author comprehensive browser verification script `tests/demo-sites/verify-mission-05-2.mjs`
+  - [x] Test Good DOM and unscanned Bad DOM
+  - [x] Test real browser speech synthesis & recognition lifecycle
+  - [x] Test mobile viewport (375x812 and 390x844)
+  - [x] Run full widget tests and monorepo build
+  - [x] Rebuild widget bundle and sync demo sites
+- [x] 7. Git Delivery & Reporting
+  - [x] Commit and push to `feature/semantic-core`
+  - [x] Deliver final report with all 12 acceptance points; STOP and await authorization
+
+## Execution Review (Mission 05.2: Voice Accessibility & Guided Form Assistant Reliability)
+- **Accessible Launcher & Voice Trigger:**
+  - Launcher button `#raawi-launcher-btn` updated with compliant accessible name: "Open Raawi X Accessibility Assistant" (EN) / "فتح مساعد راوي لإمكانية الوصول" (AR) when closed, and "Close Raawi X Accessibility Assistant" / "إغلاق مساعد راوي لإمكانية الوصول" when open.
+  - Dedicated companion control `#raawi-voice-assist-launcher-btn` added with accessible name "Start Raawi Voice Assistance" / "بدء المساعد الصوتي لراوي".
+  - Secondary trigger `#raawi-header-voice-btn` added in panel header and Assist tab card `#raawi-panel-voice-btn`.
+- **Voice Assistance Mode MVP (`VoiceAssistantComponent`):**
+  - Full client-side browser Web Speech API implementation. Zero external cloud or AI quota consumed.
+  - Bilingual spoken welcome audio:
+    - EN: "Hello! I'm Raawi, your accessibility assistant. What would you like me to help you with today?"
+    - AR: "مرحباً! أنا راوي، مساعدك لإمكانية الوصول. كيف يمكنني مساعدتك اليوم؟"
+  - Visual and accessible status badges: Speaking (🔊), Listening (🎙️/🔴), Processing (⚡), Waiting (⏳), Paused (⏸️), Unavailable (⚠️).
+  - Deterministic allowlisted voice command registry in English and Arabic: Read page, Stop reading, Increase/Decrease text size, Open reading tools, Open form assistant, Next/Previous question, Repeat question, Cancel, Close Raawi. Helpful spoken fallback for unknown commands.
+  - In-modal ARIA live region `#raawi-voice-live-region`.
+- **Guided Form Assistant Complete Repairs:**
+  - Added `speak(text, locale, onEnd)` method to `SpeechReader` with `speechSynthesis.cancel()`, asynchronous voice resolution, and clean lifecycle.
+  - Repaired `Listen to Question` (`#raawi-assistant-speak-prompt-btn`) to invoke `SpeechReader.speak()`.
+  - Added dedicated `Repeat Question` (`#raawi-assistant-repeat-prompt-btn`) wired to `formAssistant.repeatQuestion()`.
+  - Repaired `Fill by Voice` (`#raawi-assistant-mic-btn`) to handle Web Speech API errors (`not-allowed`, `no-speech`, `network`) with live user feedback; eliminated destructive `render()` DOM teardowns during active voice dictation.
+  - Added `#raawi-assistant-review-cancel-btn` on Review step wired to `this.close()`.
+  - Added in-modal ARIA live region `#raawi-assistant-live-region` inside `#raawi-form-assistant-dialog` resolving NVDA/JAWS/VoiceOver modal silencing.
+  - Repaired `handleFocusIn` and `trapTabKey` in `shadow-container.ts` to maintain focus within active modal dialogs without escaping.
+- **Sensitive-Data Safeguards:**
+  - Privacy disclosure: 100% native Web Speech API, zero audio recording or server transmission.
+  - Microphone input automatically disabled for password fields (`type="password"`).
+  - Masked sensitive fields in review, requiring explicit consent for unmasking and spoken read-back.
+  - Immediate microphone cutoff on dialog dismissal or cancellation.
+- **Verification & Bundle Synchronization:**
+  - Unit tests: 24/24 passing (`voice-assistant.test.ts`, `guided-form-assistant.test.ts`, `phase5-1.test.ts`, `image-remediation.test.ts`).
+  - Playwright browser verification (`verify-mission-05-2.mjs`): 20/20 checks passing (100% PASS).
+  - Demo sites verification (`verify-demo-sites.mjs`): 100% PASS.
+  - Mission 05.1 browser regression (`verify-mission-05-1.mjs`): 13/13 checks passing (100% PASS).
+  - Rebuilt widget bundle (`dist/widget.iife.js`): SHA-256 `B983AAE777F81B1C72E8FAF458BAB800A33311285B04E7E04315562F7BEAD75C`, exact 296,500 bytes across `apps/widget/dist/widget.iife.js`, `demo-sites/good-dom/widget.iife.js`, and `demo-sites/bad-dom/widget.iife.js`.
+  - Monorepo recursive build: 11 workspace packages built cleanly with 0 errors.
 
 - [x] 1. Repository State Verification
   - [x] Verify branch `feature/semantic-core`, clean working tree, HEAD `bad09cb`

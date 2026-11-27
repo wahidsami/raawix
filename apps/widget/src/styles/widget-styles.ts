@@ -56,6 +56,10 @@ export const WIDGET_CSS = `
     bottom: 24px;
     z-index: 2147483641;
     pointer-events: auto;
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: center;
+    gap: 10px;
   }
 
   :host([dir="rtl"]) .raawi-launcher-container {
@@ -66,6 +70,40 @@ export const WIDGET_CSS = `
   :host([dir="ltr"]) .raawi-launcher-container {
     left: 24px;
     right: auto;
+  }
+
+  /* Dedicated Voice Assistance Launcher Button */
+  .raawi-voice-launcher-btn {
+    width: 46px;
+    height: 46px;
+    border-radius: var(--radius-full);
+    background: #0d9488;
+    color: #ffffff;
+    border: 2px solid rgba(255, 255, 255, 0.9);
+    box-shadow: 0 6px 16px -2px rgba(13, 148, 136, 0.4), 0 4px 6px -4px rgba(13, 148, 136, 0.2);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease, background 0.2s ease;
+    outline: none;
+    padding: 0;
+  }
+
+  .raawi-voice-launcher-btn:hover {
+    transform: scale(1.08);
+    background: #0f766e;
+    box-shadow: 0 10px 20px -3px rgba(13, 148, 136, 0.5);
+  }
+
+  .raawi-voice-launcher-btn:focus-visible {
+    outline: 3px solid var(--primary);
+    outline-offset: 3px;
+    box-shadow: 0 0 0 4px var(--primary-focus);
+  }
+
+  .raawi-voice-launcher-btn:active {
+    transform: scale(0.96);
   }
 
   /* Launcher Button */
@@ -205,7 +243,8 @@ export const WIDGET_CSS = `
   }
 
   /* Guided Form Assistant Dialog & Modal (Mission 05.1) */
-  .raawi-assistant-dialog {
+  .raawi-assistant-dialog,
+  .raawi-voice-assistant-dialog {
     position: fixed !important;
     inset: 0 !important;
     width: 100vw !important;
@@ -222,7 +261,12 @@ export const WIDGET_CSS = `
     overflow-y: auto !important;
   }
 
-  .raawi-assistant-modal {
+  .raawi-voice-assistant-dialog {
+    z-index: 2147483646 !important;
+  }
+
+  .raawi-assistant-modal,
+  .raawi-voice-assistant-modal {
     background: var(--surface, #ffffff) !important;
     border: 1px solid var(--border, #cbd5e1) !important;
     border-radius: var(--radius-lg, 16px) !important;
@@ -1848,12 +1892,14 @@ export const WIDGET_CSS = `
       max-height: 40vh;
     }
 
-    .raawi-assistant-dialog {
+    .raawi-assistant-dialog,
+    .raawi-voice-assistant-dialog {
       align-items: flex-end !important;
       padding: 0 !important;
     }
 
-    .raawi-assistant-modal {
+    .raawi-assistant-modal,
+    .raawi-voice-assistant-modal {
       max-width: 100% !important;
       max-height: 85vh !important;
       border-radius: 18px 18px 0 0 !important;

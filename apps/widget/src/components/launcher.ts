@@ -22,20 +22,39 @@ const RAAWI_ICON_SVG = `
 
 export class LauncherComponent {
   private element: HTMLButtonElement;
+  private voiceElement: HTMLButtonElement;
   private state: StateManager;
   private i18n: I18nManager;
+  private onOpenVoice?: () => void;
 
-  constructor(state: StateManager, i18n: I18nManager) {
+  constructor(state: StateManager, i18n: I18nManager, onOpenVoice?: () => void) {
     this.state = state;
     this.i18n = i18n;
+    this.onOpenVoice = onOpenVoice;
 
+    // 1. Primary Accessibility Launcher Button
     this.element = document.createElement('button');
+    this.element.id = 'raawi-launcher-btn';
     this.element.className = 'raawi-launcher-btn';
     this.element.setAttribute('type', 'button');
+    this.element.setAttribute('role', 'button');
     this.element.setAttribute('data-testid', 'raawi-launcher');
     this.element.setAttribute('aria-haspopup', 'dialog');
     this.element.setAttribute('aria-controls', 'raawi-accessibility-panel');
     this.element.innerHTML = RAAWI_ICON_SVG;
+
+    // 2. Dedicated Voice Assistance Launcher Button
+    this.voiceElement = document.createElement('button');
+    this.voiceElement.id = 'raawi-voice-assist-launcher-btn';
+    this.voiceElement.className = 'raawi-voice-launcher-btn';
+    this.voiceElement.setAttribute('type', 'button');
+    this.voiceElement.setAttribute('role', 'button');
+    this.voiceElement.setAttribute('data-testid', 'raawi-voice-assist-launcher');
+    this.voiceElement.setAttribute('aria-haspopup', 'dialog');
+    this.voiceElement.setAttribute('aria-controls', 'raawi-voice-assistant-dialog');
+    this.voiceElement.innerHTML = `
+      <span aria-hidden="true" style="font-size: 20px; line-height: 1;">🎙️</span>
+    `;
 
     this.updateAria();
     this.setupEvents();
@@ -49,18 +68,36 @@ export class LauncherComponent {
     return this.element;
   }
 
+  public getVoiceElement(): HTMLButtonElement {
+    return this.voiceElement;
+  }
+
   public focus(): void {
     this.element.focus();
   }
 
+  public focusVoice(): void {
+    this.voiceElement.focus();
+  }
+
   private updateAria(): void {
     const isOpen = this.state.getIsOpen();
+    const t = this.i18n.t();
+    const launcherLabel = isOpen
+      ? (t.launcherClose || t.closeOptions || 'Close Raawi X Accessibility Assistant')
+      : (t.launcherOpen || t.openOptions || 'Open Raawi X Accessibility Assistant');
+
     this.element.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-    this.element.setAttribute('aria-label', isOpen ? this.i18n.t().closeOptions : this.i18n.t().openOptions);
-    this.element.setAttribute('title', isOpen ? this.i18n.t().closeOptions : this.i18n.t().openOptions);
+    this.element.setAttribute('aria-label', launcherLabel);
+    this.element.setAttribute('title', launcherLabel);
+
+    const voiceLabel = t.startVoiceAssistant || 'Start Raawi Voice Assistance';
+    this.voiceElement.setAttribute('aria-label', voiceLabel);
+    this.voiceElement.setAttribute('title', voiceLabel);
   }
 
   private setupEvents(): void {
+    // Primary launcher click & keyboard
     this.element.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -72,6 +109,25 @@ export class LauncherComponent {
         e.preventDefault();
         e.stopPropagation();
         this.state.toggleOpen();
+      }
+    });
+
+    // Voice launcher click & keyboard
+    this.voiceElement.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (this.onOpenVoice) {
+        this.onOpenVoice();
+      }
+    });
+
+    this.voiceElement.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (this.onOpenVoice) {
+          this.onOpenVoice();
+        }
       }
     });
   }

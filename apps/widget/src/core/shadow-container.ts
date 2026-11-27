@@ -21,6 +21,7 @@ import { LiveAnnouncerComponent } from '../components/live-announcer';
 import { SpeechReader } from './speech-reader';
 import { ReadingStripComponent } from '../components/reading-strip';
 import { GuidedFormAssistant } from '../components/guided-form-assistant';
+import { VoiceAssistantComponent } from '../components/voice-assistant';
 import { WIDGET_CSS } from '../styles/widget-styles';
 import type { Locale } from './types';
 
@@ -33,6 +34,7 @@ export class RaawiAccessibilityWidget extends HTMLElement {
   private launcher: LauncherComponent;
   private panel: PanelComponent;
   private formAssistant: GuidedFormAssistant;
+  private voiceAssistant: VoiceAssistantComponent;
   private announcer: LiveAnnouncerComponent;
   private displayManager: DisplayManager;
   private apiClient: MapApiClient;
@@ -81,7 +83,10 @@ export class RaawiAccessibilityWidget extends HTMLElement {
     const launcherWrapper = document.createElement('div');
     launcherWrapper.className = 'raawi-launcher-container';
 
-    this.launcher = new LauncherComponent(this.state, this.i18n);
+    this.launcher = new LauncherComponent(this.state, this.i18n, () => {
+      this.openVoiceAssistant();
+    });
+    launcherWrapper.appendChild(this.launcher.getVoiceElement());
     launcherWrapper.appendChild(this.launcher.getElement());
 
     // Initialize standalone speech reader
@@ -102,12 +107,24 @@ export class RaawiAccessibilityWidget extends HTMLElement {
       this.apiClient,
       this.remediator,
       this.speechReader,
-      this.formAssistant
+      this.formAssistant,
+      () => this.openVoiceAssistant()
+    );
+
+    // Initialize Voice Assistant Mode (Mission 05.2)
+    this.voiceAssistant = new VoiceAssistantComponent(
+      this.state,
+      this.i18n,
+      this.shadow,
+      this.speechReader,
+      this.formAssistant,
+      this.panel
     );
 
     container.appendChild(launcherWrapper);
     container.appendChild(this.panel.getElement());
     container.appendChild(this.formAssistant.getElement());
+    container.appendChild(this.voiceAssistant.getElement());
     this.shadow.appendChild(container);
 
     // 6. Create polite live announcer inside Shadow Root
@@ -301,6 +318,14 @@ export class RaawiAccessibilityWidget extends HTMLElement {
     return this.launcher;
   }
 
+  public getVoiceAssistant(): VoiceAssistantComponent {
+    return this.voiceAssistant;
+  }
+
+  public openVoiceAssistant(): void {
+    this.voiceAssistant.open();
+  }
+
   private detectInitialLocale(): Locale {
     if (typeof document !== 'undefined') {
       const docLang = document.documentElement.lang?.toLowerCase() || '';
@@ -356,19 +381,33 @@ export class RaawiAccessibilityWidget extends HTMLElement {
   }
 
   private handleKeyDown(e: KeyboardEvent): void {
-    if (!this.state.getIsOpen()) return;
+    const isVoiceOpen = this.voiceAssistant && this.voiceAssistant.isOpen();
+    const isFormOpen = this.formAssistant && this.formAssistant.isOpen();
+    const isWidgetOpen = this.state.getIsOpen();
 
-    // 1. Escape key dismissal (prioritizes form assistant if open)
+    // 1. Escape key dismissal (prioritizes active overlay modal)
     if (e.key === 'Escape') {
-      e.preventDefault();
-      e.stopPropagation();
-      if (this.formAssistant && this.formAssistant.getElement().style.display !== 'none') {
+      if (isVoiceOpen) {
+        e.preventDefault();
+        e.stopPropagation();
+        this.voiceAssistant.close();
+        return;
+      }
+      if (isFormOpen) {
+        e.preventDefault();
+        e.stopPropagation();
         this.formAssistant.close();
         return;
       }
-      this.close();
-      return;
+      if (isWidgetOpen) {
+        e.preventDefault();
+        e.stopPropagation();
+        this.close();
+        return;
+      }
     }
+
+    if (!isWidgetOpen && !isFormOpen && !isVoiceOpen) return;
 
     // 2. Modal Keyboard Containment (Focus Trap)
     if (e.key === 'Tab') {
@@ -380,14 +419,22 @@ export class RaawiAccessibilityWidget extends HTMLElement {
    * Complete bidirectional Tab key focus containment
    */
   private trapTabKey(e: KeyboardEvent): void {
-    const isAssistantOpen = this.formAssistant && this.formAssistant.getElement().style.display !== 'none';
-    const focusables = isAssistantOpen
+    const isVoiceOpen = this.voiceAssistant && this.voiceAssistant.isOpen();
+    const isFormOpen = this.formAssistant && this.formAssistant.isOpen();
+
+    const focusables = isVoiceOpen
+      ? this.voiceAssistant.getFocusableElements()
+      : isFormOpen
       ? this.formAssistant.getFocusableElements()
       : this.panel.getFocusableElements();
 
     if (focusables.length === 0) {
       e.preventDefault();
-      if (!isAssistantOpen) {
+      if (isVoiceOpen) {
+        this.voiceAssistant.focusFirstElement();
+      } else if (isFormOpen) {
+        this.formAssistant.focusFirstElement();
+      } else {
         this.panel.focusFirstElement();
       }
       return;
@@ -418,13 +465,22 @@ export class RaawiAccessibilityWidget extends HTMLElement {
    * Prevents focus from escaping to host page while modal is active
    */
   private handleFocusIn(e: FocusEvent): void {
-    if (!this.state.getIsOpen()) return;
+    const isVoiceOpen = this.voiceAssistant && this.voiceAssistant.isOpen();
+    const isFormOpen = this.formAssistant && this.formAssistant.isOpen();
+    const isWidgetOpen = this.state.getIsOpen();
+
+    if (!isWidgetOpen && !isFormOpen && !isVoiceOpen) return;
 
     // Check if target is outside this custom element (i.e. inside host document)
     const target = e.target as HTMLElement | null;
     if (target && target !== this && !this.contains(target)) {
-      // Bring focus back to dialog
-      this.panel.focusFirstElement();
+      if (isVoiceOpen) {
+        this.voiceAssistant.focusFirstElement();
+      } else if (isFormOpen) {
+        this.formAssistant.focusFirstElement();
+      } else {
+        this.panel.focusFirstElement();
+      }
     }
   }
 }

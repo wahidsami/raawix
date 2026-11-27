@@ -50,7 +50,7 @@ export class GuidedFormAssistant {
   private speechReader?: SpeechReader;
   private shadow: ShadowRoot;
 
-  private isOpen: boolean = false;
+  private isModalOpen: boolean = false;
   private fields: DiscoveredFormField[] = [];
   private currentStepIndex: number = 0;
   private answers: Record<string, string> = {};
@@ -94,7 +94,7 @@ export class GuidedFormAssistant {
     this.element.style.background = 'rgba(15, 23, 42, 0.65)';
 
     this.i18n.subscribe(() => {
-      if (this.isOpen) {
+      if (this.isModalOpen) {
         this.render();
       }
     });
@@ -246,13 +246,24 @@ export class GuidedFormAssistant {
     return discovered;
   }
 
+  public isOpen(): boolean {
+    return this.isModalOpen && this.element.style.display !== 'none';
+  }
+
+  public focusFirstElement(): void {
+    const focusables = this.getFocusableElements();
+    if (focusables.length > 0) {
+      focusables[0].focus();
+    }
+  }
+
   public open(): void {
     this.fields = this.discoverFields();
     this.currentStepIndex = 0;
     this.stepError = null;
     this.micNotice = null;
     this.sensitiveConsent = false;
-    this.isOpen = true;
+    this.isModalOpen = true;
 
     // Initialize answer buffer from current host DOM values
     this.answers = {};
@@ -285,7 +296,12 @@ export class GuidedFormAssistant {
 
   public close(): void {
     this.stopListening();
-    this.isOpen = false;
+    if (this.speechReader) {
+      try {
+        this.speechReader.stop();
+      } catch (e) {}
+    }
+    this.isModalOpen = false;
     this.element.style.display = 'none';
 
     if (this.previouslyFocusedElement && typeof this.previouslyFocusedElement.focus === 'function') {
@@ -297,6 +313,10 @@ export class GuidedFormAssistant {
 
   private announce(msg: string): void {
     if (!msg) return;
+    const inModalLive = this.element.querySelector('#raawi-assistant-live-region');
+    if (inModalLive) {
+      inModalLive.textContent = msg;
+    }
     const win = this.shadow.ownerDocument?.defaultView || (typeof window !== 'undefined' ? window : null);
     const CustomEvt = (win as any)?.CustomEvent || (typeof CustomEvent !== 'undefined' ? CustomEvent : null);
     if (!CustomEvt) return;
@@ -311,11 +331,22 @@ export class GuidedFormAssistant {
     } catch {}
   }
 
-  private speakPrompt(text: string): void {
+  public speakPrompt(text: string): void {
     if (!this.speechReader) return;
     const locale = this.state.getLocale();
-    this.speechReader.setLocale(locale);
-    this.speechReader.speak(text);
+    this.speechReader.speak(text, locale);
+    this.announce(text);
+  }
+
+  public repeatQuestion(): void {
+    if (this.currentStepIndex < this.fields.length) {
+      const field = this.fields[this.currentStepIndex];
+      const isAr = this.state.getLocale() === 'ar';
+      const prompt = isAr
+        ? `الحقل ${this.currentStepIndex + 1} من ${this.fields.length}: ${field.label}. ${field.required ? 'هذا الحقل إلزامي.' : 'هذا الحقل اختياري.'}`
+        : `Field ${this.currentStepIndex + 1} of ${this.fields.length}: ${field.label}. ${field.required ? 'This field is required.' : 'This field is optional.'}`;
+      this.speakPrompt(prompt);
+    }
   }
 
   private toggleMicrophone(field: DiscoveredFormField): void {
@@ -324,14 +355,23 @@ export class GuidedFormAssistant {
       return;
     }
 
+    const t = this.i18n.t();
+
+    // Sensitive data safeguard: disable voice input on password fields
+    if (field.type === 'password') {
+      this.micNotice = t.micPasswordDisabled || 'Voice input is disabled for password fields to protect your security.';
+      this.announce(this.micNotice);
+      this.updateMicUi();
+      return;
+    }
+
     const SpeechRec =
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 
     if (!SpeechRec) {
-      const t = this.i18n.t();
       this.micNotice = t.micUnsupported || 'Speech recognition not supported in this browser. Please type.';
       this.announce(this.micNotice);
-      this.render();
+      this.updateMicUi();
       return;
     }
 
@@ -344,26 +384,42 @@ export class GuidedFormAssistant {
       this.speechRecognition.onstart = () => {
         this.isListening = true;
         this.micNotice = null;
-        this.render();
+        this.updateMicUi();
       };
 
       this.speechRecognition.onresult = (event: any) => {
-        const transcript = event.results[0][0].transcript;
+        const transcript = event.results?.[0]?.[0]?.transcript;
         if (transcript) {
-          this.answers[field.selector] = transcript.trim();
-          this.announce(`${transcript.trim()}`);
+          const val = transcript.trim();
+          this.answers[field.selector] = val;
+          const activeInput = this.element.querySelector<HTMLInputElement | HTMLTextAreaElement>('.raawi-assistant-active-input');
+          if (activeInput) {
+            activeInput.value = val;
+          }
+          this.announce(val);
         }
         this.stopListening();
       };
 
       this.speechRecognition.onerror = (event: any) => {
-        console.warn('[RaawiX FormAssistant] Speech recognition error:', event.error);
+        const errType = (event && event.error) || 'unknown';
+        console.warn('[RaawiX FormAssistant] Speech recognition error:', errType);
+        if (errType === 'not-allowed' || errType === 'service-not-allowed') {
+          this.micNotice = t.micPermissionDenied || 'Microphone permission was denied. Please allow microphone access.';
+        } else if (errType === 'network') {
+          this.micNotice = t.micNetworkError || 'Network or speech service error occurred.';
+        } else if (errType === 'no-speech') {
+          this.micNotice = t.micNoSpeechDetected || 'No speech was detected. Please try again.';
+        } else {
+          this.micNotice = `${t.micNetworkError || 'Speech error'}: ${errType}`;
+        }
+        this.announce(this.micNotice);
         this.stopListening();
       };
 
       this.speechRecognition.onend = () => {
         this.isListening = false;
-        this.render();
+        this.updateMicUi();
       };
 
       this.speechRecognition.start();
@@ -373,7 +429,7 @@ export class GuidedFormAssistant {
     }
   }
 
-  private stopListening(): void {
+  public stopListening(): void {
     this.isListening = false;
     if (this.speechRecognition) {
       try {
@@ -381,7 +437,37 @@ export class GuidedFormAssistant {
       } catch (e) {}
       this.speechRecognition = null;
     }
-    this.render();
+    this.updateMicUi();
+  }
+
+  private updateMicUi(): void {
+    const micBtn = this.element.querySelector('#raawi-assistant-mic-btn') as HTMLButtonElement | null;
+    const micNoticeEl = this.element.querySelector('#raawi-assistant-mic-notice') as HTMLElement | null;
+    const t = this.i18n.t();
+
+    if (micBtn) {
+      if (this.isListening) {
+        micBtn.classList.remove('raawi-btn-secondary');
+        micBtn.classList.add('raawi-btn-danger');
+        micBtn.setAttribute('aria-pressed', 'true');
+        micBtn.innerHTML = `🔴 ${escapeHtml(t.micListening || 'Listening...')}`;
+      } else {
+        micBtn.classList.remove('raawi-btn-danger');
+        micBtn.classList.add('raawi-btn-secondary');
+        micBtn.setAttribute('aria-pressed', 'false');
+        micBtn.innerHTML = `🎤 ${escapeHtml(t.micStart || 'Voice Input')}`;
+      }
+    }
+
+    if (micNoticeEl) {
+      if (this.micNotice) {
+        micNoticeEl.style.display = 'block';
+        micNoticeEl.textContent = `ℹ️ ${this.micNotice}`;
+      } else {
+        micNoticeEl.style.display = 'none';
+        micNoticeEl.textContent = '';
+      }
+    }
   }
 
   private validateCurrentStep(): boolean {
@@ -410,7 +496,7 @@ export class GuidedFormAssistant {
     return true;
   }
 
-  private nextStep(): void {
+  public nextStep(): void {
     if (!this.validateCurrentStep()) {
       this.render();
       return;
@@ -438,7 +524,7 @@ export class GuidedFormAssistant {
     }
   }
 
-  private prevStep(): void {
+  public prevStep(): void {
     this.stopListening();
     if (this.currentStepIndex > 0) {
       this.currentStepIndex--;
@@ -452,7 +538,7 @@ export class GuidedFormAssistant {
     }
   }
 
-  private skipStep(): void {
+  public skipStep(): void {
     this.stopListening();
     this.stepError = null;
     this.currentStepIndex++;
@@ -584,6 +670,9 @@ export class GuidedFormAssistant {
           </div>
 
           <div style="display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap;">
+            <button type="button" class="btn raawi-btn-secondary" id="raawi-assistant-review-cancel-btn">
+              ${escapeHtml(t.cancel || 'Cancel')}
+            </button>
             <button type="button" class="btn raawi-btn-secondary" id="raawi-assistant-back-to-last">
               ${escapeHtml(t.prevField || 'Back')}
             </button>
@@ -656,16 +745,28 @@ export class GuidedFormAssistant {
               <h4 class="raawi-assistant-field-label" style="margin: 0; font-size: 1.15rem; color: var(--raawi-text, #0f172a); line-height: 1.4;">
                 ${escapeHtml(currentField.label)}
               </h4>
-              <button
-                type="button"
-                id="raawi-assistant-speak-prompt-btn"
-                class="btn raawi-btn-secondary"
-                style="padding: 6px 10px; font-size: 0.85rem; flex-shrink: 0;"
-                title="${escapeHtml(t.speakQuestion || 'Listen to Question')}"
-                aria-label="${escapeHtml(t.speakQuestion || 'Listen to Question')}"
-              >
-                🔊 ${escapeHtml(t.speakQuestion || 'Speak')}
-              </button>
+              <div style="display: flex; gap: 6px;">
+                <button
+                  type="button"
+                  id="raawi-assistant-speak-prompt-btn"
+                  class="btn raawi-btn-secondary"
+                  style="padding: 6px 10px; font-size: 0.85rem; flex-shrink: 0;"
+                  title="${escapeHtml(t.speakQuestion || 'Listen to Question')}"
+                  aria-label="${escapeHtml(t.speakQuestion || 'Listen to Question')}"
+                >
+                  🔊 ${escapeHtml(t.speakQuestion || 'Listen')}
+                </button>
+                <button
+                  type="button"
+                  id="raawi-assistant-repeat-prompt-btn"
+                  class="btn raawi-btn-secondary"
+                  style="padding: 6px 10px; font-size: 0.85rem; flex-shrink: 0;"
+                  title="${escapeHtml(t.repeatQuestion || 'Repeat Question')}"
+                  aria-label="${escapeHtml(t.repeatQuestion || 'Repeat Question')}"
+                >
+                  🔁 ${escapeHtml(t.repeatQuestion || 'Repeat')}
+                </button>
+              </div>
             </div>
             ${
               currentField.source === 'unnamed-fallback'
@@ -687,14 +788,14 @@ export class GuidedFormAssistant {
               class="btn ${this.isListening ? 'raawi-btn-danger' : 'raawi-btn-secondary'}"
               style="padding: 6px 14px; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 6px;"
               aria-label="${this.isListening ? escapeHtml(t.micStop || 'Stop Listening') : escapeHtml(t.micStart || 'Voice Input')}"
+              aria-pressed="${this.isListening ? 'true' : 'false'}"
+              ${currentField.type === 'password' ? 'disabled' : ''}
             >
               🎤 ${this.isListening ? escapeHtml(t.micListening || 'Listening...') : escapeHtml(t.micStart || 'Voice Input')}
             </button>
-            ${
-              this.isListening
-                ? `<span style="font-size: 0.8rem; color: #dc2626; font-weight: 600; animation: pulse 1s infinite;">● ${locale === 'ar' ? 'جارٍ تسجيل الصوت...' : 'Recording speech...'}</span>`
-                : ''
-            }
+            <span id="raawi-assistant-mic-indicator" style="font-size: 0.8rem; color: #dc2626; font-weight: 600; display: ${this.isListening ? 'inline' : 'none'}; animation: pulse 1s infinite;">
+              ${this.isListening ? (locale === 'ar' ? '● جارٍ تسجيل الصوت...' : '● Recording speech...') : ''}
+            </span>
           </div>
 
           <!-- Feedback / Error Notice -->
@@ -703,11 +804,9 @@ export class GuidedFormAssistant {
               ? `<div style="background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; padding: 8px 12px; border-radius: 6px; font-size: 0.85rem; margin-bottom: 16px;" role="alert">⚠️ ${escapeHtml(this.stepError)}</div>`
               : ''
           }
-          ${
-            this.micNotice
-              ? `<div style="background: #fffbeb; border: 1px solid #fef3c7; color: #b45309; padding: 8px 12px; border-radius: 6px; font-size: 0.85rem; margin-bottom: 16px;">ℹ️ ${escapeHtml(this.micNotice)}</div>`
-              : ''
-          }
+          <div id="raawi-assistant-mic-notice" style="background: #fffbeb; border: 1px solid #fef3c7; color: #b45309; padding: 8px 12px; border-radius: 6px; font-size: 0.85rem; margin-bottom: 16px; display: ${this.micNotice ? 'block' : 'none'};">
+            ${this.micNotice ? 'ℹ️ ' + escapeHtml(this.micNotice) : ''}
+          </div>
 
           <!-- Step Action Buttons -->
           <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #e2e8f0; padding-top: 14px; gap: 8px; flex-wrap: wrap;">
@@ -752,6 +851,8 @@ export class GuidedFormAssistant {
 
     this.element.innerHTML = `
       <div class="raawi-assistant-modal" style="direction: ${isRtl ? 'rtl' : 'ltr'};">
+        <!-- Live region for screen readers inside modal dialog -->
+        <div class="raawi-sr-only" role="status" aria-live="polite" aria-atomic="true" id="raawi-assistant-live-region"></div>
         <!-- Modal Header -->
         <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding-bottom: 12px; margin-bottom: 16px;">
           <div style="display: flex; align-items: center; gap: 8px;">
@@ -765,6 +866,11 @@ export class GuidedFormAssistant {
 
         <!-- Body Content -->
         ${contentHtml}
+
+        <!-- Privacy & Local Processing Notice -->
+        <div style="margin-top: 14px; padding-top: 10px; border-top: 1px solid #e2e8f0; font-size: 0.75rem; color: #64748b; text-align: center;">
+          🔒 ${escapeHtml(t.voicePrivacyNotice || 'Voice processing is handled entirely in your browser using native Web Speech APIs. No audio is recorded or sent to external servers.')}
+        </div>
       </div>
     `;
 
@@ -775,6 +881,7 @@ export class GuidedFormAssistant {
     // Close & Cancel buttons
     this.element.querySelector('#raawi-assistant-close-x')?.addEventListener('click', () => this.close());
     this.element.querySelector('#raawi-assistant-cancel-btn')?.addEventListener('click', () => this.close());
+    this.element.querySelector('#raawi-assistant-review-cancel-btn')?.addEventListener('click', () => this.close());
     this.element.querySelector('#raawi-assistant-close-btn')?.addEventListener('click', () => this.close());
 
     // Backdrop click dismisses modal
@@ -799,7 +906,7 @@ export class GuidedFormAssistant {
       this.skipStep();
     });
 
-    // Speak Prompt
+    // Speak Prompt & Repeat Prompt
     this.element.querySelector('#raawi-assistant-speak-prompt-btn')?.addEventListener('click', () => {
       if (this.currentStepIndex < this.fields.length) {
         const field = this.fields[this.currentStepIndex];
@@ -809,6 +916,10 @@ export class GuidedFormAssistant {
           : `Field ${this.currentStepIndex + 1} of ${this.fields.length}: ${field.label}. ${field.required ? 'This field is required.' : 'This field is optional.'}`;
         this.speakPrompt(prompt);
       }
+    });
+
+    this.element.querySelector('#raawi-assistant-repeat-prompt-btn')?.addEventListener('click', () => {
+      this.repeatQuestion();
     });
 
     // Voice Dictation

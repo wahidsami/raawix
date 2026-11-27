@@ -141,6 +141,7 @@ export interface TranslationDictionary {
   formRequiredBadge: string;
   formOptionalBadge: string;
   speakQuestion: string;
+  repeatQuestion: string;
   micStart: string;
   micListening: string;
   micStop: string;
@@ -160,6 +161,35 @@ export interface TranslationDictionary {
   fieldValidationError: string;
   emailInvalidError: string;
   requiredFieldError: string;
+  micPermissionDenied: string;
+  micNetworkError: string;
+  micNoSpeechDetected: string;
+  micPasswordDisabled: string;
+
+  // Mission 05.2: Voice Assistance Mode
+  launcherOpen: string;
+  launcherClose: string;
+  startVoiceAssistant: string;
+  voiceAssistantTitle: string;
+  voiceAssistantWelcome: string;
+  voiceStatusSpeaking: string;
+  voiceStatusListening: string;
+  voiceStatusProcessing: string;
+  voiceStatusWaiting: string;
+  voiceStatusPaused: string;
+  voiceStatusUnavailable: string;
+  startListening: string;
+  stopListening: string;
+  exitVoiceAssistant: string;
+  voicePrivacyNotice: string;
+  voicePermissionPrompt: string;
+  voiceCommandNotRecognized: string;
+  voiceCommandsList: string;
+  voiceCmdReadPageSuccess: string;
+  voiceCmdStopReadingSuccess: string;
+  voiceCmdIncreaseTextSuccess: string;
+  voiceCmdDecreaseTextSuccess: string;
+  voiceCmdFormAssistantOpened: string;
 
   // Phase 2A: Standalone Reading Tools & Headings Navigator
   readAloud: string;
@@ -333,6 +363,7 @@ export const translations: Record<Locale, TranslationDictionary> = {
     formRequiredBadge: 'إلزامي',
     formOptionalBadge: 'اختياري',
     speakQuestion: 'استمع للسؤال',
+    repeatQuestion: 'أعد قراءة السؤال',
     micStart: 'إملاء صوتي',
     micListening: 'جارٍ الاستماع...',
     micStop: 'إيقاف الاستماع',
@@ -352,6 +383,35 @@ export const translations: Record<Locale, TranslationDictionary> = {
     fieldValidationError: 'يرجى إدخال إجابة صالحة للمتابعة',
     emailInvalidError: 'يرجى إدخال عنوان بريد إلكتروني صالح',
     requiredFieldError: 'هذا الحقل إلزامي، يرجى تقديم إجابة',
+    micPermissionDenied: 'تم رفض إذن الوصول إلى الميكروفون. يرجى تفعيل إذن الميكروفون في إعدادات المتصفح لاستخدام الإدخال الصوتي.',
+    micNetworkError: 'حدث خطأ في شبكة أو خدمة التعرف على الصوت أثناء الإدخال.',
+    micNoSpeechDetected: 'لم يتم رصد أي كلام. يرجى المحاولة والتحدث مرة أخرى.',
+    micPasswordDisabled: 'تم تعطيل الإدخال الصوتي لحقول كلمات المرور لحماية خصوصيتك وأمانك.',
+
+    // Mission 05.2: Voice Assistance Mode (Arabic)
+    launcherOpen: 'فتح مساعد راوي لإمكانية الوصول',
+    launcherClose: 'إغلاق مساعد راوي لإمكانية الوصول',
+    startVoiceAssistant: 'بدء المساعد الصوتي لراوي',
+    voiceAssistantTitle: 'مساعد راوي الصوتي',
+    voiceAssistantWelcome: 'مرحباً! أنا راوي، مساعدك لإمكانية الوصول. كيف يمكنني مساعدتك اليوم؟',
+    voiceStatusSpeaking: 'يتحدث',
+    voiceStatusListening: 'يستمع...',
+    voiceStatusProcessing: 'معالجة...',
+    voiceStatusWaiting: 'في الانتظار',
+    voiceStatusPaused: 'متوقف مؤقتاً',
+    voiceStatusUnavailable: 'الخدمة الصوتية غير متاحة',
+    startListening: 'بدء الاستماع',
+    stopListening: 'إيقاف الاستماع',
+    exitVoiceAssistant: 'الخروج من المساعد الصوتي',
+    voicePrivacyNotice: 'تتم معالجة الصوت بالكامل داخل متصفحك باستخدام واجهات برمجة المتصفح القياسية. لا يتم تسجيل أو إرسال أي صوت إلى خوادم خارجية.',
+    voicePermissionPrompt: 'يلزم السماح بالوصول إلى الميكروفون لاستقبال أوامرك الصوتية.',
+    voiceCommandNotRecognized: 'عذراً، لم أتعرف على هذا الأمر. يمكنك قول "اقرأ هذه الصفحة"، أو "كبر الخط"، أو "افتح مساعد النماذج"، أو "توقف عن الاستماع".',
+    voiceCommandsList: 'الأوامر المتاحة: اقرأ الصفحة، توقف عن القراءة، كبر/صغر الخط، افتح أدوات القراءة، افتح مساعد النماذج، السؤال التالي/السابق، أعد قراءة السؤال، إلغاء، إغلاق راوي.',
+    voiceCmdReadPageSuccess: 'جارٍ قراءة محتوى الصفحة.',
+    voiceCmdStopReadingSuccess: 'تم إيقاف القراءة.',
+    voiceCmdIncreaseTextSuccess: 'تم تكبير حجم الخط.',
+    voiceCmdDecreaseTextSuccess: 'تم تصغير حجم الخط.',
+    voiceCmdFormAssistantOpened: 'تم فتح مساعد النماذج.',
 
     // Phase 2A: Standalone Reading Tools & Headings Navigator
     readAloud: 'القراءة الصوتية التلقائية',
@@ -523,6 +583,7 @@ export const translations: Record<Locale, TranslationDictionary> = {
     formRequiredBadge: 'Required',
     formOptionalBadge: 'Optional',
     speakQuestion: 'Listen to Question',
+    repeatQuestion: 'Repeat Question',
     micStart: 'Voice Input',
     micListening: 'Listening...',
     micStop: 'Stop Listening',
@@ -542,6 +603,35 @@ export const translations: Record<Locale, TranslationDictionary> = {
     fieldValidationError: 'Please provide a valid answer to proceed',
     emailInvalidError: 'Please enter a valid email address',
     requiredFieldError: 'This field is required, please provide an answer',
+    micPermissionDenied: 'Microphone permission was denied. Please allow microphone access in your browser settings to use voice input.',
+    micNetworkError: 'Network or speech service error occurred during voice input.',
+    micNoSpeechDetected: 'No speech was detected. Please try speaking again.',
+    micPasswordDisabled: 'Voice input is disabled for password fields to protect your security.',
+
+    // Mission 05.2: Voice Assistance Mode (English)
+    launcherOpen: 'Open Raawi X Accessibility Assistant',
+    launcherClose: 'Close Raawi X Accessibility Assistant',
+    startVoiceAssistant: 'Start Raawi Voice Assistance',
+    voiceAssistantTitle: 'Raawi Voice Assistant',
+    voiceAssistantWelcome: "Hello! I'm Raawi, your accessibility assistant. What would you like me to help you with today?",
+    voiceStatusSpeaking: 'Speaking',
+    voiceStatusListening: 'Listening...',
+    voiceStatusProcessing: 'Processing...',
+    voiceStatusWaiting: 'Waiting',
+    voiceStatusPaused: 'Paused',
+    voiceStatusUnavailable: 'Speech Services Unavailable',
+    startListening: 'Start Listening',
+    stopListening: 'Stop Listening',
+    exitVoiceAssistant: 'Exit Voice Assistant',
+    voicePrivacyNotice: 'Voice processing is handled entirely in your browser using native Web Speech APIs. No audio is recorded or sent to external servers.',
+    voicePermissionPrompt: 'Microphone access is required to receive your voice commands.',
+    voiceCommandNotRecognized: 'Sorry, I did not recognize that command. You can say "Read this page", "Increase text size", "Open form assistant", or "Stop listening".',
+    voiceCommandsList: 'Available commands: Read page, Stop reading, Increase/Decrease text size, Open reading tools, Open form assistant, Next/Previous question, Repeat question, Cancel, Close Raawi.',
+    voiceCmdReadPageSuccess: 'Reading page content.',
+    voiceCmdStopReadingSuccess: 'Reading stopped.',
+    voiceCmdIncreaseTextSuccess: 'Text size increased.',
+    voiceCmdDecreaseTextSuccess: 'Text size decreased.',
+    voiceCmdFormAssistantOpened: 'Guided Form Assistant opened.',
 
     // Phase 2A: Standalone Reading Tools & Headings Navigator
     readAloud: 'Text-to-Speech Read Aloud',
