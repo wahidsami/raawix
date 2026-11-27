@@ -2308,6 +2308,59 @@
   - [x] Run full demo-sites test suite `verify-demo-sites.mjs` (100% pass)
   - [x] Recompile widget bundle (307,234 bytes) and verify byte-for-byte triple identity across `apps/widget/dist/`, `demo-sites/good-dom/`, and `demo-sites/bad-dom/` with SHA-256 `93976F50E11FB7B0A0267959CC862F508F688BF530BD60922C324DE6C659AF5C`
 
+# Tasks - Mission 05.3-A: Desktop Shortcut Reliability & Simplification (Alt + R)
+
+- [x] 1. Phase 1: Forensic Diagnosis of Failed Shortcut
+  - [x] Check deployed Coolify bundle on `https://good-demo.unifinitylab.com` and `https://bad-demo.unifinitylab.com` (verified commit `872eabe` was deployed, hash `93976f50e11fb7b0a0267959cc862f508f688bf530bd60922c324de6c659af5c` present)
+  - [x] Identify root cause: Windows default input language switch hotkey is `Alt + Shift`, which captures/intercepts modifier state at OS level and alters keyboard delivery
+- [x] 2. Phase 2: Evaluation of Shorter Alternatives
+  - [x] Evaluate Candidate A (`Alt + R`): conflict-free on Windows 10/11, Chrome/Edge/Brave, NVDA, JAWS, English & Arabic layouts
+  - [x] Evaluate Candidate B (`Ctrl + Alt + R`): rejected due to AltGr mapping on international keyboards and extra finger strain
+  - [x] Select `Alt + R` as the definitive 2-key default desktop shortcut
+- [x] 3. Phase 3: Implement `Alt + R` in Widget Core & Components
+  - [x] Update `DEFAULT_SHORTCUT` and matching logic in `apps/widget/src/core/shortcut-manager.ts` (`altKey: true, shiftKey: false, ctrlKey: false, metaKey: false`, `code: 'KeyR'`)
+  - [x] Update `DEFAULT_SETTINGS` in `apps/widget/src/core/types.ts` (`quickVoiceShortcut: 'Alt+R'`)
+  - [x] Update bilingual localization strings in `apps/widget/src/core/i18n.ts` (English & Arabic badges, instructions, waiting hints)
+  - [x] Update `assessWakePhraseFeasibility()` in `apps/widget/src/core/speech-capability.ts` (`recommendedActivation: 'Alt + R'`)
+  - [x] Update Voice Assistant card in `apps/widget/src/components/panel.ts` (badge text, toggle labels)
+  - [x] Verify focus handoff to `#raawi-voice-start-btn`, live region announcement, and auto-listen setting handling in `VoiceAssistantComponent` and `ShadowContainer`
+- [x] 4. Phase 4: Verification (Unit Tests & Playwright Interaction)
+  - [x] Update and execute unit tests in `apps/widget/test/quick-activation.test.ts` (verify `Alt + R` matching, `Alt + Shift + R` rejection, Arabic 'ق' matching, repeat suppression)
+  - [x] Update and execute Playwright end-to-end tests in `tests/demo-sites/verify-mission-05-3.mjs` with genuine `page.keyboard.press('Alt+KeyR')`
+  - [x] Re-run full test suites (`verify-demo-sites.mjs`, `voice-assistant.test.ts`, `voice-privacy.test.ts`)
+  - [x] Verify Bad DOM intentional defects D-01 through D-09 remain 100% intact
+- [x] 5. Phase 5 & 6: Monorepo Build, Triple Hash Synchronization & Delivery
+  - [x] Build widget with `pnpm --filter @raawi-x/widget build`
+  - [x] Copy byte-for-byte to `demo-sites/good-dom/widget.iife.js` and `demo-sites/bad-dom/widget.iife.js`
+  - [x] Verify triple identical SHA-256 hash `1A5D45C887340828B8B07D709D6766D7779C4A1DE5DCDC2FB2641769C6017BED` and byte length (307,411 bytes)
+  - [x] Commit and push to `feature/semantic-core`
+  - [x] Provide Coolify redeployment instructions and await product owner confirmation
+
+## Execution Review (Mission 05.3-A: Desktop Shortcut Reliability & Simplification)
+- **Root Cause of Failed Shortcut:**
+  - Live bundle inspection confirmed Coolify was serving commit `872eabe` (`Alt + Shift + R` implementation).
+  - However, Windows default input language hotkey is `Alt + Shift`. When a user attempts `Alt + Shift + R`, the Windows input method manager catches `Alt + Shift` first to cycle languages (English <-> Arabic), causing the subsequent keydown event to be intercepted or lost.
+- **Selection of Alt + R (Candidate A):**
+  - Shorter, 2-key shortcut (`Alt + R`) eliminates the Windows OS language-switch conflict entirely.
+  - Candidate B (`Ctrl + Alt + R`) was rejected because `Ctrl + Alt` aliases `AltGr` on international keyboards, and requires 3 simultaneous keys.
+  - `Alt + R` is completely unassigned in Chrome, Edge, and Brave.
+  - Screen readers (NVDA uses `NVDA+...`; JAWS uses `Insert+...`) have zero conflict with `Alt + R`.
+  - Arabic layout independence: uses `e.code === 'KeyR'` with secondary fallback for `e.key === 'ق'`, working seamlessly regardless of OS input language.
+- **Verification:**
+  - 9/9 unit tests passed in `apps/widget/test/quick-activation.test.ts`.
+  - Full demo-sites regression suite `verify-demo-sites.mjs` passed 100%. All 9 Bad DOM defects (D-01 to D-09) strictly preserved.
+  - Playwright end-to-end suite `verify-mission-05-3.mjs` passed 100% on both Good DOM and Bad DOM:
+    - Minimized shortcut activation: PASS
+    - Live polite announcement: PASS
+    - Form field character safety: PASS (no 'r' or 'ق' inserted into active inputs)
+    - Escape key dismissal: PASS
+    - Panel Assist tab toggles & shortcut badge: PASS
+    - Panel to voice assistant transition: PASS
+    - Duplicate session prevention: PASS
+- **Triple Byte-for-Byte Synchronization:**
+  - Size: 307,411 bytes
+  - SHA-256: `1A5D45C887340828B8B07D709D6766D7779C4A1DE5DCDC2FB2641769C6017BED` (identical across `apps/widget/dist/`, `demo-sites/good-dom/`, and `demo-sites/bad-dom/`).
+
 ## Execution Review (Mission 05.3: Desktop Quick Activation Shortcut & Hands-Free Voice Entry)
 - **Objective:** Enable instant, discoverable voice activation for blind users on desktop/laptop devices without requiring visual hunting for the widget launcher button, while preserving user privacy and layout independence.
 - **Shortcut Selection & Conflict Resolution:**

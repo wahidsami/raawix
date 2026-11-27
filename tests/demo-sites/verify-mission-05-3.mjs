@@ -96,18 +96,18 @@ async function runComprehensiveVerification() {
       const panelDialog = widgetLocator.locator('#raawi-accessibility-panel');
       const politeAnnouncer = widgetLocator.locator('#raawi-live-announcer');
 
-      // 1. Minimized Widget Quick Activation via Alt + Shift + R
-      console.log(`[1] Testing Alt + Shift + R activation when widget is minimized...`);
+      // 1. Minimized Widget Quick Activation via Alt + R
+      console.log(`[1] Testing Alt + R activation when widget is minimized...`);
       const initialVisible = await voiceDialog.isVisible().catch(() => false);
       if (initialVisible) throw new Error(`${label}: Voice dialog should initially be closed/hidden`);
 
-      // Press Alt + Shift + R
-      await page.keyboard.press('Alt+Shift+KeyR');
+      // Press Alt + R
+      await page.keyboard.press('Alt+KeyR');
       await page.waitForTimeout(400);
 
       const openedViaShortcut = await voiceDialog.isVisible();
       console.log(`  -> Voice dialog opened via shortcut: ${openedViaShortcut}`);
-      if (!openedViaShortcut) throw new Error(`${label}: Voice dialog failed to open on Alt+Shift+R`);
+      if (!openedViaShortcut) throw new Error(`${label}: Voice dialog failed to open on Alt+R`);
       results.checks[`${label}_shortcut_opens_voice`] = true;
 
       // Check polite live announcement
@@ -130,13 +130,13 @@ async function runComprehensiveVerification() {
       if (!closedViaEscape) throw new Error(`${label}: Escape key failed to dismiss voice dialog`);
       results.checks[`${label}_escape_closes_voice`] = true;
 
-      // 3. Form Input Safety: Alt + Shift + R inside active input does not type character
-      console.log(`[3] Testing form field safety: Alt+Shift+R while input is focused...`);
+      // 3. Form Input Safety: Alt + R inside active input does not type character
+      console.log(`[3] Testing form field safety: Alt+R while input is focused...`);
       const formInput = page.locator('input[type="text"]').first();
       if (await formInput.count() > 0) {
         await formInput.focus();
         await formInput.fill('Test');
-        await page.keyboard.press('Alt+Shift+KeyR');
+        await page.keyboard.press('Alt+KeyR');
         await page.waitForTimeout(400);
 
         const voiceOpenedFromInput = await voiceDialog.isVisible();
@@ -187,13 +187,13 @@ async function runComprehensiveVerification() {
 
       // Verify shortcut badge text inside card
       const cardText = await voiceCard.textContent();
-      const hasShortcutBadge = cardText.includes('Alt + Shift + R');
-      console.log(`  -> Voice card displays shortcut badge "Alt + Shift + R": ${hasShortcutBadge}`);
+      const hasShortcutBadge = cardText.includes('Alt + R');
+      console.log(`  -> Voice card displays shortcut badge "Alt + R": ${hasShortcutBadge}`);
       results.checks[`${label}_shortcut_badge_rendered`] = hasShortcutBadge;
 
-      // 5. Test Alt + Shift + R closes panel and opens voice assistant
-      console.log(`[5] Testing Alt + Shift + R while panel is open (should transition to voice)...`);
-      await page.keyboard.press('Alt+Shift+KeyR');
+      // 5. Test Alt + R closes panel and opens voice assistant
+      console.log(`[5] Testing Alt + R while panel is open (should transition to voice)...`);
+      await page.keyboard.press('Alt+KeyR');
       await page.waitForTimeout(400);
 
       const voiceOpenFromPanel = await voiceDialog.isVisible();
@@ -208,7 +208,7 @@ async function runComprehensiveVerification() {
 
       // 6. Test duplicate prevention: pressing shortcut again while voice is open refocuses startBtn
       console.log(`[6] Testing duplicate shortcut press while voice dialog is already open...`);
-      await page.keyboard.press('Alt+Shift+KeyR');
+      await page.keyboard.press('Alt+KeyR');
       await page.waitForTimeout(300);
 
       const stillSingleDialog = await voiceDialog.count();

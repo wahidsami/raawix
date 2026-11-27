@@ -62,7 +62,7 @@ describe('Mission 05.3: Desktop Quick Activation & Hands-Free Entry', () => {
     i18n = new I18nManager(state);
   });
 
-  test('1. ShortcutManager matches Alt + Shift + R via physical code (KeyR) on English layout', () => {
+  test('1. ShortcutManager matches Alt + R via physical code (KeyR) on English layout', () => {
     let triggeredWithAutoListen: boolean | null = null;
     const manager = new ShortcutManager(state, i18n, (autoListen) => {
       triggeredWithAutoListen = autoListen;
@@ -70,9 +70,9 @@ describe('Mission 05.3: Desktop Quick Activation & Hands-Free Entry', () => {
 
     const event = {
       code: 'KeyR',
-      key: 'R',
+      key: 'r',
       altKey: true,
-      shiftKey: true,
+      shiftKey: false,
       ctrlKey: false,
       metaKey: false,
       repeat: false,
@@ -86,7 +86,7 @@ describe('Mission 05.3: Desktop Quick Activation & Hands-Free Entry', () => {
     assert.strictEqual(triggeredWithAutoListen, false); // Default quickVoiceAutoListen is false
   });
 
-  test('2. ShortcutManager matches Alt + Shift + R on Arabic 101/102 keyboard layout (key = ق)', () => {
+  test('2. ShortcutManager matches Alt + R on Arabic 101/102 keyboard layout (key = ق)', () => {
     let triggered = false;
     const manager = new ShortcutManager(state, i18n, () => {
       triggered = true;
@@ -97,7 +97,7 @@ describe('Mission 05.3: Desktop Quick Activation & Hands-Free Entry', () => {
       code: 'KeyR',
       key: 'ق',
       altKey: true,
-      shiftKey: true,
+      shiftKey: false,
       ctrlKey: false,
       metaKey: false,
       repeat: false,
@@ -114,7 +114,7 @@ describe('Mission 05.3: Desktop Quick Activation & Hands-Free Entry', () => {
       code: '',
       key: 'ق',
       altKey: true,
-      shiftKey: true,
+      shiftKey: false,
       ctrlKey: false,
       metaKey: false,
       repeat: false,
@@ -128,6 +128,18 @@ describe('Mission 05.3: Desktop Quick Activation & Hands-Free Entry', () => {
   test('3. Rejection of modifier collisions and non-matching keys', () => {
     const manager = new ShortcutManager(state, i18n, () => {});
 
+    // Alt + Shift + R (Windows input-language switch collision - must be strictly rejected!)
+    const altShiftR = {
+      code: 'KeyR',
+      key: 'R',
+      altKey: true,
+      shiftKey: true,
+      ctrlKey: false,
+      metaKey: false,
+      repeat: false,
+    } as unknown as KeyboardEvent;
+    assert.strictEqual(manager.matches(altShiftR), false);
+
     // Ctrl + Shift + R (Hard browser reload - must never trigger)
     const ctrlShiftR = {
       code: 'KeyR',
@@ -140,43 +152,43 @@ describe('Mission 05.3: Desktop Quick Activation & Hands-Free Entry', () => {
     } as unknown as KeyboardEvent;
     assert.strictEqual(manager.matches(ctrlShiftR), false);
 
-    // Ctrl + Alt + Shift + R (Collision - must never trigger)
-    const allMods = {
+    // Ctrl + Alt + R (Fallback candidate / AltGr - rejected in favor of Alt + R)
+    const ctrlAltR = {
       code: 'KeyR',
-      key: 'R',
+      key: 'r',
       altKey: true,
-      shiftKey: true,
+      shiftKey: false,
       ctrlKey: true,
       metaKey: false,
       repeat: false,
     } as unknown as KeyboardEvent;
-    assert.strictEqual(manager.matches(allMods), false);
+    assert.strictEqual(manager.matches(ctrlAltR), false);
 
-    // Meta + Shift + R (Win+R / Cmd+R)
+    // Meta + R (Win+R / Cmd+R)
     const metaR = {
       code: 'KeyR',
-      key: 'R',
+      key: 'r',
       altKey: false,
-      shiftKey: true,
+      shiftKey: false,
       ctrlKey: false,
       metaKey: true,
       repeat: false,
     } as unknown as KeyboardEvent;
     assert.strictEqual(manager.matches(metaR), false);
 
-    // Alt + R without Shift
-    const altR = {
+    // Shift + R without Alt
+    const shiftR = {
       code: 'KeyR',
-      key: 'r',
-      altKey: true,
-      shiftKey: false,
+      key: 'R',
+      altKey: false,
+      shiftKey: true,
       ctrlKey: false,
       metaKey: false,
       repeat: false,
     } as unknown as KeyboardEvent;
-    assert.strictEqual(manager.matches(altR), false);
+    assert.strictEqual(manager.matches(shiftR), false);
 
-    // Standalone modifier press (Alt or Shift)
+    // Standalone modifier press (Alt)
     const altOnly = {
       code: 'AltLeft',
       key: 'Alt',
@@ -199,7 +211,7 @@ describe('Mission 05.3: Desktop Quick Activation & Hands-Free Entry', () => {
       code: 'KeyR',
       key: 'r',
       altKey: true,
-      shiftKey: true,
+      shiftKey: false,
       ctrlKey: false,
       metaKey: false,
       repeat: true, // Key held down by user
@@ -222,9 +234,9 @@ describe('Mission 05.3: Desktop Quick Activation & Hands-Free Entry', () => {
 
     const event = {
       code: 'KeyR',
-      key: 'R',
+      key: 'r',
       altKey: true,
-      shiftKey: true,
+      shiftKey: false,
       ctrlKey: false,
       metaKey: false,
       repeat: false,
@@ -248,7 +260,7 @@ describe('Mission 05.3: Desktop Quick Activation & Hands-Free Entry', () => {
       code: 'KeyR',
       key: 'r',
       altKey: true,
-      shiftKey: true,
+      shiftKey: false,
       ctrlKey: false,
       metaKey: false,
       repeat: false,
@@ -286,7 +298,7 @@ describe('Mission 05.3: Desktop Quick Activation & Hands-Free Entry', () => {
     assert.strictEqual(assessment.wakePhraseAr, 'مرحباً راوي');
     assert.ok(assessment.technicalLimitation.length > 20);
     assert.ok(assessment.privacyEvaluation.length > 20);
-    assert.ok(assessment.recommendedActivation.includes('Alt + Shift + R'));
+    assert.ok(assessment.recommendedActivation.includes('Alt + R'));
   });
 
   test('9. Panel Assist Tab renders quick activation toggles and updates state', () => {

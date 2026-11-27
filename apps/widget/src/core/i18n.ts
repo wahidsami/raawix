@@ -203,6 +203,8 @@ export interface TranslationDictionary {
   quickVoiceActivatedAnnouncement: string;
   quickVoiceWaitingNotice: string;
   quickVoiceConsentNotice: string;
+  enableQuickVoice: string;
+  quickVoiceBadge: string;
 
   // Phase 2A: Standalone Reading Tools & Headings Navigator
   readAloud: string;
@@ -430,14 +432,16 @@ export const translations: Record<Locale, TranslationDictionary> = {
     voiceCmdIncreaseTextSuccess: 'تم تكبير حجم الخط.',
     voiceCmdDecreaseTextSuccess: 'تم تصغير حجم الخط.',
     voiceCmdFormAssistantOpened: 'تم فتح مساعد النماذج.',
-    quickVoiceActivation: 'الوصول الصوتي السريع (Alt + Shift + R)',
+    quickVoiceActivation: 'الوصول الصوتي السريع (Alt + R)',
     quickVoiceActivationDesc: 'فتح المساعد الصوتي فوراً عبر اختصار لوحة المفاتيح على أجهزة الحاسوب',
     quickVoiceAutoListen: 'بدء الاستماع تلقائياً بعد الفتح',
     quickVoiceAutoListenDesc: 'يبدأ الميكروفون بالاستماع لأوامرك الصوتية تلقائياً بعد انتهاء رسالة الترحيب',
-    quickVoiceShortcutBadge: 'اختصار لوحة المفاتيح: Alt + Shift + R',
+    quickVoiceShortcutBadge: 'اختصار لوحة المفاتيح: Alt + R',
     quickVoiceActivatedAnnouncement: 'تم تفعيل مساعد راوي الصوتي عبر اختصار لوحة المفاتيح',
     quickVoiceWaitingNotice: 'المساعد الصوتي جاهز. اضغط بدء الاستماع أو مفتاح المسافة للتحدث.',
     quickVoiceConsentNotice: 'سيبدأ الميكروفون بالاستماع بعد رسالة الترحيب فقط عند تفعيل هذا الخيار. تتم معالجة الصوت عبر المتصفح دون تسجيل أو تخزين خارجي.',
+    enableQuickVoice: 'تفعيل اختصار لوحة المفاتيح (Alt + R)',
+    quickVoiceBadge: 'اختصار سطح المكتب (Alt + R)',
 
     // Phase 2A: Standalone Reading Tools & Headings Navigator
     readAloud: 'القراءة الصوتية التلقائية',
@@ -663,14 +667,16 @@ export const translations: Record<Locale, TranslationDictionary> = {
     voiceCmdIncreaseTextSuccess: 'Text size increased.',
     voiceCmdDecreaseTextSuccess: 'Text size decreased.',
     voiceCmdFormAssistantOpened: 'Guided Form Assistant opened.',
-    quickVoiceActivation: 'Quick Voice Activation (Alt + Shift + R)',
+    quickVoiceActivation: 'Quick Voice Activation (Alt + R)',
     quickVoiceActivationDesc: 'Open voice assistant instantly using the keyboard shortcut on desktop laptops',
     quickVoiceAutoListen: 'Start listening automatically after opening',
     quickVoiceAutoListenDesc: 'Microphone starts listening for your voice commands after the welcome message finishes',
-    quickVoiceShortcutBadge: 'Shortcut: Alt + Shift + R',
+    quickVoiceShortcutBadge: 'Shortcut: Alt + R',
     quickVoiceActivatedAnnouncement: 'Raawi Voice Assistant activated via keyboard shortcut',
     quickVoiceWaitingNotice: 'Voice assistant is ready. Press Start Listening or press Space to speak a command.',
     quickVoiceConsentNotice: 'Microphone will activate after the welcome message only when enabled. Audio is processed via browser speech services without external recording or persistence.',
+    enableQuickVoice: 'Enable Desktop Shortcut (Alt + R)',
+    quickVoiceBadge: 'Desktop shortcut (Alt + R)',
 
     // Phase 2A: Standalone Reading Tools & Headings Navigator
     readAloud: 'Text-to-Speech Read Aloud',

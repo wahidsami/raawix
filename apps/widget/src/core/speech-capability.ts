@@ -154,6 +154,6 @@ export function assessWakePhraseFeasibility(): WakePhraseAssessment {
     privacyEvaluation:
       'Always-on continuous listening requires transmitting continuous ambient audio streams to vendor speech recognition servers (Google/Microsoft), violating user privacy expectations, displaying permanent browser recording indicators, and draining laptop battery.',
     recommendedActivation:
-      'The physical desktop keyboard shortcut (Alt + Shift + R) provides immediate, hands-free activation with zero ambient recording, zero cloud transmission when idle, and 100% reliable discovery for blind laptop users.',
+      'The physical desktop keyboard shortcut (Alt + R) provides immediate, hands-free activation with zero ambient recording, zero cloud transmission when idle, and 100% reliable discovery for blind laptop users.',
   };
 }

@@ -1,16 +1,18 @@
 /**
- * Desktop Quick Activation Shortcut Manager for Raawi X Widget (Mission 05.3)
+ * Desktop Quick Activation Shortcut Manager for Raawi X Widget (Mission 05.3-A)
  * 
- * Provides accessible, conflict-free desktop keyboard shortcut detection (Alt + Shift + R)
+ * Provides accessible, conflict-free desktop keyboard shortcut detection (Alt + R)
  * to open the Raawi Voice Assistant directly, even when the widget is minimized.
  * 
  * Technical Design & Accessibility Guarantees:
+ * - Two-key ergonomic combination: Alt + R is shorter, faster, and avoids the Windows OS
+ *   input-language switching conflict associated with Alt + Shift.
  * - Physical key matching: uses 'e.code === KeyR' so the shortcut operates identically
  *   regardless of whether the active OS keyboard layout is English, Arabic (101/102), or AZERTY.
  * - Secondary key character matching: supports 'r', 'R', and Arabic 'ق' as fallbacks.
  * - Hardware key repeat suppression: ignores repeated events ('e.repeat === true') when a key is held down.
- * - Modifier exclusivity: strictly enforces Alt + Shift without Ctrl or Meta (Win/Cmd), avoiding
- *   clashes with browser refresh (Ctrl+Shift+R / Ctrl+R) or system commands.
+ * - Modifier exclusivity: strictly enforces Alt without Shift, Ctrl or Meta (Win/Cmd), avoiding
+ *   clashes with browser refresh (Ctrl+R / Ctrl+Shift+R), system commands, or OS language switching.
  * - Screen reader friendly: avoids reserved NVDA and JAWS modifier keys (NVDA / Insert / CapsLock).
  * - Form field safety: prevents default and stops propagation so no character insertion or menu activation occurs.
  * - Touch-only suppression: gracefully no-ops on touch-only mobile devices where physical keys do not exist.
@@ -32,11 +34,11 @@ export interface ShortcutConfig {
 export const DEFAULT_SHORTCUT: ShortcutConfig = {
   code: 'KeyR',
   altKey: true,
-  shiftKey: true,
+  shiftKey: false,
   ctrlKey: false,
   metaKey: false,
-  displayEn: 'Alt + Shift + R',
-  displayAr: 'Alt + Shift + R',
+  displayEn: 'Alt + R',
+  displayAr: 'Alt + R',
 };
 
 export function isDesktopPlatform(): boolean {
@@ -80,8 +82,8 @@ export class ShortcutManager {
       return false;
     }
 
-    // Strict modifier checking: Alt + Shift required, Ctrl & Meta strictly forbidden
-    if (!e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey) {
+    // Strict modifier checking: Alt required; Shift, Ctrl & Meta strictly forbidden
+    if (!e.altKey || e.shiftKey || e.ctrlKey || e.metaKey) {
       return false;
     }
 
