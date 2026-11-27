@@ -22,6 +22,7 @@ const MIME_TYPES = {
   '.json': 'application/json; charset=utf-8',
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
+  '.woff2': 'font/woff2',
 };
 
 function createStaticServer(rootDir, port) {
@@ -103,6 +104,16 @@ async function runVerification() {
     summary.goodDom.heroImgSize = (await heroImgRes.body()).length;
     console.log(`  Hero image asset status: ${heroImgRes.status()} (${summary.goodDom.heroImgSize} bytes)`);
 
+    // Verify Cairo offline font responses
+    const font400Res = await goodPage.request.get(`http://127.0.0.1:${GOOD_PORT}/cairo-400.woff2`);
+    const font700Res = await goodPage.request.get(`http://127.0.0.1:${GOOD_PORT}/cairo-700.woff2`);
+    summary.goodDom.font400Status = font400Res.status();
+    summary.goodDom.font700Status = font700Res.status();
+    console.log(`  Cairo font status: 400=${font400Res.status()}, 700=${font700Res.status()}`);
+    if (font400Res.status() !== 200 || font700Res.status() !== 200) {
+      throw new Error(`Cairo offline font not served properly on Good DOM`);
+    }
+
     // Verify config attributes
     const goodConfig = await goodPage.evaluate(() => {
       const heroImg = document.querySelector('#fix-hero-img');
@@ -146,11 +157,91 @@ async function runVerification() {
     // Wait a brief moment for widget badge animation
     await goodPage.waitForTimeout(600);
 
-    // Capture screenshot
+    // Capture English screenshot
     const goodScreenshotPath = path.join(RESULTS_DIR, 'good_dom_independent.png');
     await goodPage.screenshot({ path: goodScreenshotPath, fullPage: false });
     summary.goodDom.screenshot = goodScreenshotPath;
     console.log(`  📸 Screenshot saved: ${goodScreenshotPath}`);
+
+    // Verify Arabic Language Switch
+    console.log('  Testing Bilingual Switch to Arabic...');
+    await goodPage.click('#lang-toggle-btn');
+    await goodPage.waitForTimeout(300);
+
+    const goodArabicState = await goodPage.evaluate(() => {
+      const heroImg = document.querySelector('#fix-hero-img');
+      return {
+        htmlLang: document.documentElement.getAttribute('lang'),
+        htmlDir: document.documentElement.getAttribute('dir'),
+        heroAlt: heroImg ? heroImg.getAttribute('alt') : null,
+        brandText: document.querySelector('.brand-text h1')?.textContent?.trim(),
+        navFirstLink: document.querySelector('.main-nav a')?.textContent?.trim(),
+      };
+    });
+
+    console.log(`    Arabic State: lang=${goodArabicState.htmlLang}, dir=${goodArabicState.htmlDir}`);
+    console.log(`    Arabic Hero Alt: "${goodArabicState.heroAlt}"`);
+    console.log(`    Arabic Brand: "${goodArabicState.brandText}"`);
+
+    if (goodArabicState.htmlLang !== 'ar' || goodArabicState.htmlDir !== 'rtl') {
+      throw new Error(`Good DOM did not switch correctly to Arabic (lang=${goodArabicState.htmlLang}, dir=${goodArabicState.htmlDir})`);
+    }
+    if (!goodArabicState.heroAlt || !goodArabicState.heroAlt.includes('مواطن')) {
+      throw new Error(`Good DOM Arabic hero image alt text is missing or incorrect`);
+    }
+
+    const goodArScreenshotPath = path.join(RESULTS_DIR, 'good_dom_arabic.png');
+    await goodPage.screenshot({ path: goodArScreenshotPath, fullPage: false });
+    console.log(`  📸 Arabic screenshot saved: ${goodArScreenshotPath}`);
+
+    // Switch back to English
+    await goodPage.click('#lang-toggle-btn');
+    await goodPage.waitForTimeout(300);
+
+    // Verify Widget and Guided Form Assistant interaction
+    console.log('  Testing Widget Guided Form Assistant activation...');
+    const assistantInteraction = await goodPage.evaluate(async () => {
+      const widget = document.querySelector('raawi-accessibility-widget');
+      if (!widget || !widget.shadowRoot) return { success: false, reason: 'No shadow root' };
+
+      // Open widget panel
+      if (typeof widget.open === 'function') {
+        widget.open();
+      } else {
+        const badge = widget.shadowRoot.querySelector('#raawi-badge');
+        if (badge) badge.click();
+      }
+
+      await new Promise((r) => setTimeout(r, 100));
+
+      // Find Form Assistant button
+      const launchBtn = widget.shadowRoot.querySelector('#raawi-launch-form-assistant-btn');
+      if (!launchBtn) return { success: false, reason: 'No launch button' };
+
+      // Launch Form Assistant
+      launchBtn.click();
+
+      await new Promise((r) => setTimeout(r, 50));
+
+      const dialog = widget.shadowRoot.querySelector('#raawi-form-assistant-dialog');
+      const isVisible = dialog && dialog.style.display === 'flex';
+      const input = widget.shadowRoot.querySelector('.raawi-assistant-active-input');
+
+      // Close assistant
+      const closeBtn = widget.shadowRoot.querySelector('#raawi-assistant-close-btn');
+      if (closeBtn) closeBtn.click();
+
+      if (typeof widget.close === 'function') widget.close();
+
+      return {
+        success: Boolean(isVisible && input),
+        isVisible: Boolean(isVisible),
+        hasActiveInput: Boolean(input),
+      };
+    });
+
+    console.log(`    Guided Form Assistant verified: success=${assistantInteraction.success}`);
+    summary.goodDom.assistantInteraction = assistantInteraction;
 
     await goodPage.close();
 
@@ -175,6 +266,16 @@ async function runVerification() {
     summary.badDom.heroImgStatus = badHeroImgRes.status();
     summary.badDom.heroImgSize = (await badHeroImgRes.body()).length;
     console.log(`  Hero image asset status: ${badHeroImgRes.status()} (${summary.badDom.heroImgSize} bytes)`);
+
+    // Verify Cairo offline font responses
+    const badFont400Res = await badPage.request.get(`http://127.0.0.1:${BAD_PORT}/cairo-400.woff2`);
+    const badFont700Res = await badPage.request.get(`http://127.0.0.1:${BAD_PORT}/cairo-700.woff2`);
+    summary.badDom.font400Status = badFont400Res.status();
+    summary.badDom.font700Status = badFont700Res.status();
+    console.log(`  Cairo font status: 400=${badFont400Res.status()}, 700=${badFont700Res.status()}`);
+    if (badFont400Res.status() !== 200 || badFont700Res.status() !== 200) {
+      throw new Error(`Cairo offline font not served properly on Bad DOM`);
+    }
 
     // Verify config and all 9 defects
     const badDefects = await badPage.evaluate(() => {
@@ -279,6 +380,58 @@ async function runVerification() {
     summary.badDom.screenshot = badScreenshotPath;
     console.log(`  📸 Screenshot saved: ${badScreenshotPath}`);
 
+    // Verify Arabic Language Switch on Bad DOM and STRICT DEFECT PRESERVATION
+    console.log('  Testing Bilingual Switch to Arabic on Bad DOM (Defect Integrity Check)...');
+    await badPage.click('#lang-toggle-btn');
+    await badPage.waitForTimeout(300);
+
+    const badArabicState = await badPage.evaluate(() => {
+      const heroImg = document.querySelector('#fix-hero-img');
+      const fakeBtn = document.querySelector('#fake-btn-submit');
+      const vagueLinks = Array.from(document.querySelectorAll('a'))
+        .map((a) => a.textContent.trim())
+        .filter((t) => ['اضغط هنا', 'اقرأ المزيد', 'التفاصيل'].includes(t));
+
+      return {
+        htmlLang: document.documentElement.getAttribute('lang'),
+        htmlDir: document.documentElement.getAttribute('dir'),
+        heroImgExists: !!heroImg,
+        heroImgHasAlt: heroImg ? heroImg.hasAttribute('alt') : true,
+        heroImgAltVal: heroImg ? heroImg.getAttribute('alt') : 'non-null',
+        vagueArabicLinks: vagueLinks,
+        hasSemanticHeader: !!document.querySelector('header'),
+        hasH1: !!document.querySelector('h1'),
+        nameInputHasLabel: !!document.querySelector('label[for="bad-name-input"]'),
+        fakeBtnTagName: fakeBtn?.tagName,
+        fakeBtnHasRole: fakeBtn?.hasAttribute('role'),
+      };
+    });
+
+    console.log(`    Bad DOM Arabic State: lang=${badArabicState.htmlLang}, dir=${badArabicState.htmlDir}`);
+    console.log(`    Bad DOM D-09 Alt Integrity: hasAltAttribute=${badArabicState.heroImgHasAlt} (MUST BE FALSE)`);
+    console.log(`    Bad DOM D-04 Vague Arabic Links: [${badArabicState.vagueArabicLinks.join(', ')}]`);
+
+    if (badArabicState.htmlLang !== 'ar' || badArabicState.htmlDir !== 'rtl') {
+      throw new Error(`Bad DOM did not switch correctly to Arabic`);
+    }
+    if (badArabicState.heroImgHasAlt !== false) {
+      throw new Error(`CRITICAL DEFECT LEAK: Bad DOM #fix-hero-img gained an alt attribute in Arabic mode!`);
+    }
+    if (badArabicState.vagueArabicLinks.length < 3) {
+      throw new Error(`Bad DOM D-04 vague links not properly rendered in Arabic`);
+    }
+    if (badArabicState.hasSemanticHeader || badArabicState.hasH1 || badArabicState.nameInputHasLabel) {
+      throw new Error(`CRITICAL DEFECT LEAK: Bad DOM gained semantic landmarks, H1, or labels in Arabic mode!`);
+    }
+
+    const badArScreenshotPath = path.join(RESULTS_DIR, 'bad_dom_arabic.png');
+    await badPage.screenshot({ path: badArScreenshotPath, fullPage: false });
+    console.log(`  📸 Arabic Bad DOM screenshot saved: ${badArScreenshotPath}`);
+
+    // Switch back to English
+    await badPage.click('#lang-toggle-btn');
+    await badPage.waitForTimeout(300);
+
     await badPage.close();
 
     // ----------------------------------------------------
@@ -307,8 +460,8 @@ async function runVerification() {
     throw err;
   } finally {
     await browser.close();
-    try { goodServer.close(); } catch {}
-    try { badServer.close(); } catch {}
+    try { goodServer.close(); } catch { }
+    try { badServer.close(); } catch { }
   }
 }
 

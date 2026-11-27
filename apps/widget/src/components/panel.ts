@@ -10,6 +10,7 @@ import type { DomRemediator } from '../core/dom-remediator';
 import { LandmarkNavigator } from '../core/landmark-navigator';
 import type { SpeechReader } from '../core/speech-reader';
 import { HeadingsNavigator, type HeadingItem } from '../core/headings-navigator';
+import type { GuidedFormAssistant } from './guided-form-assistant';
 
 function escapeHtml(str: string): string {
   return str.replace(/[&<>"']/g, (m) => ({
@@ -75,6 +76,7 @@ export class PanelComponent {
   private apiClient?: MapApiClient;
   private remediator?: DomRemediator;
   private speechReader?: SpeechReader;
+  private formAssistant?: GuidedFormAssistant;
   private headingsCache: HeadingItem[] = [];
 
   private lastTab: TabId;
@@ -84,13 +86,15 @@ export class PanelComponent {
     i18n: I18nManager,
     apiClient?: MapApiClient,
     remediator?: DomRemediator,
-    speechReader?: SpeechReader
+    speechReader?: SpeechReader,
+    formAssistant?: GuidedFormAssistant
   ) {
     this.state = state;
     this.i18n = i18n;
     this.apiClient = apiClient;
     this.remediator = remediator;
     this.speechReader = speechReader;
+    this.formAssistant = formAssistant;
     this.lastTab = this.state.getActiveTab();
 
     this.element = document.createElement('section');
@@ -881,6 +885,13 @@ export class PanelComponent {
       this.render();
     });
 
+    // Guided Form Assistant launcher
+    const launchFormBtn = this.element.querySelector('#raawi-launch-form-assistant-btn') as HTMLButtonElement | null;
+    launchFormBtn?.addEventListener('click', (e) => {
+      e.preventDefault();
+      this.formAssistant?.open();
+    });
+
     // Hide images toggle
     const hideImagesToggle = this.element.querySelector('#raawi-toggle-hide-images') as HTMLInputElement | null;
     hideImagesToggle?.addEventListener('change', () => {
@@ -1330,6 +1341,39 @@ export class PanelComponent {
             ${totalEnhancements > 0 ? `<span class="raawi-badge raawi-badge-neutral">✨ ${totalEnhancements} ${t.enhancementsAvailable || 'Enhancements'}</span>` : ''}
           </div>
         ` : ''}
+
+        <!-- Guided Form Assistant Launch Card -->
+        <div class="raawi-control-card" style="background: linear-gradient(135deg, rgba(13, 148, 136, 0.08) 0%, rgba(20, 184, 166, 0.03) 100%); border: 1px solid rgba(13, 148, 136, 0.25); margin-top: 8px;" data-testid="raawi-form-assistant-card">
+          <div class="raawi-control-header" style="align-items: flex-start;">
+            <div class="raawi-control-header-left">
+              <div class="raawi-control-icon-wrap" aria-hidden="true" style="background: #0d9488; color: #ffffff;">📋</div>
+              <div>
+                <div class="raawi-control-title" style="font-weight: 700; color: var(--raawi-text, #0f172a);">
+                  ${t.formAssistantTitle || 'Guided Form Assistant'}
+                </div>
+                <div class="raawi-control-desc">
+                  ${t.formAssistantDesc || 'Step-by-step guidance with voice prompts and speech input'}
+                </div>
+              </div>
+            </div>
+          </div>
+          <div style="margin-top: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+            <span class="raawi-badge raawi-badge-neutral" style="font-size: 11px;">
+              ${(this.formAssistant ? this.formAssistant.getDiscoveredFieldsCount() : 0) > 0 ? `📝 ${(this.formAssistant ? this.formAssistant.getDiscoveredFieldsCount() : 0)} ${t.requiredFieldsCount || 'Fields detected'}` : t.formAssistantNoForms || 'No forms detected'}
+            </span>
+            <button
+              type="button"
+              class="btn raawi-btn-primary"
+              id="raawi-launch-form-assistant-btn"
+              data-testid="raawi-launch-form-assistant-btn"
+              style="padding: 6px 14px; font-size: 0.85rem; background: #0d9488; color: #ffffff; border-radius: 6px; font-weight: 600;"
+              aria-label="${t.startFormAssistant || 'Start Guided Form Assistant'}"
+              ${(this.formAssistant ? this.formAssistant.getDiscoveredFieldsCount() : 0) === 0 ? 'disabled' : ''}
+            >
+              ✨ ${t.startFormAssistant || 'Start Assistant'}
+            </button>
+          </div>
+        </div>
 
         <!-- Non-invasive Form Guidance Hints -->
         ${guidance?.formSteps && guidance.formSteps.length > 0 ? `

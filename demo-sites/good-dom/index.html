@@ -3,8 +3,25 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Good DOM — National Digital Services Portal (Accessible Baseline)</title>
+  <title id="doc-title">Good DOM — National Digital Services Portal (Accessible Baseline)</title>
   <style>
+    @font-face {
+      font-family: 'Cairo';
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+      src: url('/cairo-400.woff2') format('woff2');
+      unicode-range: U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+FB50-FDFF,U+FE70-FEFC;
+    }
+    @font-face {
+      font-family: 'Cairo';
+      font-style: normal;
+      font-weight: 700;
+      font-display: swap;
+      src: url('/cairo-700.woff2') format('woff2');
+      unicode-range: U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+FB50-FDFF,U+FE70-FEFC;
+    }
+
     :root {
       --primary: #0d9488;
       --primary-hover: #0f766e;
@@ -33,6 +50,10 @@
       line-height: 1.6;
     }
 
+    [lang="ar"], [lang="ar"] body, [lang="ar"] input, [lang="ar"] select, [lang="ar"] button, [lang="ar"] textarea {
+      font-family: 'Cairo', system-ui, -apple-system, sans-serif;
+    }
+
     /* Skip link for keyboard users */
     .skip-link {
       position: absolute;
@@ -51,6 +72,10 @@
       top: 0;
       outline: 3px solid #f59e0b;
       outline-offset: 2px;
+    }
+    [dir="rtl"] .skip-link {
+      left: auto;
+      right: 16px;
     }
 
     /* Focus styling */
@@ -112,7 +137,8 @@
       margin: 0;
       padding: 0;
       display: flex;
-      gap: 20px;
+      align-items: center;
+      gap: 16px;
       flex-wrap: wrap;
     }
 
@@ -128,6 +154,26 @@
     nav[aria-label="Main Navigation"] a:hover {
       color: #5eead4;
       text-decoration: underline;
+    }
+
+    .btn-lang-toggle {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      color: #ffffff;
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+    .btn-lang-toggle:hover {
+      background: rgba(255, 255, 255, 0.2);
+      border-color: #5eead4;
+      color: #5eead4;
     }
 
     .badge-status {
@@ -170,6 +216,10 @@
       flex-wrap: wrap;
       gap: 12px;
     }
+    [dir="rtl"] .lab-banner {
+      border-left: 1px solid #86efac;
+      border-right: 5px solid #16a34a;
+    }
 
     .lab-banner-text h2 {
       font-size: 1.1rem;
@@ -191,6 +241,9 @@
       text-decoration: none;
       font-weight: 600;
       font-size: 0.9rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
     }
     .lab-banner a.btn-compare:hover {
       background: #14532d;
@@ -323,6 +376,10 @@
       color: var(--error);
       margin-left: 4px;
     }
+    [dir="rtl"] .form-group .required-star {
+      margin-left: 0;
+      margin-right: 4px;
+    }
 
     .form-help {
       display: block;
@@ -390,8 +447,6 @@
       border-radius: 12px;
       padding: 32px;
       margin-bottom: 36px;
-      direction: rtl;
-      text-align: right;
     }
 
     .arabic-section h2 {
@@ -435,6 +490,10 @@
       color: #5eead4;
       text-decoration: underline;
     }
+    [dir="rtl"] .footer-links a {
+      margin-left: 0;
+      margin-right: 20px;
+    }
   </style>
   <script>
     window.RAAWI_API_URL = "https://test-api.unifinitylab.com";
@@ -443,23 +502,25 @@
 </head>
 <body>
   <!-- Accessible Skip Link -->
-  <a href="#main-content" class="skip-link">Skip to main content</a>
+  <a href="#main-content" class="skip-link" data-i18n="skipLink">Skip to main content</a>
 
   <!-- Header Landmark with Semantic Navigation -->
   <header class="site-header" role="banner">
     <div class="brand">
       <div class="brand-icon" aria-hidden="true">R</div>
       <div class="brand-text">
-        <h1>National Digital Services Portal</h1>
-        <p>Official Citizen Accessibility Gateway</p>
+        <h1 data-i18n="brandTitle">National Digital Services Portal</h1>
+        <p data-i18n="brandSubtitle">Official Citizen Accessibility Gateway</p>
       </div>
     </div>
     <nav aria-label="Main Navigation">
       <ul>
-        <li><a href="#services-heading">Services</a></li>
-        <li><a href="#assistance-heading">Assistance Form</a></li>
-        <li><a href="#arabic-heading">العربية</a></li>
-        <li><span class="badge-status">WCAG 2.1 AA Compliant</span></li>
+        <li><a href="#services-heading" data-i18n="navServices">Services</a></li>
+        <li><a href="#assistance-heading" data-i18n="navAssistance">Assistance Form</a></li>
+        <li>
+          <button type="button" class="btn-lang-toggle" id="lang-toggle-btn" aria-label="Switch language to Arabic" data-i18n="langToggle">العربية</button>
+        </li>
+        <li><span class="badge-status" data-i18n="statusBadge">WCAG 2.1 AA Compliant</span></li>
       </ul>
     </nav>
   </header>
@@ -469,21 +530,21 @@
     <!-- Lab Control Banner -->
     <div class="lab-banner" role="region" aria-label="Demonstration Lab Status">
       <div class="lab-banner-text">
-        <h2>Demonstration Lab — Page A: Good DOM (Accessible Baseline)</h2>
-        <p>This page strictly implements semantic landmarks, strict H1-H3 hierarchy, explicitly associated labels, descriptive button names, and visible focus styles.</p>
+        <h2 data-i18n="bannerTitle">Demonstration Lab — Page A: Good DOM (Accessible Baseline)</h2>
+        <p data-i18n="bannerDesc">This page strictly implements semantic landmarks, strict H1-H3 hierarchy, explicitly associated labels, descriptive button names, and visible focus styles.</p>
       </div>
-      <a href="https://bad-demo.unifinitylab.com" class="btn-compare">Switch to Page B: Bad DOM &rarr;</a>
+      <a href="https://bad-demo.unifinitylab.com" class="btn-compare" data-i18n="btnCompare">Switch to Page B: Bad DOM &rarr;</a>
     </div>
 
     <!-- Hero Section -->
     <section class="hero-section" aria-labelledby="hero-title">
-      <h2 id="hero-title">Empowering Citizens Through Digital Accessibility</h2>
-      <p class="hero-lead">
+      <h2 id="hero-title" data-i18n="heroTitle">Empowering Citizens Through Digital Accessibility</h2>
+      <p class="hero-lead" data-i18n="heroLead">
         Welcome to the public accessibility portal. All services, interactive calculators, and application forms on this page adhere to WCAG 2.1 Level AA criteria. Use the Raawi X accessibility widget at the bottom right corner to test assistive preferences.
       </p>
       <div style="display: flex; gap: 12px; flex-wrap: wrap;">
-        <a href="#assistance-heading" class="btn">Start Online Assistance Request</a>
-        <a href="#services-heading" class="btn btn-secondary">Explore Available Services</a>
+        <a href="#assistance-heading" class="btn" data-i18n="heroCtaPrimary">Start Online Assistance Request</a>
+        <a href="#services-heading" class="btn btn-secondary" data-i18n="heroCtaSecondary">Explore Available Services</a>
       </div>
       <div class="hero-media" style="margin-top: 24px;">
         <img
@@ -499,38 +560,38 @@
 
     <!-- Services Grid Section -->
     <section aria-labelledby="services-heading">
-      <h2 id="services-heading">Public Citizen Programs</h2>
+      <h2 id="services-heading" data-i18n="servicesHeading">Public Citizen Programs</h2>
       <div class="services-grid">
         <article class="service-card" aria-labelledby="service-1-title">
-          <h3 id="service-1-title">Housing Subsidy Grant</h3>
-          <p>Financial support designed for eligible low-income families seeking accessible residential modifications and down-payment relief.</p>
-          <a href="#apply-housing" class="btn btn-secondary" aria-label="Apply for Housing Subsidy Grant">Apply for Housing Grant</a>
+          <h3 id="service-1-title" data-i18n="service1Title">Housing Subsidy Grant</h3>
+          <p data-i18n="service1Desc">Financial support designed for eligible low-income families seeking accessible residential modifications and down-payment relief.</p>
+          <a href="#apply-housing" class="btn btn-secondary" data-i18n="service1Cta">Apply for Housing Grant</a>
         </article>
 
         <article class="service-card" aria-labelledby="service-2-title">
-          <h3 id="service-2-title">Healthcare Mobility Assistance</h3>
-          <p>Specialized transport, prescription delivery, and priority appointments for seniors and citizens with functional disabilities.</p>
-          <a href="#apply-health" class="btn btn-secondary" aria-label="Apply for Healthcare Mobility Assistance">Apply for Healthcare Aid</a>
+          <h3 id="service-2-title" data-i18n="service2Title">Healthcare Mobility Assistance</h3>
+          <p data-i18n="service2Desc">Specialized transport, prescription delivery, and priority appointments for seniors and citizens with functional disabilities.</p>
+          <a href="#apply-health" class="btn btn-secondary" data-i18n="service2Cta">Apply for Healthcare Aid</a>
         </article>
 
         <article class="service-card" aria-labelledby="service-3-title">
-          <h3 id="service-3-title">Assistive Technology Fund</h3>
-          <p>Reimbursement and direct grants for screen readers, braille displays, and adaptive hardware for digital education.</p>
-          <a href="#apply-tech" class="btn btn-secondary" aria-label="Apply for Assistive Technology Fund">Apply for Technology Fund</a>
+          <h3 id="service-3-title" data-i18n="service3Title">Assistive Technology Fund</h3>
+          <p data-i18n="service3Desc">Reimbursement and direct grants for screen readers, braille displays, and adaptive hardware for digital education.</p>
+          <a href="#apply-tech" class="btn btn-secondary" data-i18n="service3Cta">Apply for Technology Fund</a>
         </article>
       </div>
     </section>
 
     <!-- Form Section with Full Semantic Associations -->
     <section class="form-container" aria-labelledby="assistance-heading">
-      <h2 id="assistance-heading">Request Citizen Assistance</h2>
-      <p class="form-desc">Complete this secure form to request accessibility support. Fields marked with an asterisk are required.</p>
+      <h2 id="assistance-heading" data-i18n="formHeading">Request Citizen Assistance</h2>
+      <p class="form-desc" data-i18n="formDesc">Complete this secure form to request accessibility support. Fields marked with an asterisk are required.</p>
 
       <form id="assistance-form" novalidate onsubmit="return false;">
         <!-- Field 1: Full Name -->
         <div class="form-group">
           <label for="applicant-name">
-            Full Legal Name <span class="required-star" aria-hidden="true">*</span>
+            <span data-i18n="fieldNameLabel">Full Legal Name</span> <span class="required-star" aria-hidden="true">*</span>
           </label>
           <input
             type="text"
@@ -542,13 +603,13 @@
             aria-describedby="applicant-name-help"
             value="Sara Al-Mansoor"
           />
-          <span id="applicant-name-help" class="form-help">Enter your name as it appears on your National ID document.</span>
+          <span id="applicant-name-help" class="form-help" data-i18n="fieldNameHelp">Enter your name as it appears on your National ID document.</span>
         </div>
 
         <!-- Field 2: Email with Error Demonstration -->
         <div class="form-group">
           <label for="applicant-email">
-            Email Address <span class="required-star" aria-hidden="true">*</span>
+            <span data-i18n="fieldEmailLabel">Email Address</span> <span class="required-star" aria-hidden="true">*</span>
           </label>
           <input
             type="email"
@@ -562,47 +623,49 @@
             aria-describedby="applicant-email-help applicant-email-error"
             value="sara.invalid-email"
           />
-          <span id="applicant-email-help" class="form-help">We will send confirmation notices to this email address.</span>
+          <span id="applicant-email-help" class="form-help" data-i18n="fieldEmailHelp">We will send confirmation notices to this email address.</span>
           <span id="applicant-email-error" class="form-error-msg" role="alert">
             <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
               <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
             </svg>
-            Please enter a valid email address containing an '@' and domain name.
+            <span data-i18n="fieldEmailError">Please enter a valid email address containing an '@' and domain name.</span>
           </span>
         </div>
 
         <!-- Field 3: Service Program Dropdown -->
         <div class="form-group">
-          <label for="assistance-program">Select Service Program <span class="required-star" aria-hidden="true">*</span></label>
+          <label for="assistance-program">
+            <span data-i18n="fieldProgramLabel">Select Service Program</span> <span class="required-star" aria-hidden="true">*</span>
+          </label>
           <select id="assistance-program" name="program" class="form-control" required aria-required="true">
-            <option value="">-- Choose an assistance track --</option>
-            <option value="housing" selected>Housing Subsidy Grant</option>
-            <option value="mobility">Healthcare Mobility Assistance</option>
-            <option value="tech">Assistive Technology Fund</option>
+            <option value="" data-i18n="programSelectPlaceholder">-- Choose an assistance track --</option>
+            <option value="housing" selected data-i18n="programOptHousing">Housing Subsidy Grant</option>
+            <option value="mobility" data-i18n="programOptMobility">Healthcare Mobility Assistance</option>
+            <option value="tech" data-i18n="programOptTech">Assistive Technology Fund</option>
           </select>
         </div>
 
         <!-- Field 4: Consent Checkbox -->
         <fieldset>
-          <legend>Privacy & Consent</legend>
+          <legend data-i18n="consentLegend">Privacy & Consent</legend>
           <div class="checkbox-item">
             <input type="checkbox" id="consent-check" name="consent" checked required aria-required="true" />
-            <label for="consent-check">I confirm that the information provided is accurate and authorize official review.</label>
+            <label for="consent-check" data-i18n="consentLabel">I confirm that the information provided is accurate and authorize official review.</label>
           </div>
         </fieldset>
 
-        <button type="submit" class="btn" id="btn-submit-form">Submit Assistance Request</button>
+        <button type="submit" class="btn" id="btn-submit-form" data-i18n="btnSubmit">Submit Assistance Request</button>
       </form>
     </section>
 
-    <!-- Bilingual Arabic Section with Cairo Font -->
-    <section class="arabic-section" aria-labelledby="arabic-heading" lang="ar" dir="rtl">
-      <h2 id="arabic-heading">بوابة النفاذ الرقمي والخدمات الحكومية الشاملة</h2>
-      <p>
-        تلتزم منصتنا بتقديم كافة الخدمات الحكومية والمعاملات الإلكترونية وفق أعلى معايير الشمولية والنفاذ الرقمي العالمية WCAG 2.1. نتيح لك عبر ودجت راوي إكس المدمج إمكانية تخصيص حجم الخط، تباعد الأسطر، شريط القراءة المكبر، وقراءة النصوص بالصوت بالخط العربي الأصيل.
+    <!-- Bilingual Info Section with Cairo Font -->
+    <section class="arabic-section" aria-labelledby="info-heading">
+      <h2 id="info-heading" data-i18n="infoHeading">Comprehensive Digital Accessibility & Government Services</h2>
+      <p data-i18n="infoText">
+        Our platform is committed to delivering all government services and electronic transactions in accordance with WCAG 2.1 Level AA standards. With the integrated Raawi X widget, you can adjust font size, line spacing, utilize the magnified reading strip, and listen to authentic Arabic and English speech narration.
       </p>
       <div style="margin-top: 16px;">
-        <a href="#services-heading" class="btn" style="display: inline-block;">تصفح كافة البرامج المتاحة</a>
+        <a href="#services-heading" class="btn" style="display: inline-block;" data-i18n="infoCta">Browse All Available Programs</a>
       </div>
     </section>
   </main>
@@ -611,16 +674,197 @@
   <footer class="site-footer" role="contentinfo">
     <div class="footer-content">
       <div>
-        <p style="margin: 0; font-weight: 600; color: #ffffff;">© 2026 National Digital Services Portal — Raawi X Demonstration Lab</p>
-        <p style="margin: 4px 0 0 0; font-size: 0.85rem;">Designed strictly to WCAG 2.1 Level AA accessibility standards.</p>
+        <p style="margin: 0; font-weight: 600; color: #ffffff;" data-i18n="footerCopy">© 2026 National Digital Services Portal — Raawi X Demonstration Lab</p>
+        <p style="margin: 4px 0 0 0; font-size: 0.85rem;" data-i18n="footerSub">Designed strictly to WCAG 2.1 Level AA accessibility standards.</p>
       </div>
       <div class="footer-links">
-        <a href="#privacy">Privacy Statement</a>
-        <a href="#terms">Terms of Service</a>
-        <a href="#contact">Accessibility Feedback</a>
+        <a href="#privacy" data-i18n="footerPrivacy">Privacy Statement</a>
+        <a href="#terms" data-i18n="footerTerms">Terms of Service</a>
+        <a href="#contact" data-i18n="footerFeedback">Accessibility Feedback</a>
       </div>
     </div>
   </footer>
+
+  <script>
+    const GOOD_DOM_I18N = {
+      en: {
+        docTitle: "Good DOM — National Digital Services Portal (Accessible Baseline)",
+        skipLink: "Skip to main content",
+        brandTitle: "National Digital Services Portal",
+        brandSubtitle: "Official Citizen Accessibility Gateway",
+        navServices: "Services",
+        navAssistance: "Assistance Form",
+        langToggle: "العربية",
+        langToggleAria: "Switch language to Arabic",
+        statusBadge: "WCAG 2.1 AA Compliant",
+        bannerTitle: "Demonstration Lab — Page A: Good DOM (Accessible Baseline)",
+        bannerDesc: "This page strictly implements semantic landmarks, strict H1-H3 hierarchy, explicitly associated labels, descriptive button names, and visible focus styles.",
+        btnCompare: "Switch to Page B: Bad DOM →",
+        heroTitle: "Empowering Citizens Through Digital Accessibility",
+        heroLead: "Welcome to the public accessibility portal. All services, interactive calculators, and application forms on this page adhere to WCAG 2.1 Level AA criteria. Use the Raawi X accessibility widget at the bottom right corner to test assistive preferences.",
+        heroCtaPrimary: "Start Online Assistance Request",
+        heroCtaSecondary: "Explore Available Services",
+        heroImgAlt: "Modern civic building with accessible entrance representing national digital citizen services",
+        servicesHeading: "Public Citizen Programs",
+        service1Title: "Housing Subsidy Grant",
+        service1Desc: "Financial support designed for eligible low-income families seeking accessible residential modifications and down-payment relief.",
+        service1Cta: "Apply for Housing Grant",
+        service2Title: "Healthcare Mobility Assistance",
+        service2Desc: "Specialized transport, prescription delivery, and priority appointments for seniors and citizens with functional disabilities.",
+        service2Cta: "Apply for Healthcare Aid",
+        service3Title: "Assistive Technology Fund",
+        service3Desc: "Reimbursement and direct grants for screen readers, braille displays, and adaptive hardware for digital education.",
+        service3Cta: "Apply for Technology Fund",
+        formHeading: "Request Citizen Assistance",
+        formDesc: "Complete this secure form to request accessibility support. Fields marked with an asterisk are required.",
+        fieldNameLabel: "Full Legal Name",
+        fieldNameHelp: "Enter your name as it appears on your National ID document.",
+        fieldEmailLabel: "Email Address",
+        fieldEmailHelp: "We will send confirmation notices to this email address.",
+        fieldEmailError: "Please enter a valid email address containing an '@' and domain name.",
+        fieldProgramLabel: "Select Service Program",
+        programSelectPlaceholder: "-- Choose an assistance track --",
+        programOptHousing: "Housing Subsidy Grant",
+        programOptMobility: "Healthcare Mobility Assistance",
+        programOptTech: "Assistive Technology Fund",
+        consentLegend: "Privacy & Consent",
+        consentLabel: "I confirm that the information provided is accurate and authorize official review.",
+        btnSubmit: "Submit Assistance Request",
+        infoHeading: "Comprehensive Digital Accessibility & Government Services",
+        infoText: "Our platform is committed to delivering all government services and electronic transactions in accordance with WCAG 2.1 Level AA standards. With the integrated Raawi X widget, you can adjust font size, line spacing, utilize the magnified reading strip, and listen to authentic Arabic and English speech narration.",
+        infoCta: "Browse All Available Programs",
+        footerCopy: "© 2026 National Digital Services Portal — Raawi X Demonstration Lab",
+        footerSub: "Designed strictly to WCAG 2.1 Level AA accessibility standards.",
+        footerPrivacy: "Privacy Statement",
+        footerTerms: "Terms of Service",
+        footerFeedback: "Accessibility Feedback"
+      },
+      ar: {
+        docTitle: "البوابة الوطنية للخدمات الرقمية — صفحة أ (الأساس المتوافق)",
+        skipLink: "الانتقال إلى المحتوى الرئيسي",
+        brandTitle: "البوابة الوطنية للخدمات الرقمية",
+        brandSubtitle: "بوابة النفاذ الرقمي الحكومي الموحد",
+        navServices: "الخدمات العامة",
+        navAssistance: "طلب المساعدة",
+        langToggle: "English",
+        langToggleAria: "التبديل إلى اللغة الإنجليزية",
+        statusBadge: "متوافق مع WCAG 2.1 AA",
+        bannerTitle: "مختبر العرض التوضيحي — صفحة أ: بنية DOM السليمة (الأساس المتوافق)",
+        bannerDesc: "تطبق هذه الصفحة بدقة نقاط الارتكاز الدلالية، والتدرج الهرمي الصارم للعناوين (H1-H3)، والتسميات المرتبطة صراحة بالحقول، وأسماء الأزرار الوصفية، ومؤشرات التركيز المرئية.",
+        btnCompare: "← الانتقال إلى صفحة ب: بنية DOM المعيبة",
+        heroTitle: "تمكين المواطنين عبر النفاذ الرقمي الشامل",
+        heroLead: "مرحباً بكم في بوابة النفاذ الرقمي للخدمات العامة. تلتزم جميع الخدمات ونماذج التقديم في هذه الصفحة بمعايير النفاذ الرقمي WCAG 2.1 المستوى AA. استخدم ودجت راوي إكس أسفل الشاشة لتجربة أدوات الوصول المساعدة.",
+        heroCtaPrimary: "بدء طلب المساعدة الإلكتروني",
+        heroCtaSecondary: "استعراض الخدمات المتاحة",
+        heroImgAlt: "مبنى حكومي حديث بمدخل مهيأ لذوي الإعاقة يمثل البوابة الوطنية للخدمات الرقمية للمواطنين",
+        servicesHeading: "برامج الدعم والخدمات العامة",
+        service1Title: "منحة الدعم السكني الميسر",
+        service1Desc: "دعم مالي مخصص للأسر المستحقة لتسهيل تملك المساكن وتعديل المنازل لتلائم متطلبات الوصول والحركة.",
+        service1Cta: "التقديم على الدعم السكني",
+        service2Title: "مساعدة الرعاية الصحية والتنقل",
+        service2Desc: "خدمات نقل مخصصة، وإيصال الأدوية المنزلية، وحجز مواعيد ذات أولوية لكبار السن وذوي الإعاقة.",
+        service2Cta: "التقديم على رعاية التنقل",
+        service3Title: "صندوق التقنيات المساعدة للتعليم",
+        service3Desc: "منح مباشرة وبرامج استرداد لشراء قارئات الشاشة، وشاشات برايل، والأجهزة التكيفية للتعليم والعمل.",
+        service3Cta: "التقديم على صندوق التقنيات",
+        formHeading: "طلب مساعدة مواطن",
+        formDesc: "يرجى تعبئة هذا النموذج الآمن لطلب الدعم والمساعدة. الحقول التي تحمل علامة النجمة إلزامية.",
+        fieldNameLabel: "الاسم الكامل الرسمي",
+        fieldNameHelp: "أدخل اسمك الكامل كما هو مدون في وثيقة الهوية الوطنية.",
+        fieldEmailLabel: "البريد الإلكتروني",
+        fieldEmailHelp: "سنرسل إشعارات التأكيد والمتابعة إلى هذا البريد الإلكتروني.",
+        fieldEmailError: "يرجى إدخال عنوان بريد إلكتروني صالح يحتوي على علامة '@' واسم نطاق.",
+        fieldProgramLabel: "اختر مسار الخدمة",
+        programSelectPlaceholder: "-- اختر مسار المساعدة --",
+        programOptHousing: "منحة الدعم السكني الميسر",
+        programOptMobility: "مساعدة الرعاية الصحية والتنقل",
+        programOptTech: "صندوق التقنيات المساعدة للتعليم",
+        consentLegend: "الخصوصية والإقرار",
+        consentLabel: "أقر بصحة البيانات المقدمة وأفوض الجهة المختصة بمراجعتها رسمياً.",
+        btnSubmit: "إرسال طلب المساعدة",
+        infoHeading: "بوابة النفاذ الرقمي والخدمات الحكومية الشاملة",
+        infoText: "تلتزم منصتنا بتقديم كافة الخدمات الحكومية والمعاملات الإلكترونية وفق أعلى معايير الشمولية والنفاذ الرقمي العالمية WCAG 2.1. نتيح لك عبر ودجت راوي إكس المدمج إمكانية تخصيص حجم الخط، تباعد الأسطر، شريط القراءة المكبر، وقراءة النصوص بالصوت بالخط العربي الأصيل.",
+        infoCta: "تصفح كافة البرامج المتاحة",
+        footerCopy: "© 2026 البوابة الوطنية للخدمات الرقمية — مختبر عروض راوي إكس",
+        footerSub: "صُممت بدقة متناهية وفق معايير النفاذ الرقمي العالمية WCAG 2.1 المستوى AA.",
+        footerPrivacy: "سياسة الخصوصية",
+        footerTerms: "شروط الخدمة",
+        footerFeedback: "ملاحظات سهولة الوصول"
+      }
+    };
+
+    function applyLanguage(lang) {
+      const activeLang = lang === 'ar' ? 'ar' : 'en';
+      document.documentElement.lang = activeLang;
+      document.documentElement.dir = activeLang === 'ar' ? 'rtl' : 'ltr';
+
+      const dict = GOOD_DOM_I18N[activeLang];
+      document.title = dict.docTitle;
+
+      document.querySelectorAll('[data-i18n]').forEach((el) => {
+        const key = el.getAttribute('data-i18n');
+        if (dict[key]) {
+          el.textContent = dict[key];
+        }
+      });
+
+      // Update hero image authored alt text
+      const heroImg = document.getElementById('fix-hero-img');
+      if (heroImg) {
+        heroImg.setAttribute('alt', dict.heroImgAlt);
+      }
+
+      // Update toggle button text and accessible label
+      const toggleBtn = document.getElementById('lang-toggle-btn');
+      if (toggleBtn) {
+        toggleBtn.textContent = dict.langToggle;
+        toggleBtn.setAttribute('aria-label', dict.langToggleAria);
+      }
+
+      // Preserve language across comparison navigation
+      const compareLink = document.querySelector('a.btn-compare');
+      if (compareLink) {
+        try {
+          const currentHref = compareLink.getAttribute('href');
+          const url = new URL(currentHref, window.location.href);
+          url.searchParams.set('lang', activeLang);
+          compareLink.setAttribute('href', currentHref.startsWith('http') ? url.toString() : (url.pathname + url.search));
+        } catch (e) {}
+      }
+
+      // Synchronize state and URL
+      try {
+        localStorage.setItem('raawi_demo_lang', activeLang);
+        const url = new URL(window.location.href);
+        url.searchParams.set('lang', activeLang);
+        window.history.replaceState(null, '', url.toString());
+      } catch (e) {}
+
+      // Inform Raawi X Widget if active
+      if (window.raawiAccessibilityWidget && window.raawiAccessibilityWidget.state) {
+        try {
+          window.raawiAccessibilityWidget.state.setLocale(activeLang);
+        } catch (e) {}
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const toggleBtn = document.getElementById('lang-toggle-btn');
+      if (toggleBtn) {
+        toggleBtn.addEventListener('click', () => {
+          const current = document.documentElement.lang === 'ar' ? 'ar' : 'en';
+          applyLanguage(current === 'ar' ? 'en' : 'ar');
+        });
+      }
+
+      // Initial language resolution from URL params or localStorage
+      const params = new URLSearchParams(window.location.search);
+      const saved = params.get('lang') || localStorage.getItem('raawi_demo_lang');
+      if (saved === 'ar') {
+        applyLanguage('ar');
+      }
+    });
+  </script>
 
   <!-- Compiled Raawi X Accessibility Widget -->
   <script src="/widget.iife.js" async></script>

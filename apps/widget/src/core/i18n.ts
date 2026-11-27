@@ -132,6 +132,34 @@ export interface TranslationDictionary {
   formStepsCount: string;
   requiredFieldsCount: string;
 
+  // Mission 05: Guided Form Assistant
+  formAssistantTitle: string;
+  formAssistantDesc: string;
+  startFormAssistant: string;
+  formAssistantNoForms: string;
+  formStepOf: string;
+  formRequiredBadge: string;
+  formOptionalBadge: string;
+  speakQuestion: string;
+  micStart: string;
+  micListening: string;
+  micStop: string;
+  micUnsupported: string;
+  nextField: string;
+  prevField: string;
+  skipField: string;
+  reviewTitle: string;
+  reviewDesc: string;
+  applyToForm: string;
+  formAppliedSuccess: string;
+  closeAssistant: string;
+  sensitiveValueMasked: string;
+  readSensitiveConsent: string;
+  unnamedFieldFallback: string;
+  fieldValidationError: string;
+  emailInvalidError: string;
+  requiredFieldError: string;
+
   // Phase 2A: Standalone Reading Tools & Headings Navigator
   readAloud: string;
   readAloudDesc: string;
@@ -295,6 +323,34 @@ export const translations: Record<Locale, TranslationDictionary> = {
     formStepsCount: 'خطوات النموذج',
     requiredFieldsCount: 'حقول مطلوبة',
 
+    // Mission 05: Guided Form Assistant (Arabic)
+    formAssistantTitle: 'المساعد الذكي لتعبئة النموذج',
+    formAssistantDesc: 'إرشاد خطوة بخطوة بالصوت ودعم الإملاء الصوتي لتعبئة الحقول بسهولة',
+    startFormAssistant: 'بدء المساعد الذكي',
+    formAssistantNoForms: 'لم يتم العثور على حقول نماذج نشطة في هذه الصفحة',
+    formStepOf: 'الحقل {current} من {total}',
+    formRequiredBadge: 'إلزامي',
+    formOptionalBadge: 'اختياري',
+    speakQuestion: 'استمع للسؤال',
+    micStart: 'إملاء صوتي',
+    micListening: 'جارٍ الاستماع...',
+    micStop: 'إيقاف الاستماع',
+    micUnsupported: 'الإدخال الصوتي غير مدعوم في هذا المتصفح. يُرجى استخدام لوحة المفاتيح.',
+    nextField: 'الحقل التالي',
+    prevField: 'السابق',
+    skipField: 'تخطي',
+    reviewTitle: 'مراجعة إجابات النموذج',
+    reviewDesc: 'يرجى مراجعة إجاباتك قبل تعبئة النموذج. تم حجب الحقول الحساسة لضمان الخصوصية.',
+    applyToForm: 'تعبئة النموذج',
+    formAppliedSuccess: 'تمت تعبئة حقول النموذج بنجاح. يرجى مراجعة النموذج وإرساله يدوياً.',
+    closeAssistant: 'إغلاق المساعد',
+    sensitiveValueMasked: 'بيانات حساسة محجوبة',
+    readSensitiveConsent: 'السماح بالقراءة الصوتية للحقول الحساسة',
+    unnamedFieldFallback: 'حقل غير مسمى',
+    fieldValidationError: 'يرجى إدخال إجابة صالحة للمتابعة',
+    emailInvalidError: 'يرجى إدخال عنوان بريد إلكتروني صالح',
+    requiredFieldError: 'هذا الحقل إلزامي، يرجى تقديم إجابة',
+
     // Phase 2A: Standalone Reading Tools & Headings Navigator
     readAloud: 'القراءة الصوتية التلقائية',
     readAloudDesc: 'قراءة محتوى الصفحة أو النص المحدد صوتياً عبر المتصفح',
@@ -456,6 +512,34 @@ export const translations: Record<Locale, TranslationDictionary> = {
     formStepsCount: 'Form Steps',
     requiredFieldsCount: 'Required Fields',
 
+    // Mission 05: Guided Form Assistant (English)
+    formAssistantTitle: 'Guided Form Assistant',
+    formAssistantDesc: 'Step-by-step guidance with voice prompts and speech input to fill forms easily',
+    startFormAssistant: 'Start Form Assistant',
+    formAssistantNoForms: 'No active form fields detected on this page',
+    formStepOf: 'Field {current} of {total}',
+    formRequiredBadge: 'Required',
+    formOptionalBadge: 'Optional',
+    speakQuestion: 'Listen to Question',
+    micStart: 'Voice Input',
+    micListening: 'Listening...',
+    micStop: 'Stop Listening',
+    micUnsupported: 'Speech recognition is not supported in this browser. Please type your response.',
+    nextField: 'Next Field',
+    prevField: 'Previous',
+    skipField: 'Skip',
+    reviewTitle: 'Review Form Answers',
+    reviewDesc: 'Please review your answers before filling the form. Sensitive values are masked for privacy.',
+    applyToForm: 'Fill Form',
+    formAppliedSuccess: 'Form fields filled successfully. Please review and submit manually.',
+    closeAssistant: 'Close Assistant',
+    sensitiveValueMasked: 'Sensitive value masked',
+    readSensitiveConsent: 'Allow spoken read-back of sensitive information',
+    unnamedFieldFallback: 'Unnamed field',
+    fieldValidationError: 'Please provide a valid answer to proceed',
+    emailInvalidError: 'Please enter a valid email address',
+    requiredFieldError: 'This field is required, please provide an answer',
+
     // Phase 2A: Standalone Reading Tools & Headings Navigator
     readAloud: 'Text-to-Speech Read Aloud',
     readAloudDesc: 'Read page content or selected text using browser speech synthesis',
@@ -521,7 +605,7 @@ export class I18nManager {
   }
 
   public t(): TranslationDictionary {
-    return translations[this.currentLocale];
+    return translations[this.currentLocale] || translations.ar;
   }
 
   public get(key: keyof TranslationDictionary): string {

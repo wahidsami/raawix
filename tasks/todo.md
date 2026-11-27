@@ -2001,6 +2001,49 @@
   - [x] Commit and push to `feature/semantic-core`
   - [x] Provide commit SHA and redeployment instructions for Coolify
 
+# Tasks - Mission 05: Bilingual Demonstration Websites & Guided Form Assistant
+
+- [x] 1. Baseline Verification & Plan Setup
+  - [x] Verify clean baseline commit `6babc5e8bff7e9f22eaeefb8c80736a8491f9a5f`
+  - [x] Document Mission 05 plan in `tasks/todo.md`
+- [x] 2. Part A: Complete Bilingual Implementation on Demonstration Websites
+  - [x] Add working language switcher to `demo-sites/good-dom/index.html` and `demo-sites/bad-dom/index.html` (and `demo-lab/*.html`)
+  - [x] Implement natural, professional Arabic translations for all text, headings, services, form instructions, buttons, and footer
+  - [x] Set `lang="ar"` / `dir="rtl"` in Arabic mode and `lang="en"` / `dir="ltr"` in English mode
+  - [x] Embed local Cairo font face with zero CDN dependencies
+  - [x] Preserve language preference across site comparisons (`?lang=ar` / `?lang=en` and `localStorage`)
+  - [x] STRICT DEFECT INTEGRITY: Verify all 9 defects (D-01 to D-09) remain 100% intact on Bad DOM in both English and Arabic
+  - [x] Verify Good DOM maintains accessible baseline and authored descriptive alt in both languages
+- [x] 3. Part B: Forensic Audit of Existing Form Assistance
+  - [x] Audit `forms`, `formAssistPlans`, `guidance.formSteps` in scanner and database
+  - [x] Audit `apps/widget` Assist and Tools tabs, `SpeechReader`, and `widget.legacy.ts`
+  - [x] Document exact state: what exists in schemas vs what exists in modern runtime
+- [x] 4. Part C & D: Implement Guided Form Assistant in Raawi X Widget
+  - [x] Create `GuidedFormAssistant` in `apps/widget/src/components/guided-form-assistant.ts`
+  - [x] Dynamic DOM & AssistiveMap form controls discovery
+  - [x] One-question-at-a-time interactive step flow with progress indicator
+  - [x] English and Arabic prompts with speech output (`SpeechReader`)
+  - [x] Microphone input using Web Speech API with explicit user initiation and browser fallback
+  - [x] Confirmation step, field validation, and answer application without auto-submit
+  - [x] Sensitive-data safeguards: client-side only, masking, zero external AI calls, explicit spoken read-back consent
+  - [x] Accessibility: keyboard focus management, ARIA live announcements, screen-reader compatibility
+  - [x] Integrate into `panel.ts` Assist tab and widget styles
+- [x] 5. Part E: Verification & Automated Tests
+  - [x] Author widget guided form assistant unit tests (`apps/widget/test/guided-form-assistant.test.ts`)
+  - [x] Update Playwright demo sites verification (`tests/demo-sites/verify-demo-sites.mjs`) to test bilingual switching and D-01..D-09 preservation
+  - [x] Run full test suites and monorepo build (`pnpm -r build`)
+- [x] 6. Part F: Git Commit, Push & Delivery Report
+  - [x] Stage and commit to `feature/semantic-core`
+  - [x] Push to `origin/feature/semantic-core`
+  - [x] Provide commit SHA, Coolify redeployment instructions, and final report
+
+## Execution Review (Mission 05: Bilingual Demonstration Websites & Guided Form Assistant)
+- **Part A (Bilingual Demo Sites):** Full English and Arabic toggle implemented on both `demo-sites/good-dom` and `demo-sites/bad-dom` (as well as `demo-lab/*.html`). Local Cairo font (`.woff2`) embedded with zero CDN calls. Preserves `lang` in URL query params (`?lang=ar`) across compare links and in `localStorage`.
+- **Defect Integrity:** Bad DOM strictly preserves all 9 defects (D-01 to D-09) in Arabic mode. `#fix-hero-img` has NO alt attribute in both English and Arabic. Vague links rendered in Arabic ("اضغط هنا", "اقرأ المزيد", "التفاصيل"). Form labels remain unassociated `span.fake-label`. Generic div landmarks and skipped headings preserved.
+- **Part B (Forensic Audit):** Scanner had schema definitions for `formAssistPlans` and `guidance.formSteps`, but modern widget only had a passive guidance counter. Interactive step-by-step form assistance existed solely as inactive dead code in `widget.legacy.ts`.
+- **Part C & D (Guided Form Assistant MVP):** Implemented modern `GuidedFormAssistant` in `apps/widget/src/components/guided-form-assistant.ts`. Dynamic form discovery via semantic DOM or AssistiveMap `labelOverrides`, strictly refusing to hallucinate missing labels on unscanned Bad DOM (`Unnamed field (#id)` fallback). One-question-at-a-time wizard with progress bar, speech output (`SpeechReader`), speech recognition microphone input (Web Speech API) with graceful fallback, format validation, sensitive-data masking (password, national ID, credit card, phone, email), review screen, and DOM filling without auto-submission.
+- **Part E (Verification):** All 5 unit tests in `apps/widget/test/guided-form-assistant.test.ts` passed. All 12 unit tests in `apps/widget/test/phase5-1.test.ts` passed. Image remediation tests passed. Scanner 202 tests passed. Playwright demo-sites verification passed (HTTP 200, fonts, bilingual toggling, defect preservation, widget assistant launch). Monorepo build `pnpm -r build` completed cleanly.
+
 ## Execution Review (Mission 04: Image Alternative Text Remediation Fixture)
 - **Asset Integration:** Integrated real portal hero image asset `hero-service.png` (2,054,392 bytes) into `demo-sites/good-dom/`, `demo-sites/bad-dom/`, and `demo-lab/`. Configured Dockerfiles to copy the asset into `/usr/share/nginx/html/hero-service.png`.
 - **Good DOM Authorship:** In `good-dom`, embedded with `id="fix-hero-img"`, `src="/hero-service.png"`, and authored `alt="Modern civic building with accessible entrance representing national digital citizen services"`.

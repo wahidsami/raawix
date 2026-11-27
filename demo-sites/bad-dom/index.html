@@ -3,33 +3,43 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Bad DOM — National Digital Services Portal (Documented Defects)</title>
+  <title id="doc-title">Bad DOM — National Digital Services Portal (Documented Defects Lab)</title>
   <style>
+    @font-face {
+      font-family: 'Cairo';
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+      src: url('/cairo-400.woff2') format('woff2');
+      unicode-range: U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+FB50-FDFF,U+FE70-FEFC;
+    }
+    @font-face {
+      font-family: 'Cairo';
+      font-style: normal;
+      font-weight: 700;
+      font-display: swap;
+      src: url('/cairo-700.woff2') format('woff2');
+      unicode-range: U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+FB50-FDFF,U+FE70-FEFC;
+    }
+
     :root {
       --primary: #0d9488;
-      --primary-hover: #0f766e;
       --text: #0f172a;
-      /* DEFECT D-07: Low text contrast on secondary elements (ratio ~ 2.4:1) */
-      --text-muted: #94a3b8;
       --bg: #f8fafc;
-      --card-bg: #ffffff;
       --border: #cbd5e1;
-      --error: #b91c1c;
-      --error-bg: #fef2f2;
     }
 
     * {
       box-sizing: border-box;
     }
 
-    /* DEFECT D-08: Global outline suppression destroying keyboard focus indicators */
-    *:focus,
+    /* DEFECT D-08: Global focus suppression on interactive elements */
     a:focus,
     button:focus,
     input:focus,
-    select:focus {
+    select:focus,
+    div.btn:focus {
       outline: none !important;
-      box-shadow: none !important;
     }
 
     body {
@@ -39,6 +49,10 @@
       background: var(--bg);
       color: var(--text);
       line-height: 1.6;
+    }
+
+    [lang="ar"], [lang="ar"] body, [lang="ar"] input, [lang="ar"] select, [lang="ar"] button {
+      font-family: 'Cairo', system-ui, -apple-system, sans-serif;
     }
 
     /* DEFECT D-01: Generic div instead of header landmark */
@@ -73,18 +87,18 @@
       font-size: 1.2rem;
     }
 
-    /* DEFECT D-02: Non-semantic div styled to look like an H1 */
-    .brand-text .fake-h1 {
+    /* DEFECT D-02: Fake H1 using generic div */
+    .fake-h1 {
       font-size: 1.25rem;
       font-weight: 700;
-      margin: 0;
       color: #ffffff;
+      line-height: 1.2;
     }
 
     .brand-text p {
       font-size: 0.85rem;
       color: #94a3b8;
-      margin: 0;
+      margin: 2px 0 0 0;
     }
 
     /* DEFECT D-01: Generic div instead of nav landmark */
@@ -93,22 +107,29 @@
       margin: 0;
       padding: 0;
       display: flex;
-      gap: 20px;
+      align-items: center;
+      gap: 16px;
       flex-wrap: wrap;
     }
 
     div.main-nav a {
-      color: #e2e8f0;
+      color: #cbd5e1;
       text-decoration: none;
-      font-weight: 500;
       font-size: 0.95rem;
-      padding: 4px 8px;
-      border-radius: 4px;
     }
 
-    div.main-nav a:hover {
-      color: #5eead4;
-      text-decoration: underline;
+    .btn-lang-toggle {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      color: #ffffff;
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
     }
 
     .badge-status {
@@ -119,20 +140,9 @@
       border-radius: 9999px;
       font-size: 0.8rem;
       font-weight: 600;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
     }
 
-    .badge-status::before {
-      content: "";
-      width: 8px;
-      height: 8px;
-      background: #ef4444;
-      border-radius: 50%;
-    }
-
-    /* DEFECT D-01: Generic div container instead of main */
+    /* DEFECT D-01: Generic div instead of main landmark */
     div.page-container {
       max-width: 1040px;
       margin: 0 auto;
@@ -141,7 +151,7 @@
 
     .lab-banner {
       background: #fef2f2;
-      border: 1px solid #fca5a5;
+      border: 1px solid #fecaca;
       border-left: 5px solid #dc2626;
       padding: 16px 20px;
       border-radius: 8px;
@@ -151,6 +161,10 @@
       align-items: center;
       flex-wrap: wrap;
       gap: 12px;
+    }
+    [dir="rtl"] .lab-banner {
+      border-left: 1px solid #fecaca;
+      border-right: 5px solid #dc2626;
     }
 
     .lab-banner-text h2 {
@@ -174,9 +188,6 @@
       font-weight: 600;
       font-size: 0.9rem;
     }
-    .lab-banner a.btn-compare:hover {
-      background: #7f1d1d;
-    }
 
     .hero-section {
       background: #ffffff;
@@ -184,10 +195,9 @@
       border-radius: 12px;
       padding: 32px;
       margin-bottom: 32px;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.04);
     }
 
-    /* DEFECT D-02: Skipped heading levels (H4 used directly) */
+    /* DEFECT D-02: H4 heading skipping H1, H2, H3 */
     .hero-section h4 {
       font-size: 1.75rem;
       color: #0f172a;
@@ -195,10 +205,10 @@
       margin-bottom: 12px;
     }
 
-    /* DEFECT D-07: Low text contrast */
+    /* DEFECT D-07: Low contrast ratio (approx 2.4:1 on #ffffff, fails WCAG 4.5:1 requirement) */
     .hero-lead {
       font-size: 1.1rem;
-      color: var(--text-muted);
+      color: #94a3b8;
       line-height: 1.7;
       margin-bottom: 20px;
       max-width: 840px;
@@ -218,10 +228,9 @@
       padding: 24px;
       display: flex;
       flex-direction: column;
-      box-shadow: 0 1px 4px rgba(0,0,0,0.03);
     }
 
-    /* DEFECT D-02: Skipped to H6 for service titles */
+    /* DEFECT D-02: H6 instead of semantic H2/H3 */
     .service-card h6 {
       font-size: 1.25rem;
       color: #0f172a;
@@ -229,9 +238,8 @@
       margin-bottom: 10px;
     }
 
-    /* DEFECT D-07: Low text contrast */
     .service-card p {
-      color: var(--text-muted);
+      color: #64748b;
       font-size: 0.95rem;
       flex-grow: 1;
       margin-bottom: 18px;
@@ -244,29 +252,19 @@
       padding: 10px 18px;
       background: var(--primary);
       color: #ffffff;
-      border: 2px solid transparent;
       border-radius: 6px;
       font-weight: 600;
       font-size: 0.95rem;
       cursor: pointer;
       text-decoration: none;
-      transition: background 0.15s ease;
-      min-height: 44px;
-      min-width: 44px;
-    }
-
-    .btn:hover {
-      background: var(--primary-hover);
+      /* DEFECT D-08: Focus indicators explicitly stripped */
+      outline: none;
     }
 
     .btn-secondary {
       background: #f1f5f9;
       color: #0f172a;
-      border-color: #cbd5e1;
-    }
-
-    .btn-secondary:hover {
-      background: #e2e8f0;
+      border: 1px solid #cbd5e1;
     }
 
     .form-container {
@@ -275,10 +273,9 @@
       border-radius: 12px;
       padding: 32px;
       margin-bottom: 36px;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.04);
     }
 
-    /* DEFECT D-02: Illogical H5 for form heading */
+    /* DEFECT D-02: H5 heading in form container */
     .form-container h5 {
       font-size: 1.5rem;
       margin-top: 0;
@@ -287,7 +284,7 @@
     }
 
     .form-desc {
-      color: var(--text-muted);
+      color: #64748b;
       margin-bottom: 24px;
     }
 
@@ -295,8 +292,8 @@
       margin-bottom: 20px;
     }
 
-    /* DEFECT D-03: Visual span without <label for="..."> association */
-    .form-group .fake-label {
+    /* DEFECT D-03: Generic span pretending to be a label (not associated via for/id) */
+    .fake-label {
       display: block;
       font-weight: 600;
       color: #1e293b;
@@ -321,22 +318,6 @@
       border-radius: 12px;
       padding: 32px;
       margin-bottom: 36px;
-      direction: rtl;
-      text-align: right;
-    }
-
-    .arabic-section h3 {
-      font-size: 1.5rem;
-      color: #0f172a;
-      margin-top: 0;
-      margin-bottom: 12px;
-    }
-
-    .arabic-section p {
-      color: #64748b;
-      font-size: 1.05rem;
-      line-height: 1.8;
-      margin-bottom: 16px;
     }
 
     /* DEFECT D-01: Generic div instead of footer landmark */
@@ -363,6 +344,10 @@
       margin-left: 20px;
       font-size: 0.9rem;
     }
+    [dir="rtl"] .footer-links a {
+      margin-left: 0;
+      margin-right: 20px;
+    }
   </style>
   <script>
     window.RAAWI_API_URL = "https://test-api.unifinitylab.com";
@@ -378,17 +363,19 @@
       <div class="brand-icon">R</div>
       <div class="brand-text">
         <!-- DEFECT D-02: Fake H1 using generic div -->
-        <div class="fake-h1">National Digital Services Portal</div>
-        <p>Official Citizen Accessibility Gateway</p>
+        <div class="fake-h1" data-i18n="brandTitle">National Digital Services Portal</div>
+        <p data-i18n="brandSubtitle">Official Citizen Accessibility Gateway</p>
       </div>
     </div>
     <!-- DEFECT D-01: Generic div instead of <nav> -->
     <div class="main-nav">
       <ul>
-        <li><a href="#services-block">Services</a></li>
-        <li><a href="#assistance-block">Assistance Form</a></li>
-        <li><a href="#arabic-block">العربية</a></li>
-        <li><span class="badge-status">Documented Defects Lab</span></li>
+        <li><a href="#services-block" data-i18n="navServices">Services</a></li>
+        <li><a href="#assistance-block" data-i18n="navAssistance">Assistance Form</a></li>
+        <li>
+          <button type="button" class="btn-lang-toggle" id="lang-toggle-btn" data-i18n="langToggle">العربية</button>
+        </li>
+        <li><span class="badge-status" data-i18n="statusBadge">Documented Defects Lab</span></li>
       </ul>
     </div>
   </div>
@@ -398,24 +385,25 @@
     <!-- Lab Control Banner -->
     <div class="lab-banner">
       <div class="lab-banner-text">
-        <h2>Demonstration Lab — Page B: Bad DOM (9 Documented Defects)</h2>
-        <p>This page introduces deliberate defects: missing landmarks (D-01), skipped headings (D-02), unassociated labels (D-03), vague links (D-04), fake div button (D-05), low contrast (D-07), suppressed focus (D-08), and missing image alternative text (D-09).</p>
+        <h2 data-i18n="bannerTitle">Demonstration Lab — Page B: Bad DOM (9 Documented Defects)</h2>
+        <p data-i18n="bannerDesc">This page introduces deliberate defects: missing landmarks (D-01), skipped headings (D-02), unassociated labels (D-03), vague links (D-04), fake div button (D-05), low contrast (D-07), suppressed focus (D-08), and missing image alternative text (D-09).</p>
       </div>
-      <a href="https://good-demo.unifinitylab.com" class="btn-compare">&larr; Switch to Page A: Good DOM</a>
+      <a href="https://good-demo.unifinitylab.com" class="btn-compare" data-i18n="btnCompare">&larr; Switch to Page A: Good DOM</a>
     </div>
 
     <!-- Hero Section: DEFECT D-01 (div instead of section) and D-02 (H4 heading) -->
     <div class="hero-section">
-      <h4>Empowering Citizens Through Digital Accessibility</h4>
-      <p class="hero-lead">
+      <h4 data-i18n="heroTitle">Empowering Citizens Through Digital Accessibility</h4>
+      <!-- DEFECT D-07: Low contrast lead text -->
+      <p class="hero-lead" data-i18n="heroLead">
         Welcome to the public accessibility portal. This defective test page illustrates common DOM pitfalls encountered in web applications. Activate the Raawi X accessibility widget at the bottom right corner to observe how its features handle non-semantic markup.
       </p>
       <div style="display: flex; gap: 12px; flex-wrap: wrap;">
-        <!-- DEFECT D-04: Ambiguous link text without context -->
-        <a href="#assistance-block" class="btn">Click here</a>
-        <a href="#services-block" class="btn btn-secondary">Read more</a>
+        <!-- DEFECT D-04: Ambiguous link text without context in both languages -->
+        <a href="#assistance-block" class="btn" data-i18n="heroCtaPrimary">Click here</a>
+        <a href="#services-block" class="btn btn-secondary" data-i18n="heroCtaSecondary">Read more</a>
       </div>
-      <!-- DEFECT D-09: Informative image missing alternative text (no alt attribute) -->
+      <!-- DEFECT D-09: Informative image missing alternative text (no alt attribute in both languages) -->
       <div class="hero-media" style="margin-top: 24px;">
         <img
           id="fix-hero-img"
@@ -430,30 +418,30 @@
     <!-- Services Grid: DEFECT D-01 (div instead of section/article) and D-02 (H6 headings) -->
     <div id="services-block">
       <!-- Non-hierarchical heading -->
-      <h3 style="font-size: 1.5rem; color: #0f172a; margin-top: 0; margin-bottom: 16px;">Public Citizen Programs</h3>
+      <h3 style="font-size: 1.5rem; color: #0f172a; margin-top: 0; margin-bottom: 16px;" data-i18n="servicesHeading">Public Citizen Programs</h3>
       <div class="services-grid">
         <div class="service-card">
           <!-- DEFECT D-02: H6 instead of H3 -->
-          <h6>Housing Subsidy Grant</h6>
-          <p>Financial support designed for eligible low-income families seeking accessible residential modifications and down-payment relief.</p>
+          <h6 data-i18n="service1Title">Housing Subsidy Grant</h6>
+          <p data-i18n="service1Desc">Financial support designed for eligible low-income families seeking accessible residential modifications and down-payment relief.</p>
           <!-- DEFECT D-04: Repeated ambiguous link text -->
-          <a href="#apply-housing" class="btn btn-secondary">Details</a>
+          <a href="#apply-housing" class="btn btn-secondary" data-i18n="service1Cta">Details</a>
         </div>
 
         <div class="service-card">
           <!-- DEFECT D-02: H6 instead of H3 -->
-          <h6>Healthcare Mobility Assistance</h6>
-          <p>Specialized transport, prescription delivery, and priority appointments for seniors and citizens with functional disabilities.</p>
+          <h6 data-i18n="service2Title">Healthcare Mobility Assistance</h6>
+          <p data-i18n="service2Desc">Specialized transport, prescription delivery, and priority appointments for seniors and citizens with functional disabilities.</p>
           <!-- DEFECT D-04: Repeated ambiguous link text -->
-          <a href="#apply-health" class="btn btn-secondary">Details</a>
+          <a href="#apply-health" class="btn btn-secondary" data-i18n="service2Cta">Details</a>
         </div>
 
         <div class="service-card">
           <!-- DEFECT D-02: H6 instead of H3 -->
-          <h6>Assistive Technology Fund</h6>
-          <p>Reimbursement and direct grants for screen readers, braille displays, and adaptive hardware for digital education.</p>
+          <h6 data-i18n="service3Title">Assistive Technology Fund</h6>
+          <p data-i18n="service3Desc">Reimbursement and direct grants for screen readers, braille displays, and adaptive hardware for digital education.</p>
           <!-- DEFECT D-04: Repeated ambiguous link text -->
-          <a href="#apply-tech" class="btn btn-secondary">Details</a>
+          <a href="#apply-tech" class="btn btn-secondary" data-i18n="service3Cta">Details</a>
         </div>
       </div>
     </div>
@@ -461,13 +449,13 @@
     <!-- Form Section: DEFECT D-03 (Unassociated labels) and D-05 (Fake div button) -->
     <div id="assistance-block" class="form-container">
       <!-- DEFECT D-02: H5 instead of H2 -->
-      <h5>Request Citizen Assistance</h5>
-      <p class="form-desc">Complete this secure form to request accessibility support. Notice the unassociated field names below.</p>
+      <h5 data-i18n="formHeading">Request Citizen Assistance</h5>
+      <p class="form-desc" data-i18n="formDesc">Complete this secure form to request accessibility support. Notice the unassociated field names below.</p>
 
       <form id="assistance-form-bad" novalidate onsubmit="return false;">
         <!-- DEFECT D-03: Plain span instead of <label for="applicant-name"> -->
         <div class="form-group">
-          <span class="fake-label">Full Legal Name *</span>
+          <span class="fake-label" data-i18n="fieldNameLabel">Full Legal Name *</span>
           <input
             type="text"
             id="bad-name-input"
@@ -479,7 +467,7 @@
 
         <!-- DEFECT D-03: Plain span without association, and no aria-invalid on error -->
         <div class="form-group">
-          <span class="fake-label">Email Address *</span>
+          <span class="fake-label" data-i18n="fieldEmailLabel">Email Address *</span>
           <input
             type="email"
             id="bad-email-input"
@@ -487,43 +475,44 @@
             class="form-control"
             value="sara.invalid-email"
           />
-          <div style="color: #b91c1c; font-size: 0.85rem; margin-top: 6px;">
+          <div style="color: #b91c1c; font-size: 0.85rem; margin-top: 6px;" data-i18n="fieldEmailError">
             Please enter a valid email address.
           </div>
         </div>
 
         <!-- DEFECT D-03: Dropdown without associated label -->
         <div class="form-group">
-          <span class="fake-label">Select Service Program *</span>
+          <span class="fake-label" data-i18n="fieldProgramLabel">Select Service Program *</span>
           <select id="bad-program-select" name="program" class="form-control">
-            <option value="">-- Choose an assistance track --</option>
-            <option value="housing" selected>Housing Subsidy Grant</option>
-            <option value="mobility">Healthcare Mobility Assistance</option>
-            <option value="tech">Assistive Technology Fund</option>
+            <option value="" data-i18n="programSelectPlaceholder">-- Choose an assistance track --</option>
+            <option value="housing" selected data-i18n="programOptHousing">Housing Subsidy Grant</option>
+            <option value="mobility" data-i18n="programOptMobility">Healthcare Mobility Assistance</option>
+            <option value="tech" data-i18n="programOptTech">Assistive Technology Fund</option>
           </select>
         </div>
 
         <!-- DEFECT D-03: Checkbox without associated label or fieldset -->
         <div style="margin-bottom: 24px;">
           <input type="checkbox" id="bad-consent" name="consent" checked />
-          <span>I confirm that the information provided is accurate.</span>
+          <span data-i18n="consentText">I confirm that the information provided is accurate.</span>
         </div>
 
         <!-- DEFECT D-05: Non-interactive <div> pretending to be a button (no tabindex, no role, no keyboard Enter/Space) -->
-        <div class="btn" id="fake-btn-submit" onclick="alert('Submission simulated')">
+        <div class="btn" id="fake-btn-submit" onclick="alert('Submission simulated')" data-i18n="btnSubmit">
           Submit Assistance Request
         </div>
       </form>
     </div>
 
-    <!-- Bilingual Arabic Section: DEFECT D-02 (H3 instead of H2) -->
+    <!-- Bilingual Info Section: DEFECT D-02 (H3 instead of H2) -->
     <div id="arabic-block" class="arabic-section">
-      <h3>بوابة النفاذ الرقمي والخدمات الحكومية الشاملة</h3>
-      <p>
+      <h3 data-i18n="infoHeading">بوابة النفاذ الرقمي والخدمات الحكومية الشاملة</h3>
+      <p data-i18n="infoText">
         تلتزم منصتنا بتقديم كافة الخدمات الحكومية والمعاملات الإلكترونية. هذه الصفحة توضح العيوب البرمجية الشائعة مثل غياب التسميات ونقاط الارتكاز البرمجية لفحص استجابة ودجت راوي إكس.
       </p>
       <div style="margin-top: 16px;">
-        <a href="#services-block" class="btn" style="display: inline-block;">اضغط هنا</a>
+        <!-- DEFECT D-04: Ambiguous link text -->
+        <a href="#services-block" class="btn" style="display: inline-block;" data-i18n="infoCta">Click here</a>
       </div>
     </div>
   </div>
@@ -532,16 +521,188 @@
   <div class="site-footer">
     <div class="footer-content">
       <div>
-        <p style="margin: 0; font-weight: 600; color: #ffffff;">© 2026 National Digital Services Portal — Raawi X Demonstration Lab</p>
-        <p style="margin: 4px 0 0 0; font-size: 0.85rem; color: #64748b;">Deliberate accessibility defects introduced for demonstration testing.</p>
+        <p style="margin: 0; font-weight: 600; color: #ffffff;" data-i18n="footerCopy">© 2026 National Digital Services Portal — Raawi X Demonstration Lab</p>
+        <p style="margin: 4px 0 0 0; font-size: 0.85rem; color: #64748b;" data-i18n="footerSub">Deliberate accessibility defects introduced for demonstration testing.</p>
       </div>
       <div class="footer-links">
-        <a href="#privacy">Privacy</a>
-        <a href="#terms">Terms</a>
-        <a href="#contact">Feedback</a>
+        <a href="#privacy" data-i18n="footerPrivacy">Privacy</a>
+        <a href="#terms" data-i18n="footerTerms">Terms</a>
+        <a href="#contact" data-i18n="footerFeedback">Feedback</a>
       </div>
     </div>
   </div>
+
+  <script>
+    const BAD_DOM_I18N = {
+      en: {
+        docTitle: "Bad DOM — National Digital Services Portal (Documented Defects Lab)",
+        brandTitle: "National Digital Services Portal",
+        brandSubtitle: "Official Citizen Accessibility Gateway",
+        navServices: "Services",
+        navAssistance: "Assistance Form",
+        langToggle: "العربية",
+        statusBadge: "Documented Defects Lab",
+        bannerTitle: "Demonstration Lab — Page B: Bad DOM (9 Documented Defects)",
+        bannerDesc: "This page introduces deliberate defects: missing landmarks (D-01), skipped headings (D-02), unassociated labels (D-03), vague links (D-04), fake div button (D-05), low contrast (D-07), suppressed focus (D-08), and missing image alternative text (D-09).",
+        btnCompare: "← Switch to Page A: Good DOM",
+        heroTitle: "Empowering Citizens Through Digital Accessibility",
+        heroLead: "Welcome to the public accessibility portal. This defective test page illustrates common DOM pitfalls encountered in web applications. Activate the Raawi X accessibility widget at the bottom right corner to observe how its features handle non-semantic markup.",
+        // D-04: Ambiguous link text preserved
+        heroCtaPrimary: "Click here",
+        heroCtaSecondary: "Read more",
+        servicesHeading: "Public Citizen Programs",
+        service1Title: "Housing Subsidy Grant",
+        service1Desc: "Financial support designed for eligible low-income families seeking accessible residential modifications and down-payment relief.",
+        service1Cta: "Details",
+        service2Title: "Healthcare Mobility Assistance",
+        service2Desc: "Specialized transport, prescription delivery, and priority appointments for seniors and citizens with functional disabilities.",
+        service2Cta: "Details",
+        service3Title: "Assistive Technology Fund",
+        service3Desc: "Reimbursement and direct grants for screen readers, braille displays, and adaptive hardware for digital education.",
+        service3Cta: "Details",
+        formHeading: "Request Citizen Assistance",
+        formDesc: "Complete this secure form to request accessibility support. Notice the unassociated field names below.",
+        // D-03: Labels unassociated
+        fieldNameLabel: "Full Legal Name *",
+        fieldEmailLabel: "Email Address *",
+        fieldEmailError: "Please enter a valid email address.",
+        fieldProgramLabel: "Select Service Program *",
+        programSelectPlaceholder: "-- Choose an assistance track --",
+        programOptHousing: "Housing Subsidy Grant",
+        programOptMobility: "Healthcare Mobility Assistance",
+        programOptTech: "Assistive Technology Fund",
+        consentText: "I confirm that the information provided is accurate.",
+        btnSubmit: "Submit Assistance Request",
+        infoHeading: "بوابة النفاذ الرقمي والخدمات الحكومية الشاملة",
+        infoText: "تلتزم منصتنا بتقديم كافة الخدمات الحكومية والمعاملات الإلكترونية. هذه الصفحة توضح العيوب البرمجية الشائعة مثل غياب التسميات ونقاط الارتكاز البرمجية لفحص استجابة ودجت راوي إكس.",
+        infoCta: "Click here",
+        footerCopy: "© 2026 National Digital Services Portal — Raawi X Demonstration Lab",
+        footerSub: "Deliberate accessibility defects introduced for demonstration testing.",
+        footerPrivacy: "Privacy",
+        footerTerms: "Terms",
+        footerFeedback: "Feedback"
+      },
+      ar: {
+        docTitle: "البوابة الوطنية للخدمات الرقمية — صفحة ب (مختبر العيوب الموثقة)",
+        brandTitle: "البوابة الوطنية للخدمات الرقمية",
+        brandSubtitle: "بوابة النفاذ الرقمي الحكومي الموحد",
+        navServices: "الخدمات العامة",
+        navAssistance: "طلب المساعدة",
+        langToggle: "English",
+        statusBadge: "مختبر العيوب البرمجية الموثقة",
+        bannerTitle: "مختبر العرض التوضيحي — صفحة ب: بنية DOM المعيبة (9 عيوب موثقة)",
+        bannerDesc: "تتضمن هذه الصفحة عيوباً مقصودة: غياب نقاط الارتكاز (D-01)، وتخطي العناوين (D-02)، وتسميات غير مرتبطة بالحقول (D-03)، وروابط غامضة مكررة (D-04)، وزر div زائف (D-05)، وتباين لوني منخفض (D-07)، وتعطيل مؤشر التركيز (D-08)، وغياب النص البديل للصورة (D-09).",
+        btnCompare: "الانتقال إلى صفحة أ: بنية DOM السليمة ←",
+        heroTitle: "تمكين المواطنين عبر النفاذ الرقمي الشامل",
+        heroLead: "مرحباً بكم في بوابة النفاذ الرقمي. توضح هذه الصفحة المعيبة الأخطاء البرمجية الشائعة في بنية DOM لتطبيقات الويب. قم بتفعيل ودجت راوي إكس أسفل الشاشة لمعرفة كيفية تعامله مع العناصر غير الدلالية.",
+        // D-04: Ambiguous link text preserved in Arabic
+        heroCtaPrimary: "اضغط هنا",
+        heroCtaSecondary: "اقرأ المزيد",
+        servicesHeading: "برامج الدعم والخدمات العامة",
+        service1Title: "منحة الدعم السكني الميسر",
+        service1Desc: "دعم مالي مخصص للأسر المستحقة لتسهيل تملك المساكن وتعديل المنازل لتلائم متطلبات الوصول والحركة.",
+        service1Cta: "التفاصيل",
+        service2Title: "مساعدة الرعاية الصحية والتنقل",
+        service2Desc: "خدمات نقل مخصصة، وإيصال الأدوية المنزلية، وحجز مواعيد ذات أولوية لكبار السن وذوي الإعاقة.",
+        service2Cta: "التفاصيل",
+        service3Title: "صندوق التقنيات المساعدة للتعليم",
+        service3Desc: "منح مباشرة وبرامج استرداد لشراء قارئات الشاشة، وشاشات برايل، والأجهزة التكيفية للتعليم والعمل.",
+        service3Cta: "التفاصيل",
+        formHeading: "طلب مساعدة مواطن",
+        formDesc: "يرجى تعبئة هذا النموذج لطلب الدعم والمساعدة. لاحظ غياب الربط البرمجي بين أسماء الحقول وحقول الإدخال.",
+        // D-03: Labels unassociated in Arabic
+        fieldNameLabel: "الاسم الكامل الرسمي *",
+        fieldEmailLabel: "البريد الإلكتروني *",
+        fieldEmailError: "يرجى إدخال عنوان بريد إلكتروني صالح.",
+        fieldProgramLabel: "اختر مسار الخدمة *",
+        programSelectPlaceholder: "-- اختر مسار المساعدة --",
+        programOptHousing: "منحة الدعم السكني الميسر",
+        programOptMobility: "مساعدة الرعاية الصحية والتنقل",
+        programOptTech: "صندوق التقنيات المساعدة للتعليم",
+        consentText: "أقر بصحة البيانات المقدمة وأفوض الجهة المختصة بمراجعتها.",
+        btnSubmit: "إرسال طلب المساعدة",
+        infoHeading: "بوابة النفاذ الرقمي والخدمات الحكومية الشاملة",
+        infoText: "تلتزم منصتنا بتقديم كافة الخدمات الحكومية والمعاملات الإلكترونية. هذه الصفحة توضح العيوب البرمجية الشائعة مثل غياب التسميات ونقاط الارتكاز البرمجية لفحص استجابة ودجت راوي إكس.",
+        infoCta: "اضغط هنا",
+        footerCopy: "© 2026 البوابة الوطنية للخدمات الرقمية — مختبر عروض راوي إكس",
+        footerSub: "تتضمن عيوب وصول رقمي مقصودة لاختبار ودجت راوي إكس.",
+        footerPrivacy: "الخصوصية",
+        footerTerms: "الشروط",
+        footerFeedback: "الملاحظات"
+      }
+    };
+
+    function applyLanguage(lang) {
+      const activeLang = lang === 'ar' ? 'ar' : 'en';
+      document.documentElement.lang = activeLang;
+      document.documentElement.dir = activeLang === 'ar' ? 'rtl' : 'ltr';
+
+      const dict = BAD_DOM_I18N[activeLang];
+      document.title = dict.docTitle;
+
+      document.querySelectorAll('[data-i18n]').forEach((el) => {
+        const key = el.getAttribute('data-i18n');
+        if (dict[key]) {
+          el.textContent = dict[key];
+        }
+      });
+
+      // DEFECT D-09 PRESERVATION:
+      // #fix-hero-img MUST NEVER receive an alt attribute in either language!
+      const heroImg = document.getElementById('fix-hero-img');
+      if (heroImg && heroImg.hasAttribute('alt')) {
+        heroImg.removeAttribute('alt');
+      }
+
+      // Update toggle button text
+      const toggleBtn = document.getElementById('lang-toggle-btn');
+      if (toggleBtn) {
+        toggleBtn.textContent = dict.langToggle;
+      }
+
+      // Preserve language across comparison navigation
+      const compareLink = document.querySelector('a.btn-compare');
+      if (compareLink) {
+        try {
+          const currentHref = compareLink.getAttribute('href');
+          const url = new URL(currentHref, window.location.href);
+          url.searchParams.set('lang', activeLang);
+          compareLink.setAttribute('href', currentHref.startsWith('http') ? url.toString() : (url.pathname + url.search));
+        } catch (e) {}
+      }
+
+      // Synchronize state and URL
+      try {
+        localStorage.setItem('raawi_demo_lang', activeLang);
+        const url = new URL(window.location.href);
+        url.searchParams.set('lang', activeLang);
+        window.history.replaceState(null, '', url.toString());
+      } catch (e) {}
+
+      // Inform Raawi X Widget if active
+      if (window.raawiAccessibilityWidget && window.raawiAccessibilityWidget.state) {
+        try {
+          window.raawiAccessibilityWidget.state.setLocale(activeLang);
+        } catch (e) {}
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const toggleBtn = document.getElementById('lang-toggle-btn');
+      if (toggleBtn) {
+        toggleBtn.addEventListener('click', () => {
+          const current = document.documentElement.lang === 'ar' ? 'ar' : 'en';
+          applyLanguage(current === 'ar' ? 'en' : 'ar');
+        });
+      }
+
+      const params = new URLSearchParams(window.location.search);
+      const saved = params.get('lang') || localStorage.getItem('raawi_demo_lang');
+      if (saved === 'ar') {
+        applyLanguage('ar');
+      }
+    });
+  </script>
 
   <!-- Compiled Raawi X Accessibility Widget -->
   <script src="/widget.iife.js" async></script>

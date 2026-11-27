@@ -26,6 +26,7 @@ import { LandmarkNavigator, type NavigationResult, type LandmarkNavigatorOptions
 import { HeadingsNavigator, type HeadingItem, type NavigationOptions as HeadingNavigationOptions } from './core/headings-navigator';
 import { SpeechReader, type SpeechState, type VoiceInfo, type ReadableContent, type SpeechReaderOptions } from './core/speech-reader';
 import { LiveAnnouncerComponent } from './components/live-announcer';
+import { GuidedFormAssistant, type DiscoveredFormField } from './components/guided-form-assistant';
 import type {
   Locale,
   WidgetSettings,
@@ -57,6 +58,7 @@ export {
   LandmarkNavigator,
   HeadingsNavigator,
   SpeechReader,
+  GuidedFormAssistant,
   computeSha256,
   computeLivePageFingerprint,
   evaluateFreshness,
@@ -90,6 +92,7 @@ export type {
   SpeechReaderOptions,
   ImageDescription,
   LabelOverride,
+  DiscoveredFormField,
 };
 
 /**

@@ -11,8 +11,8 @@ goodHtml = goodHtml.replace(
   '  <script>\n    window.RAAWI_API_URL = "https://test-api.unifinitylab.com";\n    window.RAAWI_ENTITY_CODE = "DEMO-LAB";\n  </script>\n</head>'
 );
 goodHtml = goodHtml.replace(
-  '<a href="bad-dom.html" class="btn-compare">Switch to Page B: Bad DOM &rarr;</a>',
-  '<a href="https://bad-demo.unifinitylab.com" class="btn-compare">Switch to Page B: Bad DOM &rarr;</a>'
+  /<a href="bad-dom\.html" class="btn-compare"[^>]*>/,
+  '<a href="https://bad-demo.unifinitylab.com" class="btn-compare" data-i18n="btnCompare">'
 );
 goodHtml = goodHtml.replace(
   '<script src="/apps/widget/dist/widget.iife.js"></script>',
@@ -31,8 +31,8 @@ badHtml = badHtml.replace(
   '  <script>\n    window.RAAWI_API_URL = "https://test-api.unifinitylab.com";\n    window.RAAWI_ENTITY_CODE = "DEMO-LAB";\n  </script>\n</head>'
 );
 badHtml = badHtml.replace(
-  '<a href="good-dom.html" class="btn-compare">&larr; Switch to Page A: Good DOM</a>',
-  '<a href="https://good-demo.unifinitylab.com" class="btn-compare">&larr; Switch to Page A: Good DOM</a>'
+  /<a href="good-dom\.html" class="btn-compare"[^>]*>/,
+  '<a href="https://good-demo.unifinitylab.com" class="btn-compare" data-i18n="btnCompare">'
 );
 badHtml = badHtml.replace(
   '<script src="/apps/widget/dist/widget.iife.js"></script>',
@@ -51,6 +51,18 @@ if (fs.existsSync('images/good_portal_hero.png')) {
   fs.copyFileSync('images/good_portal_hero.png', 'demo-sites/good-dom/hero-service.png');
   fs.copyFileSync('images/good_portal_hero.png', 'demo-sites/bad-dom/hero-service.png');
   fs.copyFileSync('images/good_portal_hero.png', 'demo-lab/hero-service.png');
+}
+
+// Synchronize offline Cairo fonts
+if (fs.existsSync('apps/widget/assets/fonts/cairo/cairo-arabic-400-normal.woff2')) {
+  fs.copyFileSync('apps/widget/assets/fonts/cairo/cairo-arabic-400-normal.woff2', 'demo-sites/good-dom/cairo-400.woff2');
+  fs.copyFileSync('apps/widget/assets/fonts/cairo/cairo-arabic-400-normal.woff2', 'demo-sites/bad-dom/cairo-400.woff2');
+  fs.copyFileSync('apps/widget/assets/fonts/cairo/cairo-arabic-400-normal.woff2', 'demo-lab/cairo-400.woff2');
+}
+if (fs.existsSync('apps/widget/assets/fonts/cairo/cairo-arabic-700-normal.woff2')) {
+  fs.copyFileSync('apps/widget/assets/fonts/cairo/cairo-arabic-700-normal.woff2', 'demo-sites/good-dom/cairo-700.woff2');
+  fs.copyFileSync('apps/widget/assets/fonts/cairo/cairo-arabic-700-normal.woff2', 'demo-sites/bad-dom/cairo-700.woff2');
+  fs.copyFileSync('apps/widget/assets/fonts/cairo/cairo-arabic-700-normal.woff2', 'demo-lab/cairo-700.woff2');
 }
 
 console.log('Successfully prepared demo-sites/good-dom and demo-sites/bad-dom');

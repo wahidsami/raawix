@@ -20,6 +20,7 @@ import { PanelComponent } from '../components/panel';
 import { LiveAnnouncerComponent } from '../components/live-announcer';
 import { SpeechReader } from './speech-reader';
 import { ReadingStripComponent } from '../components/reading-strip';
+import { GuidedFormAssistant } from '../components/guided-form-assistant';
 import { WIDGET_CSS } from '../styles/widget-styles';
 import type { Locale } from './types';
 
@@ -31,6 +32,7 @@ export class RaawiAccessibilityWidget extends HTMLElement {
   private i18n: I18nManager;
   private launcher: LauncherComponent;
   private panel: PanelComponent;
+  private formAssistant: GuidedFormAssistant;
   private announcer: LiveAnnouncerComponent;
   private displayManager: DisplayManager;
   private apiClient: MapApiClient;
@@ -85,16 +87,27 @@ export class RaawiAccessibilityWidget extends HTMLElement {
     // Initialize standalone speech reader
     this.speechReader = new SpeechReader({ locale: this.state.getLocale() });
 
+    // Initialize Guided Form Assistant (Mission 05)
+    this.formAssistant = new GuidedFormAssistant(
+      this.state,
+      this.i18n,
+      this.shadow,
+      this.apiClient,
+      this.speechReader
+    );
+
     this.panel = new PanelComponent(
       this.state,
       this.i18n,
       this.apiClient,
       this.remediator,
-      this.speechReader
+      this.speechReader,
+      this.formAssistant
     );
 
     container.appendChild(launcherWrapper);
     container.appendChild(this.panel.getElement());
+    container.appendChild(this.formAssistant.getElement());
     this.shadow.appendChild(container);
 
     // 6. Create polite live announcer inside Shadow Root
@@ -280,6 +293,10 @@ export class RaawiAccessibilityWidget extends HTMLElement {
     return this.panel;
   }
 
+  public getFormAssistant(): GuidedFormAssistant {
+    return this.formAssistant;
+  }
+
   public getLauncherComponent(): LauncherComponent {
     return this.launcher;
   }
@@ -341,10 +358,14 @@ export class RaawiAccessibilityWidget extends HTMLElement {
   private handleKeyDown(e: KeyboardEvent): void {
     if (!this.state.getIsOpen()) return;
 
-    // 1. Escape key dismissal
+    // 1. Escape key dismissal (prioritizes form assistant if open)
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
+      if (this.formAssistant && this.formAssistant.getElement().style.display !== 'none') {
+        this.formAssistant.close();
+        return;
+      }
       this.close();
       return;
     }
