@@ -80,6 +80,7 @@ export class PanelComponent {
   private formAssistant?: GuidedFormAssistant;
   private onOpenVoice?: () => void;
   private readerModeManager?: ReaderModeManager;
+  private onStartOnboarding?: () => void;
   private headingsCache: HeadingItem[] = [];
 
   private lastTab: TabId;
@@ -92,7 +93,8 @@ export class PanelComponent {
     speechReader?: SpeechReader,
     formAssistant?: GuidedFormAssistant,
     onOpenVoice?: () => void,
-    readerModeManager?: ReaderModeManager
+    readerModeManager?: ReaderModeManager,
+    onStartOnboarding?: () => void
   ) {
     this.state = state;
     this.i18n = i18n;
@@ -102,6 +104,7 @@ export class PanelComponent {
     this.formAssistant = formAssistant;
     this.onOpenVoice = onOpenVoice;
     this.readerModeManager = readerModeManager;
+    this.onStartOnboarding = onStartOnboarding;
     this.lastTab = this.state.getActiveTab();
 
     this.element = document.createElement('section');
@@ -151,6 +154,10 @@ export class PanelComponent {
 
   public setVoiceAssistantCallback(cb: () => void): void {
     this.onOpenVoice = cb;
+  }
+
+  public setOnboardingCallback(cb: () => void): void {
+    this.onStartOnboarding = cb;
   }
 
   /**
@@ -317,6 +324,41 @@ export class PanelComponent {
               <div class="raawi-preset-icon-wrap" aria-hidden="true">${PRESET_ICONS.none}</div>
               <div class="raawi-preset-name">${t.presetNone}</div>
               <div class="raawi-preset-desc">${t.presetNoneDesc}</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Self-Voicing Interface Toggle (Mission 04.2-C) -->
+        <div class="raawi-control-card" id="raawi-self-voicing-card">
+          <div class="raawi-control-header">
+            <div class="raawi-control-header-left">
+              <div class="raawi-control-icon-wrap" aria-hidden="true">${TAB_ICONS.tools}</div>
+              <div>
+                <div class="raawi-control-title">${t.selfVoicingTitle}</div>
+                <div class="raawi-control-desc">${t.selfVoicingDesc}</div>
+              </div>
+            </div>
+            <label class="raawi-toggle">
+              <input type="checkbox" id="raawi-toggle-self-voicing" data-testid="raawi-toggle-self-voicing" ${settings.selfVoicingEnabled ? 'checked' : ''} aria-label="${t.toggleSelfVoicing}">
+              <span class="raawi-toggle-slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Guided Onboarding Tour Card (Mission 04.2-C) -->
+        <div class="raawi-control-card" id="raawi-onboarding-replay-card">
+          <div class="raawi-control-header">
+            <div class="raawi-control-header-left">
+              <div class="raawi-control-icon-wrap" aria-hidden="true">${TAB_ICONS.assist}</div>
+              <div>
+                <div class="raawi-control-title">${t.onboardingCardTitle}</div>
+                <div class="raawi-control-desc">${t.onboardingCardDesc}</div>
+              </div>
+            </div>
+          </div>
+          <div style="margin-top: 10px;">
+            <button type="button" class="raawi-tts-btn" id="raawi-btn-replay-onboarding" data-testid="raawi-btn-replay-onboarding" aria-label="${t.startOnboardingBtn}">
+              <span>${t.startOnboardingBtn}</span>
             </button>
           </div>
         </div>
@@ -807,6 +849,24 @@ export class PanelComponent {
           this.render();
         }
       });
+    });
+
+    // Self-voicing toggle (Mission 04.2-C)
+    const selfVoicingToggle = this.element.querySelector<HTMLInputElement>('#raawi-toggle-self-voicing');
+    selfVoicingToggle?.addEventListener('change', (e) => {
+      const checked = (e.target as HTMLInputElement).checked;
+      this.state.updateSetting('selfVoicingEnabled', checked);
+    });
+
+    // Replay Onboarding button (Mission 04.2-C)
+    const replayOnboardingBtn = this.element.querySelector<HTMLButtonElement>('#raawi-btn-replay-onboarding');
+    replayOnboardingBtn?.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (this.onStartOnboarding) {
+        this.onStartOnboarding();
+      } else {
+        this.element.dispatchEvent(new CustomEvent('raawi-start-onboarding', { bubbles: true, composed: true }));
+      }
     });
 
     // Stepper text size

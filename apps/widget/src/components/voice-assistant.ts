@@ -253,6 +253,10 @@ export class VoiceAssistantComponent {
   private ttsRecoveryTimer: any = null;
   private diagnosticEvents: Array<{ type: string; timestamp: number; details?: any }> = [];
 
+  // Mission 04.2-C Extensions: Pending Confirmation & ReaderModeManager reference
+  private readerModeManager?: any;
+  private pendingConfirmationAction: 'reset_settings' | 'exit_session' | 'disable_reader' | null = null;
+
   // Background isolation tracking for host document elements
   private isolatedSiblings: Array<{ el: HTMLElement; inert: boolean; ariaHidden: string | null }> = [];
 
@@ -265,7 +269,8 @@ export class VoiceAssistantComponent {
     shadow: ShadowRoot,
     speechReader?: SpeechReader,
     formAssistant?: GuidedFormAssistant,
-    panel?: PanelComponent
+    panel?: PanelComponent,
+    readerModeManager?: any
   ) {
     this.state = state;
     this.i18n = i18n;
@@ -273,6 +278,7 @@ export class VoiceAssistantComponent {
     this.speechReader = speechReader || new SpeechReader(state, i18n);
     this.formAssistant = formAssistant;
     this.panel = panel;
+    this.readerModeManager = readerModeManager;
 
     this.onDialogKeyDownBound = this.handleDialogKeyDown.bind(this);
 
@@ -307,6 +313,10 @@ export class VoiceAssistantComponent {
 
   public getElement(): HTMLElement {
     return this.element;
+  }
+
+  public setReaderModeManager(mgr: any): void {
+    this.readerModeManager = mgr;
   }
 
   public isOpen(): boolean {
@@ -1206,6 +1216,48 @@ export class VoiceAssistantComponent {
     };
 
     // =========================================================================
+    // 0. Pending Confirmation Resolution (Mission 04.2-C)
+    // =========================================================================
+    if (this.pendingConfirmationAction) {
+      const confirmPatterns = ['نعم', 'أكد', 'تاكيد', 'تأكيد', 'موافق', 'yes', 'confirm', 'sure', 'proceed'];
+      const cancelPatterns = ['لا', 'إلغاء', 'الغاء', 'تراجع', 'no', 'cancel', 'abort', 'nevermind'];
+
+      if (matchesAny(confirmPatterns)) {
+        const action = this.pendingConfirmationAction;
+        this.pendingConfirmationAction = null;
+        if (action === 'reset_settings') {
+          this.state.resetSettings();
+          this.panel?.render();
+          const msg = isAr ? 'تمت استعادة الإعدادات الافتراضية بنجاح.' : 'All settings have been successfully reset to defaults.';
+          this.respondAndContinue(msg);
+          return;
+        } else if (action === 'exit_session') {
+          const msg = isAr ? 'مع السلامة.' : 'Goodbye.';
+          this.speakAnnouncement(msg, () => {
+            this.close();
+            this.state.setOpen(false);
+          });
+          return;
+        } else if (action === 'disable_reader') {
+          if (this.readerModeManager) {
+            this.readerModeManager.setMode('off');
+          } else {
+            this.state.updateSetting('readerMode', 'off');
+          }
+          this.panel?.render();
+          const msg = isAr ? 'تم إيقاف وضع القارئ المساعد.' : 'Reader Mode has been disabled.';
+          this.respondAndContinue(msg);
+          return;
+        }
+      } else if (matchesAny(cancelPatterns)) {
+        this.pendingConfirmationAction = null;
+        const msg = isAr ? 'تم إلغاء العملية.' : 'Action cancelled.';
+        this.respondAndContinue(msg);
+        return;
+      }
+    }
+
+    // =========================================================================
     // Category B: Reading Control (Evaluated first for immediate stop/interruption)
     // =========================================================================
 
@@ -1624,15 +1676,10 @@ export class VoiceAssistantComponent {
 
     // D3. Open Reading Tools
     const openToolsPatterns = [
-      'افتح ادوات القراءة',
-      'افتح أدوات القراءة',
-      'ادوات القراءة',
-      'أدوات القراءة',
-      'افتح الادوات',
-      'افتح الأدوات',
+      'افتح أدوات القراءة والتصفح',
+      'افتح ادوات القراءة والتصفح',
       'open reading tools',
       'reading tools',
-      'open tools',
     ];
 
     if (matchesAny(openToolsPatterns)) {
@@ -1646,8 +1693,587 @@ export class VoiceAssistantComponent {
     }
 
     // =========================================================================
-    // Category E: Form Assistance
+    // Category W: Widget Navigation (Mission 04.2-C)
     // =========================================================================
+
+    // W1. Open Reading Tab
+    const openReadingPatterns = [
+      'افتح قسم القراءة',
+      'افتح القراءة',
+      'افتح إعدادات القراءة',
+      'افتح اعدادات القراءة',
+      'إعدادات القراءة',
+      'اعدادات القراءة',
+      'قسم القراءة',
+      'تبويب القراءة',
+      'القراءة',
+      'open reading',
+      'reading tab',
+      'open reading tab',
+      'open reading settings',
+      'show reading',
+    ];
+    if (matchesAny(openReadingPatterns)) {
+      if (this.shouldSuppressDuplicate('open-reading')) return;
+      this.state.setOpen(true);
+      this.state.setActiveTab('reading');
+      this.panel?.render();
+      const msg = isAr ? 'تم فتح قسم القراءة.' : 'Reading tab opened.';
+      this.respondAndContinue(msg);
+      return;
+    }
+
+    // W2. Open Vision Tab
+    const openVisionPatterns = [
+      'افتح قسم الرؤية',
+      'افتح الرؤية',
+      'افتح أدوات الرؤية',
+      'افتح ادوات الرؤية',
+      'أدوات الرؤية',
+      'ادوات الرؤية',
+      'افتح إعدادات الرؤية',
+      'افتح اعدادات الرؤية',
+      'إعدادات الرؤية',
+      'اعدادات الرؤية',
+      'قسم الرؤية',
+      'تبويب الرؤية',
+      'الرؤية',
+      'open vision',
+      'vision tab',
+      'open vision tab',
+      'open vision settings',
+      'open vision tools',
+      'show vision',
+    ];
+    if (matchesAny(openVisionPatterns)) {
+      if (this.shouldSuppressDuplicate('open-vision')) return;
+      this.state.setOpen(true);
+      this.state.setActiveTab('vision');
+      this.panel?.render();
+      const msg = isAr ? 'تم فتح قسم الرؤية.' : 'Vision tab opened.';
+      this.respondAndContinue(msg);
+      return;
+    }
+
+    // W3. Open Tools Tab
+    const openToolsNavPatterns = [
+      'افتح قسم الأدوات',
+      'افتح قسم الادوات',
+      'قسم الأدوات',
+      'قسم الادوات',
+      'تبويب الأدوات',
+      'open tools tab',
+      'show tools',
+    ];
+    if (matchesAny(openToolsNavPatterns)) {
+      if (this.shouldSuppressDuplicate('open-tools-tab')) return;
+      this.state.setOpen(true);
+      this.state.setActiveTab('tools');
+      this.panel?.render();
+      const msg = isAr ? 'تم فتح قسم الأدوات.' : 'Tools tab opened.';
+      this.respondAndContinue(msg);
+      return;
+    }
+
+    // W4. Open Assist Tab
+    const openAssistPatterns = [
+      'افتح قسم المساعدة',
+      'افتح قسم المساعده',
+      'افتح المساعدة',
+      'افتح المساعده',
+      'قسم المساعدة',
+      'تبويب المساعدة',
+      'المساعدة',
+      'open assist',
+      'assist tab',
+      'open assist tab',
+      'show assist',
+    ];
+    if (matchesAny(openAssistPatterns)) {
+      if (this.shouldSuppressDuplicate('open-assist')) return;
+      this.state.setOpen(true);
+      this.state.setActiveTab('assist');
+      this.panel?.render();
+      const msg = isAr ? 'تم فتح قسم المساعدة.' : 'Assist tab opened.';
+      this.respondAndContinue(msg);
+      return;
+    }
+
+    // W5. Explain Active Section
+    const explainSectionPatterns = [
+      'اشرح لي هذا القسم',
+      'اشرح هذا القسم',
+      'ما هو هذا القسم',
+      'شرح القسم',
+      'explain this section',
+      'explain section',
+    ];
+    if (matchesAny(explainSectionPatterns)) {
+      if (this.shouldSuppressDuplicate('explain-section')) return;
+      const activeTab = this.state.getActiveTab();
+      let expl = '';
+      if (activeTab === 'assist') {
+        expl = isAr
+          ? 'قسم المساعدة: يتيح لك اختيار أنماط الوصول السريعة وبدء جولة التعريف.'
+          : 'Assist section: provides quick accessibility presets and interactive onboarding.';
+      } else if (activeTab === 'vision') {
+        expl = isAr
+          ? 'قسم الرؤية: يتيح لك ضبط حجم الخط وتباعد الأسطر والتباين العالي.'
+          : 'Vision section: lets you adjust text size, line spacing, and high contrast.';
+      } else if (activeTab === 'reading') {
+        expl = isAr
+          ? 'قسم القراءة: يحتوي على وضع القارئ المساعد وقارئ الشاشة المصاحب ومسار القراءة.'
+          : 'Reading section: includes Reader Mode, Screen Reader Companion Mode, and reading strip.';
+      } else {
+        expl = isAr
+          ? 'قسم الأدوات: يتيح لك استعراض العناوين والروابط في الصفحة الحالية.'
+          : 'Tools section: allows browsing headings and links on the current page.';
+      }
+      this.respondAndContinue(expl);
+      return;
+    }
+
+    // W6. Read Available Section Options
+    const readSectionOptionsPatterns = [
+      'اقرأ خيارات هذا القسم',
+      'اقرا خيارات هذا القسم',
+      'ما هي خيارات هذا القسم',
+      'read section options',
+    ];
+    if (matchesAny(readSectionOptionsPatterns)) {
+      if (this.shouldSuppressDuplicate('section-options')) return;
+      const activeTab = this.state.getActiveTab();
+      let opts = '';
+      if (activeTab === 'assist') {
+        opts = isAr
+          ? 'خيارات المساعدة: نمط المكفوفين، نمط ضعاف البصر، نمط عسر القراءة، وبدء جولة التعريف.'
+          : 'Assist options: Blind preset, Low Vision preset, Dyslexia preset, and Start Onboarding.';
+      } else if (activeTab === 'vision') {
+        opts = isAr
+          ? 'خيارات الرؤية: تكبير وتصغير الخط، تباعد الأسطر، تفعيل التباين العالي، ومسار القراءة.'
+          : 'Vision options: Increase and decrease text size, line spacing, high contrast, and reading guide.';
+      } else if (activeTab === 'reading') {
+        opts = isAr
+          ? 'خيارات القراءة: تفعيل وضع القارئ، تفعيل وضع القارئ المصاحب، إيقاف وضع القارئ، ومسار القراءة.'
+          : 'Reading options: Activate Reader Mode, Activate Companion Mode, Turn Reader off, and Reading strip.';
+      } else {
+        opts = isAr
+          ? 'خيارات الأدوات: قراءة ملخص الصفحة، قراءة العناوين، وقراءة الروابط.'
+          : 'Tools options: Page overview, Read headings, and Read links.';
+      }
+      this.respondAndContinue(opts);
+      return;
+    }
+
+    // W7. Go Back
+    const goBackPatterns = ['ارجع للخلف', 'الرجوع للخلف', 'ارجع', 'go back', 'back'];
+    if (matchesAny(goBackPatterns)) {
+      if (this.shouldSuppressDuplicate('go-back')) return;
+      this.state.setActiveTab('assist');
+      this.panel?.render();
+      this.respondAndContinue(isAr ? 'الرجوع إلى قسم المساعدة.' : 'Returned to Assist section.');
+      return;
+    }
+
+    // =========================================================================
+    // Category R: Reader Configuration (Mission 04.2-C)
+    // =========================================================================
+
+    // R1. Activate Reader Mode
+    const activateReaderPatterns = [
+      'فعّل وضع القارئ',
+      'فعل وضع القارئ',
+      'تشغيل وضع القارئ',
+      'وضع القارئ',
+      'فعّل نمط القارئ',
+      'فعل نمط القارئ',
+      'تفعيل نمط القارئ',
+      'تفعيل نمط القارئ المساعد',
+      'تفعيل وضع القارئ المساعد',
+      'نمط القارئ المساعد',
+      'القارئ المساعد',
+      'شغل القارئ المساعد',
+      'activate reader mode',
+      'enable reader mode',
+      'activate reader',
+    ];
+    if (matchesAny(activateReaderPatterns)) {
+      if (this.shouldSuppressDuplicate('activate-reader')) return;
+      if (this.readerModeManager) {
+        this.readerModeManager.setMode('reader');
+      } else {
+        this.state.updateSetting('readerMode', 'reader');
+      }
+      this.panel?.render();
+      const msg = isAr ? 'تم تفعيل وضع القارئ المساعد.' : 'Reader Mode activated.';
+      this.respondAndContinue(msg);
+      return;
+    }
+
+    // R2. Activate Companion Mode
+    const activateCompanionPatterns = [
+      'فعّل وضع القارئ المصاحب',
+      'فعل وضع القارئ المصاحب',
+      'تشغيل وضع القارئ المصاحب',
+      'وضع القارئ المصاحب',
+      'activate companion mode',
+      'enable companion mode',
+    ];
+    if (matchesAny(activateCompanionPatterns)) {
+      if (this.shouldSuppressDuplicate('activate-companion')) return;
+      if (this.readerModeManager) {
+        this.readerModeManager.setMode('companion');
+      } else {
+        this.state.updateSetting('readerMode', 'companion');
+      }
+      this.panel?.render();
+      const msg = isAr ? 'تم تفعيل وضع القارئ المصاحب.' : 'Screen Reader Companion Mode activated.';
+      this.respondAndContinue(msg);
+      return;
+    }
+
+    // R3. Turn Reader Off
+    const turnReaderOffPatterns = [
+      'أوقف وضع القارئ',
+      'اوقف وضع القارئ',
+      'تعطيل وضع القارئ',
+      'turn reader off',
+      'disable reader mode',
+    ];
+    if (matchesAny(turnReaderOffPatterns)) {
+      if (this.shouldSuppressDuplicate('turn-reader-off')) return;
+      if (this.readerModeManager) {
+        this.readerModeManager.setMode('off');
+      } else {
+        this.state.updateSetting('readerMode', 'off');
+      }
+      this.panel?.render();
+      const msg = isAr ? 'تم إيقاف وضع القارئ.' : 'Reader Mode turned off.';
+      this.respondAndContinue(msg);
+      return;
+    }
+
+    // =========================================================================
+    // Category S: Widget Settings & Voice Preferences (Mission 04.2-C)
+    // =========================================================================
+
+    // S1. Language Preference: Arabic
+    const useArabicPatterns = [
+      'استخدم العربية',
+      'استخدم اللغه العربيه',
+      'اللغة العربية',
+      'حول للعربية',
+      'use arabic',
+      'switch to arabic',
+    ];
+    if (matchesAny(useArabicPatterns)) {
+      if (this.shouldSuppressDuplicate('use-arabic')) return;
+      this.state.setLocale('ar');
+      this.i18n.setLocale('ar');
+      this.panel?.render();
+      this.respondAndContinue('تم التبديل إلى اللغة العربية.');
+      return;
+    }
+
+    // S2. Language Preference: English
+    const useEnglishPatterns = [
+      'استخدم الإنجليزية',
+      'استخدم الانجليزية',
+      'استخدم اللغه الانجليزيه',
+      'اللغة الإنجليزية',
+      'حول للإنجليزية',
+      'use english',
+      'switch to english',
+    ];
+    if (matchesAny(useEnglishPatterns)) {
+      if (this.shouldSuppressDuplicate('use-english')) return;
+      this.state.setLocale('en');
+      this.i18n.setLocale('en');
+      this.panel?.render();
+      this.respondAndContinue('Switched interface language to English.');
+      return;
+    }
+
+    // S3. Slower Speech Rate
+    const slowerSpeechPatterns = [
+      'اجعل القراءة أبطأ',
+      'اجعل القراءه ابطا',
+      'ابطئ القراءة',
+      'ابطىء القراءة',
+      'أبطئ سرعة الصوت',
+      'ابطئ سرعة الصوت',
+      'ابطىء سرعة الصوت',
+      'أبطئ الصوت',
+      'ابطئ الصوت',
+      'قراءة أبطأ',
+      'قراءه ابطا',
+      'make speech slower',
+      'slower speech',
+      'slower',
+    ];
+    if (matchesAny(slowerSpeechPatterns)) {
+      if (this.shouldSuppressDuplicate('slower-speech')) return;
+      const currentRate = this.speechReader.getRate();
+      const newRate = Math.max(0.5, Math.round((currentRate - 0.1) * 10) / 10);
+      this.speechReader.setRate(newRate);
+      this.state.updateSetting('speechRate', newRate);
+      const msg = isAr
+        ? `تم تقليل سرعة القراءة إلى ${newRate}.`
+        : `Speech rate decreased to ${newRate}.`;
+      this.respondAndContinue(msg);
+      return;
+    }
+
+    // S4. Faster Speech Rate
+    const fasterSpeechPatterns = [
+      'اجعل القراءة أسرع',
+      'اجعل القراءه اسرع',
+      'سرع القراءة',
+      'أسرع سرعة الصوت',
+      'اسرع سرعة الصوت',
+      'أسرع الصوت',
+      'سرع الصوت',
+      'قراءة أسرع',
+      'قراءه اسرع',
+      'make speech faster',
+      'faster speech',
+      'faster',
+    ];
+    if (matchesAny(fasterSpeechPatterns)) {
+      if (this.shouldSuppressDuplicate('faster-speech')) return;
+      const currentRate = this.speechReader.getRate();
+      const newRate = Math.min(2.0, Math.round((currentRate + 0.1) * 10) / 10);
+      this.speechReader.setRate(newRate);
+      this.state.updateSetting('speechRate', newRate);
+      const msg = isAr
+        ? `تم زيادة سرعة القراءة إلى ${newRate}.`
+        : `Speech rate increased to ${newRate}.`;
+      this.respondAndContinue(msg);
+      return;
+    }
+
+    // S5. Choose Saudi Arabic Voice
+    const chooseSaudiVoicePatterns = [
+      'اختر الصوت السعودي',
+      'الصوت السعودي',
+      'صوت نايف',
+      'choose saudi voice',
+      'saudi arabic voice',
+      'saudi voice',
+    ];
+    if (matchesAny(chooseSaudiVoicePatterns)) {
+      if (this.shouldSuppressDuplicate('saudi-voice')) return;
+      const voices = this.speechReader.getVoices();
+      const saudiVoice = voices.find(
+        (v) =>
+          v.lang.toLowerCase() === 'ar-sa' ||
+          v.name.toLowerCase().includes('naayf') ||
+          v.name.toLowerCase().includes('saudi')
+      );
+      if (saudiVoice) {
+        this.speechReader.setSelectedVoice(saudiVoice.voiceURI);
+        this.state.updateSetting('preferredVoice', saudiVoice.voiceURI);
+      }
+      const msg = isAr ? 'تم اختيار الصوت العربي السعودي.' : 'Saudi Arabic voice selected.';
+      this.respondAndContinue(msg);
+      return;
+    }
+
+    // S6. Choose Egyptian Arabic Voice
+    const chooseEgyptianVoicePatterns = [
+      'اختر الصوت المصري',
+      'الصوت المصري',
+      'صوت مصري',
+      'choose egyptian voice',
+      'egyptian arabic voice',
+      'egyptian voice',
+    ];
+    if (matchesAny(chooseEgyptianVoicePatterns)) {
+      if (this.shouldSuppressDuplicate('egyptian-voice')) return;
+      const voices = this.speechReader.getVoices();
+      const egVoice = voices.find(
+        (v) =>
+          v.lang.toLowerCase() === 'ar-eg' ||
+          v.name.toLowerCase().includes('maged') ||
+          v.name.toLowerCase().includes('salma') ||
+          v.name.toLowerCase().includes('egypt')
+      );
+      if (egVoice) {
+        this.speechReader.setSelectedVoice(egVoice.voiceURI);
+        this.state.updateSetting('preferredVoice', egVoice.voiceURI);
+      }
+      const msg = isAr ? 'تم اختيار الصوت العربي المصري.' : 'Egyptian Arabic voice selected.';
+      this.respondAndContinue(msg);
+      return;
+    }
+
+    // S7. Test Selected Voice
+    const testVoicePatterns = [
+      'جرّب الصوت المختار',
+      'جرب الصوت المختار',
+      'اختبار الصوت',
+      'test the selected voice',
+      'test selected voice',
+      'test voice',
+    ];
+    if (matchesAny(testVoicePatterns)) {
+      if (this.shouldSuppressDuplicate('test-voice')) return;
+      const testMsg = isAr
+        ? 'مرحباً، هذا نموذج لصوت القراءة المختار في راوي إكس.'
+        : 'Hello, this is a sample of the selected reading voice in Raawi X.';
+      this.respondAndContinue(testMsg);
+      return;
+    }
+
+    // S8. High Contrast Toggle (Disable checked before Enable to prevent substring collision)
+    const highContrastDisablePatterns = [
+      'أوقف التباين العالي',
+      'اوقف التباين العالي',
+      'إيقاف التباين العالي',
+      'ايقاف التباين العالي',
+      'تعطيل التباين العالي',
+      'disable high contrast',
+      'turn off high contrast',
+    ];
+    if (matchesAny(highContrastDisablePatterns)) {
+      if (this.shouldSuppressDuplicate('contrast-off')) return;
+      this.state.updateSetting('contrastMode', false);
+      this.panel?.render();
+      this.respondAndContinue(isAr ? 'تم إيقاف التباين العالي.' : 'High contrast disabled.');
+      return;
+    }
+
+    const highContrastEnablePatterns = [
+      'فعّل التباين العالي',
+      'فعل التباين العالي',
+      'تفعيل التباين العالي',
+      'تشغيل التباين العالي',
+      'شغل التباين العالي',
+      'التباين العالي',
+      'تباين عالي',
+      'enable high contrast',
+      'turn on high contrast',
+      'high contrast',
+    ];
+    if (matchesAny(highContrastEnablePatterns)) {
+      if (this.shouldSuppressDuplicate('contrast-on')) return;
+      this.state.updateSetting('contrastMode', true);
+      this.panel?.render();
+      this.respondAndContinue(isAr ? 'تم تفعيل التباين العالي.' : 'High contrast enabled.');
+      return;
+    }
+
+    // S9. Reading Guide Toggle
+    const readingGuideEnablePatterns = [
+      'فعّل مسار القراءة',
+      'فعل مسار القراءة',
+      'تشغيل مسار القراءة',
+      'مسار القراءة',
+      'enable reading guide',
+      'turn on reading guide',
+      'reading guide',
+    ];
+    if (matchesAny(readingGuideEnablePatterns)) {
+      if (this.shouldSuppressDuplicate('guide-on')) return;
+      this.state.updateSetting('readingGuide', true);
+      this.panel?.render();
+      this.respondAndContinue(isAr ? 'تم تفعيل مسار القراءة.' : 'Reading guide enabled.');
+      return;
+    }
+
+    const readingGuideDisablePatterns = [
+      'أوقف مسار القراءة',
+      'اوقف مسار القراءة',
+      'تعطيل مسار القراءة',
+      'disable reading guide',
+      'turn off reading guide',
+    ];
+    if (matchesAny(readingGuideDisablePatterns)) {
+      if (this.shouldSuppressDuplicate('guide-off')) return;
+      this.state.updateSetting('readingGuide', false);
+      this.panel?.render();
+      this.respondAndContinue(isAr ? 'تم إيقاف مسار القراءة.' : 'Reading guide disabled.');
+      return;
+    }
+
+    // =========================================================================
+    // Category P: Preferences Management (Mission 04.2-C)
+    // =========================================================================
+
+    // P1. What Are My Current Settings?
+    const whatAreMySettingsPatterns = [
+      'ما هي إعداداتي الحالية',
+      'ما هي اعداداتي الحالية',
+      'ما هي إعداداتي',
+      'ما هي اعداداتي',
+      'ما هي الإعدادات الحالية',
+      'what are my current settings',
+      'what are my settings',
+      'my settings',
+    ];
+    if (matchesAny(whatAreMySettingsPatterns)) {
+      if (this.shouldSuppressDuplicate('my-settings')) return;
+      const s = this.state.getSettings();
+      const readerModeLabel =
+        s.readerMode === 'reader'
+          ? (isAr ? 'وضع القارئ المساعد' : 'Reader Mode')
+          : s.readerMode === 'companion'
+          ? (isAr ? 'وضع القارئ المصاحب' : 'Companion Mode')
+          : (isAr ? 'متوقف' : 'Off');
+      const contrastLabel = s.contrastMode ? (isAr ? 'مفعل' : 'Enabled') : (isAr ? 'معطل' : 'Disabled');
+      const ratePct = Math.round((s.speechRate || this.speechReader.getRate()) * 100);
+      const textSizePct = Math.round(s.textSize * 100);
+      const msg = isAr
+        ? `إعداداتك الحالية: اللغة ${locale === 'ar' ? 'العربية' : 'الإنجليزية'}. وضع القارئ: ${readerModeLabel}. حجم الخط: ${textSizePct} بالمئة. التباين العالي: ${contrastLabel}. سرعة القراءة: ${ratePct} بالمئة.`
+        : `Your current settings: Language: ${locale}. Reader mode: ${readerModeLabel}. Text size: ${textSizePct} percent. High contrast: ${contrastLabel}. Speech rate: ${ratePct} percent.`;
+      this.respondAndContinue(msg);
+      return;
+    }
+
+    // P2. Save My Preferences
+    const savePreferencesPatterns = [
+      'احفظ إعداداتي',
+      'احفظ اعداداتي',
+      'حفظ الإعدادات',
+      'حفظ الاعدادات',
+      'save my preferences',
+      'save my settings',
+      'save preferences',
+      'save settings',
+    ];
+    if (matchesAny(savePreferencesPatterns)) {
+      if (this.shouldSuppressDuplicate('save-settings')) return;
+      const saved = this.state.savePreferences();
+      const msg = isAr
+        ? saved
+          ? 'تم حفظ إعداداتك بنجاح.'
+          : 'تعذر حفظ الإعدادات.'
+        : saved
+        ? 'Your preferences have been saved successfully.'
+        : 'Failed to save preferences.';
+      this.respondAndContinue(msg);
+      return;
+    }
+
+    // P3. Reset My Settings (Requests Confirmation)
+    const resetSettingsPatterns = [
+      'استرجع الإعدادات الافتراضية',
+      'استرجع الاعدادات الافتراضية',
+      'استعادة الإعدادات الافتراضية',
+      'إعادة ضبط الإعدادات',
+      'اعادة ضبط الاعدادات',
+      'reset my settings',
+      'reset settings to default',
+      'restore defaults',
+    ];
+    if (matchesAny(resetSettingsPatterns)) {
+      this.pendingConfirmationAction = 'reset_settings';
+      const msg = isAr
+        ? 'هل أنت متأكد من رغبتك في استعادة الإعدادات الافتراضية؟ قل نعم للتأكيد أو لا للإلغاء.'
+        : 'Are you sure you want to reset all settings to defaults? Say yes to confirm or no to cancel.';
+      this.respondAndContinue(msg);
+      return;
+    }
 
     // E1. Open Form Assistant
     const openFormPatterns = [

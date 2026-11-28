@@ -25,6 +25,8 @@ import { VoiceAssistantComponent } from '../components/voice-assistant';
 import { ShortcutManager } from './shortcut-manager';
 import { ReaderModeManager } from './reader-mode';
 import { SemanticDomObserver } from './dom-observer';
+import { WidgetSelfVoicing } from './widget-self-voicing';
+import { GuidedOnboarding } from '../components/guided-onboarding';
 import { WIDGET_CSS } from '../styles/widget-styles';
 import type { Locale } from './types';
 
@@ -48,6 +50,8 @@ export class RaawiAccessibilityWidget extends HTMLElement {
   private readerModeManager: ReaderModeManager;
   private domObserver: SemanticDomObserver;
   private readingStrip: ReadingStripComponent;
+  private widgetSelfVoicing: WidgetSelfVoicing;
+  private guidedOnboarding: GuidedOnboarding;
   private backdrop: HTMLElement;
 
   private onDocumentKeyDown: (e: KeyboardEvent) => void;
@@ -131,6 +135,18 @@ export class RaawiAccessibilityWidget extends HTMLElement {
       this.formAssistant,
       this.panel
     );
+    this.voiceAssistant.setReaderModeManager(this.readerModeManager);
+
+    // Initialize Widget Self-Voicing and Guided Onboarding (Mission 04.2-C)
+    this.widgetSelfVoicing = new WidgetSelfVoicing(this.speechReader, this.state, this.shadow);
+    this.guidedOnboarding = new GuidedOnboarding(
+      this.state,
+      this.i18n,
+      this.speechReader,
+      this.readerModeManager,
+      () => this.panel.focusFirstElement()
+    );
+    this.panel.setOnboardingCallback(() => this.startOnboarding());
 
     // Initialize Desktop Quick Activation Shortcut Manager (Mission 05.3-B: Ctrl + F10, Mission 04.2-B: Ctrl + F9)
     this.shortcutManager = new ShortcutManager(
@@ -144,6 +160,7 @@ export class RaawiAccessibilityWidget extends HTMLElement {
     container.appendChild(this.panel.getElement());
     container.appendChild(this.formAssistant.getElement());
     container.appendChild(this.voiceAssistant.getElement());
+    container.appendChild(this.guidedOnboarding.getElement());
     this.shadow.appendChild(container);
 
     // 6. Create polite live announcer inside Shadow Root
@@ -220,6 +237,10 @@ export class RaawiAccessibilityWidget extends HTMLElement {
       }
     });
 
+    this.shadow.addEventListener('raawi-start-onboarding', () => {
+      this.startOnboarding();
+    });
+
     // 12. Backdrop click dismissal
     this.backdrop.addEventListener('click', (e) => {
       e.preventDefault();
@@ -267,6 +288,12 @@ export class RaawiAccessibilityWidget extends HTMLElement {
     }
     if (this.readingStrip) {
       this.readingStrip.destroy();
+    }
+    if (this.widgetSelfVoicing) {
+      this.widgetSelfVoicing.detachListeners();
+    }
+    if (this.guidedOnboarding) {
+      this.guidedOnboarding.destroy();
     }
   }
 
@@ -364,6 +391,18 @@ export class RaawiAccessibilityWidget extends HTMLElement {
     return this.voiceAssistant;
   }
 
+  public getWidgetSelfVoicing(): WidgetSelfVoicing {
+    return this.widgetSelfVoicing;
+  }
+
+  public getGuidedOnboarding(): GuidedOnboarding {
+    return this.guidedOnboarding;
+  }
+
+  public startOnboarding(): void {
+    this.guidedOnboarding.start();
+  }
+
   public openVoiceAssistant(autoListen?: boolean): void {
     this.voiceAssistant.open(autoListen);
   }
@@ -455,10 +494,22 @@ export class RaawiAccessibilityWidget extends HTMLElement {
         this.wasOpen = true;
         this.announcer.announceOpen();
 
-        // Initial focus handoff into modal dialog
-        setTimeout(() => {
-          this.panel.focusFirstElement();
-        }, 50);
+        const settings = this.state.getSettings();
+        if (!settings.onboardingCompleted) {
+          setTimeout(() => {
+            this.startOnboarding();
+          }, 80);
+        } else if (settings.selfVoicingEnabled) {
+          this.widgetSelfVoicing.speakIntroduction();
+          setTimeout(() => {
+            this.panel.focusFirstElement();
+          }, 50);
+        } else {
+          // Initial focus handoff into modal dialog
+          setTimeout(() => {
+            this.panel.focusFirstElement();
+          }, 50);
+        }
       }
     } else {
       // Backdrop deactivation
@@ -486,10 +537,17 @@ export class RaawiAccessibilityWidget extends HTMLElement {
 
     const isVoiceOpen = this.voiceAssistant && this.voiceAssistant.isOpen();
     const isFormOpen = this.formAssistant && this.formAssistant.isOpen();
+    const isOnboardingOpen = this.guidedOnboarding && this.guidedOnboarding.isOpen();
     const isWidgetOpen = this.state.getIsOpen();
 
     // 1. Escape key dismissal (prioritizes active overlay modal)
     if (e.key === 'Escape') {
+      if (isOnboardingOpen) {
+        e.preventDefault();
+        e.stopPropagation();
+        this.guidedOnboarding.close();
+        return;
+      }
       if (isVoiceOpen) {
         e.preventDefault();
         e.stopPropagation();

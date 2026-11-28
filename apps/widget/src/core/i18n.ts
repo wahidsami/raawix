@@ -292,6 +292,14 @@ export interface TranslationDictionary {
   dockTop: string;
   dockBottom: string;
   toggleDockPosition: string;
+
+  // Mission 04.2-C: Self-Voicing & Onboarding
+  selfVoicingTitle: string;
+  selfVoicingDesc: string;
+  toggleSelfVoicing: string;
+  onboardingCardTitle: string;
+  onboardingCardDesc: string;
+  startOnboardingBtn: string;
 }
 
 export const translations: Record<Locale, TranslationDictionary> = {
@@ -574,6 +582,14 @@ export const translations: Record<Locale, TranslationDictionary> = {
     dockTop: 'تثبيت في الأعلى',
     dockBottom: 'تثبيت في الأسفل',
     toggleDockPosition: 'تبديل موضع الشريط (أعلى / أسفل)',
+
+    // Mission 04.2-C: Self-Voicing & Onboarding
+    selfVoicingTitle: 'الواجهة الصوتية الذاتية',
+    selfVoicingDesc: 'نطق أسماء وأدوار وحالات أزرار وعناصر التحكم في راوي تلقائياً عند التركيز عليها',
+    toggleSelfVoicing: 'تبديل الواجهة الصوتية الذاتية',
+    onboardingCardTitle: 'الجولة الإرشادية التعريفية',
+    onboardingCardDesc: 'تعرف على إمكانيات راوي إكس وطرق التنقل ولوحة المفاتيح واختيار نمط القراءة المناسب لك',
+    startOnboardingBtn: 'بدء الجولة التعريفية',
   },
   en: {
     widgetTitle: 'Accessibility & Usability Options',
@@ -854,6 +870,14 @@ export const translations: Record<Locale, TranslationDictionary> = {
     dockTop: 'Dock to top',
     dockBottom: 'Dock to bottom',
     toggleDockPosition: 'Toggle strip dock position (top / bottom)',
+
+    // Mission 04.2-C: Self-Voicing & Onboarding
+    selfVoicingTitle: 'Self-Voicing Interface',
+    selfVoicingDesc: 'Automatically speak the name, role, and state of Raawi controls upon focus',
+    toggleSelfVoicing: 'Toggle Self-Voicing Interface',
+    onboardingCardTitle: 'Guided Onboarding Tour',
+    onboardingCardDesc: 'Learn Raawi X features, keyboard navigation, voice controls, and choose your reading mode',
+    startOnboardingBtn: 'Start Onboarding Tour',
   },
 };
 

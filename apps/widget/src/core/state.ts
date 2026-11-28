@@ -117,6 +117,23 @@ export class StateManager {
     this.notify();
   }
 
+  public savePreferences(): boolean {
+    try {
+      this.saveSettings();
+      this.saveLocale(this.locale);
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem('raawi_user_preferences', JSON.stringify({
+          locale: this.locale,
+          settings: this.settings,
+          timestamp: Date.now(),
+        }));
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   public subscribe(listener: () => void): () => void {
     this.listeners.push(listener);
     return () => {
@@ -137,6 +154,13 @@ export class StateManager {
   private loadSettings(): WidgetSettings {
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
+        const unified = window.localStorage.getItem('raawi_user_preferences');
+        if (unified) {
+          const parsedUnified = JSON.parse(unified);
+          if (parsedUnified && typeof parsedUnified.settings === 'object') {
+            return { ...DEFAULT_SETTINGS, ...parsedUnified.settings };
+          }
+        }
         const raw = window.localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
@@ -183,6 +207,13 @@ export class StateManager {
   private loadLocale(defaultLocale: Locale): Locale {
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
+        const unified = window.localStorage.getItem('raawi_user_preferences');
+        if (unified) {
+          const parsed = JSON.parse(unified);
+          if (parsed && (parsed.locale === 'ar' || parsed.locale === 'en')) {
+            return parsed.locale;
+          }
+        }
         const saved = window.localStorage.getItem(LOCALE_KEY);
         if (saved === 'ar' || saved === 'en') {
           return saved;

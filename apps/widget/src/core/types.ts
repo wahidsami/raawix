@@ -138,6 +138,12 @@ export interface WidgetSettings {
   quickReaderActivation: boolean; // Mission 04.2-B: Ctrl + F9 shortcut enabled (default: true)
   quickReaderShortcut: string; // Configured reader shortcut display/string (default: 'Ctrl+F9')
   readerMode: 'off' | 'reader' | 'companion'; // Mission 03: Reader & Screen Reader Companion mode
+  // Mission 04.2-C Extensions
+  speechRate: number; // 0.5 to 2.0 (default: 1.0)
+  preferredVoice: string; // Preferred voice URI or locale tag (default: '')
+  selfVoicingEnabled: boolean; // Whether widget speaks internal focus transitions (default: true)
+  onboardingCompleted: boolean; // Whether first-time accessibility onboarding has been completed (default: false)
+  readingVerbosity: 'concise' | 'detailed'; // Reading verbosity level (default: 'concise')
 }
 
 export const DEFAULT_SETTINGS: WidgetSettings = {
@@ -165,5 +171,10 @@ export const DEFAULT_SETTINGS: WidgetSettings = {
   quickReaderActivation: true,
   quickReaderShortcut: 'Ctrl+F9',
   readerMode: 'off',
+  speechRate: 1.0,
+  preferredVoice: '',
+  selfVoicingEnabled: true,
+  onboardingCompleted: false,
+  readingVerbosity: 'concise',
 };
 

@@ -1,3 +1,42 @@
+# Tasks - Mission 04.2-C: Self-Voicing Widget, Guided Onboarding & Voice-Controlled Accessibility Preferences
+
+- [x] 1. Repository & Baseline Preflight
+  - [x] Verify HEAD is `500346bea0ce9ef00d89a78beec0334d8a9e7d78` on branch `feature/semantic-core`
+  - [x] Verify clean working tree
+- [x] 2. Phase A: Forensic Source Audit & Reuse-versus-Extension Matrix
+  - [x] Audit `VoiceAssistantComponent`, `speech-reader.ts`, `ReaderModeManager`, `PanelComponent`, `ShadowContainer`, `StateManager`, `WidgetSettings`, `LiveAnnouncerComponent`
+  - [x] Answer 8 core audit questions (internal widget speech, focus isolation, settings persistence, mic activation, command routing, shared queue, existing voice settings)
+  - [x] Document concise reuse-versus-extension matrix
+- [x] 3. Phase B & C: Self-Voicing Widget & Accessible Widget Tabs
+  - [x] Implement first-activation audible introduction (bilingual AR/EN, unprompted replay via help, NO automatic microphone activation)
+  - [x] Implement widget internal focus announcer for controls: Name, Role, State, Value, Short instruction
+  - [x] Strict isolation: host-page focus -> `ReaderModeManager`; widget focus -> `WidgetSelfVoicing`; companion mode -> silent on host focus
+  - [x] Enhance 4 tabs (`assist`, `vision`, `reading`, `tools`) with WAI-ARIA tablist semantics, roving tabindex, ArrowRight/Left/Home/End navigation (RTL/LTR aware), and panel descriptions
+- [x] 4. Phase D: Guided Accessibility Onboarding
+  - [x] Implement first-run onboarding explaining Raawi capabilities, navigation, voice controls, and reader modes
+  - [x] Implement explicit screen-reader question: Option A (No screen reader -> activate Reader Mode) vs Option B (Yes screen reader -> activate Companion Mode)
+  - [x] Persist onboarding completion flag in `WidgetSettings` so it does not re-trigger on every widget launch, but provide replay option
+- [x] 5. Phase E, F & G: Voice Control of the Widget Itself & Safe Command Routing
+  - [x] Extend `VoiceAssistantComponent` command registry with explicit command contexts (`WIDGET_NAVIGATION`, `WIDGET_SETTINGS`, `READER_CONTROL`, `HOST_PAGE_NAVIGATION`, `CONTEXTUAL_INFORMATION`)
+  - [x] Implement bilingual commands for widget navigation (Open Reading/Vision/Tools/Assist, explain section, available options, go back)
+  - [x] Implement bilingual commands for reader configuration (activate reader/companion, turn reader off, read page/headings/links, stop reading)
+  - [x] Implement bilingual commands for widget settings (Arabic/English, speech rate, voice selection, high contrast, text size, reading guide)
+  - [x] Implement preference management by voice ("What are my settings?", "Save my preferences", "Reset my settings")
+  - [x] Implement confirmation-required safety flow for destructive or disruptive actions (reset settings, disable reader, exit active session)
+  - [x] Extend `WidgetSettings` and `StateManager` with onboarding and self-voicing preferences
+- [x] 6. Phase H & I: Unified Speech Queue, Audio Arbitration & Privacy
+  - [x] Ensure single coordinated speech queue between widget self-voicing, Semantic Reader, and Voice Assistant
+  - [x] Strict priority order: Widget announcements > Help > Interruption > Host reading
+  - [x] Retain Mission 05.4-C safe half-duplex arbitration, echo rejection, and barge-in
+  - [x] Guarantee zero microphone activation on initial widget open (Ctrl + F9 opens self-voicing widget with mic inactive; Ctrl + F10 or explicit action starts voice assistant)
+- [x] 7. Phase J & K: Test Scenarios, Regression, Build & Final Delivery
+  - [x] Author comprehensive test suite in `apps/widget/test/mission-04-2-c.test.ts` covering Scenarios A through G
+  - [x] Run full scanner tests (`pnpm --filter @raawi-x/scanner test -- --run` - 30 suites, 246 passed)
+  - [x] Run all widget tests (ensure 100% pass across all files, 51/51 mission acceptance tests passed)
+  - [x] Build widget with Vite and verify triple bundle SHA-256 match (`7003F7CFAC75E020CEB3A0CCDDFE95591B6DA7322997B8DEE4F001D4EC104CE7`)
+  - [x] Commit and push to `feature/semantic-core`
+  - [x] Generate comprehensive final delivery report covering all 16 items
+
 # Tasks - Mission 04.2-B: Reader UX, Accessible Activation, Modeless Voice Panel & Arabic TTS Quality
 
 - [x] 1. Repository & Baseline Verification
