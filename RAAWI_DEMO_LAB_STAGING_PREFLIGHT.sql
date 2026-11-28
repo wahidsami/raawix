@@ -1,35 +1,41 @@
 -- ==============================================================================
 -- RAAWI X — STAGING DATABASE PREFLIGHT INSPECTION SCRIPT
 -- Script: RAAWI_DEMO_LAB_STAGING_PREFLIGHT.sql
--- Mission: RAAWI-05.10-C1
+-- Mission: RAAWI-05.10-C1.1
 -- Mode: READ-ONLY (Transaction-free inspection queries)
 -- Target Environment: Staging PostgreSQL (test-api.unifinitylab.com)
 -- ==============================================================================
 
 -- ------------------------------------------------------------------------------
--- 1. Check for Existing Entity with code 'DEMO-LAB' or Similar Identifiers
+-- 1. Check for Existing Entity with code 'DEMO-LAB' or Name Conflicts
 -- ------------------------------------------------------------------------------
 SELECT 
-    "id", 
+    "id" AS entity_id, 
     "code", 
     "nameEn", 
     "nameAr", 
     "type", 
     "status", 
     "createdAt", 
-    "updatedAt"
+    "updatedAt",
+    CASE 
+        WHEN "code" = 'DEMO-LAB' AND "type" = 'private' AND "nameEn" = 'Accessibility Demo Lab' THEN 'VALID_FOR_REUSE'
+        WHEN "code" = 'DEMO-LAB' THEN 'CONFIG_MISMATCH_BLOCKING'
+        ELSE 'NAME_CONFLICT_WARNING'
+    END AS preflight_assessment
 FROM "Entity"
 WHERE "code" ILIKE 'DEMO-LAB'
-   OR "nameEn" ILIKE '%demo%'
-   OR "nameAr" ILIKE '%تجريبي%';
+   OR "nameEn" ILIKE '%Accessibility Demo Lab%'
+   OR "nameAr" ILIKE '%مختبر إمكانية الوصول التجريبي%';
 
 -- Expected Outcome:
--- Zero rows (or 1 row if DEMO-LAB was previously partially created).
--- If a row exists with an unrelated name/type, investigate before proceeding.
+-- 0 rows on a fresh staging environment.
+-- If 1 row exists, preflight_assessment MUST be 'VALID_FOR_REUSE'.
+-- If 'CONFIG_MISMATCH_BLOCKING' or 'NAME_CONFLICT_WARNING', STOP and resolve before provisioning.
 
 
 -- ------------------------------------------------------------------------------
--- 2. Check for Existing Properties for Demo Domains
+-- 2. Inspect All Property Records for Target Domains (Including NULL Ownership)
 -- ------------------------------------------------------------------------------
 SELECT 
     p."id" AS property_id,
@@ -40,18 +46,25 @@ SELECT
     p."displayNameEn",
     p."displayNameAr",
     p."isPrimary",
-    p."createdAt"
+    p."createdAt",
+    CASE 
+        WHEN p."entityId" IS NULL THEN 'UNASSIGNED_PROPERTY_BLOCKING'
+        WHEN e."code" = 'DEMO-LAB' THEN 'VALID_FOR_REUSE'
+        WHEN e."code" IS NOT NULL AND e."code" <> 'DEMO-LAB' THEN 'FOREIGN_OWNED_BLOCKING'
+        ELSE 'ORPHANED_PROPERTY_BLOCKING'
+    END AS ownership_status
 FROM "Property" p
 LEFT JOIN "Entity" e ON p."entityId" = e."id"
 WHERE p."domain" IN ('bad-demo.unifinitylab.com', 'good-demo.unifinitylab.com');
 
 -- Expected Outcome:
--- Zero rows on fresh staging, or 1-2 rows if properties were partially registered.
--- CRITICAL CHECK: Verify that "entityId" is NOT assigned to another live tenant.
+-- 0 rows on fresh staging.
+-- If rows exist, ownership_status MUST be 'VALID_FOR_REUSE'.
+-- Any 'BLOCKING' status prevents safe provisioning.
 
 
 -- ------------------------------------------------------------------------------
--- 3. Check for Existing Site Records for Demo Domains
+-- 3. Inspect All Site Records for Target Domains (Including Ownership Status)
 -- ------------------------------------------------------------------------------
 SELECT 
     s."id" AS site_id,
@@ -61,20 +74,27 @@ SELECT
     s."entityId",
     e."code" AS entity_code,
     s."createdAt",
-    s."updatedAt"
+    s."updatedAt",
+    CASE 
+        WHEN s."entityId" IS NULL AND s."propertyId" IS NULL THEN 'UNASSIGNED_READY_FOR_LINK'
+        WHEN e."code" = 'DEMO-LAB' AND p."domain" = s."domain" THEN 'VALID_FOR_REUSE'
+        WHEN s."entityId" IS NOT NULL AND (e."code" IS NULL OR e."code" <> 'DEMO-LAB') THEN 'FOREIGN_ENTITY_BLOCKING'
+        WHEN s."propertyId" IS NOT NULL AND (p."domain" IS NULL OR p."domain" <> s."domain") THEN 'MISMATCHED_PROPERTY_BLOCKING'
+        ELSE 'UNKNOWN_ANOMALY_BLOCKING'
+    END AS site_readiness
 FROM "Site" s
 LEFT JOIN "Property" p ON s."propertyId" = p."id"
 LEFT JOIN "Entity" e ON s."entityId" = e."id"
 WHERE s."domain" IN ('bad-demo.unifinitylab.com', 'good-demo.unifinitylab.com');
 
 -- Expected Outcome:
--- 1 row for 'bad-demo.unifinitylab.com' with id = 'ccecd810-2174-4945-9203-8b7853c8a873',
--- propertyId = NULL, entityId = NULL.
+-- 1 row for 'bad-demo.unifinitylab.com' with site_readiness = 'UNASSIGNED_READY_FOR_LINK'
+-- (id = 'ccecd810-2174-4945-9203-8b7853c8a873', propertyId = NULL, entityId = NULL).
 -- 0 or 1 row for 'good-demo.unifinitylab.com'.
 
 
 -- ------------------------------------------------------------------------------
--- 4. Check Reference Scan 'scan_1795871303051_5etxpmd' and Associations
+-- 4. Inspect Mandatory Reference Scan 'scan_1795871303051_5etxpmd'
 -- ------------------------------------------------------------------------------
 SELECT 
     sc."id" AS scan_uuid,
@@ -86,21 +106,23 @@ SELECT
     sc."propertyId",
     p."domain" AS property_domain,
     sc."entityId",
-    e."code" AS entity_code
+    e."code" AS entity_code,
+    CASE 
+        WHEN sc."status" <> 'completed' THEN 'STATUS_NOT_COMPLETED_BLOCKING'
+        WHEN sc."hostname" <> 'bad-demo.unifinitylab.com' THEN 'HOSTNAME_MISMATCH_BLOCKING'
+        WHEN sc."seedUrl" NOT LIKE '%bad-demo.unifinitylab.com%' THEN 'SEED_URL_MISMATCH_BLOCKING'
+        WHEN sc."entityId" IS NULL AND sc."propertyId" IS NULL THEN 'UNASSIGNED_READY_FOR_LINK'
+        WHEN e."code" = 'DEMO-LAB' AND p."domain" = 'bad-demo.unifinitylab.com' THEN 'ALREADY_CORRECTLY_LINKED'
+        ELSE 'FOREIGN_ASSOCIATION_BLOCKING'
+    END AS scan_readiness
 FROM "Scan" sc
 LEFT JOIN "Property" p ON sc."propertyId" = p."id"
 LEFT JOIN "Entity" e ON sc."entityId" = e."id"
 WHERE sc."scanId" = 'scan_1795871303051_5etxpmd';
 
 -- Expected Outcome:
--- Exactly 1 row:
---   scanId: 'scan_1795871303051_5etxpmd'
---   seedUrl: 'https://bad-demo.unifinitylab.com/'
---   hostname: 'bad-demo.unifinitylab.com'
---   status: 'completed'
---   completedAt: '2026-11-28 11:16:18.592' (or similar UTC timestamp)
---   propertyId: NULL
---   entityId: NULL
+-- Exactly 1 row with scan_readiness IN ('UNASSIGNED_READY_FOR_LINK', 'ALREADY_CORRECTLY_LINKED').
+-- If 0 rows return, provisioning CANNOT proceed because scan association is mandatory.
 
 
 -- ------------------------------------------------------------------------------
@@ -123,4 +145,21 @@ WHERE pv."scanId" = 'scan_1795871303051_5etxpmd'
 
 -- Expected Outcome:
 -- At least 1 row with has_map_json = true, has_label_overrides = true, has_image_descriptions = true.
--- This confirms the underlying assistive artifacts are intact and awaiting association.
+
+
+-- ------------------------------------------------------------------------------
+-- 6. Comprehensive Preflight Gate Checklist
+-- ------------------------------------------------------------------------------
+SELECT 
+    (SELECT COUNT(*) FROM "Entity" WHERE "code" = 'DEMO-LAB') AS existing_demo_entities,
+    (SELECT COUNT(*) FROM "Property" WHERE "domain" IN ('bad-demo.unifinitylab.com', 'good-demo.unifinitylab.com') AND "entityId" IS NULL) AS unassigned_properties_count,
+    (SELECT COUNT(*) FROM "Property" p JOIN "Entity" e ON p."entityId" = e."id" WHERE p."domain" IN ('bad-demo.unifinitylab.com', 'good-demo.unifinitylab.com') AND e."code" <> 'DEMO-LAB') AS foreign_properties_count,
+    (SELECT COUNT(*) FROM "Site" WHERE "domain" IN ('bad-demo.unifinitylab.com', 'good-demo.unifinitylab.com')) AS demo_sites_count,
+    (SELECT COUNT(*) FROM "Scan" WHERE "scanId" = 'scan_1795871303051_5etxpmd' AND "status" = 'completed') AS mandatory_reference_scan_found;
+
+-- Gate Conditions for Provisioning Authorization:
+-- - existing_demo_entities: 0 or 1
+-- - unassigned_properties_count: 0 (If > 0, manual investigation required)
+-- - foreign_properties_count: 0 (MUST be 0; > 0 indicates another tenant owns domain)
+-- - demo_sites_count: 1 or 2 (Site record for bad-demo exists)
+-- - mandatory_reference_scan_found: MUST be 1

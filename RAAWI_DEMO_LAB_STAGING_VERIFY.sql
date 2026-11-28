@@ -1,13 +1,13 @@
 -- ==============================================================================
 -- RAAWI X — STAGING DATABASE POST-PROVISIONING VERIFICATION SCRIPT
 -- Script: RAAWI_DEMO_LAB_STAGING_VERIFY.sql
--- Mission: RAAWI-05.10-C1
+-- Mission: RAAWI-05.10-C1.1 (Staging Provisioning Safety Corrections)
 -- Mode: READ-ONLY Verification Suite
 -- Target Environment: Staging PostgreSQL (test-api.unifinitylab.com)
 -- ==============================================================================
 
 -- ------------------------------------------------------------------------------
--- 1. Entity Verification: Verify DEMO-LAB Identity & Status
+-- 1. Entity Verification: Verify DEMO-LAB Identity & Aggregates
 -- ------------------------------------------------------------------------------
 SELECT 
     "id" AS entity_id,
@@ -23,9 +23,9 @@ FROM "Entity" e
 WHERE "code" = 'DEMO-LAB';
 
 -- Expected Output:
--- | entity_id                            | code     | nameEn                  | nameAr                         | type    | status | properties_count | sites_count | scans_count |
--- |--------------------------------------|----------|-------------------------|--------------------------------|---------|--------|------------------|-------------|-------------|
--- | <dynamic-uuid>                       | DEMO-LAB | Accessibility Demo Lab  | مختبر إمكانية الوصول التجريبي   | private | active | 2                | 2           | 1           |
+-- | entity_id      | code     | nameEn                  | nameAr                         | type    | status | properties_count | sites_count | scans_count |
+-- |----------------|----------|-------------------------|--------------------------------|---------|--------|------------------|-------------|-------------|
+-- | <dynamic-uuid> | DEMO-LAB | Accessibility Demo Lab  | مختبر إمكانية الوصول التجريبي   | private | active | 2                | 2           | 1           |
 
 
 -- ------------------------------------------------------------------------------
@@ -45,9 +45,9 @@ WHERE e."code" = 'DEMO-LAB'
 ORDER BY p."isPrimary" DESC;
 
 -- Expected Output:
--- | property_id    | domain                    | displayNameEn     | displayNameAr          | isPrimary | entity_code | correctly_linked |
--- |----------------|---------------------------|-------------------|------------------------|-----------|-------------|------------------|
--- | <bad-prop-uuid>| bad-demo.unifinitylab.com | Bad DOM Demo Lab  | صفحة ب - مختبر العيوب   | true      | DEMO-LAB    | true             |
+-- | property_id     | domain                    | displayNameEn     | displayNameAr          | isPrimary | entity_code | correctly_linked |
+-- |-----------------|---------------------------|-------------------|------------------------|-----------|-------------|------------------|
+-- | <bad-prop-uuid> | bad-demo.unifinitylab.com | Bad DOM Demo Lab  | صفحة ب - مختبر العيوب   | true      | DEMO-LAB    | true             |
 -- | <good-prop-uuid>| good-demo.unifinitylab.com| Good DOM Baseline | صفحة أ - الأساس المعياري| false     | DEMO-LAB    | true             |
 
 
@@ -124,17 +124,55 @@ LIMIT 1;
 
 
 -- ------------------------------------------------------------------------------
--- 6. Negative Anomaly Verification: Verify Zero Duplicate or Conflicting Records
+-- 6. Negative Anomaly Verification Suite (Null-Safe Conflict Auditing)
 -- ------------------------------------------------------------------------------
 SELECT 
-    (SELECT COUNT(*) FROM "Entity" WHERE "code" = 'DEMO-LAB') AS demo_entity_count,
-    (SELECT COUNT(*) FROM "Property" WHERE "domain" = 'bad-demo.unifinitylab.com') AS bad_prop_count,
-    (SELECT COUNT(*) FROM "Property" WHERE "domain" = 'good-demo.unifinitylab.com') AS good_prop_count,
-    (SELECT COUNT(*) FROM "Site" WHERE "domain" = 'bad-demo.unifinitylab.com') AS bad_site_count,
-    (SELECT COUNT(*) FROM "Site" WHERE "domain" = 'good-demo.unifinitylab.com') AS good_site_count,
-    (SELECT COUNT(*) FROM "Property" WHERE "domain" IN ('bad-demo.unifinitylab.com', 'good-demo.unifinitylab.com') AND "entityId" NOT IN (SELECT "id" FROM "Entity" WHERE "code" = 'DEMO-LAB')) AS foreign_tenant_conflicts;
+    -- 1. Entities: More than 1 DEMO-LAB entity is an anomaly
+    GREATEST((SELECT COUNT(*) FROM "Entity" WHERE "code" = 'DEMO-LAB') - 1, 0) AS duplicate_entities,
+    
+    -- 2. Properties: More than 1 property per domain is an anomaly
+    GREATEST((SELECT COUNT(*) FROM "Property" WHERE "domain" = 'bad-demo.unifinitylab.com') - 1, 0) AS duplicate_bad_properties,
+    GREATEST((SELECT COUNT(*) FROM "Property" WHERE "domain" = 'good-demo.unifinitylab.com') - 1, 0) AS duplicate_good_properties,
+    
+    -- 3. Properties: Any property for demo domains with entityId IS NULL (unassigned anomaly)
+    (SELECT COUNT(*) FROM "Property" 
+     WHERE "domain" IN ('bad-demo.unifinitylab.com', 'good-demo.unifinitylab.com') 
+       AND "entityId" IS NULL) AS unassigned_properties,
+    
+    -- 4. Properties: Any property belonging to a non-DEMO-LAB entity (foreign ownership anomaly)
+    (SELECT COUNT(*) FROM "Property" p
+     LEFT JOIN "Entity" e ON p."entityId" = e."id"
+     WHERE p."domain" IN ('bad-demo.unifinitylab.com', 'good-demo.unifinitylab.com')
+       AND p."entityId" IS NOT NULL
+       AND (e."code" IS NULL OR e."code" <> 'DEMO-LAB')) AS foreign_owned_properties,
+       
+    -- 5. Sites: More than 1 site per domain is an anomaly
+    GREATEST((SELECT COUNT(*) FROM "Site" WHERE "domain" = 'bad-demo.unifinitylab.com') - 1, 0) AS duplicate_bad_sites,
+    GREATEST((SELECT COUNT(*) FROM "Site" WHERE "domain" = 'good-demo.unifinitylab.com') - 1, 0) AS duplicate_good_sites,
+    
+    -- 6. Sites: Any demo site with unassigned entityId or propertyId
+    (SELECT COUNT(*) FROM "Site" 
+     WHERE "domain" IN ('bad-demo.unifinitylab.com', 'good-demo.unifinitylab.com') 
+       AND ("entityId" IS NULL OR "propertyId" IS NULL)) AS unassigned_sites,
+       
+    -- 7. Sites: Any demo site associated with a foreign entity or mismatched property
+    (SELECT COUNT(*) FROM "Site" s
+     LEFT JOIN "Entity" e ON s."entityId" = e."id"
+     LEFT JOIN "Property" p ON s."propertyId" = p."id"
+     WHERE s."domain" IN ('bad-demo.unifinitylab.com', 'good-demo.unifinitylab.com')
+       AND (e."code" IS DISTINCT FROM 'DEMO-LAB' OR p."domain" IS DISTINCT FROM s."domain")) AS foreign_or_mismatched_sites,
+       
+    -- 8. Scan: Reference scan missing anomaly (must be 0)
+    CASE WHEN (SELECT COUNT(*) FROM "Scan" WHERE "scanId" = 'scan_1795871303051_5etxpmd') = 1 THEN 0 ELSE 1 END AS missing_reference_scan,
+    
+    -- 9. Scan: Reference scan incorrectly associated
+    (SELECT COUNT(*) FROM "Scan" sc
+     LEFT JOIN "Entity" e ON sc."entityId" = e."id"
+     LEFT JOIN "Property" p ON sc."propertyId" = p."id"
+     WHERE sc."scanId" = 'scan_1795871303051_5etxpmd'
+       AND (e."code" IS DISTINCT FROM 'DEMO-LAB' OR p."domain" IS DISTINCT FROM 'bad-demo.unifinitylab.com')) AS scan_link_anomalies;
 
--- Expected Output:
--- | demo_entity_count | bad_prop_count | good_prop_count | bad_site_count | good_site_count | foreign_tenant_conflicts |
--- |-------------------|----------------|-----------------|----------------|-----------------|--------------------------|
--- | 1                 | 1              | 1               | 1              | 1               | 0                        |
+-- Expected Output: Every single anomaly count MUST be 0
+-- | duplicate_entities | duplicate_bad_properties | duplicate_good_properties | unassigned_properties | foreign_owned_properties | duplicate_bad_sites | duplicate_good_sites | unassigned_sites | foreign_or_mismatched_sites | missing_reference_scan | scan_link_anomalies |
+-- |--------------------|--------------------------|---------------------------|-----------------------|--------------------------|---------------------|----------------------|------------------|-----------------------------|------------------------|---------------------|
+-- | 0                  | 0                        | 0                         | 0                     | 0                        | 0                   | 0                    | 0                | 0                           | 0                      | 0                   |
