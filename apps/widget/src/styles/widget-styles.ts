@@ -243,8 +243,7 @@ export const WIDGET_CSS = `
   }
 
   /* Guided Form Assistant Dialog & Modal (Mission 05.1 & Mission 05.2-B) */
-  .raawi-assistant-dialog,
-  .raawi-voice-assistant-dialog {
+  .raawi-assistant-dialog {
     position: fixed !important;
     inset: 0 !important;
     width: 100vw !important;
@@ -262,13 +261,7 @@ export const WIDGET_CSS = `
     pointer-events: auto !important;
   }
 
-  .raawi-voice-assistant-dialog {
-    z-index: 2147483646 !important;
-    pointer-events: auto !important;
-  }
-
-  .raawi-assistant-modal,
-  .raawi-voice-assistant-modal {
+  .raawi-assistant-modal {
     background: var(--surface, #ffffff) !important;
     border: 1px solid var(--border, #cbd5e1) !important;
     border-radius: var(--radius-lg, 16px) !important;
@@ -281,6 +274,70 @@ export const WIDGET_CSS = `
     box-sizing: border-box !important;
     animation: raawi-assistant-pop 0.2s cubic-bezier(0.16, 1, 0.3, 1);
     pointer-events: auto !important;
+  }
+
+  /* Modeless Floating Voice Assistant Panel (Mission 04.2-B) */
+  .raawi-voice-assistant-dialog {
+    position: fixed !important;
+    bottom: 84px !important;
+    right: 24px !important;
+    left: auto !important;
+    top: auto !important;
+    width: 390px !important;
+    max-width: calc(100vw - 32px) !important;
+    max-height: calc(100vh - 110px) !important;
+    background: transparent !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    z-index: 2147483645 !important;
+    display: none;
+    flex-direction: column !important;
+    padding: 0 !important;
+    box-sizing: border-box !important;
+    overflow: visible !important;
+    pointer-events: auto !important;
+    box-shadow: none !important;
+  }
+
+  :host([dir="rtl"]) .raawi-voice-assistant-dialog {
+    right: auto !important;
+    left: 24px !important;
+  }
+
+  .raawi-voice-assistant-modal {
+    background: var(--surface, #ffffff) !important;
+    border: 1px solid var(--border, #cbd5e1) !important;
+    border-radius: var(--radius-lg, 16px) !important;
+    width: 100% !important;
+    max-height: calc(100vh - 120px) !important;
+    overflow-y: auto !important;
+    padding: 16px 18px !important;
+    box-shadow: 0 16px 36px -4px rgba(15, 23, 42, 0.18), 0 4px 12px rgba(15, 23, 42, 0.08) !important;
+    box-sizing: border-box !important;
+    animation: raawi-assistant-pop 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    pointer-events: auto !important;
+  }
+
+  .raawi-voice-minimized-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface, #ffffff);
+    border: 1px solid var(--border, #cbd5e1);
+    border-radius: 28px;
+    padding: 8px 14px;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary, #0f172a);
+    pointer-events: auto;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .raawi-voice-minimized-pill:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.22);
   }
 
   @keyframes raawi-assistant-pop {
@@ -1020,6 +1077,63 @@ export const WIDGET_CSS = `
     border-radius: var(--radius-md);
     padding: 3px;
     gap: 3px;
+  }
+
+  /* Semantic Reader Mode Card Responsive Layout (Mission 04.2-B) */
+  .raawi-reader-mode-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .raawi-reader-card-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    width: 100%;
+  }
+
+  .raawi-reader-card-titles {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .raawi-reader-card-titles .raawi-control-desc {
+    margin-top: 4px;
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: var(--text-muted);
+    word-break: break-word;
+  }
+
+  .raawi-reader-mode-selector-wrap {
+    width: 100%;
+    display: flex;
+  }
+
+  .raawi-reader-segmented-control {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    background: var(--surface-elevated);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 3px;
+    gap: 4px;
+  }
+
+  .raawi-reader-segmented-control .raawi-segmented-btn {
+    flex: 1 1 calc(33.333% - 4px);
+    min-width: 80px;
+    min-height: 36px;
+    padding: 6px 8px;
+    font-size: 11.5px;
+    text-align: center;
+    white-space: normal;
+    word-break: break-word;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
   }
 
   .raawi-segmented-btn {
@@ -1944,19 +2058,31 @@ export const WIDGET_CSS = `
       max-height: 40vh;
     }
 
-    .raawi-assistant-dialog,
-    .raawi-voice-assistant-dialog {
+    .raawi-assistant-dialog {
       align-items: flex-end !important;
       padding: 0 !important;
     }
 
-    .raawi-assistant-modal,
-    .raawi-voice-assistant-modal {
+    .raawi-assistant-modal {
       max-width: 100% !important;
       max-height: 85vh !important;
       border-radius: 18px 18px 0 0 !important;
       padding: 20px 16px !important;
       animation: raawi-assistant-slide-up 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .raawi-voice-assistant-dialog {
+      bottom: 76px !important;
+      right: 12px !important;
+      left: 12px !important;
+      width: calc(100vw - 24px) !important;
+      max-width: 100% !important;
+    }
+
+    .raawi-voice-assistant-modal {
+      max-width: 100% !important;
+      max-height: 80vh !important;
+      padding: 16px 14px !important;
     }
 
     @keyframes raawi-assistant-slide-up {

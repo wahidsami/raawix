@@ -150,7 +150,7 @@ describe('Mission 05.2: Voice Assistance Mode & SpeechReader', () => {
     const voiceBtn = launcher.getVoiceElement();
 
     // English Closed
-    assert.equal(mainBtn.getAttribute('aria-label'), 'Open Raawi X Accessibility Assistant');
+    assert.equal(mainBtn.getAttribute('aria-label'), 'Raawi X. Open accessibility tools.');
     assert.equal(mainBtn.getAttribute('aria-expanded'), 'false');
     assert.equal(mainBtn.getAttribute('role'), 'button');
     assert.equal(voiceBtn.id, 'raawi-voice-assist-launcher-btn');
@@ -158,17 +158,17 @@ describe('Mission 05.2: Voice Assistance Mode & SpeechReader', () => {
 
     // Toggle open
     state.setOpen(true);
-    assert.equal(mainBtn.getAttribute('aria-label'), 'Close Raawi X Accessibility Assistant');
+    assert.equal(mainBtn.getAttribute('aria-label'), 'Raawi X. Close accessibility tools.');
     assert.equal(mainBtn.getAttribute('aria-expanded'), 'true');
 
     // Switch to Arabic
     state.setLocale('ar');
     i18n.setLocale('ar');
-    assert.equal(mainBtn.getAttribute('aria-label'), 'إغلاق مساعد راوي لإمكانية الوصول');
+    assert.equal(mainBtn.getAttribute('aria-label'), 'راوي إكس. إغلاق أدوات إمكانية الوصول.');
     assert.equal(voiceBtn.getAttribute('aria-label'), 'بدء المساعد الصوتي لراوي');
 
     state.setOpen(false);
-    assert.equal(mainBtn.getAttribute('aria-label'), 'فتح مساعد راوي لإمكانية الوصول');
+    assert.equal(mainBtn.getAttribute('aria-label'), 'راوي إكس. فتح أدوات إمكانية الوصول.');
 
     // Activation of voice launcher button
     voiceBtn.click();

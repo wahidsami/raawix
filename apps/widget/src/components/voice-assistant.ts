@@ -209,6 +209,7 @@ export class VoiceAssistantComponent {
   private shadow: ShadowRoot;
 
   private isModalOpen: boolean = false;
+  private isMinimized: boolean = false;
   private sessionState: VoiceSessionState = 'CLOSED';
   private speechRecognition: any = null;
   private isRecognitionActive: boolean = false;
@@ -292,20 +293,9 @@ export class VoiceAssistantComponent {
     this.element.id = 'raawi-voice-assistant-dialog';
     this.element.className = 'raawi-voice-assistant-dialog';
     this.element.setAttribute('data-testid', 'raawi-voice-assistant-dialog');
-    this.element.setAttribute('role', 'dialog');
-    this.element.setAttribute('aria-modal', 'true');
-    this.element.setAttribute('aria-labelledby', 'raawi-voice-title');
-    this.element.style.position = 'fixed';
-    this.element.style.inset = '0';
-    this.element.style.width = '100vw';
-    this.element.style.height = '100vh';
-    this.element.style.zIndex = '2147483646';
+    this.element.setAttribute('role', 'region');
+    this.element.setAttribute('aria-label', this.i18n.t().voiceAssistantTitle || 'Raawi Voice Assistant');
     this.element.style.display = 'none';
-    this.element.style.alignItems = 'center';
-    this.element.style.justifyContent = 'center';
-    this.element.style.padding = '16px';
-    this.element.style.boxSizing = 'border-box';
-    this.element.style.background = 'rgba(15, 23, 42, 0.65)';
     this.element.style.pointerEvents = 'auto';
 
     this.i18n.subscribe(() => {
@@ -450,6 +440,7 @@ export class VoiceAssistantComponent {
    */
   public open(autoListenOverride?: boolean): void {
     this.isModalOpen = true;
+    this.isMinimized = false;
     this.errorMessage = null;
     this.lastTranscript = '';
     this.lastInterimTranscript = '';
@@ -461,9 +452,7 @@ export class VoiceAssistantComponent {
 
     this.previouslyFocusedElement = (this.shadow.activeElement || document.activeElement) as HTMLElement;
 
-    // Apply strict inert and aria-hidden to all host DOM background siblings
-    this.isolateBackground();
-
+    // Modeless floating voice panel (Mission 04.2-B): Host webpage is NOT made inert or hidden
     this.element.style.display = 'flex';
     this.render();
 
@@ -520,14 +509,12 @@ export class VoiceAssistantComponent {
     }
 
     this.isModalOpen = false;
+    this.isMinimized = false;
     this.setSessionState('CLOSED');
     this.element.style.display = 'none';
 
-    // Remove keyboard containment listener
+    // Remove keyboard listener
     this.element.removeEventListener('keydown', this.onDialogKeyDownBound);
-
-    // Restore background elements to their original state
-    this.restoreBackground();
 
     // Restore focus back to original trigger element
     if (this.previouslyFocusedElement && typeof this.previouslyFocusedElement.focus === 'function') {
@@ -2065,49 +2052,21 @@ export class VoiceAssistantComponent {
   }
 
   /**
-   * Modal background isolation: sets inert and aria-hidden on all host DOM body children
+   * Modeless background isolation: safe no-op for Mission 04.2-B.
+   * Host document background is never made inert or hidden.
    */
   private isolateBackground(): void {
-    if (typeof document === 'undefined') return;
-    this.isolatedSiblings = [];
-
-    const widgetHost = this.shadow.host as HTMLElement;
-    const bodyChildren = Array.from(document.body.children);
-
-    for (const child of bodyChildren) {
-      if (child === widgetHost || child.contains(widgetHost)) {
-        continue;
-      }
-      if (child instanceof HTMLElement) {
-        this.isolatedSiblings.push({
-          el: child,
-          inert: (child as any).inert || false,
-          ariaHidden: child.getAttribute('aria-hidden'),
-        });
-        (child as any).inert = true;
-        child.setAttribute('aria-hidden', 'true');
-        child.setAttribute('data-raawi-isolated', 'true');
-      }
-    }
+    // No-op for modeless floating panel
   }
 
   private restoreBackground(): void {
-    for (const item of this.isolatedSiblings) {
-      try {
-        (item.el as any).inert = item.inert;
-        item.el.removeAttribute('data-raawi-isolated');
-        if (item.ariaHidden !== null) {
-          item.el.setAttribute('aria-hidden', item.ariaHidden);
-        } else {
-          item.el.removeAttribute('aria-hidden');
-        }
-      } catch (e) {}
-    }
-    this.isolatedSiblings = [];
+    // No-op for modeless floating panel
   }
 
   /**
-   * Traps Tab and Shift+Tab navigation strictly inside the modal dialog
+   * Keyboard handler for floating voice assistant.
+   * Escape dismisses the panel.
+   * Tab and Shift+Tab are intentionally unconstrained so users can freely navigate host webpage.
    */
   private handleDialogKeyDown(e: KeyboardEvent): void {
     if (e.key === 'Escape') {
@@ -2115,32 +2074,6 @@ export class VoiceAssistantComponent {
       e.stopPropagation();
       this.close();
       return;
-    }
-
-    if (e.key === 'Tab') {
-      const focusables = this.getFocusableElements();
-      if (focusables.length === 0) {
-        e.preventDefault();
-        return;
-      }
-
-      const firstEl = focusables[0];
-      const lastEl = focusables[focusables.length - 1];
-      const active = (this.shadow.activeElement || document.activeElement) as HTMLElement | null;
-
-      if (e.shiftKey) {
-        // Shift + Tab: Wrap from first to last
-        if (!active || active === firstEl || !focusables.includes(active)) {
-          e.preventDefault();
-          lastEl.focus();
-        }
-      } else {
-        // Tab: Wrap from last to first
-        if (!active || active === lastEl || !focusables.includes(active)) {
-          e.preventDefault();
-          firstEl.focus();
-        }
-      }
     }
   }
 
@@ -2365,6 +2298,27 @@ export class VoiceAssistantComponent {
       privacyNoticeText = t.voicePrivacyUnavailable;
     }
 
+    if (this.isMinimized) {
+      this.element.innerHTML = `
+        <div class="raawi-voice-minimized-pill" id="raawi-voice-minimized-pill" role="status" aria-label="${escapeHtml(t.voiceAssistantTitle || 'Raawi Voice Assistant')} (${isRtl ? 'مصغر' : 'Minimized'})">
+          <!-- In-dialog ARIA Live Region -->
+          <div class="raawi-sr-only" role="status" aria-live="polite" aria-atomic="true" id="raawi-voice-live-region"></div>
+          <span style="font-size: 1.1rem;">🎙️</span>
+          <span id="raawi-voice-min-status" style="font-size: 0.82rem; font-weight: 600;">
+            ${escapeHtml(this.sessionState === 'LISTENING' ? (isRtl ? '🔴 يستمع...' : '🔴 Listening...') : (t.voiceAssistantTitle || 'Raawi Voice'))}
+          </span>
+          <button type="button" id="raawi-voice-expand-btn" aria-label="${escapeHtml(isRtl ? 'توسيع المساعد الصوتي' : 'Expand Voice Assistant')}" title="${escapeHtml(isRtl ? 'توسيع' : 'Expand')}" style="background:none;border:none;cursor:pointer;font-size:1.1rem;padding:2px 6px;">
+            🗖
+          </button>
+          <button type="button" id="raawi-voice-min-exit-btn" aria-label="${escapeHtml(t.closeOptions || 'Exit')}" title="${escapeHtml(t.closeOptions || 'Exit')}" style="background:none;border:none;cursor:pointer;font-size:1.2rem;color:#64748b;padding:2px 6px;">
+            ×
+          </button>
+        </div>
+      `;
+      this.bindEvents();
+      return;
+    }
+
     this.element.innerHTML = `
       <div class="raawi-voice-assistant-modal" style="direction: ${isRtl ? 'rtl' : 'ltr'};">
         <!-- In-dialog ARIA Live Region -->
@@ -2385,6 +2339,9 @@ export class VoiceAssistantComponent {
             <span id="raawi-voice-status-badge" class="raawi-badge raawi-badge-danger raawi-mic-pulsing" style="font-size: 0.85rem; font-weight: 600;">
               🔴 ${escapeHtml(t.voiceStatusListening || 'Listening continuously...')}
             </span>
+            <button type="button" id="raawi-voice-minimize-btn" style="background: none; border: none; font-size: 1.2rem; color: #64748b; cursor: pointer; padding: 0 4px;" aria-label="${escapeHtml(isRtl ? 'تصغير لوحة المساعد الصوتي' : 'Minimize Voice Assistant')}" title="${escapeHtml(isRtl ? 'تصغير' : 'Minimize')}">
+              🗕
+            </button>
             <button type="button" id="raawi-voice-close-x" style="background: none; border: none; font-size: 1.4rem; color: #64748b; cursor: pointer; padding: 0 4px;" aria-label="${escapeHtml(t.closeOptions || 'Close')}">
               ×
             </button>
@@ -2480,17 +2437,44 @@ export class VoiceAssistantComponent {
     this.updateStatusDisplay();
   }
 
+  public isPanelMinimized(): boolean {
+    return this.isMinimized;
+  }
+
+  public setMinimized(minimized: boolean): void {
+    if (this.isMinimized !== minimized) {
+      this.isMinimized = minimized;
+      if (this.isOpen()) {
+        this.render();
+      }
+    }
+  }
+
   private bindEvents(): void {
+    // Minimize button
+    this.element.querySelector('#raawi-voice-minimize-btn')?.addEventListener('click', (e) => {
+      e.preventDefault();
+      this.isMinimized = true;
+      this.render();
+    });
+
+    // Expand button (when minimized)
+    this.element.querySelector('#raawi-voice-expand-btn')?.addEventListener('click', (e) => {
+      e.preventDefault();
+      this.isMinimized = false;
+      this.render();
+      this.focusFirstElement();
+    });
+
+    // Minimized exit button
+    this.element.querySelector('#raawi-voice-min-exit-btn')?.addEventListener('click', (e) => {
+      e.preventDefault();
+      this.close();
+    });
+
     // Close / Exit
     this.element.querySelector('#raawi-voice-close-x')?.addEventListener('click', () => this.close());
     this.element.querySelector('#raawi-voice-exit-btn')?.addEventListener('click', () => this.close());
-
-    // Backdrop click dismisses modal
-    this.element.onclick = (e: MouseEvent) => {
-      if (e.target === this.element) {
-        this.close();
-      }
-    };
 
     // Secondary microphone Pause/Resume toggle
     this.element.querySelector('#raawi-voice-start-btn')?.addEventListener('click', () => {

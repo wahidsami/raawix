@@ -371,48 +371,27 @@ describe('Mission 05.4-A: Continuous Hands-Free Voice Assistant — Remove Push-
     assert.equal(voiceAssistant.getSessionState(), 'CLOSED');
   });
 
-  test('9. Modal background isolation sets inert and aria-hidden on host elements and restores them on close', () => {
+  test('9. Modeless floating panel does NOT isolate host elements with inert or aria-hidden (Mission 04.2-B Phase D)', () => {
     assert.equal(hostSibling.hasAttribute('inert'), false);
     assert.equal(hostSibling.getAttribute('aria-hidden'), null);
 
-    // Open modal
+    // Open modeless floating panel
     voiceAssistant.open();
-    assert.equal((hostSibling as any).inert, true, 'Host sibling must receive inert=true');
-    assert.equal(hostSibling.getAttribute('aria-hidden'), 'true', 'Host sibling must receive aria-hidden=true');
+    assert.equal(Boolean((hostSibling as any).inert), false, 'Host sibling must NOT receive inert');
+    assert.equal(hostSibling.hasAttribute('aria-hidden'), false, 'Host sibling must NOT receive aria-hidden');
 
-    // Close modal
+    // Close panel
     voiceAssistant.close();
-    assert.equal((hostSibling as any).inert, false, 'Host sibling inert must be restored to false');
-    assert.equal(hostSibling.getAttribute('aria-hidden'), null, 'Host sibling aria-hidden must be removed');
+    assert.equal(Boolean((hostSibling as any).inert), false, 'Host sibling inert remains false');
+    assert.equal(hostSibling.getAttribute('aria-hidden'), null, 'Host sibling aria-hidden is null');
   });
 
-  test('10. Keyboard focus containment traps Tab and Shift+Tab within modal focusables', () => {
+  test('10. Modeless keyboard focus does not trap Tab and provides minimize/expand controls (Mission 04.2-B Phase D)', () => {
     voiceAssistant.open();
     const focusables = voiceAssistant.getFocusableElements();
-    assert.equal(focusables.length >= 3, true, 'Must have close-x, toggle, exit buttons');
+    assert.equal(focusables.length >= 3, true, 'Must have close-x, toggle, minimize, exit buttons');
 
-    const firstEl = focusables[0];
-    const lastEl = focusables[focusables.length - 1];
-
-    let lastFocused: HTMLElement | null = null;
-    firstEl.focus = () => { lastFocused = firstEl; };
-    lastEl.focus = () => { lastFocused = lastEl; };
-
-    // Shift + Tab on first element should wrap to last element
-    const shiftTabEvent = new dom.window.KeyboardEvent('keydown', {
-      key: 'Tab',
-      shiftKey: true,
-      bubbles: true,
-      cancelable: true,
-    });
-    (voiceAssistant as any).handleDialogKeyDown(shiftTabEvent);
-    assert.strictEqual(lastFocused, lastEl, 'Shift+Tab should wrap to last focusable');
-
-    // Tab on last element should wrap to first element
-    Object.defineProperty((voiceAssistant as any).shadow, 'activeElement', {
-      get: () => lastEl,
-      configurable: true,
-    });
+    // Modeless panel does NOT trap Tab (default browser flow is permitted)
     const tabEvent = new dom.window.KeyboardEvent('keydown', {
       key: 'Tab',
       shiftKey: false,
@@ -420,7 +399,16 @@ describe('Mission 05.4-A: Continuous Hands-Free Voice Assistant — Remove Push-
       cancelable: true,
     });
     (voiceAssistant as any).handleDialogKeyDown(tabEvent);
-    assert.strictEqual(lastFocused, firstEl, 'Tab should wrap to first focusable');
+    assert.equal(tabEvent.defaultPrevented, false, 'Tab key must not be prevented in modeless panel');
+
+    // Minimize and expand
+    const minimizeBtn = voiceAssistant.getElement().querySelector('#raawi-voice-minimize-btn') as HTMLButtonElement;
+    assert.ok(minimizeBtn, 'Minimize button must exist');
+    minimizeBtn.click();
+    assert.equal((voiceAssistant as any).isMinimized, true, 'Assistant state should be minimized');
+
+    const pill = voiceAssistant.getElement().querySelector('.raawi-voice-minimized-pill');
+    assert.ok(pill, 'Minimized floating pill must be displayed');
   });
 });
 

@@ -485,17 +485,17 @@ export class PanelComponent {
 
       <!-- Tab Content: Reading -->
       <div id="raawi-tabpanel-reading" class="raawi-tab-body" role="tabpanel" aria-labelledby="raawi-tab-reading" tabindex="0" style="display: ${activeTab === 'reading' ? 'flex' : 'none'};">
-        <!-- 0. Semantic Reader Mode (Mission 03) -->
-        <div class="raawi-control-card" id="raawi-reader-mode-card" data-testid="raawi-reader-mode-card">
-          <div class="raawi-control-header">
-            <div class="raawi-control-header-left">
-              <div class="raawi-control-icon-wrap" aria-hidden="true">${TAB_ICONS.reading}</div>
-              <div>
-                <div class="raawi-control-title">${t.readerModeTitle}</div>
-                <div class="raawi-control-desc">${t.readerModeDesc}</div>
-              </div>
+        <!-- 0. Semantic Reader Mode (Mission 03 & Mission 04.2-B) -->
+        <div class="raawi-control-card raawi-reader-mode-card" id="raawi-reader-mode-card" data-testid="raawi-reader-mode-card">
+          <div class="raawi-reader-card-header">
+            <div class="raawi-control-icon-wrap" aria-hidden="true">${TAB_ICONS.reading}</div>
+            <div class="raawi-reader-card-titles">
+              <div class="raawi-control-title">${t.readerModeTitle}</div>
+              <div class="raawi-control-desc">${t.readerModeDesc}</div>
             </div>
-            <div class="raawi-segmented-control" role="group" aria-label="${t.readerModeTitle}">
+          </div>
+          <div class="raawi-reader-mode-selector-wrap">
+            <div class="raawi-segmented-control raawi-reader-segmented-control" role="group" aria-label="${t.readerModeTitle}">
               <button type="button" class="raawi-segmented-btn ${settings.readerMode === 'off' ? 'active' : ''}" data-reader-mode="off" aria-pressed="${settings.readerMode === 'off' ? 'true' : 'false'}">${t.modeOff}</button>
               <button type="button" class="raawi-segmented-btn ${settings.readerMode === 'reader' ? 'active' : ''}" data-reader-mode="reader" aria-pressed="${settings.readerMode === 'reader' ? 'true' : 'false'}">${t.modeReader}</button>
               <button type="button" class="raawi-segmented-btn ${settings.readerMode === 'companion' ? 'active' : ''}" data-reader-mode="companion" aria-pressed="${settings.readerMode === 'companion' ? 'true' : 'false'}">${t.modeCompanion}</button>

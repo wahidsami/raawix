@@ -132,11 +132,12 @@ export class RaawiAccessibilityWidget extends HTMLElement {
       this.panel
     );
 
-    // Initialize Desktop Quick Activation Shortcut Manager (Mission 05.3-B: Ctrl + F10)
+    // Initialize Desktop Quick Activation Shortcut Manager (Mission 05.3-B: Ctrl + F10, Mission 04.2-B: Ctrl + F9)
     this.shortcutManager = new ShortcutManager(
       this.state,
       this.i18n,
-      (autoListen) => this.handleQuickVoiceTrigger(autoListen)
+      (autoListen) => this.handleQuickVoiceTrigger(autoListen),
+      () => this.handleQuickReaderTrigger()
     );
 
     container.appendChild(launcherWrapper);
@@ -232,6 +233,9 @@ export class RaawiAccessibilityWidget extends HTMLElement {
     document.addEventListener('focusin', this.onDocumentFocusIn, true);
     this.updateHostDirection();
     this.domObserver.start();
+    if (this.readerModeManager) {
+      this.readerModeManager.attachListeners();
+    }
     this.apiClient.fetchPagePackage().catch(() => {
       // Graceful error fallback
     });
@@ -275,6 +279,9 @@ export class RaawiAccessibilityWidget extends HTMLElement {
       this.speechReader.stop();
     }
     this.state.setOpen(false);
+    if (this.readerModeManager) {
+      this.readerModeManager.resetLastAnnounced();
+    }
   }
 
   public toggle(): void {
@@ -396,6 +403,27 @@ export class RaawiAccessibilityWidget extends HTMLElement {
     this.voiceAssistant.open(shouldAutoListen);
   }
 
+  /**
+   * Handles desktop quick reader / widget activation (Mission 04.2-B: Ctrl + F9)
+   */
+  public handleQuickReaderTrigger(): void {
+    const currentMode = this.readerModeManager ? this.readerModeManager.getMode() : 'off';
+
+    // If Reader Mode is off, directly activate Reader Mode
+    if (currentMode === 'off') {
+      this.readerModeManager?.setMode('reader');
+      this.state.updateSetting('readerMode', 'reader');
+      const announceMsg = this.state.getLocale() === 'ar'
+        ? 'تم تفعيل نمط القارئ المساعد عبر الاختصار Ctrl + F9.'
+        : 'Raawi Reader Mode activated via Ctrl + F9.';
+      this.announcer.announcePolite(announceMsg);
+      return;
+    }
+
+    // If already in Reader Mode, toggle the visual accessibility panel
+    this.toggle();
+  }
+
   private detectInitialLocale(): Locale {
     if (typeof document !== 'undefined') {
       const docLang = document.documentElement.lang?.toLowerCase() || '';
@@ -482,32 +510,32 @@ export class RaawiAccessibilityWidget extends HTMLElement {
       }
     }
 
-    if (!isWidgetOpen && !isFormOpen && !isVoiceOpen) return;
+    if (!isWidgetOpen && !isFormOpen) return;
 
-    // 2. Modal Keyboard Containment (Focus Trap)
+    // 2. Modal Keyboard Containment (Focus Trap) for modal panels
+    // Voice Assistant is modeless (Mission 04.2-B) and does not trap Tab focus.
     if (e.key === 'Tab') {
       this.trapTabKey(e);
     }
   }
 
   /**
-   * Complete bidirectional Tab key focus containment
+   * Bidirectional Tab key focus containment for modal panels (Panel and Form Assistant).
+   * Voice Assistant is modeless and allows free navigation to host page controls.
    */
   private trapTabKey(e: KeyboardEvent): void {
-    const isVoiceOpen = this.voiceAssistant && this.voiceAssistant.isOpen();
     const isFormOpen = this.formAssistant && this.formAssistant.isOpen();
+    const isWidgetOpen = this.state.getIsOpen();
 
-    const focusables = isVoiceOpen
-      ? this.voiceAssistant.getFocusableElements()
-      : isFormOpen
+    if (!isWidgetOpen && !isFormOpen) return;
+
+    const focusables = isFormOpen
       ? this.formAssistant.getFocusableElements()
       : this.panel.getFocusableElements();
 
     if (focusables.length === 0) {
       e.preventDefault();
-      if (isVoiceOpen) {
-        this.voiceAssistant.focusFirstElement();
-      } else if (isFormOpen) {
+      if (isFormOpen) {
         this.formAssistant.focusFirstElement();
       } else {
         this.panel.focusFirstElement();
@@ -537,21 +565,19 @@ export class RaawiAccessibilityWidget extends HTMLElement {
   }
 
   /**
-   * Prevents focus from escaping to host page while modal is active
+   * Prevents focus from escaping to host page while modal panel is active.
+   * Voice Assistant is modeless and allows free navigation on host webpage.
    */
   private handleFocusIn(e: FocusEvent): void {
-    const isVoiceOpen = this.voiceAssistant && this.voiceAssistant.isOpen();
     const isFormOpen = this.formAssistant && this.formAssistant.isOpen();
     const isWidgetOpen = this.state.getIsOpen();
 
-    if (!isWidgetOpen && !isFormOpen && !isVoiceOpen) return;
+    if (!isWidgetOpen && !isFormOpen) return;
 
     // Check if target is outside this custom element (i.e. inside host document)
     const target = e.target as HTMLElement | null;
     if (target && target !== this && !this.contains(target)) {
-      if (isVoiceOpen) {
-        this.voiceAssistant.focusFirstElement();
-      } else if (isFormOpen) {
+      if (isFormOpen) {
         this.formAssistant.focusFirstElement();
       } else {
         this.panel.focusFirstElement();

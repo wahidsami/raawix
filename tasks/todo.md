@@ -1,3 +1,57 @@
+# Tasks - Mission 04.2-B: Reader UX, Accessible Activation, Modeless Voice Panel & Arabic TTS Quality
+
+- [x] 1. Repository & Baseline Verification
+  - [x] Verify baseline commit is `26bdafa931af2609790432a9b9796005f11ea6f4` on `feature/semantic-core`
+  - [x] Verify clean working tree
+- [x] 2. Phase A: Semantic Reader Mode UI Correction
+  - [x] Fix layout of `raawi-reader-mode-card` in `apps/widget/src/components/panel.ts` and `apps/widget/src/styles/widget-styles.ts`
+  - [x] Give description text full readable width without constraint
+  - [x] Move 3-mode selector (`off`, `reader`, `companion`) into dedicated independent row below title/description
+  - [x] Support responsive wrapping/vertical stacking for desktop, 380px, and 320px viewports
+  - [x] Ensure full support for English LTR and Arabic RTL
+  - [x] Preserve existing state, settings persistence, active indicators, and keyboard accessibility
+- [x] 3. Phase B: Reader Session Lifecycle & Persistence
+  - [x] Audit `ReaderModeManager`, `ShadowContainer`, and panel visibility
+  - [x] Ensure minimizing/closing widget panel does NOT deactivate Reader Mode
+  - [x] Keep `focusin` and `change` listeners active on host document when panel is closed/minimized if `readerMode === 'reader'`
+  - [x] Ensure host-page Tab/Shift+Tab focus announcements continue when panel is hidden
+  - [x] Stop focus announcements when `readerMode === 'off'`
+  - [x] Clean up listeners upon full widget exit (`disconnectedCallback`)
+  - [x] Prevent duplicate listeners across panel open/close cycles
+  - [x] Harden `isWidgetElement()` in `semantic-page-model.ts` to recognize shadow root elements so widget focus is never announced as host content
+- [x] 4. Phase C: Independent Accessible Widget Activation & Shortcut
+  - [x] Enhance launcher button in `apps/widget/src/components/launcher.ts`
+  - [x] Provide accessible name: "Raawi X. Open accessibility tools." / "راوي إكس. فتح أدوات إمكانية الوصول."
+  - [x] Verify native button semantics, Enter/Space operability, visible focus indicator, and meaningful description
+  - [x] Add dedicated Reader/Widget activation shortcut (`Ctrl + F9`) in `shortcut-manager.ts`
+  - [x] Conduct shortcut conflict analysis against OS, browsers (Chrome/Edge/Brave/Firefox), screen readers (NVDA/JAWS), and GPU overlays
+  - [x] Ensure `Ctrl + F9` opens Raawi widget or directly activates Reader Mode without starting microphone
+  - [x] Provide keyboard-accessible escape/close mechanism to return to host webpage without focus trap
+- [x] 5. Phase D: Modeless Floating Voice Assistant Panel
+  - [x] Redesign Voice Assistant from blocking modal overlay to compact floating, modeless panel in `apps/widget/src/components/voice-assistant.ts` and styles
+  - [x] Remove `aria-modal="true"` (use modeless dialog/region semantics)
+  - [x] Remove full-screen blocking backdrop, background blur, and `isolateBackground()` (do NOT mark host page inert or aria-hidden)
+  - [x] Remove modal keyboard focus trap so users can navigate freely between webpage and voice panel
+  - [x] Provide accessible Pause Microphone, Exit, and Minimize controls
+  - [x] Minimize must preserve active microphone/voice session without terminating
+  - [x] Show accurate live states: listening, speaking, processing, TTS
+  - [x] Preserve Mission 05.4-C voice arbitration, AEC, barge-in, and VAD
+- [x] 6. Phase E & F: Arabic TTS Forensic Audit & Quality Improvements
+  - [x] Implement language resolution hierarchy: element `lang` -> document `lang` -> user preference
+  - [x] Differentiate widget UI language, host page language, and spoken-content language
+  - [x] In `SpeechReader.resolveVoice()`, strictly avoid assigning English voices to Arabic content
+  - [x] Prioritize Arabic voices (`ar-SA`, `ar-EG`, `ar`) and provide clear fallback when no Arabic voice is installed
+  - [x] Support `speechSynthesis.getVoices()` asynchronous loading via `voiceschanged`
+  - [x] Add Arabic-aware text preparation layer (clean sentence boundaries, natural pauses, punctuation, numerals, mixed English terms)
+  - [x] Add runtime diagnostics logging: provider, voice name, voice locale, utterance lang, fallback flag (zero sensitive/private data logged)
+  - [x] Design cloud neural TTS abstraction architecture (Azure / Google Cloud Arabic TTS) for future authorization without credentials
+- [x] 7. Phase G & H: Testing, Build & Delivery
+  - [x] Run full scanner unit tests (30 suites, 246 tests passed)
+  - [x] Run widget tests and author dedicated test suite (`mission-04-2-b.test.ts`, 13 tests passed; 20 test files, 100% passed)
+  - [x] Build widget and verify triple bundle SHA-256 match (`CF7C6828480D60D5A71BD6FF71AC70CF60694A8E4862744E1911F314333EA5E8`)
+  - [x] Commit and push to `feature/semantic-core`
+  - [x] Deliver comprehensive Mission 04.2-B report
+
 # Tasks - Mission 04.1: VPS Staging Deployment Preflight & Security Hardening
 
 - [x] 1. Repository & Baseline Verification

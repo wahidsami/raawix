@@ -166,9 +166,10 @@ export interface TranslationDictionary {
   micNoSpeechDetected: string;
   micPasswordDisabled: string;
 
-  // Mission 05.2: Voice Assistance Mode
+  // Mission 05.2 & Mission 04.2-B: Accessible Launchers & Shortcuts
   launcherOpen: string;
   launcherClose: string;
+  launcherDesc: string;
   startVoiceAssistant: string;
   voiceAssistantTitle: string;
   voiceAssistantWelcome: string;
@@ -447,9 +448,10 @@ export const translations: Record<Locale, TranslationDictionary> = {
     micNoSpeechDetected: 'لم يتم رصد أي كلام. يرجى المحاولة والتحدث مرة أخرى.',
     micPasswordDisabled: 'تم تعطيل الإدخال الصوتي لحقول كلمات المرور لحماية خصوصيتك وأمانك.',
 
-    // Mission 05.2: Voice Assistance Mode (Arabic)
-    launcherOpen: 'فتح مساعد راوي لإمكانية الوصول',
-    launcherClose: 'إغلاق مساعد راوي لإمكانية الوصول',
+    // Mission 05.2 & Mission 04.2-B: Accessible Launchers & Shortcuts (Arabic)
+    launcherOpen: 'راوي إكس. فتح أدوات إمكانية الوصول.',
+    launcherClose: 'راوي إكس. إغلاق أدوات إمكانية الوصول.',
+    launcherDesc: 'اضغط Enter أو المسافة لفتح لوحة الأدوات، أو استخدم Ctrl + F9 لتفعيل القارئ السريع.',
     startVoiceAssistant: 'بدء المساعد الصوتي لراوي',
     voiceAssistantTitle: 'مساعد راوي الصوتي',
     voiceAssistantWelcome: 'مرحباً! أنا راوي، مساعدك لإمكانية الوصول. كيف يمكنني مساعدتك اليوم؟',
@@ -726,9 +728,10 @@ export const translations: Record<Locale, TranslationDictionary> = {
     micNoSpeechDetected: 'No speech was detected. Please try speaking again.',
     micPasswordDisabled: 'Voice input is disabled for password fields to protect your security.',
 
-    // Mission 05.2: Voice Assistance Mode (English)
-    launcherOpen: 'Open Raawi X Accessibility Assistant',
-    launcherClose: 'Close Raawi X Accessibility Assistant',
+    // Mission 05.2 & Mission 04.2-B: Accessible Launchers & Shortcuts (English)
+    launcherOpen: 'Raawi X. Open accessibility tools.',
+    launcherClose: 'Raawi X. Close accessibility tools.',
+    launcherDesc: 'Press Enter or Space to open accessibility tools, or use Ctrl + F9 for quick Reader activation.',
     startVoiceAssistant: 'Start Raawi Voice Assistance',
     voiceAssistantTitle: 'Raawi Voice Assistant',
     voiceAssistantWelcome: "Hello! I'm Raawi, your accessibility assistant. What would you like me to help you with today?",

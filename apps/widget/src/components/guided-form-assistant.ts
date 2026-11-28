@@ -241,7 +241,7 @@ export class GuidedFormAssistant {
         label,
         type: normalizedType,
         required,
-        value: el.value || (el instanceof HTMLInputElement && el.checked ? 'true' : ''),
+        value: el.value || ((typeof HTMLInputElement !== 'undefined' ? el instanceof HTMLInputElement : ((el as any).type === 'checkbox' || (el as any).type === 'radio')) && el.checked ? 'true' : ''),
         options,
         isSensitive,
         element: el,

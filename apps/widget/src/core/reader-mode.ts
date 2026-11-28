@@ -45,6 +45,7 @@ export class ReaderModeManager {
 
   public setMode(mode: NavigationMode): void {
     this.stateManager.updateSetting('readerMode', mode);
+    this.resetLastAnnounced();
     const isAr = this.stateManager.getLocale() === 'ar';
 
     if (mode === 'reader') {
@@ -63,8 +64,9 @@ export class ReaderModeManager {
     }
   }
 
-  private attachListeners(): void {
+  public attachListeners(): void {
     if (typeof document === 'undefined') return;
+    this.detachListeners(); // Ensure idempotent listener binding without duplicates
 
     this.boundOnFocusIn = (e: FocusEvent) => {
       this.handleFocusIn(e.target as HTMLElement);
@@ -76,6 +78,10 @@ export class ReaderModeManager {
 
     document.addEventListener('focusin', this.boundOnFocusIn, { capture: true });
     document.addEventListener('change', this.boundOnChange, { capture: true });
+  }
+
+  public resetLastAnnounced(): void {
+    this.lastAnnouncedElement = null;
   }
 
   public detachListeners(): void {

@@ -23,8 +23,27 @@ import {
   buildSemanticPageModel,
 } from './semantic-page-model';
 import { NavigationCoordinator } from './navigation-coordinator';
+import {
+  prepareArabicTextForSpeech,
+  isArabicText,
+  resolveContentLanguage,
+} from './arabic-text-normalizer';
 
 export type SpeechState = 'idle' | 'playing' | 'paused' | 'stopped' | 'unsupported' | 'error';
+
+/**
+ * Common Speech Provider Interface (Mission 04.2-B)
+ * Supports browser-native Web Speech API as local fallback
+ * and architectural compatibility for future Neural Cloud TTS (Azure / Google Cloud).
+ */
+export interface ISpeechProvider {
+  speak(text: string, lang: string, onEnd?: () => void): { success: boolean; message?: string };
+  pause(): { success: boolean };
+  resume(): { success: boolean };
+  stop(): { success: boolean };
+  getVoices(): VoiceInfo[];
+  getState(): SpeechState;
+}
 
 export interface ReadableContent {
   source: 'selection' | 'page';
@@ -71,14 +90,18 @@ export class SpeechReader {
   // Active spoken element highlight reference
   private activeHighlightElement: HTMLElement | null = null;
 
-  constructor(options: SpeechReaderOptions = {}) {
-    if (options.locale) {
+  constructor(options: SpeechReaderOptions | any = {}) {
+    if (options && typeof options.getLocale === 'function') {
+      this.locale = options.getLocale();
+    } else if (options && typeof options.locale === 'string') {
       this.locale = options.locale;
+    } else if (typeof options === 'string') {
+      this.locale = options;
     }
-    if (options.defaultRate) {
+    if (options && typeof options.defaultRate === 'number') {
       this.rate = options.defaultRate;
     }
-    if (options.model) {
+    if (options && options.model) {
       this.setSemanticModel(options.model);
     }
 
@@ -119,8 +142,14 @@ export class SpeechReader {
     return this.locale;
   }
 
-  public setLocale(locale: Locale): void {
-    this.locale = locale;
+  public setLocale(locale: any): void {
+    if (typeof locale === 'string') {
+      this.locale = locale as Locale;
+    } else if (locale && typeof locale.getLocale === 'function') {
+      this.locale = locale.getLocale();
+    } else if (locale && typeof locale.initialLocale === 'string') {
+      this.locale = locale.initialLocale;
+    }
   }
 
   public getSelectedVoiceUri(): string | null {
@@ -454,7 +483,10 @@ export class SpeechReader {
     }
 
     const segment = this.segmentQueue[this.currentSegmentIndex];
-    const textToSpeak = this.locale === 'ar' ? segment.spokenText.ar : segment.spokenText.en;
+    const langRes = resolveContentLanguage(segment.element, this.locale);
+    const isAr = langRes.lang.startsWith('ar') || this.locale === 'ar';
+    const rawText = isAr ? segment.spokenText.ar : segment.spokenText.en;
+    const textToSpeak = isAr ? prepareArabicTextForSpeech(rawText) : rawText;
     this.lastSpokenText = textToSpeak;
 
     // Update NavigationCoordinator reading cursor
@@ -482,12 +514,26 @@ export class SpeechReader {
       const utterance = new UtteranceCtor(textToSpeak);
       utterance.rate = this.rate;
 
-      const voice = this.resolveVoice();
+      const voice = this.resolveVoice(langRes.lang);
       if (voice) {
         utterance.voice = voice;
         utterance.lang = voice.lang;
       } else {
-        utterance.lang = this.locale === 'ar' ? 'ar-SA' : 'en-US';
+        utterance.lang = isAr ? 'ar-SA' : 'en-US';
+      }
+
+      // Development-only diagnostic logging (Zero private or page text logged)
+      if (typeof process !== 'undefined' && process.env?.NODE_ENV !== 'production') {
+        console.debug('[Raawi TTS Diagnostics]', {
+          provider: 'browser-speech-synthesis',
+          voiceName: voice?.name || 'native-browser-default',
+          voiceLocale: voice?.lang || utterance.lang,
+          utteranceLang: utterance.lang,
+          contentLanguageSource: langRes.source,
+          hasArabicVoice: Boolean(voice),
+          usedFallback: Boolean(!voice && isAr),
+          charCount: textToSpeak.length,
+        });
       }
 
       utterance.onstart = () => {
@@ -573,12 +619,21 @@ export class SpeechReader {
    */
   public speak(
     text: string,
-    locale?: Locale,
-    onEnd?: () => void
+    localeOrOnEnd?: Locale | (() => void),
+    maybeOnEnd?: () => void
   ): { success: boolean; message?: string } {
     if (!SpeechReader.isSupported()) {
       this.setState('unsupported');
       return { success: false, message: 'Speech synthesis is not supported in this browser' };
+    }
+
+    let targetLocale: Locale = this.locale;
+    let onEnd: (() => void) | undefined = maybeOnEnd;
+
+    if (typeof localeOrOnEnd === 'function') {
+      onEnd = localeOrOnEnd;
+    } else if (typeof localeOrOnEnd === 'string') {
+      targetLocale = localeOrOnEnd;
     }
 
     // Cancel any previous speech synthesis first
@@ -589,9 +644,12 @@ export class SpeechReader {
       return { success: false, message: 'No text provided to speak' };
     }
 
-    this.lastSpokenText = cleanText;
-    const targetLocale = locale || this.locale;
-    this.currentText = cleanText;
+    const normLocale = (typeof targetLocale === 'string' ? targetLocale : (this.locale || 'ar')).toLowerCase();
+    const isAr = normLocale.startsWith('ar') || isArabicText(cleanText);
+    const textToSpeak = isAr ? prepareArabicTextForSpeech(cleanText) : cleanText;
+
+    this.lastSpokenText = textToSpeak;
+    this.currentText = textToSpeak;
     this.currentSource = 'page';
 
     try {
@@ -607,31 +665,29 @@ export class SpeechReader {
         return { success: false, message: 'SpeechSynthesisUtterance is not available' };
       }
 
-      const utterance = new UtteranceCtor(cleanText);
+      const utterance = new UtteranceCtor(textToSpeak);
       utterance.rate = this.rate;
 
-      const voices = (typeof window !== 'undefined' && window.speechSynthesis && window.speechSynthesis.getVoices()) || [];
-      const prefix = targetLocale === 'ar' ? 'ar' : 'en';
-      const langCode = targetLocale === 'ar' ? 'ar-sa' : 'en-us';
-
-      let voice: SpeechSynthesisVoice | null = null;
-      if (this.selectedVoiceUri) {
-        voice = voices.find((v) => v.voiceURI === this.selectedVoiceUri) || null;
-      }
-      if (!voice && voices.length > 0) {
-        voice =
-          voices.find((v) => (v.lang || '').toLowerCase().replace('_', '-') === langCode) ||
-          voices.find((v) => (v.lang || '').toLowerCase().startsWith(prefix)) ||
-          voices.find((v) => v.default) ||
-          voices[0] ||
-          null;
-      }
-
+      const voice = this.resolveVoice(isAr ? 'ar-SA' : targetLocale);
       if (voice) {
         utterance.voice = voice;
         utterance.lang = voice.lang;
       } else {
-        utterance.lang = targetLocale === 'ar' ? 'ar-SA' : 'en-US';
+        utterance.lang = isAr ? 'ar-SA' : 'en-US';
+      }
+
+      // Development-only diagnostic logging (Zero private or page text logged)
+      if (typeof process !== 'undefined' && process.env?.NODE_ENV !== 'production') {
+        console.debug('[Raawi TTS Diagnostics]', {
+          provider: 'browser-speech-synthesis',
+          voiceName: voice?.name || 'native-browser-default',
+          voiceLocale: voice?.lang || utterance.lang,
+          utteranceLang: utterance.lang,
+          contentLanguageSource: typeof localeOrOnEnd === 'string' ? 'element' : 'user_preference',
+          hasArabicVoice: Boolean(voice),
+          usedFallback: Boolean(!voice && isAr),
+          charCount: textToSpeak.length,
+        });
       }
 
       utterance.onstart = () => {
@@ -880,20 +936,52 @@ export class SpeechReader {
     }
   }
 
-  private resolveVoice(): SpeechSynthesisVoice | null {
+  public resolveVoice(targetLocale?: string): SpeechSynthesisVoice | null {
     if (!SpeechReader.isSupported()) return null;
 
     try {
-      const voices = window.speechSynthesis.getVoices() || [];
+      const voices = (typeof window !== 'undefined' && window.speechSynthesis && window.speechSynthesis.getVoices()) || [];
       if (voices.length === 0) return null;
 
+      const effectiveLocale = (targetLocale || this.locale).toLowerCase();
+      const isAr = effectiveLocale.startsWith('ar');
+
+      // 1. If an explicit voice URI was selected by the user, verify it matches language family
       if (this.selectedVoiceUri) {
         const found = voices.find((v) => v.voiceURI === this.selectedVoiceUri);
-        if (found) return found;
+        if (found) {
+          const vLang = (found.lang || '').toLowerCase();
+          if (isAr ? vLang.startsWith('ar') : !vLang.startsWith('ar')) {
+            return found;
+          }
+        }
       }
 
-      const prefix = this.locale === 'ar' ? 'ar' : 'en';
-      const match = voices.find((v) => v.lang.toLowerCase().startsWith(prefix));
+      if (isAr) {
+        // Priority 1: Exact regional Arabic match (e.g. ar-SA, ar-EG)
+        const exact = voices.find((v) => {
+          const l = (v.lang || '').toLowerCase().replace('_', '-');
+          return l === 'ar-sa' || l === 'ar-eg';
+        });
+        if (exact) return exact;
+
+        // Priority 2: Any Arabic language tag
+        const anyAr = voices.find((v) => (v.lang || '').toLowerCase().startsWith('ar'));
+        if (anyAr) return anyAr;
+
+        // Priority 3: Name-based Arabic voice detection (Naayf, Salma, Hoda, Maged, Tarik, Shakir, Arabic, عربي)
+        const nameMatch = voices.find((v) =>
+          /naayf|salma|hoda|maged|tarik|shakir|arabic|عربي/i.test(v.name || '')
+        );
+        if (nameMatch) return nameMatch;
+
+        // CRITICAL: Do NOT fall back to an English or default voice for Arabic content!
+        // Returning null allows utterance.lang = 'ar-SA' to leverage browser/OS native TTS synthesis.
+        return null;
+      }
+
+      // For English / non-Arabic:
+      const match = voices.find((v) => (v.lang || '').toLowerCase().startsWith('en'));
       if (match) return match;
 
       return voices.find((v) => v.default) || voices[0] || null;
@@ -902,10 +990,31 @@ export class SpeechReader {
     }
   }
 
+  private handleBoundary(e: any): void {
+    if (!e || typeof e.charIndex !== 'number') return;
+  }
+
   /**
    * Static fallback extractor for backward compatibility.
    */
   public static extractReadableContent(rootDoc: Document = document): ReadableContent {
+    try {
+      const win = rootDoc.defaultView || (typeof window !== 'undefined' ? window : null);
+      if (win && typeof win.getSelection === 'function') {
+        const selection = win.getSelection();
+        const selText = selection ? selection.toString().trim() : '';
+        if (selText.length > 0) {
+          return {
+            source: 'selection',
+            text: selText,
+            charCount: selText.length,
+          };
+        }
+      }
+    } catch {
+      // Safe fallback
+    }
+
     const model = buildSemanticPageModel(rootDoc);
     const text = model.readingSegments.map((s) => s.text).join('.\n');
     return {

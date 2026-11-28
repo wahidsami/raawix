@@ -175,11 +175,26 @@ export function isElementHidden(el: HTMLElement | null, rootDoc: Document): bool
  */
 export function isWidgetElement(el: HTMLElement | null): boolean {
   if (!el) return false;
+  const tag = el.tagName ? el.tagName.toLowerCase() : '';
+  if (tag === 'raawi-accessibility-widget') return true;
+
+  // Check shadow root host to prevent elements inside Shadow DOM from being treated as host page
+  const root = typeof el.getRootNode === 'function' ? el.getRootNode() : null;
+  const isShadow = root && (typeof ShadowRoot !== 'undefined' ? root instanceof ShadowRoot : (root as any).nodeType === 11);
+  if (isShadow) {
+    const host = (root as any).host;
+    const hostTag = host?.tagName ? host.tagName.toLowerCase() : '';
+    if (hostTag === 'raawi-accessibility-widget' || host?.id?.includes('widget') || host?.id?.includes('raawi')) return true;
+  }
+
   return Boolean(
     el.closest('raawi-accessibility-widget') ||
       el.closest('.raawi-theme') ||
       el.closest('#raawi-accessibility-panel') ||
-      el.closest('#raawi-widget-container')
+      el.closest('#raawi-widget-container') ||
+      el.closest('.raawi-launcher-container') ||
+      el.closest('.raawi-voice-assistant-dialog') ||
+      el.closest('.raawi-voice-assistant-panel')
   );
 }
 

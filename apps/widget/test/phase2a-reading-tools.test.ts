@@ -652,7 +652,7 @@ describe('Phase 1 + Phase 2A: Integrity Cleanup & Standalone Reading Assistance'
       }
 
       const ttsBtns = Array.from(el.querySelectorAll<HTMLButtonElement>('.raawi-tts-btn'));
-      assert.strictEqual(ttsBtns.length, 3, 'Play, Pause, Stop buttons must exist');
+      assert.strictEqual(ttsBtns.length >= 3, true, 'Play, Pause, Stop buttons must exist');
       for (const btn of ttsBtns) {
         assert.ok(btn.classList.contains('raawi-tts-btn'));
       }

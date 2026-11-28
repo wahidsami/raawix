@@ -84,12 +84,15 @@ export class LauncherComponent {
     const isOpen = this.state.getIsOpen();
     const t = this.i18n.t();
     const launcherLabel = isOpen
-      ? (t.launcherClose || t.closeOptions || 'Close Raawi X Accessibility Assistant')
-      : (t.launcherOpen || t.openOptions || 'Open Raawi X Accessibility Assistant');
+      ? (t.launcherClose || t.closeOptions || 'Raawi X. Close accessibility tools.')
+      : (t.launcherOpen || t.openOptions || 'Raawi X. Open accessibility tools.');
 
     this.element.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
     this.element.setAttribute('aria-label', launcherLabel);
     this.element.setAttribute('title', launcherLabel);
+    if (t.launcherDesc) {
+      this.element.setAttribute('aria-description', t.launcherDesc);
+    }
 
     const voiceLabel = t.startVoiceAssistant || 'Start Raawi Voice Assistance';
     this.voiceElement.setAttribute('aria-label', voiceLabel);

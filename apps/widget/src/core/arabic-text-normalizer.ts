@@ -1,0 +1,187 @@
+/**
+ * Arabic Speech Quality Normalizer & Language Resolution Layer (Mission 04.2-B)
+ * 
+ * Provides client-side, non-destructive text preparation for Arabic speech synthesis.
+ * Guarantees natural pauses, accurate number pronunciation, currency normalization,
+ * and graceful mixed Arabic/English sentence processing without modifying host DOM.
+ */
+
+// Arabic Unicode character range detection (covers standard, extended, and presentation forms)
+const ARABIC_CHAR_REGEX = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+
+// Eastern Arabic numerals mapping to Western ASCII numerals
+const EASTERN_ARABIC_DIGITS: Record<string, string> = {
+  '٠': '0',
+  '١': '1',
+  '٢': '2',
+  '٣': '3',
+  '٤': '4',
+  '٥': '5',
+  '٦': '6',
+  '٧': '7',
+  '٨': '8',
+  '٩': '9',
+};
+
+/**
+ * Detects whether a string contains any Arabic characters.
+ */
+export function isArabicText(text: string): boolean {
+  if (!text) return false;
+  return ARABIC_CHAR_REGEX.test(text);
+}
+
+/**
+ * Normalizes Eastern Arabic numerals (٠-٩) to standard digits (0-9).
+ * Web Speech engines (SAPI / Edge / Chrome / Android) synthesize standard digits
+ * using native localized number rules (e.g. "اثنان وثلاثون" or "خمسمائة").
+ */
+export function normalizeArabicNumerals(text: string): string {
+  if (!text) return '';
+  return text.replace(/[٠-٩]/g, (char) => EASTERN_ARABIC_DIGITS[char] || char);
+}
+
+/**
+ * Normalizes Arabic currency representations to explicit, natural spoken words.
+ */
+export function normalizeArabicCurrencies(text: string): string {
+  if (!text) return '';
+  let out = normalizeArabicNumerals(text);
+
+  // Saudi Riyal: ر.س or SAR or ريال
+  out = out.replace(/(\d+)\s*(?:ر\.س|SAR)(?=\s|[.,؛،]|$)/gi, '$1 ريال سعودي');
+  out = out.replace(/(?:ر\.س|SAR)\s*(\d+)/gi, '$1 ريال سعودي');
+
+  // Egyptian Pound: ج.م or EGP
+  out = out.replace(/(\d+)\s*(?:ج\.م|EGP)(?=\s|[.,؛،]|$)/gi, '$1 جنيه مصري');
+  out = out.replace(/(?:ج\.م|EGP)\s*(\d+)/gi, '$1 جنيه مصري');
+
+  // US Dollar: $ or USD
+  out = out.replace(/\$\s*(\d+)/g, '$1 دولار');
+  out = out.replace(/(\d+)\s*(?:\$|USD)(?=\s|[.,؛،]|$)/gi, '$1 دولار');
+
+  // Euro: € or EUR
+  out = out.replace(/€\s*(\d+)/g, '$1 يورو');
+  out = out.replace(/(\d+)\s*(?:€|EUR)(?=\s|[.,؛،]|$)/gi, '$1 يورو');
+
+  return out;
+}
+
+/**
+ * Normalizes percentages for speech synthesis.
+ */
+export function normalizePercentages(text: string): string {
+  if (!text) return '';
+  const withDigits = normalizeArabicNumerals(text);
+  return withDigits
+    .replace(/(\d+)\s*٪/g, '$1 بالمئة')
+    .replace(/(\d+)\s*%/g, '$1 بالمئة')
+    .replace(/٪\s*(\d+)/g, '$1 بالمئة')
+    .replace(/%\s*(\d+)/g, '$1 بالمئة');
+}
+
+/**
+ * Normalizes Arabic punctuation and tatweel into natural speech pauses.
+ */
+export function normalizeArabicPunctuation(text: string): string {
+  if (!text) return '';
+  let out = text;
+
+  // Remove kashida / tatweel (elongation character \u0640) which confuses some TTS segmenters
+  out = out.replace(/\u0640+/g, '');
+
+  // Normalize Arabic comma (،) and semicolon (؛) into standard pause punctuation
+  out = out.replace(/،/g, ', ');
+  out = out.replace(/؛/g, '; ');
+  out = out.replace(/؟/g, '? ');
+
+  // Collapse multiple spaces
+  out = out.replace(/[ \t]+/g, ' ');
+
+  // Ensure sentences ending with a newline or boundary have a trailing pause
+  out = out.replace(/\n+/g, '. ');
+
+  return out;
+}
+
+/**
+ * Handles mixed Arabic-English text by ensuring adequate token separation
+ * so Latin technical terms (e.g. HTML, CSS, JavaScript, API) do not conjoin
+ * with Arabic prefix particles like 'و' or 'ب' or 'ف'.
+ */
+export function normalizeMixedLanguageTokens(text: string): string {
+  if (!text) return '';
+  let out = text;
+
+  // Separate Arabic prefixes immediately preceding Latin tokens (e.g. 'وCSS' -> 'و CSS', 'بـAPI' -> 'بـ API')
+  out = out.replace(/([وبفكل])([A-Za-z0-9])/g, '$1 $2');
+
+  // Separate Latin tokens immediately followed by Arabic characters
+  out = out.replace(/([A-Za-z0-9])([\u0600-\u06FF])/g, '$1 $2');
+
+  return out;
+}
+
+/**
+ * Master Arabic speech preparation pipeline.
+ * Transforms raw textual content into clear, naturally enunciated speech text
+ * without modifying the original host DOM elements.
+ */
+export function prepareArabicTextForSpeech(text: string): string {
+  if (!text) return '';
+  const clean = text.trim();
+  if (!clean) return '';
+
+  if (!isArabicText(clean)) {
+    return clean;
+  }
+
+  let prepared = clean;
+  prepared = normalizeArabicNumerals(prepared);
+  prepared = normalizeArabicCurrencies(prepared);
+  prepared = normalizePercentages(prepared);
+  prepared = normalizeMixedLanguageTokens(prepared);
+  prepared = normalizeArabicPunctuation(prepared);
+
+  return prepared.trim();
+}
+
+/**
+ * Content Language Resolution Hierarchy:
+ * 1. Element lang: nearest valid ancestor [lang] attribute
+ * 2. Document lang: document.documentElement.lang or meta content-language
+ * 3. User preferred locale: fallback
+ */
+export function resolveContentLanguage(
+  element: HTMLElement | null = null,
+  fallbackLocale: string = 'ar'
+): { lang: string; source: 'element' | 'document' | 'user_preference' } {
+  // 1. Element-level language
+  if (element && typeof element.closest === 'function') {
+    const langEl = element.closest('[lang]');
+    if (langEl) {
+      const elLang = langEl.getAttribute('lang')?.trim().toLowerCase();
+      if (elLang && elLang.length >= 2) {
+        const isDocLevel = langEl === langEl.ownerDocument?.documentElement || langEl.tagName === 'HTML';
+        return { lang: elLang, source: isDocLevel ? 'document' : 'element' };
+      }
+    }
+  }
+
+  // 2. Document-level language
+  if (typeof document !== 'undefined') {
+    const docLang = document.documentElement?.getAttribute('lang')?.trim().toLowerCase();
+    if (docLang && docLang.length >= 2) {
+      return { lang: docLang, source: 'document' };
+    }
+
+    const metaLang = document.querySelector('meta[http-equiv="content-language" i]')?.getAttribute('content')?.trim().toLowerCase();
+    if (metaLang && metaLang.length >= 2) {
+      return { lang: metaLang, source: 'document' };
+    }
+  }
+
+  // 3. User preference fallback
+  const resolvedFallback = fallbackLocale.toLowerCase().startsWith('en') ? 'en-US' : 'ar-SA';
+  return { lang: resolvedFallback, source: 'user_preference' };
+}

@@ -14,8 +14,14 @@ export class StateManager {
   private activeTab: TabId = 'assist';
   private listeners: Array<() => void> = [];
 
-  constructor(defaultLocale: Locale = 'ar') {
-    this.locale = this.loadLocale(defaultLocale);
+  constructor(defaultLocale: Locale | { initialLocale?: Locale } = 'ar') {
+    let resolvedLocale: Locale = 'ar';
+    if (typeof defaultLocale === 'string') {
+      resolvedLocale = defaultLocale;
+    } else if (defaultLocale && typeof (defaultLocale as any).initialLocale === 'string') {
+      resolvedLocale = (defaultLocale as any).initialLocale;
+    }
+    this.locale = this.loadLocale(resolvedLocale);
     this.settings = this.loadSettings();
   }
 

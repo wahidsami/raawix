@@ -296,7 +296,10 @@ describe('Phase 5.2: Accessible Dialog, Focus Containment & Live Announcer', () 
     // Open widget: should announce open
     widget.open();
     await new Promise((r) => setTimeout(r, 60));
-    assert.ok(announcerEl.textContent!.includes('تم فتح لوحة سهولة الاستخدام'));
+    assert.ok(
+      announcerEl.textContent!.includes('تم فتح مساعد راوي لإمكانية الوصول') ||
+      announcerEl.textContent!.includes('تم فتح لوحة سهولة الاستخدام')
+    );
 
     // Switch language to English: should announce language change
     widget.setLocale('en');

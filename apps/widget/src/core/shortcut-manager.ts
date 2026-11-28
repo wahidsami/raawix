@@ -1,22 +1,21 @@
 /**
- * Desktop Quick Activation Shortcut Manager for Raawi X Widget (Mission 05.3-B)
+ * Desktop Quick Activation Shortcut Manager for Raawi X Widget (Mission 05.3-B & Mission 04.2-B)
  * 
- * Provides accessible, conflict-free desktop keyboard shortcut detection (Ctrl + F10)
- * to open the Raawi Voice Assistant directly, even when the widget is minimized.
+ * Provides accessible, conflict-free desktop keyboard shortcut detection:
+ * 1. Ctrl + F10: Direct Voice Assistant Activation (Mission 05.3-B)
+ * 2. Ctrl + F9: Independent Reader & Accessibility Widget Activation (Mission 04.2-B)
  * 
  * Technical Design & Accessibility Guarantees:
- * - Two-key ergonomic combination: Ctrl + F10 avoids:
- *   1. NVIDIA & AMD GPU performance overlays (which bind Alt + R).
- *   2. Windows OS language switching (which binds Alt + Shift).
- *   3. Windows OS reserved system hotkeys (Win+R, Win+G, Alt+F4).
- *   4. Screen reader reserved reading keys (NVDA uses NVDA+..., JAWS uses Insert+...).
- * - Physical function key independence: F10 is a dedicated hardware function key (e.code === 'F10',
- *   e.key === 'F10') that functions identically across all keyboard layouts in the world
+ * - Two-key ergonomic combinations:
+ *   - Ctrl + F10 (Voice): avoids NVIDIA/AMD overlays (Alt+R), Windows language switch (Alt+Shift),
+ *     and browser refresh/DevTools.
+ *   - Ctrl + F9 (Reader): dedicated hardware function key adjacent to F10, avoids GPU recording (Alt+F9)
+ *     and screen-reader cursor keys (NVDA/JAWS), does not conflict with browsers (Chrome/Edge/Firefox).
+ * - Physical function key independence: F9 and F10 function identically across all keyboard layouts
  *   (Arabic 101/102, English QWERTY, AZERTY, QWERTZ).
  * - Hardware key repeat suppression: ignores repeated events ('e.repeat === true') when held down.
- * - Modifier exclusivity: strictly enforces Ctrl without Alt, Shift or Meta (Win/Cmd), avoiding
- *   clashes with browser refresh (Ctrl+R / Ctrl+Shift+R), system commands, or DevTools.
- * - Form field safety: prevents default and stops propagation so no menu activation or character entry occurs.
+ * - Modifier exclusivity: strictly enforces Ctrl without Alt, Shift, or Meta (Win/Cmd).
+ * - Form field safety: prevents default and stops propagation so no text input or browser action occurs.
  * - Touch-only suppression: gracefully no-ops on touch-only mobile devices where physical keys do not exist.
  */
 
@@ -24,7 +23,7 @@ import type { StateManager } from './state';
 import type { I18nManager } from './i18n';
 
 export interface ShortcutConfig {
-  code: string; // e.g. 'F10'
+  code: string; // e.g. 'F10', 'F9'
   altKey: boolean;
   shiftKey: boolean;
   ctrlKey: boolean;
@@ -33,7 +32,7 @@ export interface ShortcutConfig {
   displayAr: string;
 }
 
-export const DEFAULT_SHORTCUT: ShortcutConfig = {
+export const DEFAULT_VOICE_SHORTCUT: ShortcutConfig = {
   code: 'F10',
   altKey: false,
   shiftKey: false,
@@ -42,6 +41,19 @@ export const DEFAULT_SHORTCUT: ShortcutConfig = {
   displayEn: 'Ctrl + F10',
   displayAr: 'Ctrl + F10',
 };
+
+export const DEFAULT_READER_SHORTCUT: ShortcutConfig = {
+  code: 'F9',
+  altKey: false,
+  shiftKey: false,
+  ctrlKey: true,
+  metaKey: false,
+  displayEn: 'Ctrl + F9',
+  displayAr: 'Ctrl + F9',
+};
+
+// Backward-compatible alias
+export const DEFAULT_SHORTCUT = DEFAULT_VOICE_SHORTCUT;
 
 export function isDesktopPlatform(): boolean {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') return true;
@@ -56,65 +68,95 @@ export function isDesktopPlatform(): boolean {
 export class ShortcutManager {
   private state: StateManager;
   private i18n: I18nManager;
-  private onTrigger: (autoListen: boolean) => void;
-  private config: ShortcutConfig = DEFAULT_SHORTCUT;
+  private onTriggerVoice: (autoListen: boolean) => void;
+  private onTriggerReader?: () => void;
+  private voiceConfig: ShortcutConfig = DEFAULT_VOICE_SHORTCUT;
+  private readerConfig: ShortcutConfig = DEFAULT_READER_SHORTCUT;
 
   constructor(
     state: StateManager,
     i18n: I18nManager,
-    onTrigger: (autoListen: boolean) => void
+    onTriggerVoice: (autoListen: boolean) => void,
+    onTriggerReader?: () => void
   ) {
     this.state = state;
     this.i18n = i18n;
-    this.onTrigger = onTrigger;
+    this.onTriggerVoice = onTriggerVoice;
+    this.onTriggerReader = onTriggerReader;
   }
 
   /**
-   * Evaluates whether the given keyboard event matches the configured quick activation shortcut.
+   * Evaluates whether the given keyboard event matches the voice activation shortcut (Ctrl + F10).
    */
-  public matches(e: KeyboardEvent): boolean {
+  public matchesVoice(e: KeyboardEvent): boolean {
     const settings = this.state.getSettings();
     if (!settings.quickVoiceActivation) return false;
 
-    // Suppress hardware key repeats when key is held down
     if (e.repeat) return false;
-
-    // Reject standalone modifier key presses
     if (e.key === 'Alt' || e.key === 'Shift' || e.key === 'Control' || e.key === 'Meta') {
       return false;
     }
-
-    // Strict modifier checking: Ctrl required; Alt, Shift & Meta strictly forbidden
     if (!e.ctrlKey || e.altKey || e.shiftKey || e.metaKey) {
       return false;
     }
+    return e.code === this.voiceConfig.code || e.key === 'F10';
+  }
 
-    // Physical key code or key name check for F10 (layout independent across Arabic and English)
-    if (e.code === this.config.code || e.key === 'F10') {
-      return true;
+  /**
+   * Backward-compatible alias for matchesVoice.
+   */
+  public matches(e: KeyboardEvent): boolean {
+    return this.matchesVoice(e);
+  }
+
+  /**
+   * Evaluates whether the given keyboard event matches the reader/widget activation shortcut (Ctrl + F9).
+   */
+  public matchesReader(e: KeyboardEvent): boolean {
+    const settings = this.state.getSettings();
+    if (settings.quickReaderActivation === false) return false;
+
+    if (e.repeat) return false;
+    if (e.key === 'Alt' || e.key === 'Shift' || e.key === 'Control' || e.key === 'Meta') {
+      return false;
     }
-
-    return false;
+    if (!e.ctrlKey || e.altKey || e.shiftKey || e.metaKey) {
+      return false;
+    }
+    return e.code === this.readerConfig.code || e.key === 'F9';
   }
 
   /**
    * Processes a document-level keydown event.
-   * If the shortcut matches, halts default browser behaviour and triggers the voice assistant.
    */
   public handleKeyDown(e: KeyboardEvent): boolean {
-    if (this.matches(e)) {
+    if (this.matchesVoice(e)) {
       e.preventDefault();
       e.stopPropagation();
-
       const settings = this.state.getSettings();
-      this.onTrigger(settings.quickVoiceAutoListen);
+      this.onTriggerVoice(settings.quickVoiceAutoListen);
       return true;
     }
+
+    if (this.matchesReader(e)) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (this.onTriggerReader) {
+        this.onTriggerReader();
+      }
+      return true;
+    }
+
     return false;
   }
 
   public getShortcutDisplay(locale?: string): string {
     const isAr = (locale || this.state.getLocale()) === 'ar';
-    return isAr ? this.config.displayAr : this.config.displayEn;
+    return isAr ? this.voiceConfig.displayAr : this.voiceConfig.displayEn;
+  }
+
+  public getReaderShortcutDisplay(locale?: string): string {
+    const isAr = (locale || this.state.getLocale()) === 'ar';
+    return isAr ? this.readerConfig.displayAr : this.readerConfig.displayEn;
   }
 }
