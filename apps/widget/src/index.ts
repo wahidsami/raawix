@@ -27,6 +27,19 @@ import { HeadingsNavigator, type HeadingItem, type NavigationOptions as HeadingN
 import { SpeechReader, type SpeechState, type VoiceInfo, type ReadableContent, type SpeechReaderOptions } from './core/speech-reader';
 import { LiveAnnouncerComponent } from './components/live-announcer';
 import { GuidedFormAssistant, type DiscoveredFormField } from './components/guided-form-assistant';
+import { computeAccessibleName, computeAccessibleDescription, type AccNameResult } from './core/accessible-name';
+import {
+  buildSemanticPageModel,
+  isWidgetElement,
+  type SemanticPageModel,
+  type SemanticNode,
+  type SemanticReadingSegment,
+  type ProvenanceType,
+  type ConfidenceLevel,
+} from './core/semantic-page-model';
+import { NavigationCoordinator, type ThreeCursorState } from './core/navigation-coordinator';
+import { ReaderModeManager, type NavigationMode } from './core/reader-mode';
+import { SemanticDomObserver } from './core/dom-observer';
 import type {
   Locale,
   WidgetSettings,
@@ -63,6 +76,13 @@ export {
   computeLivePageFingerprint,
   evaluateFreshness,
   LiveAnnouncerComponent,
+  computeAccessibleName,
+  computeAccessibleDescription,
+  buildSemanticPageModel,
+  isWidgetElement,
+  NavigationCoordinator,
+  ReaderModeManager,
+  SemanticDomObserver,
 };
 
 export type {
@@ -93,6 +113,14 @@ export type {
   ImageDescription,
   LabelOverride,
   DiscoveredFormField,
+  AccNameResult,
+  SemanticPageModel,
+  SemanticNode,
+  SemanticReadingSegment,
+  ProvenanceType,
+  ConfidenceLevel,
+  ThreeCursorState,
+  NavigationMode,
 };
 
 /**

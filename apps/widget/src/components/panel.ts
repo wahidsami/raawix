@@ -11,6 +11,7 @@ import { LandmarkNavigator } from '../core/landmark-navigator';
 import type { SpeechReader } from '../core/speech-reader';
 import { HeadingsNavigator, type HeadingItem } from '../core/headings-navigator';
 import type { GuidedFormAssistant } from './guided-form-assistant';
+import type { ReaderModeManager } from '../core/reader-mode';
 
 function escapeHtml(str: string): string {
   return str.replace(/[&<>"']/g, (m) => ({
@@ -78,6 +79,7 @@ export class PanelComponent {
   private speechReader?: SpeechReader;
   private formAssistant?: GuidedFormAssistant;
   private onOpenVoice?: () => void;
+  private readerModeManager?: ReaderModeManager;
   private headingsCache: HeadingItem[] = [];
 
   private lastTab: TabId;
@@ -89,7 +91,8 @@ export class PanelComponent {
     remediator?: DomRemediator,
     speechReader?: SpeechReader,
     formAssistant?: GuidedFormAssistant,
-    onOpenVoice?: () => void
+    onOpenVoice?: () => void,
+    readerModeManager?: ReaderModeManager
   ) {
     this.state = state;
     this.i18n = i18n;
@@ -98,6 +101,7 @@ export class PanelComponent {
     this.speechReader = speechReader;
     this.formAssistant = formAssistant;
     this.onOpenVoice = onOpenVoice;
+    this.readerModeManager = readerModeManager;
     this.lastTab = this.state.getActiveTab();
 
     this.element = document.createElement('section');
@@ -481,6 +485,39 @@ export class PanelComponent {
 
       <!-- Tab Content: Reading -->
       <div id="raawi-tabpanel-reading" class="raawi-tab-body" role="tabpanel" aria-labelledby="raawi-tab-reading" tabindex="0" style="display: ${activeTab === 'reading' ? 'flex' : 'none'};">
+        <!-- 0. Semantic Reader Mode (Mission 03) -->
+        <div class="raawi-control-card" id="raawi-reader-mode-card" data-testid="raawi-reader-mode-card">
+          <div class="raawi-control-header">
+            <div class="raawi-control-header-left">
+              <div class="raawi-control-icon-wrap" aria-hidden="true">${TAB_ICONS.reading}</div>
+              <div>
+                <div class="raawi-control-title">${t.readerModeTitle}</div>
+                <div class="raawi-control-desc">${t.readerModeDesc}</div>
+              </div>
+            </div>
+            <div class="raawi-segmented-control" role="group" aria-label="${t.readerModeTitle}">
+              <button type="button" class="raawi-segmented-btn ${settings.readerMode === 'off' ? 'active' : ''}" data-reader-mode="off" aria-pressed="${settings.readerMode === 'off' ? 'true' : 'false'}">${t.modeOff}</button>
+              <button type="button" class="raawi-segmented-btn ${settings.readerMode === 'reader' ? 'active' : ''}" data-reader-mode="reader" aria-pressed="${settings.readerMode === 'reader' ? 'true' : 'false'}">${t.modeReader}</button>
+              <button type="button" class="raawi-segmented-btn ${settings.readerMode === 'companion' ? 'active' : ''}" data-reader-mode="companion" aria-pressed="${settings.readerMode === 'companion' ? 'true' : 'false'}">${t.modeCompanion}</button>
+            </div>
+          </div>
+          <!-- Quick Reading Navigation Shortcuts -->
+          <div class="raawi-tts-controls" style="margin-top: 10px; display: flex; gap: 6px; flex-wrap: wrap;">
+            <button type="button" class="raawi-tts-btn" id="raawi-btn-page-overview" data-testid="raawi-btn-page-overview" aria-label="${t.pageOverview}">
+              <span>${t.pageOverview}</span>
+            </button>
+            <button type="button" class="raawi-tts-btn" id="raawi-btn-read-headings" data-testid="raawi-btn-read-headings" aria-label="${t.readHeadings}">
+              <span>${t.readHeadings}</span>
+            </button>
+            <button type="button" class="raawi-tts-btn" id="raawi-btn-read-links" data-testid="raawi-btn-read-links" aria-label="${t.readLinks}">
+              <span>${t.readLinks}</span>
+            </button>
+            <button type="button" class="raawi-tts-btn" id="raawi-btn-read-tables" data-testid="raawi-btn-read-tables" aria-label="${t.readTables}">
+              <span>${t.readTables}</span>
+            </button>
+          </div>
+        </div>
+
         <!-- 1. Reading Guide Ruler -->
         <div class="raawi-control-card">
           <div class="raawi-control-header">
@@ -607,6 +644,20 @@ export class PanelComponent {
               <span>${t.stop}</span>
             </button>
           </div>
+
+          <!-- Segment Navigation Controls (Mission 03) -->
+          <div class="raawi-tts-controls" style="margin-top: 8px; display: flex; gap: 6px; align-items: center;">
+            <button type="button" class="raawi-tts-btn" id="raawi-btn-tts-prev-segment" data-testid="raawi-btn-tts-prev-segment" aria-label="${t.prevSegment}">
+              <span>⏮ ${t.prevSegment}</span>
+            </button>
+            <button type="button" class="raawi-tts-btn" id="raawi-btn-tts-repeat" data-testid="raawi-btn-tts-repeat" aria-label="${t.repeatSpeech}">
+              <span>🔄 ${t.repeatSpeech}</span>
+            </button>
+            <button type="button" class="raawi-tts-btn" id="raawi-btn-tts-next-segment" data-testid="raawi-btn-tts-next-segment" aria-label="${t.nextSegment}">
+              <span>⏭ ${t.nextSegment}</span>
+            </button>
+          </div>
+          ${this.renderReadingPosition()}
 
           <!-- Rate and Voice Options -->
           <div class="raawi-tts-options">
@@ -1086,6 +1137,66 @@ export class PanelComponent {
       this.render();
     });
 
+    // Reader mode segmented buttons (Mission 03)
+    const readerModeBtns = this.element.querySelectorAll<HTMLButtonElement>('button[data-reader-mode]');
+    readerModeBtns.forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        const mode = btn.getAttribute('data-reader-mode') as 'off' | 'reader' | 'companion';
+        if (mode) {
+          this.state.updateSetting('readerMode', mode);
+          this.readerModeManager?.setMode(mode);
+          this.render();
+        }
+      });
+    });
+
+    // Reader Mode structural navigation buttons (Mission 03)
+    const btnPageOverview = this.element.querySelector('#raawi-btn-page-overview');
+    btnPageOverview?.addEventListener('click', (e) => {
+      e.preventDefault();
+      this.readerModeManager?.speakPageSummary();
+    });
+
+    const btnReadHeadings = this.element.querySelector('#raawi-btn-read-headings');
+    btnReadHeadings?.addEventListener('click', (e) => {
+      e.preventDefault();
+      this.speechReader?.readHeadings();
+    });
+
+    const btnReadLinks = this.element.querySelector('#raawi-btn-read-links');
+    btnReadLinks?.addEventListener('click', (e) => {
+      e.preventDefault();
+      this.speechReader?.readLinks();
+    });
+
+    const btnReadTables = this.element.querySelector('#raawi-btn-read-tables');
+    btnReadTables?.addEventListener('click', (e) => {
+      e.preventDefault();
+      this.speechReader?.readTable();
+    });
+
+    // TTS Segment Controls (Mission 03)
+    const btnPrevSeg = this.element.querySelector('#raawi-btn-tts-prev-segment');
+    btnPrevSeg?.addEventListener('click', (e) => {
+      e.preventDefault();
+      this.speechReader?.previousSegment();
+      this.render();
+    });
+
+    const btnRepeatSeg = this.element.querySelector('#raawi-btn-tts-repeat');
+    btnRepeatSeg?.addEventListener('click', (e) => {
+      e.preventDefault();
+      this.speechReader?.repeat();
+    });
+
+    const btnNextSeg = this.element.querySelector('#raawi-btn-tts-next-segment');
+    btnNextSeg?.addEventListener('click', (e) => {
+      e.preventDefault();
+      this.speechReader?.nextSegment();
+      this.render();
+    });
+
     // TTS Speed Rate Buttons
     const rateBtns = this.element.querySelectorAll<HTMLButtonElement>('button[data-speech-rate]');
     rateBtns.forEach((btn) => {
@@ -1193,6 +1304,16 @@ export class PanelComponent {
       default:
         return t.statusReady;
     }
+  }
+
+  private renderReadingPosition(): string {
+    const pos = this.speechReader?.getReadingPosition();
+    if (!pos || pos.total === 0) return '';
+    return `
+      <div class="raawi-subcontrol-row" id="raawi-tts-reading-position" style="font-size: 12px; color: var(--raawi-text-muted, #64748b); margin-top: 6px;">
+        <span>${pos.current + 1} / ${pos.total}</span>
+      </div>
+    `;
   }
 
   private renderVoiceSelect(t: TranslationDictionary): string {

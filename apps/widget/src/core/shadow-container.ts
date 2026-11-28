@@ -23,6 +23,8 @@ import { ReadingStripComponent } from '../components/reading-strip';
 import { GuidedFormAssistant } from '../components/guided-form-assistant';
 import { VoiceAssistantComponent } from '../components/voice-assistant';
 import { ShortcutManager } from './shortcut-manager';
+import { ReaderModeManager } from './reader-mode';
+import { SemanticDomObserver } from './dom-observer';
 import { WIDGET_CSS } from '../styles/widget-styles';
 import type { Locale } from './types';
 
@@ -43,6 +45,8 @@ export class RaawiAccessibilityWidget extends HTMLElement {
   private remediator: DomRemediator;
   private pageTracker: PageTracker;
   private speechReader: SpeechReader;
+  private readerModeManager: ReaderModeManager;
+  private domObserver: SemanticDomObserver;
   private readingStrip: ReadingStripComponent;
   private backdrop: HTMLElement;
 
@@ -94,6 +98,10 @@ export class RaawiAccessibilityWidget extends HTMLElement {
     // Initialize standalone speech reader
     this.speechReader = new SpeechReader({ locale: this.state.getLocale() });
 
+    // Initialize Reader Mode Manager and Semantic DOM Observer (Mission 03)
+    this.readerModeManager = new ReaderModeManager(this.speechReader, this.state);
+    this.domObserver = new SemanticDomObserver(this.speechReader);
+
     // Initialize Guided Form Assistant (Mission 05)
     this.formAssistant = new GuidedFormAssistant(
       this.state,
@@ -110,7 +118,8 @@ export class RaawiAccessibilityWidget extends HTMLElement {
       this.remediator,
       this.speechReader,
       this.formAssistant,
-      () => this.openVoiceAssistant()
+      () => this.openVoiceAssistant(),
+      this.readerModeManager
     );
 
     // Initialize Voice Assistant Mode (Mission 05.2)
@@ -150,11 +159,13 @@ export class RaawiAccessibilityWidget extends HTMLElement {
     this.apiClient.subscribe((status, data) => {
       if (status === 'ready' && data?.assistiveMap) {
         this.remediator.setAssistiveMap(data.assistiveMap);
+        this.domObserver.setAssistiveMap(data.assistiveMap);
         if (this.state.getSettings().remediationEnabled) {
           this.remediator.apply();
         }
       } else {
         this.remediator.setAssistiveMap(null);
+        this.domObserver.setAssistiveMap(null);
       }
     });
 
@@ -220,6 +231,7 @@ export class RaawiAccessibilityWidget extends HTMLElement {
     document.addEventListener('keydown', this.onDocumentKeyDown, true);
     document.addEventListener('focusin', this.onDocumentFocusIn, true);
     this.updateHostDirection();
+    this.domObserver.start();
     this.apiClient.fetchPagePackage().catch(() => {
       // Graceful error fallback
     });
@@ -228,6 +240,12 @@ export class RaawiAccessibilityWidget extends HTMLElement {
   public disconnectedCallback(): void {
     document.removeEventListener('keydown', this.onDocumentKeyDown, true);
     document.removeEventListener('focusin', this.onDocumentFocusIn, true);
+    if (this.domObserver) {
+      this.domObserver.stop();
+    }
+    if (this.readerModeManager) {
+      this.readerModeManager.destroy();
+    }
     if (this.pageTracker) {
       this.pageTracker.destroy();
     }
@@ -305,6 +323,14 @@ export class RaawiAccessibilityWidget extends HTMLElement {
 
   public getSpeechReader(): SpeechReader {
     return this.speechReader;
+  }
+
+  public getReaderModeManager(): ReaderModeManager {
+    return this.readerModeManager;
+  }
+
+  public getSemanticDomObserver(): SemanticDomObserver {
+    return this.domObserver;
   }
 
   public getReadingStrip(): ReadingStripComponent {

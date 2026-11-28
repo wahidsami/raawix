@@ -262,6 +262,21 @@ export interface TranslationDictionary {
   refreshHeadings: string;
   toolsDescription: string;
 
+  // Mission 03: Unified Semantic Reader & Navigation
+  readerModeTitle: string;
+  readerModeDesc: string;
+  modeOff: string;
+  modeReader: string;
+  modeCompanion: string;
+  readMainContent: string;
+  readHeadings: string;
+  readLinks: string;
+  readTables: string;
+  pageOverview: string;
+  nextSegment: string;
+  prevSegment: string;
+  repeatSpeech: string;
+
   // Phase 2C / Phase 4: Standalone Magnified Reading Strip
   magnifierStrip: string;
   toggleMagnifierStrip: string;
@@ -528,6 +543,21 @@ export const translations: Record<Locale, TranslationDictionary> = {
     refreshHeadings: 'تحديث العناوين',
     toolsDescription: 'أدوات مساعدة مستقلة للقراءة والتصفح والتنقل',
 
+    // Mission 03: Unified Semantic Reader & Navigation
+    readerModeTitle: 'نمط القارئ المساعد',
+    readerModeDesc: 'اختر نمط القراءة المناسب لاحتياجاتك للتنقل وسماع محتوى الصفحة',
+    modeOff: 'إيقاف',
+    modeReader: 'القارئ المساعد',
+    modeCompanion: 'قارئ الشاشة المصاحب',
+    readMainContent: 'قراءة المحتوى الرئيسي',
+    readHeadings: 'قراءة العناوين',
+    readLinks: 'قراءة الروابط',
+    readTables: 'قراءة الجداول',
+    pageOverview: 'ملخص الصفحة',
+    nextSegment: 'العنصر التالي',
+    prevSegment: 'العنصر السابق',
+    repeatSpeech: 'إعادة',
+
     // Phase 2C: Standalone Magnified Reading Strip
     magnifierStrip: 'شريط القراءة المكبّر',
     toggleMagnifierStrip: 'تبديل شريط القراءة المكبّر',
@@ -791,6 +821,21 @@ export const translations: Record<Locale, TranslationDictionary> = {
     headingNavigated: 'Navigated to heading',
     refreshHeadings: 'Refresh headings',
     toolsDescription: 'Standalone assistive reading, speech and outline tools',
+
+    // Mission 03: Unified Semantic Reader & Navigation
+    readerModeTitle: 'Semantic Reader Mode',
+    readerModeDesc: 'Choose reading assistance mode for spoken keyboard navigation and page exploration',
+    modeOff: 'Off',
+    modeReader: 'Reader Mode',
+    modeCompanion: 'Companion Mode',
+    readMainContent: 'Read Main Content',
+    readHeadings: 'Read Headings',
+    readLinks: 'Read Links',
+    readTables: 'Read Tables',
+    pageOverview: 'Page Overview',
+    nextSegment: 'Next Segment',
+    prevSegment: 'Previous Segment',
+    repeatSpeech: 'Repeat',
 
     // Phase 2C: Standalone Magnified Reading Strip
     magnifierStrip: 'Magnified Reading Strip',

@@ -135,6 +135,7 @@ export interface WidgetSettings {
   quickVoiceActivation: boolean; // Mission 05.3-B: Ctrl + F10 shortcut enabled (default: true)
   quickVoiceAutoListen: boolean; // Whether microphone should automatically start listening after welcome speech (default: false)
   quickVoiceShortcut: string; // Configured shortcut display/string (default: 'Ctrl+F10')
+  readerMode: 'off' | 'reader' | 'companion'; // Mission 03: Reader & Screen Reader Companion mode
 }
 
 export const DEFAULT_SETTINGS: WidgetSettings = {
@@ -159,5 +160,6 @@ export const DEFAULT_SETTINGS: WidgetSettings = {
   quickVoiceActivation: true,
   quickVoiceAutoListen: false,
   quickVoiceShortcut: 'Ctrl+F10',
+  readerMode: 'off',
 };
 

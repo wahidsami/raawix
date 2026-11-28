@@ -1450,34 +1450,24 @@ export class VoiceAssistantComponent {
     if (matchesAny(nextHeadingPatterns)) {
       if (this.shouldSuppressDuplicate('next-heading')) return;
 
-      const headings = Array.from(document.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6')).filter(
-        (el) => !this.shadow.contains(el) && (el.textContent || '').trim().length > 0
-      );
-
-      if (headings.length === 0) {
+      const res = this.speechReader.getCoordinator().nextIn('heading');
+      if (!res.node) {
         const msg = t.voiceCmdNoMoreHeadings || (isAr ? 'لم يتم العثور على عناوين في هذه الصفحة.' : 'No headings found on this page.');
         this.respondAndContinue(msg);
         return;
       }
 
-      this.currentHeadingIndex++;
-      if (this.currentHeadingIndex >= headings.length) {
-        this.currentHeadingIndex = headings.length - 1;
-        const msg = t.voiceCmdNoMoreHeadings || (isAr ? 'وصلت إلى آخر عنوان في الصفحة.' : 'Reached the last heading on this page.');
-        this.respondAndContinue(msg);
-        return;
+      this.currentHeadingIndex = res.index;
+      const target = res.node.element;
+      if (target) {
+        this.speechReader.getCoordinator().transferFocus(target);
+        this.highlightElement(target);
       }
 
-      const target = headings[this.currentHeadingIndex];
-      if (typeof target.scrollIntoView === 'function') {
-        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
-      this.highlightElement(target);
-
-      const headingText = (target.textContent || '').trim();
-      const level = target.tagName.toLowerCase();
+      const headingText = res.node.name;
+      const level = `H${res.node.level || 1}`;
       const prefix = t.voiceCmdNextHeading || (isAr ? 'الانتقال للعنوان التالي:' : 'Navigated to next heading:');
-      const response = `${prefix} ${level.toUpperCase()} - ${headingText}`;
+      const response = `${prefix} ${level} - ${headingText}`;
       this.respondAndContinue(response);
       return;
     }
@@ -1498,34 +1488,24 @@ export class VoiceAssistantComponent {
     if (matchesAny(prevHeadingPatterns)) {
       if (this.shouldSuppressDuplicate('prev-heading')) return;
 
-      const headings = Array.from(document.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6')).filter(
-        (el) => !this.shadow.contains(el) && (el.textContent || '').trim().length > 0
-      );
-
-      if (headings.length === 0) {
+      const res = this.speechReader.getCoordinator().prevIn('heading');
+      if (!res.node) {
         const msg = t.voiceCmdNoMoreHeadings || (isAr ? 'لم يتم العثور على عناوين في هذه الصفحة.' : 'No headings found on this page.');
         this.respondAndContinue(msg);
         return;
       }
 
-      this.currentHeadingIndex--;
-      if (this.currentHeadingIndex < 0) {
-        this.currentHeadingIndex = 0;
-        const msg = isAr ? 'وصلت إلى أول عنوان في الصفحة.' : 'Reached the first heading on this page.';
-        this.respondAndContinue(msg);
-        return;
+      this.currentHeadingIndex = res.index;
+      const target = res.node.element;
+      if (target) {
+        this.speechReader.getCoordinator().transferFocus(target);
+        this.highlightElement(target);
       }
 
-      const target = headings[this.currentHeadingIndex];
-      if (typeof target.scrollIntoView === 'function') {
-        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
-      this.highlightElement(target);
-
-      const headingText = (target.textContent || '').trim();
-      const level = target.tagName.toLowerCase();
+      const headingText = res.node.name;
+      const level = `H${res.node.level || 1}`;
       const prefix = t.voiceCmdPrevHeading || (isAr ? 'الانتقال للعنوان السابق:' : 'Navigated to previous heading:');
-      const response = `${prefix} ${level.toUpperCase()} - ${headingText}`;
+      const response = `${prefix} ${level} - ${headingText}`;
       this.respondAndContinue(response);
       return;
     }
@@ -1546,33 +1526,57 @@ export class VoiceAssistantComponent {
     if (matchesAny(nextLinkPatterns)) {
       if (this.shouldSuppressDuplicate('next-link')) return;
 
-      const links = Array.from(document.querySelectorAll<HTMLElement>('a[href]')).filter(
-        (el) => !this.shadow.contains(el) && Boolean((el.textContent || el.getAttribute('aria-label') || '').trim())
-      );
-
-      if (links.length === 0) {
+      const res = this.speechReader.getCoordinator().nextIn('link');
+      if (!res.node) {
         const msg = t.voiceCmdNoMoreLinks || (isAr ? 'لم يتم العثور على روابط في هذه الصفحة.' : 'No links found on this page.');
         this.respondAndContinue(msg);
         return;
       }
 
-      this.currentLinkIndex++;
-      if (this.currentLinkIndex >= links.length) {
-        this.currentLinkIndex = links.length - 1;
-        const msg = t.voiceCmdNoMoreLinks || (isAr ? 'وصلت إلى آخر رابط في الصفحة.' : 'Reached the last link on this page.');
+      this.currentLinkIndex = res.index;
+      const target = res.node.element;
+      if (target) {
+        this.speechReader.getCoordinator().transferFocus(target);
+        this.highlightElement(target);
+      }
+
+      const linkText = res.node.name;
+      const prefix = t.voiceCmdNextLink || (isAr ? 'الانتقال للرابط التالي:' : 'Navigated to next link:');
+      const response = `${prefix} ${linkText}`;
+      this.respondAndContinue(response);
+      return;
+    }
+
+    // C4. Next Landmark
+    const nextLandmarkPatterns = [
+      'انتقل للمعلم التالي',
+      'انتقل الي المعلم التالي',
+      'انتقل إلى المعلم التالي',
+      'المعلم التالي',
+      'معلم تالي',
+      'المعلم القادم',
+      'next landmark',
+      'go to next landmark',
+    ];
+
+    if (matchesAny(nextLandmarkPatterns)) {
+      if (this.shouldSuppressDuplicate('next-landmark')) return;
+
+      const res = this.speechReader.getCoordinator().nextIn('landmark');
+      if (!res.node) {
+        const msg = isAr ? 'لم يتم العثور على معالم رئيسية في هذه الصفحة.' : 'No landmarks found on this page.';
         this.respondAndContinue(msg);
         return;
       }
 
-      const target = links[this.currentLinkIndex];
-      if (typeof target.scrollIntoView === 'function') {
-        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const target = res.node.element;
+      if (target) {
+        this.speechReader.getCoordinator().transferFocus(target);
+        this.highlightElement(target);
       }
-      this.highlightElement(target);
 
-      const linkText = (target.textContent || target.getAttribute('aria-label') || '').trim();
-      const prefix = t.voiceCmdNextLink || (isAr ? 'الانتقال للرابط التالي:' : 'Navigated to next link:');
-      const response = `${prefix} ${linkText}`;
+      const prefix = isAr ? 'الانتقال للمعلم التالي:' : 'Navigated to next landmark:';
+      const response = `${prefix} ${res.node.name}`;
       this.respondAndContinue(response);
       return;
     }
@@ -2082,6 +2086,7 @@ export class VoiceAssistantComponent {
         });
         (child as any).inert = true;
         child.setAttribute('aria-hidden', 'true');
+        child.setAttribute('data-raawi-isolated', 'true');
       }
     }
   }
@@ -2090,6 +2095,7 @@ export class VoiceAssistantComponent {
     for (const item of this.isolatedSiblings) {
       try {
         (item.el as any).inert = item.inert;
+        item.el.removeAttribute('data-raawi-isolated');
         if (item.ariaHidden !== null) {
           item.el.setAttribute('aria-hidden', item.ariaHidden);
         } else {

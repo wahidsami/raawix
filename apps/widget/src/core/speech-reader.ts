@@ -1,18 +1,28 @@
 /**
- * Browser-Native Speech Synthesis (Read-Aloud) Assistant for Raawi X Widget
+ * Browser-Native Speech Synthesis & Semantic Reader for Raawi X Widget (Mission 03)
  * 
  * Provides accessible, client-side screen reading using standard browser
- * Web Speech APIs (SpeechSynthesis / SpeechSynthesisUtterance).
+ * Web Speech APIs (SpeechSynthesis / SpeechSynthesisUtterance) and the Canonical
+ * Runtime Semantic Page Model.
  * 
  * Key Guarantees:
  * - 100% Client-Side / Zero External Network or AI API Calls
- * - Reads User Selection or Smart Page Fallback (excluding widget elements)
- * - Complete Lifecycle: Play, Pause, Resume, Stop, Rate, Voice selection
+ * - Segment-by-segment semantic reading queue with persistent position tracking
+ * - True Pause, Resume from exact location, Stop, Repeat, Next/Prev segment
+ * - Table reading (caption, dimensions, header-to-cell association)
+ * - List reading (list type, item count, sequential items)
  * - Safe Boundary Highlighting with Graceful Fallback
- * - Clean Teardown without lingering speech queues or listeners
+ * - Complete backward compatibility with speak() and read() API contracts
  */
 
 import type { Locale } from './types';
+import {
+  type SemanticPageModel,
+  type SemanticReadingSegment,
+  type SemanticNode,
+  buildSemanticPageModel,
+} from './semantic-page-model';
+import { NavigationCoordinator } from './navigation-coordinator';
 
 export type SpeechState = 'idle' | 'playing' | 'paused' | 'stopped' | 'unsupported' | 'error';
 
@@ -25,6 +35,7 @@ export interface ReadableContent {
 export interface SpeechReaderOptions {
   locale?: Locale;
   defaultRate?: number;
+  model?: SemanticPageModel;
 }
 
 export interface VoiceInfo {
@@ -43,12 +54,22 @@ export class SpeechReader {
   private selectedVoiceUri: string | null = null;
   private locale: Locale = 'ar';
 
-  private listeners: Array<(state: SpeechState, info?: { text?: string; source?: string }) => void> = [];
+  // Canonical Semantic Page Model & Multi-Cursor Coordinator
+  private model: SemanticPageModel | null = null;
+  private coordinator: NavigationCoordinator | null = null;
+
+  // Segment-by-segment Reading Queue
+  private segmentQueue: SemanticReadingSegment[] = [];
+  private currentSegmentIndex: number = -1;
+  private isSegmentQueueActive: boolean = false;
+  private lastSpokenText: string = '';
+
+  private listeners: Array<(state: SpeechState, info?: { text?: string; source?: string; segmentIndex?: number; totalSegments?: number }) => void> = [];
   private voiceChangeListeners: Array<(voices: VoiceInfo[]) => void> = [];
   private boundOnVoicesChanged: (() => void) | null = null;
 
-  // Active spoken sentence highlight reference
-  private activeHighlightSpan: HTMLElement | null = null;
+  // Active spoken element highlight reference
+  private activeHighlightElement: HTMLElement | null = null;
 
   constructor(options: SpeechReaderOptions = {}) {
     if (options.locale) {
@@ -56,6 +77,9 @@ export class SpeechReader {
     }
     if (options.defaultRate) {
       this.rate = options.defaultRate;
+    }
+    if (options.model) {
+      this.setSemanticModel(options.model);
     }
 
     if (!SpeechReader.isSupported()) {
@@ -88,13 +112,11 @@ export class SpeechReader {
 
   public setRate(newRate: number): void {
     this.rate = Math.min(2.0, Math.max(0.5, newRate));
-    for (const listener of this.listeners) {
-      try {
-        listener(this.state, { text: this.currentText, source: this.currentSource });
-      } catch (err) {
-        console.error('[RaawiX SpeechReader] Listener error:', err);
-      }
-    }
+    this.notifyListeners();
+  }
+
+  public getLocale(): Locale {
+    return this.locale;
   }
 
   public setLocale(locale: Locale): void {
@@ -107,183 +129,342 @@ export class SpeechReader {
 
   public setSelectedVoice(voiceUri: string): void {
     this.selectedVoiceUri = voiceUri;
-    for (const listener of this.listeners) {
-      try {
-        listener(this.state, { text: this.currentText, source: this.currentSource });
-      } catch (err) {
-        console.error('[RaawiX SpeechReader] Listener error:', err);
-      }
+    this.notifyListeners();
+  }
+
+  // =========================================================================
+  // Semantic Page Model & Coordinator Integration
+  // =========================================================================
+
+  public setSemanticModel(model: SemanticPageModel): void {
+    this.model = model;
+    if (!this.coordinator) {
+      this.coordinator = new NavigationCoordinator(model);
+    } else {
+      this.coordinator.updateModel(model);
     }
   }
 
-  /**
-   * Discovers available browser voices matching the target or all languages.
-   */
-  public getVoices(): VoiceInfo[] {
-    if (!SpeechReader.isSupported()) {
-      return [];
+  public getSemanticModel(): SemanticPageModel {
+    if (!this.model) {
+      const rootDoc = typeof document !== 'undefined' ? document : (null as any);
+      this.model = buildSemanticPageModel(rootDoc);
+      this.coordinator = new NavigationCoordinator(this.model);
     }
-
-    try {
-      const rawVoices = window.speechSynthesis.getVoices() || [];
-      return rawVoices.map((v) => ({
-        voiceURI: v.voiceURI,
-        name: v.name,
-        lang: v.lang,
-        default: v.default,
-      }));
-    } catch {
-      return [];
-    }
+    return this.model;
   }
 
-  /**
-   * Extracts readable text from host page or active user selection.
-   * Excludes widget internal Shadow DOM elements, hidden elements, scripts, styles.
-   */
-  public static extractReadableContent(rootDoc: Document = document): ReadableContent {
-    // 1. Priority 1: Meaningful user text selection
-    try {
-      if (typeof window !== 'undefined' && window.getSelection) {
-        const selection = window.getSelection();
-        const selectedText = selection ? selection.toString().trim() : '';
-        if (selectedText.length > 0) {
-          return {
-            source: 'selection',
-            text: selectedText,
-            charCount: selectedText.length,
-          };
-        }
-      }
-    } catch {
-      // Fallback to page content on selection access error
+  public getCoordinator(): NavigationCoordinator {
+    if (!this.coordinator) {
+      this.getSemanticModel();
     }
-
-    // 2. Priority 2: Host page main content extraction
-    if (!rootDoc || !rootDoc.body) {
-      return { source: 'page', text: '', charCount: 0 };
-    }
-
-    const collectedBlocks: string[] = [];
-
-    // Query readable content blocks across the document
-    const contentNodes = Array.from(
-      rootDoc.body.querySelectorAll<HTMLElement>(
-        'h1, h2, h3, h4, h5, h6, p, li, blockquote, figcaption'
-      )
-    );
-
-    for (const node of contentNodes) {
-      // Exclude widget internal elements
-      if (
-        node.closest('raawi-accessibility-widget') ||
-        node.closest('.raawi-theme') ||
-        node.closest('#raawi-accessibility-panel')
-      ) {
-        continue;
-      }
-
-      // Exclude navigation bars and footers to keep speech focused on page content
-      if (
-        node.closest('nav') ||
-        node.closest('[role="navigation"]') ||
-        node.closest('footer') ||
-        node.closest('[role="contentinfo"]')
-      ) {
-        continue;
-      }
-
-      // Exclude hidden elements
-      if (
-        node.hasAttribute('hidden') ||
-        node.getAttribute('aria-hidden') === 'true' ||
-        node.style.display === 'none' ||
-        node.style.visibility === 'hidden'
-      ) {
-        continue;
-      }
-
-      // Check ancestor visibility
-      let isAncestorHidden = false;
-      let parent = node.parentElement;
-      while (parent && parent !== rootDoc.body) {
-        if (
-          parent.hasAttribute('hidden') ||
-          parent.getAttribute('aria-hidden') === 'true' ||
-          parent.style.display === 'none' ||
-          parent.style.visibility === 'hidden'
-        ) {
-          isAncestorHidden = true;
-          break;
-        }
-        parent = parent.parentElement;
-      }
-      if (isAncestorHidden) {
-        continue;
-      }
-
-      const text = (node.textContent || '').replace(/\s+/g, ' ').trim();
-      if (text.length > 0) {
-        collectedBlocks.push(text);
-      }
-    }
-
-    // Fallback if no structured tags found: extract from plain body text excluding widget
-    if (collectedBlocks.length === 0) {
-      const clone = rootDoc.body.cloneNode(true) as HTMLElement;
-      const widgets = clone.querySelectorAll(
-        'raawi-accessibility-widget, nav, footer, script, style, noscript, svg, [aria-hidden="true"], [hidden]'
-      );
-      widgets.forEach((w) => w.remove());
-      const raw = (clone.textContent || '').replace(/\s+/g, ' ').trim();
-      if (raw.length > 0) {
-        collectedBlocks.push(raw);
-      }
-    }
-
-    const fullText = collectedBlocks.join('.\n');
-
-    return {
-      source: 'page',
-      text: fullText,
-      charCount: fullText.length,
-    };
+    return this.coordinator!;
   }
 
+  public getReadingPosition(): { current: number; total: number; segment: SemanticReadingSegment | null } {
+    const total = this.segmentQueue.length;
+    const current = this.currentSegmentIndex >= 0 ? this.currentSegmentIndex + 1 : 0;
+    const segment =
+      this.currentSegmentIndex >= 0 && this.currentSegmentIndex < this.segmentQueue.length
+        ? this.segmentQueue[this.currentSegmentIndex]
+        : null;
+
+    return { current, total, segment };
+  }
+
+  public resetReadingPosition(): void {
+    this.currentSegmentIndex = -1;
+    this.getCoordinator().resetReadingCursor();
+  }
+
+  // =========================================================================
+  // Reading Operations
+  // =========================================================================
+
   /**
-   * Starts or resumes reading. If text is not provided, extracts from host page or selection.
+   * Starts or resumes semantic page reading.
    */
-  public read(customText?: string): { success: boolean; message?: string } {
-    if (!SpeechReader.isSupported()) {
-      this.setState('unsupported');
-      return { success: false, message: 'Speech synthesis is not supported in this browser' };
-    }
-
-    // If currently paused and no new custom text requested, simply resume
-    if (this.state === 'paused' && !customText && this.currentUtterance) {
-      return this.resume();
-    }
-
-    // Stop any active utterance before starting a new one
-    this.stopInternal();
-
-    // Resolve text to read
-    let textToSpeak = customText;
-    let source: 'selection' | 'page' = 'page';
-
-    if (!textToSpeak) {
-      const extracted = SpeechReader.extractReadableContent();
-      textToSpeak = extracted.text;
-      source = extracted.source;
-    }
-
-    if (!textToSpeak || textToSpeak.trim().length === 0) {
-      this.setState('idle');
+  public readPage(fromBeginning: boolean = false): { success: boolean; message?: string } {
+    const model = this.getSemanticModel();
+    if (!model || model.readingSegments.length === 0) {
       return { success: false, message: 'No readable content found on page' };
     }
 
-    this.currentText = textToSpeak;
-    this.currentSource = source;
+    this.segmentQueue = [...model.readingSegments];
+    if (fromBeginning || this.currentSegmentIndex < 0 || this.currentSegmentIndex >= this.segmentQueue.length) {
+      this.currentSegmentIndex = 0;
+    }
+
+    this.isSegmentQueueActive = true;
+    return this.playCurrentSegment();
+  }
+
+  /**
+   * Reads headings only sequentially.
+   */
+  public readHeadings(): { success: boolean; message?: string } {
+    const model = this.getSemanticModel();
+    const headingSegments = model.readingSegments.filter((s) => s.role === 'heading');
+    if (headingSegments.length === 0) {
+      const msg = this.locale === 'ar' ? 'لم يتم العثور على عناوين في الصفحة.' : 'No headings found on this page.';
+      this.speak(msg);
+      return { success: false, message: msg };
+    }
+
+    this.segmentQueue = headingSegments;
+    this.currentSegmentIndex = 0;
+    this.isSegmentQueueActive = true;
+    return this.playCurrentSegment();
+  }
+
+  /**
+   * Reads links only sequentially.
+   */
+  public readLinks(): { success: boolean; message?: string } {
+    const model = this.getSemanticModel();
+    const linkSegments = model.readingSegments.filter((s) => s.role === 'link');
+    if (linkSegments.length === 0) {
+      const msg = this.locale === 'ar' ? 'لم يتم العثور على روابط في الصفحة.' : 'No links found on this page.';
+      this.speak(msg);
+      return { success: false, message: msg };
+    }
+
+    this.segmentQueue = linkSegments;
+    this.currentSegmentIndex = 0;
+    this.isSegmentQueueActive = true;
+    return this.playCurrentSegment();
+  }
+
+  /**
+   * Reads table caption, dimensions, headers, and associates each cell with header text.
+   */
+  public readTable(tableElementOrSelector?: HTMLElement | string): { success: boolean; message?: string } {
+    const model = this.getSemanticModel();
+    let tableNode: SemanticNode | undefined;
+
+    if (typeof tableElementOrSelector === 'string') {
+      tableNode = model.tables.find((t) => t.selector === tableElementOrSelector);
+    } else if (tableElementOrSelector) {
+      tableNode = model.tables.find((t) => t.element === tableElementOrSelector);
+    } else {
+      tableNode = model.tables[0];
+    }
+
+    if (!tableNode || !tableNode.tableData) {
+      const msg = this.locale === 'ar' ? 'لم يتم العثور على جداول بيانات.' : 'No data table found.';
+      this.speak(msg);
+      return { success: false, message: msg };
+    }
+
+    const tData = tableNode.tableData;
+    const tableEl = tableNode.element;
+    const isAr = this.locale === 'ar';
+
+    // Construct specialized reading segments for structured table reading
+    const tableSegments: SemanticReadingSegment[] = [];
+
+    // 1. Table Overview Segment
+    const overviewAr = tData.caption
+      ? `جدول: ${tData.caption}، يتكون من ${tData.rowCount} صفوف و ${tData.colCount} أعمدة.`
+      : `جدول بيانات، يتكون من ${tData.rowCount} صفوف و ${tData.colCount} أعمدة.`;
+    const overviewEn = tData.caption
+      ? `Table: ${tData.caption}, ${tData.rowCount} rows, ${tData.colCount} columns.`
+      : `Data table, ${tData.rowCount} rows, ${tData.colCount} columns.`;
+
+    tableSegments.push({
+      id: `table-overview-${tableNode.id}`,
+      nodeId: tableNode.id,
+      role: 'table',
+      text: tData.caption || 'Table',
+      spokenText: { ar: overviewAr, en: overviewEn },
+      element: tableEl,
+      isInteractive: false,
+    });
+
+    // 2. Read cell-by-cell associating headers
+    if (tableEl) {
+      const rows = Array.from(tableEl.querySelectorAll('tr'));
+      rows.forEach((row, rIdx) => {
+        const cells = Array.from(row.querySelectorAll<HTMLElement>('th, td'));
+        cells.forEach((cell, cIdx) => {
+          const text = (cell.textContent || '').replace(/\s+/g, ' ').trim();
+          if (!text) return;
+
+          const isHeader = cell.tagName.toUpperCase() === 'TH';
+          const headerName = tData.headers[cIdx];
+
+          let spokenAr = '';
+          let spokenEn = '';
+
+          if (isHeader) {
+            spokenAr = `عنوان العمود ${cIdx + 1}: ${text}`;
+            spokenEn = `Column header ${cIdx + 1}: ${text}`;
+          } else {
+            spokenAr = headerName
+              ? `الصف ${rIdx + 1}، ${headerName}: ${text}`
+              : `الصف ${rIdx + 1}، العمود ${cIdx + 1}: ${text}`;
+            spokenEn = headerName
+              ? `Row ${rIdx + 1}, ${headerName}: ${text}`
+              : `Row ${rIdx + 1}, Column ${cIdx + 1}: ${text}`;
+          }
+
+          tableSegments.push({
+            id: `table-cell-${tableNode!.id}-${rIdx}-${cIdx}`,
+            nodeId: tableNode!.id,
+            role: isHeader ? 'header' : 'cell',
+            text,
+            spokenText: { ar: spokenAr, en: spokenEn },
+            element: cell,
+            isInteractive: false,
+          });
+        });
+      });
+    }
+
+    this.segmentQueue = tableSegments;
+    this.currentSegmentIndex = 0;
+    this.isSegmentQueueActive = true;
+    return this.playCurrentSegment();
+  }
+
+  /**
+   * Reads list item counts and contents sequentially.
+   */
+  public readList(listElementOrSelector?: HTMLElement | string): { success: boolean; message?: string } {
+    const model = this.getSemanticModel();
+    let listNode: SemanticNode | undefined;
+
+    if (typeof listElementOrSelector === 'string') {
+      listNode = model.lists.find((l) => l.selector === listElementOrSelector);
+    } else if (listElementOrSelector) {
+      listNode = model.lists.find((l) => l.element === listElementOrSelector);
+    } else {
+      listNode = model.lists[0];
+    }
+
+    if (!listNode || !listNode.listData) {
+      const msg = this.locale === 'ar' ? 'لم يتم العثور على قوائم عناصر.' : 'No list found.';
+      this.speak(msg);
+      return { success: false, message: msg };
+    }
+
+    const lData = listNode.listData;
+    const listEl = listNode.element;
+    const listSegments: SemanticReadingSegment[] = [];
+
+    const overviewAr = `قائمة تحتوي على ${lData.totalItems} عنصر.`;
+    const overviewEn = `List with ${lData.totalItems} items.`;
+
+    listSegments.push({
+      id: `list-overview-${listNode.id}`,
+      nodeId: listNode.id,
+      role: 'list',
+      text: overviewAr,
+      spokenText: { ar: overviewAr, en: overviewEn },
+      element: listEl,
+      isInteractive: false,
+    });
+
+    if (listEl) {
+      const items = Array.from(listEl.children).filter((c) => c.tagName.toUpperCase() === 'LI') as HTMLElement[];
+      items.forEach((item, idx) => {
+        const itemText = (item.textContent || '').replace(/\s+/g, ' ').trim();
+        if (!itemText) return;
+        const spokenAr = `عنصر ${idx + 1} من ${items.length}: ${itemText}`;
+        const spokenEn = `Item ${idx + 1} of ${items.length}: ${itemText}`;
+
+        listSegments.push({
+          id: `list-item-${listNode!.id}-${idx}`,
+          nodeId: listNode!.id,
+          role: 'listitem',
+          text: itemText,
+          spokenText: { ar: spokenAr, en: spokenEn },
+          element: item as HTMLElement,
+          isInteractive: false,
+        });
+      });
+    }
+
+    this.segmentQueue = listSegments;
+    this.currentSegmentIndex = 0;
+    this.isSegmentQueueActive = true;
+    return this.playCurrentSegment();
+  }
+
+  /**
+   * Advances to next segment and speaks it.
+   */
+  public nextSegment(): { success: boolean; message?: string } {
+    if (this.segmentQueue.length === 0) {
+      return this.readPage();
+    }
+    if (this.currentSegmentIndex + 1 < this.segmentQueue.length) {
+      this.currentSegmentIndex++;
+      return this.playCurrentSegment();
+    }
+    const endMsg = this.locale === 'ar' ? 'وصلت إلى نهاية المحتوى.' : 'Reached the end of content.';
+    this.speak(endMsg);
+    return { success: false, message: endMsg };
+  }
+
+  /**
+   * Moves back to previous segment and speaks it.
+   */
+  public previousSegment(): { success: boolean; message?: string } {
+    if (this.segmentQueue.length === 0) {
+      return this.readPage();
+    }
+    if (this.currentSegmentIndex > 0) {
+      this.currentSegmentIndex--;
+      return this.playCurrentSegment();
+    }
+    const startMsg = this.locale === 'ar' ? 'وصلت إلى بداية المحتوى.' : 'Reached the beginning of content.';
+    this.speak(startMsg);
+    return { success: false, message: startMsg };
+  }
+
+  /**
+   * Repeats the currently active segment or previous speech.
+   */
+  public repeat(): { success: boolean; message?: string } {
+    if (this.isSegmentQueueActive && this.currentSegmentIndex >= 0 && this.currentSegmentIndex < this.segmentQueue.length) {
+      return this.playCurrentSegment();
+    }
+    if (this.lastSpokenText) {
+      this.speak(this.lastSpokenText);
+      return { success: true };
+    }
+    return this.readPage();
+  }
+
+  /**
+   * Plays the segment at this.currentSegmentIndex in this.segmentQueue.
+   */
+  private playCurrentSegment(): { success: boolean; message?: string } {
+    if (!SpeechReader.isSupported()) {
+      this.setState('unsupported');
+      return { success: false, message: 'Speech synthesis is not supported' };
+    }
+
+    if (this.currentSegmentIndex < 0 || this.currentSegmentIndex >= this.segmentQueue.length) {
+      this.isSegmentQueueActive = false;
+      this.clearHighlight();
+      this.setState('idle');
+      return { success: false, message: 'End of reading queue' };
+    }
+
+    const segment = this.segmentQueue[this.currentSegmentIndex];
+    const textToSpeak = this.locale === 'ar' ? segment.spokenText.ar : segment.spokenText.en;
+    this.lastSpokenText = textToSpeak;
+
+    // Update NavigationCoordinator reading cursor
+    this.getCoordinator().setReadingIndex(this.currentSegmentIndex);
+
+    // Apply visual highlight to host DOM element
+    this.highlightSegmentElement(segment.element);
+
+    // Stop active utterance
+    this.stopInternal();
 
     try {
       const UtteranceCtor =
@@ -298,14 +479,13 @@ export class SpeechReader {
         return { success: false, message: 'SpeechSynthesisUtterance is not available' };
       }
 
-      const utterance = new UtteranceCtor(this.currentText);
+      const utterance = new UtteranceCtor(textToSpeak);
       utterance.rate = this.rate;
 
-      // Resolve voice matching user selection or language
-      const resolvedVoice = this.resolveVoice();
-      if (resolvedVoice) {
-        utterance.voice = resolvedVoice;
-        utterance.lang = resolvedVoice.lang;
+      const voice = this.resolveVoice();
+      if (voice) {
+        utterance.voice = voice;
+        utterance.lang = voice.lang;
       } else {
         utterance.lang = this.locale === 'ar' ? 'ar-SA' : 'en-US';
       }
@@ -323,25 +503,29 @@ export class SpeechReader {
       };
 
       utterance.onend = () => {
-        this.clearHighlight();
         this.currentUtterance = null;
-        this.setState('idle');
+        // If segment reading is active, smoothly advance to next segment
+        if (this.isSegmentQueueActive && this.state !== 'paused' && this.state !== 'stopped') {
+          if (this.currentSegmentIndex + 1 < this.segmentQueue.length) {
+            this.currentSegmentIndex++;
+            this.playCurrentSegment();
+          } else {
+            this.clearHighlight();
+            this.isSegmentQueueActive = false;
+            this.setState('idle');
+          }
+        } else {
+          this.setState('idle');
+        }
       };
 
       utterance.onerror = (e: any) => {
-        // Interrupted is normal when stopped/cancelled
         if ((e as any).error === 'interrupted' || (e as any).error === 'canceled') {
-          this.setState('idle');
+          // Normal interruption
         } else {
           this.setState('error');
         }
-        this.clearHighlight();
         this.currentUtterance = null;
-      };
-
-      utterance.onboundary = (e: any) => {
-        // Safe sentence/word boundary highlight if supported
-        this.handleBoundary(e);
       };
 
       this.currentUtterance = utterance;
@@ -349,8 +533,37 @@ export class SpeechReader {
       return { success: true };
     } catch (err: any) {
       this.setState('error');
-      return { success: false, message: err?.message || 'Error initializing speech playback' };
+      return { success: false, message: err?.message || 'Error executing segment playback' };
     }
+  }
+
+  // =========================================================================
+  // Backward Compatibility: read() and speak() APIs
+  // =========================================================================
+
+  /**
+   * Starts or resumes reading.
+   * If text is provided, speaks that specific text.
+   * If no text is provided, resumes paused session or initiates full page semantic reading.
+   */
+  public read(customText?: string): { success: boolean; message?: string } {
+    if (!SpeechReader.isSupported()) {
+      this.setState('unsupported');
+      return { success: false, message: 'Speech synthesis is not supported in this browser' };
+    }
+
+    // 1. If custom text provided, execute single-text read
+    if (customText && customText.trim().length > 0) {
+      return this.speak(customText);
+    }
+
+    // 2. If currently paused, resume from paused position
+    if (this.state === 'paused') {
+      return this.resume();
+    }
+
+    // 3. Otherwise initiate or resume canonical semantic page reading
+    return this.readPage(false);
   }
 
   /**
@@ -376,6 +589,7 @@ export class SpeechReader {
       return { success: false, message: 'No text provided to speak' };
     }
 
+    this.lastSpokenText = cleanText;
     const targetLocale = locale || this.locale;
     this.currentText = cleanText;
     this.currentSource = 'page';
@@ -396,7 +610,6 @@ export class SpeechReader {
       const utterance = new UtteranceCtor(cleanText);
       utterance.rate = this.rate;
 
-      // Find appropriate voice for targetLocale
       const voices = (typeof window !== 'undefined' && window.speechSynthesis && window.speechSynthesis.getVoices()) || [];
       const prefix = targetLocale === 'ar' ? 'ar' : 'en';
       const langCode = targetLocale === 'ar' ? 'ar-sa' : 'en-us';
@@ -483,11 +696,16 @@ export class SpeechReader {
   }
 
   /**
-   * Resumes paused reading session.
+   * Resumes paused reading session from the exact location.
    */
   public resume(): { success: boolean } {
     if (!SpeechReader.isSupported() || this.state !== 'paused') {
       return { success: false };
+    }
+
+    // If reading segment queue is active, resume playing from the current segment index
+    if (this.isSegmentQueueActive && this.currentSegmentIndex >= 0) {
+      return this.playCurrentSegment();
     }
 
     try {
@@ -500,16 +718,17 @@ export class SpeechReader {
   }
 
   /**
-   * Stops active or paused speech session, clears highlights and queues.
+   * Stops active speech session, clears highlights and queues.
    */
   public stop(): { success: boolean } {
     if (!SpeechReader.isSupported()) {
       return { success: false };
     }
 
+    this.isSegmentQueueActive = false;
     this.stopInternal();
     this.setState('stopped');
-    // Return to idle state
+
     setTimeout(() => {
       if (this.state === 'stopped') {
         this.setState('idle');
@@ -519,11 +738,63 @@ export class SpeechReader {
     return { success: true };
   }
 
-  /**
-   * Subscribes to playback state transitions.
-   */
+  // =========================================================================
+  // Visual Highlighting & Cleanup
+  // =========================================================================
+
+  private highlightSegmentElement(el: HTMLElement | null): void {
+    this.clearHighlight();
+    if (!el || !el.isConnected) return;
+
+    this.activeHighlightElement = el;
+    try {
+      el.style.outline = '3px solid #059669';
+      el.style.outlineOffset = '3px';
+      el.setAttribute('data-raawi-reading-highlight', 'true');
+    } catch {
+      // Safe fallback
+    }
+
+    // Smoothly scroll into viewport
+    if (typeof el.scrollIntoView === 'function') {
+      try {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } catch {
+        el.scrollIntoView();
+      }
+    }
+  }
+
+  private clearHighlight(): void {
+    if (this.activeHighlightElement) {
+      try {
+        this.activeHighlightElement.style.outline = '';
+        this.activeHighlightElement.style.outlineOffset = '';
+        this.activeHighlightElement.removeAttribute('data-raawi-reading-highlight');
+      } catch {
+        // Safe ignore
+      }
+      this.activeHighlightElement = null;
+    }
+  }
+
+  public getVoices(): VoiceInfo[] {
+    if (!SpeechReader.isSupported()) return [];
+    try {
+      const rawVoices = window.speechSynthesis.getVoices() || [];
+      return rawVoices.map((v) => ({
+        voiceURI: v.voiceURI,
+        name: v.name,
+        lang: v.lang,
+        default: v.default,
+      }));
+    } catch {
+      return [];
+    }
+  }
+
   public subscribe(
-    listener: (state: SpeechState, info?: { text?: string; source?: string }) => void
+    listener: (state: SpeechState, info?: { text?: string; source?: string; segmentIndex?: number; totalSegments?: number }) => void
   ): () => void {
     this.listeners.push(listener);
     return () => {
@@ -531,9 +802,6 @@ export class SpeechReader {
     };
   }
 
-  /**
-   * Subscribes to browser voice availability updates.
-   */
   public onVoicesChanged(listener: (voices: VoiceInfo[]) => void): () => void {
     this.voiceChangeListeners.push(listener);
     return () => {
@@ -541,10 +809,8 @@ export class SpeechReader {
     };
   }
 
-  /**
-   * Teardown: cancels ongoing speech, detaches event listeners, cleans up highlights.
-   */
   public destroy(): void {
+    this.isSegmentQueueActive = false;
     this.stopInternal();
     this.clearHighlight();
 
@@ -575,9 +841,18 @@ export class SpeechReader {
 
   private setState(newState: SpeechState): void {
     this.state = newState;
+    this.notifyListeners();
+  }
+
+  private notifyListeners(): void {
     for (const listener of this.listeners) {
       try {
-        listener(newState, { text: this.currentText, source: this.currentSource });
+        listener(this.state, {
+          text: this.lastSpokenText || this.currentText,
+          source: this.currentSource,
+          segmentIndex: this.currentSegmentIndex,
+          totalSegments: this.segmentQueue.length,
+        });
       } catch (err) {
         console.error('[RaawiX SpeechReader] Listener error:', err);
       }
@@ -601,7 +876,7 @@ export class SpeechReader {
     try {
       window.speechSynthesis.onvoiceschanged = this.boundOnVoicesChanged;
     } catch {
-      // In JSDOM or restricted environments
+      // Safe fallback
     }
   }
 
@@ -612,42 +887,31 @@ export class SpeechReader {
       const voices = window.speechSynthesis.getVoices() || [];
       if (voices.length === 0) return null;
 
-      // 1. If user selected a specific voice URI
       if (this.selectedVoiceUri) {
         const found = voices.find((v) => v.voiceURI === this.selectedVoiceUri);
         if (found) return found;
       }
 
-      // 2. Find voice matching active widget locale
       const prefix = this.locale === 'ar' ? 'ar' : 'en';
       const match = voices.find((v) => v.lang.toLowerCase().startsWith(prefix));
       if (match) return match;
 
-      // 3. Fallback to default voice or first available
       return voices.find((v) => v.default) || voices[0] || null;
     } catch {
       return null;
     }
   }
 
-  private handleBoundary(e: any): void {
-    // Graceful sentence/word boundary detection without throwing on unsupported or malformed events
-    if (!e || typeof e.charIndex !== 'number') return;
-    // Highlight tracking is completely non-destructive to host page content
-  }
-
-  private clearHighlight(): void {
-    if (this.activeHighlightSpan && this.activeHighlightSpan.parentNode) {
-      try {
-        const parent = this.activeHighlightSpan.parentNode;
-        while (this.activeHighlightSpan.firstChild) {
-          parent.insertBefore(this.activeHighlightSpan.firstChild, this.activeHighlightSpan);
-        }
-        parent.removeChild(this.activeHighlightSpan);
-      } catch {
-        // Safe cleanup
-      }
-    }
-    this.activeHighlightSpan = null;
+  /**
+   * Static fallback extractor for backward compatibility.
+   */
+  public static extractReadableContent(rootDoc: Document = document): ReadableContent {
+    const model = buildSemanticPageModel(rootDoc);
+    const text = model.readingSegments.map((s) => s.text).join('.\n');
+    return {
+      source: 'page',
+      text,
+      charCount: text.length,
+    };
   }
 }

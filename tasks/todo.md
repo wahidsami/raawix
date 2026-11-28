@@ -1,3 +1,70 @@
+# Tasks - Mission 03: Unified Semantic Reader & Keyboard Navigation Engine
+
+- [x] 1. Phase A: Repository, Baseline & Source Audit
+  - [x] Verify current Git branch is `feature/semantic-core` and HEAD is `a1f99c7`
+  - [x] Verify ancestry contains Mission 05.4-C commit `c1a2d4c`
+  - [x] Complete source audit of SpeechReader, semantic-runtime, semantic-cursor, voice-assistant, navigators, and panel
+  - [x] Formulate Reuse-vs-Upgrade Matrix and answer all 12 audit questions
+- [x] 2. Phase B: Canonical Runtime Semantic Page Model (`semantic-page-model.ts`)
+  - [x] Implement W3C-aligned accessible name and description computation algorithm (`accessible-name.ts`)
+  - [x] Define canonical runtime types (`SemanticPageModel`, `SemanticNode`, `SemanticRole`, `Provenance`, `Confidence`)
+  - [x] Implement page model extractor traversing DOM with native semantics (landmarks, headings, lists, tables, links, buttons, form controls, dialogs)
+  - [x] Incorporate safe AssistiveMap data (`labelOverrides`, `imageDescriptions`, `actionIntents`, `forms`) with proper provenance and confidence tagging
+  - [x] Ensure non-destructive DOM reading and exclusion of widget internal elements (`raawi-accessibility-widget`, etc.)
+- [x] 3. Phase C: Three Distinct Navigation Cursors (`navigation-coordinator.ts`)
+  - [x] Define and implement separate state for:
+    - 1. Raawi Reading Cursor (segment currently read aloud)
+    - 2. Raawi Navigation Cursor (node selected through Raawi navigation)
+    - 3. Browser Keyboard Focus (`document.activeElement`)
+  - [x] Provide safe focus transfer with temporary tabindex management and blur cleanup
+  - [x] Prevent false announcements when focus transfer fails or is non-focusable
+- [x] 4. Phase D: Semantic Reader Engine Upgrade (`speech-reader.ts`)
+  - [x] Upgrade `SpeechReader` to consume `SemanticPageModel` segments instead of raw joined strings
+  - [x] Implement segment-by-segment speech queue with pause, resume-at-position, stop, repeat, next segment, previous segment
+  - [x] Implement structural reading operations: read page, read main content, read current section, read paragraph (next/prev/current)
+  - [x] Implement table reading: caption, row/column counts, column header association, cell-by-cell reading
+  - [x] Implement list reading: list type, item count, sequential item reading
+  - [x] Implement image reading: authored alt, AssistiveMap alt, decorative skipping (`alt=""`), factual vs uncertain visual inference
+  - [x] Maintain bilingual speech (Arabic RTL and English) with configurable speech rate
+- [x] 5. Phase E & F: Reader Mode & Screen Reader Companion Mode (`reader-mode.ts`)
+  - [x] Implement explicit mode selection (`off` | `reader` | `companion`) in widget state and settings
+  - [x] Implement Reader Mode keyboard listener (`Tab`, `Shift+Tab`, checkbox/selection changes)
+  - [x] Speak meaningful focus announcements (Role, Label, State, Value, Hint) in Reader Mode
+  - [x] Enforce strict privacy: never speak passwords, OTPs, or credit cards; do not speak per-character typing
+  - [x] Implement Companion Mode: silent on focus transitions, no shortcut hijacking, provides on-demand summaries and structural lists
+- [x] 6. Phase G & H: Dynamic DOM & Forms Integration
+  - [x] Implement MutationObserver for targeted invalidation of semantic page model on DOM mutations
+  - [x] Handle dynamic SPA route changes, dialogs, accordions, and removed elements safely without stale node crashes
+  - [x] Integrate with `GuidedFormAssistant` for form step and validation announcements
+- [x] 7. Phase I & J: Unified Voice, Keyboard & Widget Action Dispatch
+  - [x] Connect voice commands in `voice-assistant.ts` directly to unified Semantic Reader operations (`nextHeading`, `prevHeading`, `nextLink`, `readPage`, etc.)
+  - [x] Harmonize keyboard actions and widget UI controls to execute identical Reader engine methods
+  - [x] Update Widget Panel Reading tab and Tools tab with Reader Mode controls, status badges, and position display
+- [x] 8. Phase K: Automated Testing & Monorepo Verification
+  - [x] Unit tests for Accessible Name computation
+  - [x] Unit tests for Semantic Page Model extraction and AssistiveMap merging
+  - [x] Unit tests for 3-Cursor navigation and focus transfer
+  - [x] Unit tests for SpeechReader segment queue, pause/resume position, table/list reading
+  - [x] Unit tests for Reader Mode focus narration and Companion Mode silence
+  - [x] Unit tests for dynamic DOM mutations and form field privacy
+  - [x] Run full scanner unit tests (`pnpm --filter @raawi-x/scanner test -- --run`) -> 28 files, 221 passed
+  - [x] Run all widget tests (`pnpm tsx --test apps/widget/test/*.test.ts`) -> 14 suites, 63 passed
+  - [x] Build scanner and widget (`pnpm --filter @raawi-x/widget build`) -> built cleanly in 536ms
+  - [x] Synchronize widget bundle across demo sites with matching SHA-256 (`6684C4C3BFBF6008F2F829CF5995E0FF421FF36B7FFB51792DC31870E5FF1ED8`)
+- [x] 9. Phase L: Commit, Push & Delivery Report
+  - [x] Commit and push to `feature/semantic-core` (Production deployment PROHIBITED)
+  - [x] Prepare comprehensive final delivery report addressing all 20 required points
+
+## Review - Mission 03: Unified Semantic Reader & Keyboard Navigation Engine
+- **Canonical Model**: Implemented `buildSemanticPageModel()` consuming live DOM, native HTML semantics, WCAG findings, and `AssistiveMap` with explicit provenance (`native-dom`, `deterministic-remediation`, `assistive-map`, `ai-vision`) and confidence tagging (`native`, `repaired`, `ai-enriched`).
+- **W3C AccName 1.2 Algorithm**: Implemented complete accessible name and description computation supporting multi-ID `aria-labelledby`, `aria-label`, native labels, placeholder fallbacks, captions, and cycles/recursion prevention.
+- **Three Decoupled Cursors**: Implemented `NavigationCoordinator` managing (1) Reading Cursor, (2) Navigation Cursor, and (3) Browser Focus independently, with safe temporary tabindex management and blur cleanup (`data-raawi-temp-focus`).
+- **Semantic Reader Engine**: Upgraded `SpeechReader` with segment-by-segment speech queue, resume-from-location, visual outlines (`3px solid #059669`), table reading (caption, dimensions, column header association with cells), list reading (counts and items), and image reading.
+- **Reader Mode & Screen Reader Companion Mode**: Implemented `ReaderModeManager` supporting `off`, `reader` (speaks meaningful focus transitions on Tab/Shift+Tab and state changes; strictly protects passwords and OTPs), and `companion` (silent on focus transitions to prevent audio collision with NVDA/JAWS; provides on-demand summaries).
+- **Dynamic Mutation Resilience**: Implemented debounced `SemanticDomObserver` filtering widget elements and re-indexing the page model seamlessly upon DOM updates.
+- **Unified Dispatch**: Harmonized Voice Assistant, Widget UI controls, and keyboard navigation to dispatch through the exact same Semantic Reader engine methods.
+- **Verification**: 221 scanner tests passed, 63 widget tests passed. Bundles synchronized with matching SHA-256 hash `6684c4c3bfbf6008f2f829cf5995e0ff421ff36b7ffb51792dc31870e5ff1ed8`. Production deployment was strictly prohibited and not attempted.
+
 # Tasks - Mission 02: AI Provider Harmonization & OpenAI Vision Activation
 
 - [x] 1. Phase A: Branch & Baseline Verification
