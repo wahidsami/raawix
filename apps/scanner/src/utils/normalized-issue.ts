@@ -90,6 +90,16 @@ const wcagTaxonomy: Record<string, TaxonomyMatch> = {
   '3.3.2': { category: 'Forms & Inputs', subcategory: 'No input instructions' },
   '4.1.1': { category: 'Structure & Semantics', subcategory: 'Duplicate IDs' },
   '4.1.2': { category: 'Forms & Inputs', subcategory: 'Missing labels' },
+  // WCAG 2.2 new criteria
+  '2.4.11': { category: 'Keyboard & Navigation', subcategory: 'Missing focus indicator' },
+  '2.4.12': { category: 'Keyboard & Navigation', subcategory: 'Missing focus indicator' },
+  '2.4.13': { category: 'Keyboard & Navigation', subcategory: 'Missing focus indicator' },
+  '2.5.7': { category: 'Touch & Mobile', subcategory: 'Gesture-only interactions' },
+  '2.5.8': { category: 'Touch & Mobile', subcategory: 'Small tap targets' },
+  '3.2.6': { category: 'Keyboard & Navigation', subcategory: 'Navigation inconsistency' },
+  '3.3.7': { category: 'Forms & Inputs', subcategory: 'No input instructions' },
+  '3.3.8': { category: 'Authentication & Security', subcategory: 'Cognitive complexity' },
+  '3.3.9': { category: 'Authentication & Security', subcategory: 'Memory-based challenges' },
 };
 
 const agentKindTaxonomy: Record<string, TaxonomyMatch> = {

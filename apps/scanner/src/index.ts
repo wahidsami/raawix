@@ -294,7 +294,18 @@ app.post('/api/scan', legacyApiSwitch, apiKeyAuth, validateScanRequest, async (r
 app.post('/api/scans/:scanId/init', requireAuth, async (req, res) => {
   try {
     const { scanId } = req.params;
-    const { seedUrl, entityId, propertyId, maxPages = 25, maxDepth = 5, auditMode = 'classic' } = req.body;
+    const {
+      seedUrl,
+      entityId,
+      propertyId,
+      maxPages = 25,
+      maxDepth = 5,
+      auditMode = 'classic',
+      name,
+      wcagVersion,
+      conformanceLevel,
+      rulesetVersion,
+    } = req.body;
     assertAuditModeEnabled(auditMode);
 
     if (!seedUrl) {
@@ -318,7 +329,13 @@ app.post('/api/scans/:scanId/init', requireAuth, async (req, res) => {
         hostname,
         entityId,
         propertyId,
-        auditMode === 'raawi-agent' ? 'raawi-agent' : 'classic'
+        auditMode === 'raawi-agent' ? 'raawi-agent' : 'classic',
+        {
+          name,
+          wcagVersion,
+          conformanceLevel,
+          rulesetVersion,
+        }
       );
     } catch (createError: any) {
       // Idempotency: if the same scanId is initialized twice, continue with existing record.

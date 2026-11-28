@@ -131,8 +131,12 @@ model ScanAuthProfile {
 model Scan {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   scanId     String   @unique // Our custom scan ID format (scan_1234567890_abc123)
+  name       String?  // Human-readable scan name (DGA-08)
   seedUrl    String
   status     String   // queued, running, completed, failed, canceled
+  wcagVersion String  @default("2.1") // "2.1" | "2.2"
+  conformanceLevel String @default("AA") // "A" | "AA" | "AAA"
+  rulesetVersion String @default("1.0.0")
   startedAt  DateTime
   completedAt DateTime?
   canceledAt DateTime?
@@ -163,6 +167,7 @@ model Scan {
   @@index([hostname, completedAt])
   @@index([status])
   @@index([auditMode])
+  @@index([wcagVersion])
   @@index([entityId])
   @@index([propertyId])
   @@schema("public")

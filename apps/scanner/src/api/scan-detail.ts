@@ -429,6 +429,10 @@ router.get('/:scanId/detail', requireAuth, async (req: Request, res: Response) =
     // Build response
     const response = {
       scanId: scan.scanId,
+      name: (scan as any).name ?? null,
+      wcagVersion: (scan as any).wcagVersion ?? '2.1',
+      conformanceLevel: (scan as any).conformanceLevel ?? 'AA',
+      rulesetVersion: (scan as any).rulesetVersion ?? '1.0.0',
       seedUrl: scan.seedUrl,
       auditMode: (scan as any).auditMode === 'raawi-agent' ? 'raawi-agent' : 'classic',
       status: scan.status,

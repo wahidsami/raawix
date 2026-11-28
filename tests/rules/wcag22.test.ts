@@ -1,0 +1,379 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import type { PageArtifact } from '../../packages/core/src/index.js';
+import {
+  wcag2411Rule,
+  wcag2412Rule,
+  wcag2413Rule,
+  wcag257Rule,
+  wcag258Rule,
+  wcag326Rule,
+  wcag337Rule,
+  wcag338Rule,
+  wcag339Rule,
+  allWcag22Rules,
+  allWcagRules,
+  RuleEngine,
+} from '../../packages/rules/src/index.js';
+import { calculateComplianceScores, aggregateScores } from '../../apps/scanner/src/utils/compliance-scoring.js';
+
+function createMockPage(html: string): PageArtifact {
+  return {
+    pageNumber: 1,
+    url: 'https://example.gov.sa/test',
+    finalUrl: 'https://example.gov.sa/test',
+    html,
+  };
+}
+
+describe('WCAG 2.2 Rules Engine Suite', () => {
+  it('registers all 9 new WCAG 2.2 rules in allWcag22Rules', () => {
+    assert.equal(allWcag22Rules.length, 9);
+    const ruleIds = allWcag22Rules.map((r) => r.id);
+    assert.ok(ruleIds.includes('wcag-2.4.11'));
+    assert.ok(ruleIds.includes('wcag-2.4.12'));
+    assert.ok(ruleIds.includes('wcag-2.4.13'));
+    assert.ok(ruleIds.includes('wcag-2.5.7'));
+    assert.ok(ruleIds.includes('wcag-2.5.8'));
+    assert.ok(ruleIds.includes('wcag-3.2.6'));
+    assert.ok(ruleIds.includes('wcag-3.3.7'));
+    assert.ok(ruleIds.includes('wcag-3.3.8'));
+    assert.ok(ruleIds.includes('wcag-3.3.9'));
+  });
+
+  describe('SC 2.4.11: Focus Not Obscured (Minimum) (AA)', () => {
+    it('passes when no fixed/sticky headers or overlays obscure focusable elements', () => {
+      const page = createMockPage(`
+        <!DOCTYPE html>
+        <html>
+          <body>
+            <main>
+              <h1>Accessible Form</h1>
+              <input type="text" name="name" id="name" />
+              <button type="submit">Submit</button>
+            </main>
+          </body>
+        </html>
+      `);
+      const result = wcag2411Rule.evaluate(page);
+      assert.equal(result.status, 'pass');
+      assert.equal(result.ruleId, 'wcag-2.4.11');
+      assert.equal(result.level, 'AA');
+    });
+
+    it('flags needs_review or fail when fixed overlay element obscures interactive components', () => {
+      const page = createMockPage(`
+        <!DOCTYPE html>
+        <html>
+          <body>
+            <div style="position: fixed; top: 0; left: 0; width: 100%; height: 80px; z-index: 9999;">
+              Sticky Header
+            </div>
+            <main style="margin-top: 20px;">
+              <input type="text" id="top-input" style="position: absolute; top: 10px;" />
+            </main>
+          </body>
+        </html>
+      `);
+      const result = wcag2411Rule.evaluate(page);
+      assert.ok(['fail', 'needs_review'].includes(result.status));
+    });
+  });
+
+  describe('SC 2.4.12: Focus Not Obscured (Enhanced) (AAA)', () => {
+    it('verifies strict non-obscuration level AAA', () => {
+      const page = createMockPage(`
+        <!DOCTYPE html>
+        <html>
+          <body>
+            <header role="banner"><h1>Header</h1></header>
+            <main><button id="btn">Click me</button></main>
+          </body>
+        </html>
+      `);
+      const result = wcag2412Rule.evaluate(page);
+      assert.equal(result.status, 'pass');
+      assert.equal(result.level, 'AAA');
+    });
+  });
+
+  describe('SC 2.4.13: Focus Appearance (AAA)', () => {
+    it('fails when outline is suppressed without alternative focus styling', () => {
+      const page = createMockPage(`
+        <!DOCTYPE html>
+        <html>
+          <head>
+            <style>
+              *:focus { outline: none; }
+            </style>
+          </head>
+          <body>
+            <button id="danger-btn">No focus indicator</button>
+          </body>
+        </html>
+      `);
+      const result = wcag2413Rule.evaluate(page);
+      assert.equal(result.status, 'fail');
+      assert.equal(result.level, 'AAA');
+      assert.ok(result.evidence.length > 0);
+    });
+
+    it('passes when focus indicator is preserved or enhanced', () => {
+      const page = createMockPage(`
+        <!DOCTYPE html>
+        <html>
+          <head>
+            <style>
+              button:focus { outline: 3px solid #0056b3; outline-offset: 2px; }
+            </style>
+          </head>
+          <body>
+            <button id="good-btn">Visible focus</button>
+          </body>
+        </html>
+      `);
+      const result = wcag2413Rule.evaluate(page);
+      assert.ok(result.status === 'pass' || result.status === 'needs_review');
+    });
+  });
+
+  describe('SC 2.5.7: Dragging Movements (AA)', () => {
+    it('flags draggable element without single-pointer alternative', () => {
+      const page = createMockPage(`
+        <!DOCTYPE html>
+        <html>
+          <body>
+            <div draggable="true" id="drag-item">Drag to reorder</div>
+          </body>
+        </html>
+      `);
+      const result = wcag257Rule.evaluate(page);
+      assert.ok(['fail', 'needs_review'].includes(result.status));
+      assert.equal(result.level, 'AA');
+    });
+
+    it('passes when draggable element provides single-pointer keyboard/click alternatives', () => {
+      const page = createMockPage(`
+        <!DOCTYPE html>
+        <html>
+          <body>
+            <div draggable="true" id="drag-item">Item 1</div>
+            <button aria-label="Move item 1 up">▲</button>
+            <button aria-label="Move item 1 down">▼</button>
+          </body>
+        </html>
+      `);
+      const result = wcag257Rule.evaluate(page);
+      assert.ok(['pass', 'needs_review'].includes(result.status));
+    });
+  });
+
+  describe('SC 2.5.8: Target Size (Minimum) (AA)', () => {
+    it('fails when interactive target is smaller than 24x24px without exemption', () => {
+      const page = createMockPage(`
+        <!DOCTYPE html>
+        <html>
+          <body>
+            <button style="width: 14px; height: 14px;" id="tiny-btn">X</button>
+          </body>
+        </html>
+      `);
+      const result = wcag258Rule.evaluate(page);
+      assert.equal(result.status, 'fail');
+      assert.equal(result.level, 'AA');
+      assert.ok(result.evidence.length > 0);
+    });
+
+    it('passes when buttons meet or exceed the 24x24px minimum size threshold', () => {
+      const page = createMockPage(`
+        <!DOCTYPE html>
+        <html>
+          <body>
+            <button style="width: 44px; height: 44px;" id="good-btn">Click</button>
+          </body>
+        </html>
+      `);
+      const result = wcag258Rule.evaluate(page);
+      assert.equal(result.status, 'pass');
+    });
+  });
+
+  describe('SC 3.2.6: Consistent Help (A)', () => {
+    it('passes when standard contact/help channels are present on the page', () => {
+      const page = createMockPage(`
+        <!DOCTYPE html>
+        <html>
+          <body>
+            <footer>
+              <a href="/contact">اتصل بنا / Contact Us</a>
+              <a href="/help">المساعدة / FAQ</a>
+              <span class="phone">199099</span>
+            </footer>
+          </body>
+        </html>
+      `);
+      const result = wcag326Rule.evaluate(page);
+      assert.equal(result.status, 'pass');
+      assert.equal(result.level, 'A');
+    });
+
+    it('passes or marks na when page contains no help mechanisms (WCAG 3.2.6 does not mandate help, only consistency when present)', () => {
+      const page = createMockPage(`
+        <!DOCTYPE html>
+        <html>
+          <body>
+            <div>Simple informational page without help mechanisms</div>
+          </body>
+        </html>
+      `);
+      const result = wcag326Rule.evaluate(page);
+      assert.ok(['pass', 'na'].includes(result.status));
+      assert.equal(result.level, 'A');
+    });
+  });
+
+  describe('SC 3.3.7: Redundant Entry (A)', () => {
+    it('flags duplicate form fields requesting the same data without autocomplete or reuse', () => {
+      const page = createMockPage(`
+        <!DOCTYPE html>
+        <html>
+          <body>
+            <form>
+              <label for="shipping-addr">Shipping Address</label>
+              <input type="text" id="shipping-addr" name="shipping_address" />
+              <label for="billing-addr">Billing Address</label>
+              <input type="text" id="billing-addr" name="billing_address" />
+            </form>
+          </body>
+        </html>
+      `);
+      const result = wcag337Rule.evaluate(page);
+      assert.ok(['needs_review', 'fail'].includes(result.status));
+      assert.equal(result.level, 'A');
+    });
+
+    it('passes when duplicate addresses include copy checkbox or autocomplete attributes', () => {
+      const page = createMockPage(`
+        <!DOCTYPE html>
+        <html>
+          <body>
+            <form>
+              <label for="shipping-addr">Shipping Address</label>
+              <input type="text" id="shipping-addr" name="shipping_address" autocomplete="shipping street-address" />
+              <label><input type="checkbox" id="same-as-shipping" /> Same as shipping</label>
+            </form>
+          </body>
+        </html>
+      `);
+      const result = wcag337Rule.evaluate(page);
+      assert.ok(['pass', 'needs_review'].includes(result.status));
+    });
+  });
+
+  describe('SC 3.3.8 & SC 3.3.9: Accessible Authentication (AA & AAA)', () => {
+    it('fails 3.3.8 when paste is blocked on password inputs', () => {
+      const page = createMockPage(`
+        <!DOCTYPE html>
+        <html>
+          <body>
+            <form>
+              <input type="password" id="pwd" onpaste="return false;" />
+            </form>
+          </body>
+        </html>
+      `);
+      const result = wcag338Rule.evaluate(page);
+      assert.equal(result.status, 'fail');
+      assert.equal(result.level, 'AA');
+      assert.ok(result.evidence.length > 0);
+    });
+
+    it('passes 3.3.8 when password fields allow normal copy-paste and password managers', () => {
+      const page = createMockPage(`
+        <!DOCTYPE html>
+        <html>
+          <body>
+            <form>
+              <label for="pwd">Password</label>
+              <input type="password" id="pwd" name="password" autocomplete="current-password" />
+            </form>
+          </body>
+        </html>
+      `);
+      const result = wcag338Rule.evaluate(page);
+      assert.equal(result.status, 'pass');
+    });
+
+    it('evaluates 3.3.9 enhanced cognitive authentication level AAA', () => {
+      const page = createMockPage(`
+        <!DOCTYPE html>
+        <html>
+          <body>
+            <form>
+              <p>Solve this puzzle: What is 4 + 7?</p>
+              <input type="text" id="captcha-math" name="captcha" />
+            </form>
+          </body>
+        </html>
+      `);
+      const result = wcag339Rule.evaluate(page);
+      assert.ok(['fail', 'needs_review'].includes(result.status));
+      assert.equal(result.level, 'AAA');
+    });
+  });
+
+  describe('Rule Engine & Compliance Scoring Integration', () => {
+    it('evaluates all WCAG 2.2 rules in RuleEngine', async () => {
+      const engine = new RuleEngine();
+      engine.registerRules(allWcagRules);
+
+      const page = createMockPage(`
+        <!DOCTYPE html>
+        <html lang="ar" dir="rtl">
+          <head><title>صفحة اختبار</title></head>
+          <body>
+            <img src="test.jpg" alt="وصف الصورة" />
+            <a href="#main" class="skip-link">انتقل إلى المحتوى</a>
+            <main id="main">
+              <h1>العنوان الرئيسي</h1>
+              <button style="width: 44px; height: 44px;">إرسال</button>
+            </main>
+          </body>
+        </html>
+      `);
+
+      const results = await engine.evaluatePage(page);
+      assert.ok(results.length >= allWcagRules.length);
+
+      // Verify 2.2 results are present
+      const r258 = results.find((r) => r.ruleId === 'wcag-2.5.8');
+      assert.ok(r258);
+      assert.equal(r258.status, 'pass');
+    });
+
+    it('computes distinct Level A, AA, and AAA compliance scores', () => {
+      const ruleResults = [
+        { level: 'A' as const, status: 'pass' as const },
+        { level: 'A' as const, status: 'pass' as const },
+        { level: 'AA' as const, status: 'pass' as const },
+        { level: 'AA' as const, status: 'fail' as const },
+        { level: 'AAA' as const, status: 'pass' as const },
+        { level: 'AAA' as const, status: 'pass' as const },
+      ];
+
+      const scores = calculateComplianceScores(ruleResults);
+      assert.equal(scores.scoreA, 100);
+      assert.equal(scores.scoreAA, 50);
+      assert.equal(scores.scoreAAA, 100);
+      assert.equal(scores.aCounts.passed, 2);
+      assert.equal(scores.aaCounts.failed, 1);
+      assert.equal(scores.aaaCounts.passed, 2);
+
+      // Verify aggregateScores with AAA
+      const agg = aggregateScores([{ scores, pageCount: 1 }]);
+      assert.equal(agg.scoreA, 100);
+      assert.equal(agg.scoreAA, 50);
+      assert.equal(agg.scoreAAA, 100);
+    });
+  });
+});

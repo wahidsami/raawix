@@ -54,7 +54,13 @@ export class ScanRepository {
     hostname: string,
     entityId?: string,
     propertyId?: string,
-    auditMode: AuditMode = 'classic'
+    auditMode: AuditMode = 'classic',
+    metadata?: {
+      name?: string | null;
+      wcagVersion?: string;
+      conformanceLevel?: string;
+      rulesetVersion?: string;
+    }
   ): Promise<void> {
     const prisma = await getPrismaClient();
     if (!prisma) {
@@ -75,6 +81,10 @@ export class ScanRepository {
           auditMode,
           entityId: entityId || null,
           propertyId: propertyId || null,
+          name: metadata?.name ?? null,
+          wcagVersion: metadata?.wcagVersion ?? '2.1',
+          conformanceLevel: metadata?.conformanceLevel ?? 'AA',
+          rulesetVersion: metadata?.rulesetVersion ?? '1.0.0',
         },
         update: {
           seedUrl,
@@ -84,6 +94,10 @@ export class ScanRepository {
           auditMode,
           entityId: entityId || null,
           propertyId: propertyId || null,
+          ...(metadata?.name !== undefined && { name: metadata.name }),
+          ...(metadata?.wcagVersion && { wcagVersion: metadata.wcagVersion }),
+          ...(metadata?.conformanceLevel && { conformanceLevel: metadata.conformanceLevel }),
+          ...(metadata?.rulesetVersion && { rulesetVersion: metadata.rulesetVersion }),
         },
       });
       this.logger.info('Scan record ensured in database', { scanId, entityId, propertyId, auditMode });

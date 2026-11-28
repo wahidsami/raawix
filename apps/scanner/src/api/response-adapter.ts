@@ -8,6 +8,10 @@ import { config } from '../config.js';
 export interface ScanApiResponse {
   // Scan metadata
   scanId: string;
+  name?: string | null;
+  wcagVersion?: string;
+  conformanceLevel?: string;
+  rulesetVersion?: string;
   seedUrl: string;
   status: 'pending' | 'running' | 'completed' | 'failed';
   startedAt: string;
@@ -166,6 +170,10 @@ export function scanRunToApiResponse(scanRun: ScanRun, baseUrl?: string): ScanAp
 
   return {
     scanId: scanRun.scanId,
+    name: (scanRun as any).name ?? null,
+    wcagVersion: (scanRun as any).wcagVersion ?? '2.1',
+    conformanceLevel: (scanRun as any).conformanceLevel ?? 'AA',
+    rulesetVersion: (scanRun as any).rulesetVersion ?? '1.0.0',
     seedUrl: scanRun.seedUrl,
     status,
     startedAt: scanRun.startedAt,
@@ -192,6 +200,10 @@ export function scanRunToLegacyResult(scanRun: ScanRun): any {
   // This is a minimal adapter - full conversion would require more mapping
   return {
     scanId: scanRun.scanId,
+    name: (scanRun as any).name ?? null,
+    wcagVersion: (scanRun as any).wcagVersion ?? '2.1',
+    conformanceLevel: (scanRun as any).conformanceLevel ?? 'AA',
+    rulesetVersion: (scanRun as any).rulesetVersion ?? '1.0.0',
     seedUrl: scanRun.seedUrl,
     url: scanRun.seedUrl, // Legacy field
     status: scanRun.error ? 'failed' : scanRun.completedAt ? 'completed' : 'running',

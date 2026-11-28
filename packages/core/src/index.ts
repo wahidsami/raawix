@@ -323,6 +323,10 @@ export interface VisionFinding {
 
 export interface ScanRun {
   scanId: string;
+  name?: string | null;
+  wcagVersion?: string;
+  conformanceLevel?: string;
+  rulesetVersion?: string;
   seedUrl: string;
   startedAt: string;
   completedAt?: string;
@@ -345,6 +349,7 @@ export interface ScanRunSummary {
   byLevel: {
     A: LevelSummary;
     AA: LevelSummary;
+    AAA?: LevelSummary;
   };
   byStatus: {
     pass: number;

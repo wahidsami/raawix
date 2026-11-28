@@ -106,6 +106,10 @@ router.get('/scans', requireAuth, async (req: Request, res: Response) => {
 
         return {
           scanId: scan.scanId,
+          name: (scan as any).name ?? null,
+          wcagVersion: (scan as any).wcagVersion ?? '2.1',
+          conformanceLevel: (scan as any).conformanceLevel ?? 'AA',
+          rulesetVersion: (scan as any).rulesetVersion ?? '1.0.0',
           seedUrl: scan.seedUrl,
           status: scan.status,
           startedAt: scan.startedAt.toISOString(),

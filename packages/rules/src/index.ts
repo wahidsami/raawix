@@ -23,7 +23,18 @@ export {
   wcag212Rule,
   wcag143Rule,
   wcag1410Rule,
+  allWcag22Rules,
+  wcag2411Rule,
+  wcag2412Rule,
+  wcag2413Rule,
+  wcag257Rule,
+  wcag258Rule,
+  wcag326Rule,
+  wcag337Rule,
+  wcag338Rule,
+  wcag339Rule,
 } from './wcag-rules.js';
+export * from './wcag-2-2-rules.js';
 export * from './utils/contrast.js';
 export * from './utils/focus.js';
 

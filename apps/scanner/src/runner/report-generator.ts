@@ -10,6 +10,7 @@ import type {
   RuleResult,
   EvidenceItem,
 } from '@raawi-x/core';
+import { getWCAGRule } from '@raawi-x/core';
 import { RuleEngine } from '@raawi-x/rules';
 import { allWcagRules } from '@raawi-x/rules';
 import { AssistiveMapGenerator, AssistiveMapGenerator as AMG } from '../assistive/assistive-map-generator.js';
@@ -262,9 +263,10 @@ export class ReportGenerator {
     pageResults: PageRuleResults[],
     totalRules: number
   ): ScanRunSummary {
-    const byLevel: { A: LevelSummary; AA: LevelSummary } = {
+    const byLevel: { A: LevelSummary; AA: LevelSummary; AAA?: LevelSummary } = {
       A: { pass: 0, fail: 0, needs_review: 0, na: 0, total: 0 },
       AA: { pass: 0, fail: 0, needs_review: 0, na: 0, total: 0 },
+      AAA: { pass: 0, fail: 0, needs_review: 0, na: 0, total: 0 },
     };
 
     const byStatus = {
@@ -282,12 +284,13 @@ export class ReportGenerator {
 
         // Count by level if WCAG level is specified
         if (ruleResult.wcagId) {
-          // Determine level from WCAG ID (simplified - assumes format like "1.1.1" for A, "2.4.2" for AA)
-          // This is a heuristic - in production, you'd want to maintain a mapping
           const level = this.inferLevel(ruleResult.wcagId);
-          if (level === 'A' || level === 'AA') {
-            byLevel[level][ruleResult.status]++;
-            byLevel[level].total++;
+          if (level === 'A' || level === 'AA' || level === 'AAA') {
+            const target = byLevel[level];
+            if (target) {
+              target[ruleResult.status]++;
+              target.total++;
+            }
           }
         }
       }
@@ -458,17 +461,24 @@ export class ReportGenerator {
    * In production, maintain a proper mapping
    */
   private inferLevel(wcagId: string): 'A' | 'AA' | 'AAA' | undefined {
-    // Common WCAG 2.1 mappings (simplified)
-    // Level A criteria typically start with 1.1, 1.3, 1.4.1, 2.1, 2.4.2, 3.1.1, 4.1.1, 4.1.2
-    // Level AA criteria typically start with 1.4.3, 1.4.4, 1.4.5, 2.4.4, 2.4.5, 2.4.6, 2.4.7, 3.2.3, 3.2.4, 4.1.3
-    const levelAMappings = ['1.1.1', '1.3.1', '1.4.1', '2.1.1', '2.1.2', '2.4.2', '3.1.1', '4.1.1', '4.1.2'];
-    const levelAAMappings = ['1.4.3', '1.4.4', '1.4.5', '2.4.4', '2.4.5', '2.4.6', '2.4.7', '3.2.3', '3.2.4', '4.1.3'];
+    const ruleMeta = getWCAGRule(wcagId);
+    if (ruleMeta) {
+      return ruleMeta.level;
+    }
+
+    // Common WCAG mappings (simplified fallback)
+    const levelAMappings = ['1.1.1', '1.3.1', '1.4.1', '2.1.1', '2.1.2', '2.4.2', '3.1.1', '3.2.6', '3.3.7', '4.1.1', '4.1.2'];
+    const levelAAMappings = ['1.4.3', '1.4.4', '1.4.5', '1.4.10', '2.4.4', '2.4.5', '2.4.6', '2.4.7', '2.4.11', '2.5.7', '2.5.8', '3.2.3', '3.2.4', '3.3.8', '4.1.3'];
+    const levelAAAMappings = ['2.4.12', '2.4.13', '3.3.9'];
 
     if (levelAMappings.includes(wcagId)) {
       return 'A';
     }
     if (levelAAMappings.includes(wcagId)) {
       return 'AA';
+    }
+    if (levelAAAMappings.includes(wcagId)) {
+      return 'AAA';
     }
 
     // Try to infer from rule ID format

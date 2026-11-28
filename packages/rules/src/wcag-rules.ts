@@ -1097,7 +1097,11 @@ export const wcag1410Rule: Rule = {
   },
 };
 
-// Export all WCAG rules
+// Export WCAG 2.2 rules
+export * from './wcag-2-2-rules.js';
+import { allWcag22Rules } from './wcag-2-2-rules.js';
+
+// Export all WCAG rules (WCAG 2.1 + WCAG 2.2)
 export const allWcagRules: Rule[] = [
   wcag111Rule,
   wcag242Rule,
@@ -1109,4 +1113,5 @@ export const allWcagRules: Rule[] = [
   wcag212Rule,
   wcag143Rule,
   wcag1410Rule,
+  ...allWcag22Rules,
 ];

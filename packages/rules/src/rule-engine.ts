@@ -32,12 +32,16 @@ export class RuleEngine {
     for (const rule of rulesToRun) {
       try {
         const result = await rule.evaluate(page);
+        if (!result.level && rule.level) {
+          result.level = rule.level;
+        }
         results.push(result);
       } catch (error) {
         // If rule evaluation fails, create a needs_review result
         results.push({
           ruleId: rule.id,
           wcagId: rule.wcagId,
+          level: rule.level,
           status: 'needs_review',
           confidence: 'low',
           evidence: [],

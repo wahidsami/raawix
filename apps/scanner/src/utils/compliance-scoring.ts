@@ -13,6 +13,7 @@ import type { ScanRunSummary } from '@raawi-x/core';
 export interface ComplianceScores {
   scoreA: number | null; // WCAG A compliance score (0-100) or null if no applicable findings
   scoreAA: number | null; // WCAG AA compliance score (0-100) or null if no applicable findings
+  scoreAAA: number | null; // WCAG AAA compliance score (0-100) or null if no applicable findings
   needsReviewRate: number; // Percentage of findings needing review (0-100)
   totalRules: number;
   passedRules: number;
@@ -21,6 +22,7 @@ export interface ComplianceScores {
   // Per-level counts
   aCounts: { passed: number; failed: number; needsReview: number; total: number };
   aaCounts: { passed: number; failed: number; needsReview: number; total: number };
+  aaaCounts: { passed: number; failed: number; needsReview: number; total: number };
 }
 
 export interface RuleResult {
@@ -36,8 +38,9 @@ const NEEDS_REVIEW_WEIGHT = 0.5; // Configurable weight for needs_review
  */
 export function complianceScoresFromScanRunSummary(summary: ScanRunSummary): ComplianceScores {
   const rules: RuleResult[] = [];
-  for (const level of ['A', 'AA'] as const) {
-    const ls = summary.byLevel[level];
+  for (const level of ['A', 'AA', 'AAA'] as const) {
+    const ls = (summary.byLevel as any)?.[level];
+    if (!ls) continue;
     for (let i = 0; i < ls.pass; i++) rules.push({ level, status: 'pass' });
     for (let i = 0; i < ls.fail; i++) rules.push({ level, status: 'fail' });
     for (let i = 0; i < ls.needs_review; i++) rules.push({ level, status: 'needs_review' });
@@ -53,9 +56,10 @@ export function calculateComplianceScores(ruleResults: RuleResult[]): Compliance
   // Filter out N/A rules
   const applicableRules = ruleResults.filter(r => r.status !== 'na');
   
-  // Separate by level (AA should NOT include A - they are separate)
+  // Separate by level (A, AA, AAA are scored distinctly)
   const levelA = applicableRules.filter(r => r.level === 'A');
   const levelAA = applicableRules.filter(r => r.level === 'AA');
+  const levelAAA = applicableRules.filter(r => r.level === 'AAA');
   
   const calculateLevelScore = (rules: RuleResult[]): { 
     score: number | null; 
@@ -103,11 +107,13 @@ export function calculateComplianceScores(ruleResults: RuleResult[]): Compliance
   
   const aResult = calculateLevelScore(levelA);
   const aaResult = calculateLevelScore(levelAA);
+  const aaaResult = calculateLevelScore(levelAAA);
   
-  // Needs review rate: count of needs_review / total applicable rules (A + AA combined)
-  const totalApplicable = levelA.length + levelAA.length;
+  // Needs review rate: count of needs_review / total applicable rules
+  const totalApplicable = levelA.length + levelAA.length + levelAAA.length;
   const totalNeedsReview = levelA.filter(r => r.status === 'needs_review').length + 
-                          levelAA.filter(r => r.status === 'needs_review').length;
+                          levelAA.filter(r => r.status === 'needs_review').length +
+                          levelAAA.filter(r => r.status === 'needs_review').length;
   
   const needsReviewRate = totalApplicable > 0
     ? (totalNeedsReview / totalApplicable) * 100
@@ -116,10 +122,11 @@ export function calculateComplianceScores(ruleResults: RuleResult[]): Compliance
   return {
     scoreA: aResult.score,
     scoreAA: aaResult.score,
+    scoreAAA: aaaResult.score,
     needsReviewRate: Math.round(needsReviewRate * 100) / 100,
     totalRules: applicableRules.length,
-    passedRules: aResult.passed + aaResult.passed,
-    failedRules: aResult.failed + aaResult.failed,
+    passedRules: aResult.passed + aaResult.passed + aaaResult.passed,
+    failedRules: aResult.failed + aaResult.failed + aaaResult.failed,
     needsReviewRules: totalNeedsReview,
     aCounts: {
       passed: aResult.passed,
@@ -133,6 +140,12 @@ export function calculateComplianceScores(ruleResults: RuleResult[]): Compliance
       needsReview: aaResult.needsReview,
       total: aaResult.total,
     },
+    aaaCounts: {
+      passed: aaaResult.passed,
+      failed: aaaResult.failed,
+      needsReview: aaaResult.needsReview,
+      total: aaaResult.total,
+    },
   };
 }
 
@@ -144,6 +157,7 @@ export function aggregateScores(scanScores: Array<{ scores: ComplianceScores; pa
     return {
       scoreA: null,
       scoreAA: null,
+      scoreAAA: null,
       needsReviewRate: 0,
       totalRules: 0,
       passedRules: 0,
@@ -151,6 +165,7 @@ export function aggregateScores(scanScores: Array<{ scores: ComplianceScores; pa
       needsReviewRules: 0,
       aCounts: { passed: 0, failed: 0, needsReview: 0, total: 0 },
       aaCounts: { passed: 0, failed: 0, needsReview: 0, total: 0 },
+      aaaCounts: { passed: 0, failed: 0, needsReview: 0, total: 0 },
     };
   }
   
@@ -160,12 +175,15 @@ export function aggregateScores(scanScores: Array<{ scores: ComplianceScores; pa
   let totalAWeightedScore = 0;
   let totalAACount = 0;
   let totalAAWeightedScore = 0;
+  let totalAAACount = 0;
+  let totalAAAWeightedScore = 0;
   let totalRules = 0;
   let totalPassed = 0;
   let totalFailed = 0;
   let totalNeedsReview = 0;
   let aCounts = { passed: 0, failed: 0, needsReview: 0, total: 0 };
   let aaCounts = { passed: 0, failed: 0, needsReview: 0, total: 0 };
+  let aaaCounts = { passed: 0, failed: 0, needsReview: 0, total: 0 };
   
   for (const { scores } of scanScores) {
     // Aggregate A level
@@ -187,6 +205,16 @@ export function aggregateScores(scanScores: Array<{ scores: ComplianceScores; pa
       aaCounts.needsReview += scores.aaCounts.needsReview;
       aaCounts.total += scores.aaCounts.total;
     }
+
+    // Aggregate AAA level
+    if (scores.aaaCounts && scores.aaaCounts.total > 0 && scores.scoreAAA !== null) {
+      totalAAACount += scores.aaaCounts.total;
+      totalAAAWeightedScore += scores.scoreAAA * scores.aaaCounts.total;
+      aaaCounts.passed += scores.aaaCounts.passed;
+      aaaCounts.failed += scores.aaaCounts.failed;
+      aaaCounts.needsReview += scores.aaaCounts.needsReview;
+      aaaCounts.total += scores.aaaCounts.total;
+    }
     
     totalRules += scores.totalRules;
     totalPassed += scores.passedRules;
@@ -201,6 +229,9 @@ export function aggregateScores(scanScores: Array<{ scores: ComplianceScores; pa
   const aggregatedScoreAA = totalAACount > 0 
     ? Math.round((totalAAWeightedScore / totalAACount) * 100) / 100 
     : null;
+  const aggregatedScoreAAA = totalAAACount > 0
+    ? Math.round((totalAAAWeightedScore / totalAAACount) * 100) / 100
+    : null;
   
   const needsReviewRate = totalRules > 0 
     ? Math.round((totalNeedsReview / totalRules) * 100 * 100) / 100 
@@ -209,6 +240,7 @@ export function aggregateScores(scanScores: Array<{ scores: ComplianceScores; pa
   return {
     scoreA: aggregatedScoreA,
     scoreAA: aggregatedScoreAA,
+    scoreAAA: aggregatedScoreAAA,
     needsReviewRate,
     totalRules,
     passedRules: totalPassed,
@@ -216,6 +248,7 @@ export function aggregateScores(scanScores: Array<{ scores: ComplianceScores; pa
     needsReviewRules: totalNeedsReview,
     aCounts,
     aaCounts,
+    aaaCounts,
   };
 }
 

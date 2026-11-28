@@ -69,6 +69,60 @@ export const wcagRulesMap: Record<string, WCAGRule> = {
     description: { en: 'Content should reflow without horizontal scrolling at 320px viewport width', ar: 'يجب أن يعيد المحتوى التدفق دون التمرير الأفقي بعرض نافذة عرض 320 بكسل' },
     level: 'AA',
   },
+  '2.4.11': {
+    wcagId: '2.4.11',
+    title: { en: 'Focus Not Obscured (Minimum)', ar: 'عدم حجب التركيز (الحد الأدنى)' },
+    description: { en: 'When an interactive component receives keyboard focus, it is not entirely hidden due to author-created content.', ar: 'عندما يتلقى أحد عناصر واجهة المستخدم تركيز لوحة المفاتيح، يجب ألا يكون العنصر محجوباً بالكامل بسبب محتوى الصفحة.' },
+    level: 'AA',
+  },
+  '2.4.12': {
+    wcagId: '2.4.12',
+    title: { en: 'Focus Not Obscured (Enhanced)', ar: 'عدم حجب التركيز (المعزز)' },
+    description: { en: 'When an interactive component receives keyboard focus, no part of the component is hidden by author-created content.', ar: 'عندما يتلقى أحد عناصر واجهة المستخدم تركيز لوحة المفاتيح، يجب ألا يكون أي جزء من العنصر محجوباً بمحتوى أنشأه المؤلف.' },
+    level: 'AAA',
+  },
+  '2.4.13': {
+    wcagId: '2.4.13',
+    title: { en: 'Focus Appearance', ar: 'مظهر التركيز' },
+    description: { en: 'Focus indicator has at least 3:1 contrast and sufficient area (min 2px thick perimeter).', ar: 'يجب أن يتمتع مؤشر التركيز بتباين لا يقل عن 3:1 ومساحة كافية (سمك محيط لا يقل عن 2 بكسل).' },
+    level: 'AAA',
+  },
+  '2.5.7': {
+    wcagId: '2.5.7',
+    title: { en: 'Dragging Movements', ar: 'حركات السحب والإفلات' },
+    description: { en: 'All functionality that uses dragging movements on a single pointer can also be operated by a single pointer without dragging.', ar: 'يجب أن تتوفر طريقة بديلة بالنقر بمؤشر واحد لأي وظيفة تعتمد على السحب والإفلات.' },
+    level: 'AA',
+  },
+  '2.5.8': {
+    wcagId: '2.5.8',
+    title: { en: 'Target Size (Minimum)', ar: 'الحجم الأدنى للهدف' },
+    description: { en: 'The size of the target for pointer inputs is at least 24 by 24 CSS pixels, unless spacing, inline, or user agent exceptions apply.', ar: 'يجب ألا يقل حجم أهداف الإدخال بالمؤشر عن 24×24 بكسل CSS، ما لم تنطبق استثناءات التباعد أو الأهداف المضمنة.' },
+    level: 'AA',
+  },
+  '3.2.6': {
+    wcagId: '3.2.6',
+    title: { en: 'Consistent Help', ar: 'المساعدة المتسقة' },
+    description: { en: 'Help mechanisms (contact details, chat, FAQs) occur in the same relative order across pages.', ar: 'يجب أن تظهر آليات المساعدة والدعم (معلومات الاتصال، الدردشة، الأسئلة الشائعة) بنفس الترتيب النسبي عبر الصفحات.' },
+    level: 'A',
+  },
+  '3.3.7': {
+    wcagId: '3.3.7',
+    title: { en: 'Redundant Entry', ar: 'تكرار الإدخال غير الضروري' },
+    description: { en: 'Information previously entered by or provided to the user in the same process is auto-populated or selectable.', ar: 'المعلومات التي تم إدخالها مسبقاً في نفس العملية يجب أن يتم تعبئتها تلقائياً أو إتاحة اختيارها بدلاً من إعادة كتابتها.' },
+    level: 'A',
+  },
+  '3.3.8': {
+    wcagId: '3.3.8',
+    title: { en: 'Accessible Authentication (Minimum)', ar: 'المصادقة سهلة الوصول (الحد الأدنى)' },
+    description: { en: 'A cognitive function test is not required for authentication unless an alternative is provided or copy/paste is supported.', ar: 'يجب ألا تتطلب المصادقة اختبار وظيفة إدراكية ما لم يتوفر بديل أو يُسمح بالنسخ واللصق من مديري كلمات المرور.' },
+    level: 'AA',
+  },
+  '3.3.9': {
+    wcagId: '3.3.9',
+    title: { en: 'Accessible Authentication (Enhanced)', ar: 'المصادقة سهلة الوصول (المعززة)' },
+    description: { en: 'A cognitive function test is not required for authentication, without exceptions for object recognition or personal content.', ar: 'لا يُشترط أي اختبار لوظيفة إدراكية في أي خطوة من خطوات المصادقة، دون استثناء للتعرف على الأشياء أو الصور.' },
+    level: 'AAA',
+  },
 };
 
 /**

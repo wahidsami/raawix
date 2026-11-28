@@ -126,6 +126,10 @@ export async function dbScanToApiResponse(
   // Build ScanRun structure
   const scanRun: ScanRun = {
     scanId: dbScan.scanId,
+    name: dbScan.name,
+    wcagVersion: dbScan.wcagVersion,
+    conformanceLevel: dbScan.conformanceLevel,
+    rulesetVersion: dbScan.rulesetVersion,
     seedUrl: dbScan.seedUrl,
     startedAt: dbScan.startedAt.toISOString(),
     completedAt: dbScan.completedAt?.toISOString(),
