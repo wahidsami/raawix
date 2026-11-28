@@ -172,7 +172,54 @@
   - [x] Hook executes full sequence (validation -> preflight -> provision -> verify) against local PostgreSQL when enabled.
   - [x] Hook is idempotent on repeated runs.
 
-### Phase 4: Git Commit & Remote Push
-- [x] Stage Dockerfile, runner script, and task list.
-- [x] Commit and push to `origin/feature/semantic-core`.
-- [x] Deliver deployment readiness report.
+---
+
+# Tasks — Mission: STAGING-PROVISION-FINAL-SAFETY-REVIEW
+
+**Mission ID:** `RAAWIX-M05.10-C1.4` (Final Safety Review)  
+**Repository:** `d:\Waheed\RaawiX`  
+**Branch:** `feature/semantic-core`  
+
+## Implementation Checklist
+
+### Phase 1: Database Identity & Host Assertions
+- [x] Enforce database name assertion in `staging-demo-lab-runner.mjs`:
+  - [x] Assert `current_database()` matches `raawi_x_phase2_test` (or `RAAWI_EXPECTED_DATABASE_NAME`).
+  - [x] Assert host identity if `RAAWI_EXPECTED_DATABASE_HOST` is specified.
+  - [x] Assert reference scan `scan_1795871303051_5etxpmd` exists for `bad-demo.unifinitylab.com`.
+  - [x] Ensure credentials are masked in all logs.
+
+### Phase 2: Complete Preflight Machine Checks (Queries 1–6)
+- [x] Programmatically evaluate every diagnostic in `RAAWI_DEMO_LAB_STAGING_PREFLIGHT.sql`:
+  - [x] Query 1: DEMO-LAB entity configuration (assessment must be valid, status active/onboarding, type private).
+  - [x] Query 2: Property ownership (zero unassigned, zero foreign).
+  - [x] Query 3: Site ownership and domain consistency (Bad DOM site exists, zero foreign or mismatched).
+  - [x] Query 4: Reference scan identity (exact scanId, hostname, seedUrl, status completed, zero foreign association).
+  - [x] Query 5: AssistiveMap data integrity (has JSON, labels for all 4 inputs, hero image alt).
+  - [x] Query 6: Summary gate checklist (all 11 counters verified).
+- [x] Any failure terminates execution immediately before any provisioning or schema changes.
+
+### Phase 3: Dockerfile Execution Reordering
+- [x] Update `Dockerfile` CMD:
+  - [x] Pre-migration database identity & preflight guard runs FIRST when `RAAWI_STAGING_PROVISION_RUN=true`.
+  - [x] Prisma migrations run only after identity & preflight verification.
+  - [x] Provisioning and verification run after migrations.
+  - [x] Normal deployments skip provisioning and run standard migrations + application start.
+
+### Phase 4: Runtime Packaging & Negative Verification Testing
+- [x] Verify `psql` and SQL file presence in runtime image configuration.
+- [x] Write and run comprehensive automated test suite (`tests/test-staging-provision-safety.mjs`) covering all 10 scenarios:
+  - [x] 1. Incorrect database fingerprint.
+  - [x] 2. Production target.
+  - [x] 3. Incorrect reference scan URL.
+  - [x] 4. Missing AssistiveMap data.
+  - [x] 5. Foreign-owned scan or Site.
+  - [x] 6. Orphaned Property.
+  - [x] 7. Failed verification anomaly counter.
+  - [x] 8. Missing `psql` executable.
+  - [x] 9. Normal deployment with hook disabled.
+  - [x] 10. Complete happy path & in-container restart sentinel verification.
+
+### Phase 5: Git Commit & Remote Push
+- [x] Commit and push changes to `origin/feature/semantic-core`.
+- [x] Deliver detailed final safety review report.

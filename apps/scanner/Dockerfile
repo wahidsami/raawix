@@ -40,6 +40,9 @@ EXPOSE 3001
 # Prefer IPv4 when both A and AAAA exist (common Docker/VPS IPv6 egress issues)
 ENV NODE_OPTIONS=--dns-result-order=ipv4first
 
-# Auto-resolve the specifically corrupted migration if it exists in a failed state
-# Run deploy, execute controlled staging-only provisioning hook (if enabled), and start
-CMD ["sh", "-c", "npx prisma migrate resolve --applied 20250205000000_add_agent_finding_and_page_agent_path || true && pnpm db:migrate:deploy && node scripts/staging-demo-lab-runner.mjs && node dist/index.js"]
+# Safety-ordered deployment sequence:
+# 1. Environment & Database Identity Pre-Check Guard (if provisioning enabled, machine-checks DB name/host/preflight)
+# 2. Corrupted migration resolution & Prisma migrations deployment
+# 3. Controlled Atomic Provisioning & 12-point Anomaly Verification (if provisioning enabled)
+# 4. Scanner API Server Start
+CMD ["sh", "-c", "node scripts/staging-demo-lab-runner.mjs --pre-check && (npx prisma migrate resolve --applied 20250205000000_add_agent_finding_and_page_agent_path || true) && pnpm db:migrate:deploy && node scripts/staging-demo-lab-runner.mjs --provision && node dist/index.js"]
