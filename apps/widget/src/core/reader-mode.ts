@@ -31,6 +31,7 @@ export class ReaderModeManager {
   private lastSpokenAnnouncement: string = '';
   private boundOnFocusIn: ((e: FocusEvent) => void) | null = null;
   private boundOnChange: ((e: Event) => void) | null = null;
+  private boundOnKeyDown: ((e: KeyboardEvent) => void) | null = null;
 
   constructor(speechReader: SpeechReader, stateManager: StateManager) {
     this.speechReader = speechReader;
@@ -50,8 +51,8 @@ export class ReaderModeManager {
 
     if (mode === 'reader') {
       const msg = isAr
-        ? 'تم تفعيل نمط القارئ المساعد. تحرك باستخدام مفتاح Tab لسماع العناصر.'
-        : 'Reader Mode activated. Move using Tab key to hear element announcements.';
+        ? 'تم تفعيل نمط القارئ المساعد. تحرك باستخدام مفاتيح الأسهم أو N و P لسماع المحتوى، و Tab للعناصر التفاعلية.'
+        : 'Reader Mode activated. Move using arrow keys or N and P to hear content, and Tab for controls.';
       this.speechReader.speak(msg);
     } else if (mode === 'companion') {
       const msg = isAr
@@ -76,8 +77,13 @@ export class ReaderModeManager {
       this.handleChange(e.target as HTMLElement);
     };
 
+    this.boundOnKeyDown = (e: KeyboardEvent) => {
+      this.handleKeyDown(e);
+    };
+
     document.addEventListener('focusin', this.boundOnFocusIn, { capture: true });
     document.addEventListener('change', this.boundOnChange, { capture: true });
+    document.addEventListener('keydown', this.boundOnKeyDown, { capture: true });
   }
 
   public resetLastAnnounced(): void {
@@ -94,6 +100,135 @@ export class ReaderModeManager {
       document.removeEventListener('change', this.boundOnChange, { capture: true });
       this.boundOnChange = null;
     }
+    if (this.boundOnKeyDown) {
+      document.removeEventListener('keydown', this.boundOnKeyDown, { capture: true });
+      this.boundOnKeyDown = null;
+    }
+  }
+
+  /**
+   * Scoped Keyboard Navigation for Semantic Browse Mode (Mission 04.2-D)
+   * Strictly avoids hijacking keys when focus is inside forms or inputs.
+   */
+  private handleKeyDown(e: KeyboardEvent): void {
+    if (this.getMode() !== 'reader') return;
+
+    // Strict Safeguard 1: Form & Input Isolation
+    const target = (e.target || document.activeElement) as HTMLElement | null;
+    if (target) {
+      const tagName = target.tagName ? target.tagName.toUpperCase() : '';
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tagName)) {
+        return; // NEVER intercept when user is typing in forms!
+      }
+      if (
+        target.isContentEditable ||
+        (typeof target.getAttribute === 'function' && target.getAttribute('contenteditable') === 'true') ||
+        (typeof target.closest === 'function' && target.closest('[contenteditable="true"]'))
+      ) {
+        return; // NEVER intercept in contenteditable!
+      }
+      if (isWidgetElement(target)) {
+        return; // Let widget handle its own controls
+      }
+    }
+
+    // Strict Safeguard 2: Never hijack Alt, Ctrl, Meta combinations
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+
+    const key = (e.key || '').toLowerCase();
+    const code = e.code || '';
+
+    // Down Arrow or N -> Next Content
+    if (key === 'arrowdown' || code === 'ArrowDown' || (key === 'n' && !e.shiftKey)) {
+      e.preventDefault();
+      e.stopPropagation();
+      this.nextContent();
+      return;
+    }
+
+    // Up Arrow or P -> Previous Content
+    if (key === 'arrowup' || code === 'ArrowUp' || (key === 'p' && !e.shiftKey)) {
+      e.preventDefault();
+      e.stopPropagation();
+      this.prevContent();
+      return;
+    }
+
+    // H -> Heading Navigation (Shift+H for prev, H for next)
+    if (key === 'h') {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.shiftKey) {
+        this.prevHeading();
+      } else {
+        this.nextHeading();
+      }
+      return;
+    }
+
+    // K -> Next Link
+    if (key === 'k' && !e.shiftKey) {
+      e.preventDefault();
+      e.stopPropagation();
+      this.nextLink();
+      return;
+    }
+
+    // D -> Next Landmark
+    if (key === 'd' && !e.shiftKey) {
+      e.preventDefault();
+      e.stopPropagation();
+      this.nextLandmark();
+      return;
+    }
+
+    // R -> Repeat
+    if (key === 'r' && !e.shiftKey) {
+      e.preventDefault();
+      e.stopPropagation();
+      this.repeatCurrent();
+      return;
+    }
+  }
+
+  // =========================================================================
+  // Semantic Browse Mode Public API (Mission 04.2-D)
+  // =========================================================================
+
+  public nextContent(): void {
+    this.speechReader.nextContent();
+  }
+
+  public prevContent(): void {
+    this.speechReader.prevContent();
+  }
+
+  public nextHeading(): void {
+    this.speechReader.nextHeading();
+  }
+
+  public prevHeading(): void {
+    this.speechReader.previousHeading();
+  }
+
+  public nextLink(): void {
+    this.speechReader.nextLink();
+  }
+
+  public nextLandmark(): void {
+    this.speechReader.nextLandmark();
+  }
+
+  public readCurrentCard(): void {
+    this.speechReader.readCurrentCard();
+  }
+
+  public readDescription(): void {
+    this.speechReader.readDescription();
+  }
+
+  public repeatCurrent(): void {
+    this.speechReader.repeat();
   }
 
   /**

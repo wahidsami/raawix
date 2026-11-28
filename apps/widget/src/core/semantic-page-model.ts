@@ -33,7 +33,8 @@ export type SemanticRole =
   | 'image'
   | 'dialog'
   | 'form'
-  | 'generic';
+  | 'generic'
+  | 'card';
 
 export type SemanticProvenance =
   | 'native-dom'
@@ -44,6 +45,15 @@ export type SemanticProvenance =
   | 'unknown';
 
 export type SemanticConfidence = 'native' | 'repaired' | 'ai-enriched' | 'unknown';
+
+export interface CardMetadata {
+  title: string;
+  description: string;
+  actionText?: string;
+  actionElement?: HTMLElement | null;
+  index?: number;
+  total?: number;
+}
 
 export interface TableCellMetadata {
   rowIndex: number;
@@ -99,6 +109,7 @@ export interface SemanticNode {
   tableData?: TableMetadata;
   listData?: ListMetadata;
   formData?: FormControlMetadata;
+  cardData?: CardMetadata;
   children: SemanticNode[];
   parentId?: string;
 }
@@ -112,6 +123,7 @@ export interface SemanticReadingSegment {
   element: HTMLElement | null;
   headingLevel?: number;
   isInteractive: boolean;
+  cardData?: CardMetadata;
 }
 
 export interface SemanticPageModel {
@@ -130,6 +142,7 @@ export interface SemanticPageModel {
   tables: SemanticNode[];
   lists: SemanticNode[];
   images: SemanticNode[];
+  cards?: SemanticNode[];
   readingSegments: SemanticReadingSegment[];
   stats: {
     headingsCount: number;
@@ -140,6 +153,7 @@ export interface SemanticPageModel {
     tablesCount: number;
     listsCount: number;
     imagesCount: number;
+    cardsCount?: number;
   };
   builtAt: number;
 }
@@ -212,6 +226,173 @@ function getElementSelector(el: HTMLElement): string {
   return el.tagName.toLowerCase();
 }
 
+interface DetectedCard {
+  element: HTMLElement;
+  title: string;
+  description: string;
+  actionText?: string;
+  actionElement?: HTMLElement | null;
+  index: number;
+  total: number;
+  internalElements: HTMLElement[];
+}
+
+/**
+ * Discovers and groups cards, tiles, and service listings (Mission 04.2-D).
+ */
+function findDetectedCards(rootDoc: Document): Map<HTMLElement, DetectedCard> {
+  const cardMap = new Map<HTMLElement, DetectedCard>();
+  if (!rootDoc || !rootDoc.body) return cardMap;
+
+  // Filter out elements that are obviously internal sub-parts of a card
+  const isInternalCardPart = (el: HTMLElement): boolean => {
+    const tag = el.tagName ? el.tagName.toUpperCase() : '';
+    if (['BUTTON', 'A', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'P', 'SPAN', 'IMG', 'INPUT', 'LABEL', 'SELECT', 'TEXTAREA'].includes(tag)) {
+      return true;
+    }
+    const cls = (el.className || '').toString().toLowerCase();
+    return /\b(title|heading|header|desc|description|summary|btn|button|action|footer|meta|badge|icon|tag)\b/.test(cls);
+  };
+
+  const candidateSelectors = [
+    'article',
+    '[role="article"]',
+    '.card',
+    '.service-card',
+    '.service-box',
+    '.service',
+    '.tile',
+    '.feature',
+    '[class*="card"]',
+    '[class*="tile"]',
+    '[class*="service-item"]',
+    '[class*="service_item"]',
+    '[class*="feature-box"]',
+  ];
+
+  const parentContainerWrappers = Array.from(
+    rootDoc.body.querySelectorAll<HTMLElement>(
+      '.cards, .services, .features, .grid, [class*="cards"], [class*="services"], [class*="features"]'
+    )
+  );
+
+  const potentialCardElements: HTMLElement[] = [];
+
+  parentContainerWrappers.forEach((wrapper) => {
+    if (isWidgetElement(wrapper) || isElementHidden(wrapper, rootDoc)) return;
+    Array.from(wrapper.children).forEach((child) => {
+      const el = child as HTMLElement;
+      if (el && el.tagName && !isInternalCardPart(el) && !potentialCardElements.includes(el)) {
+        potentialCardElements.push(el);
+      }
+    });
+  });
+
+  candidateSelectors.forEach((sel) => {
+    try {
+      const els = Array.from(rootDoc.body.querySelectorAll<HTMLElement>(sel));
+      els.forEach((el) => {
+        if (!isInternalCardPart(el) && !potentialCardElements.includes(el)) {
+          potentialCardElements.push(el);
+        }
+      });
+    } catch {
+      // safe fallback if selector is invalid
+    }
+  });
+
+  const validCards: DetectedCard[] = [];
+
+  for (const container of potentialCardElements) {
+    if (isWidgetElement(container) || isElementHidden(container, rootDoc)) continue;
+    const tag = container.tagName.toUpperCase();
+    if (['BODY', 'HTML', 'MAIN', 'HEADER', 'FOOTER', 'NAV', 'ASIDE'].includes(tag)) continue;
+
+    // 1. Identify Title Element
+    let titleEl = container.querySelector<HTMLElement>(
+      'h1, h2, h3, h4, h5, h6, [role="heading"], .card-title, [class*="title"], [class*="heading"], [class*="header"], strong, b'
+    );
+    if (!titleEl) {
+      for (const child of Array.from(container.children)) {
+        const text = (child.textContent || '').replace(/\s+/g, ' ').trim();
+        if (text && text.length >= 2 && text.length <= 100) {
+          titleEl = child as HTMLElement;
+          break;
+        }
+      }
+    }
+
+    const title = titleEl ? (titleEl.textContent || '').replace(/\s+/g, ' ').trim() : '';
+    if (!title || title.length < 2 || title.length > 200) continue;
+
+    // 2. Identify Action Element
+    const actionEl = container.querySelector<HTMLElement>('button, a[href], [role="button"]');
+    const actionText = actionEl
+      ? (computeAccessibleName(actionEl, rootDoc).name || actionEl.textContent || '').replace(/\s+/g, ' ').trim()
+      : undefined;
+
+    // 3. Identify Description Text
+    let desc = '';
+    const descEl = container.querySelector<HTMLElement>(
+      '.card-desc, [class*="desc"], [class*="description"], [class*="summary"], [class*="text"], [class*="body"], p'
+    );
+    if (descEl && descEl !== titleEl && descEl !== actionEl) {
+      desc = (descEl.textContent || '').replace(/\s+/g, ' ').trim();
+    } else {
+      let fullText = (container.textContent || '').replace(/\s+/g, ' ').trim();
+      if (title && fullText.includes(title)) {
+        fullText = fullText.replace(title, '').trim();
+      }
+      if (actionText && fullText.includes(actionText)) {
+        fullText = fullText.replace(actionText, '').trim();
+      }
+      desc = fullText;
+    }
+
+    if (!desc || desc.length < 2) continue;
+
+    const internalElements = Array.from(container.querySelectorAll<HTMLElement>('*'));
+    internalElements.push(container);
+
+    validCards.push({
+      element: container,
+      title,
+      description: desc,
+      actionText,
+      actionElement: actionEl,
+      index: 1,
+      total: 1,
+      internalElements,
+    });
+  }
+
+  // Filter out any container that contains another validCard (e.g. wrapper contains 3 cards)
+  const leafValidCards = validCards.filter(
+    (card) => !validCards.some((other) => other !== card && card.element.contains(other.element))
+  );
+
+  // Group sibling cards by parent element to compute 1-of-N index and total
+  const groupedByParent = new Map<HTMLElement, DetectedCard[]>();
+  for (const card of leafValidCards) {
+    const parent = card.element.parentElement || rootDoc.body;
+    if (!groupedByParent.has(parent)) {
+      groupedByParent.set(parent, []);
+    }
+    groupedByParent.get(parent)!.push(card);
+  }
+
+  for (const group of groupedByParent.values()) {
+    const total = group.length;
+    group.forEach((card, idx) => {
+      card.index = idx + 1;
+      card.total = total;
+      cardMap.set(card.element, card);
+    });
+  }
+
+  return cardMap;
+}
+
 /**
  * Canonical Builder: Constructs SemanticPageModel from live DOM and AssistiveMap.
  */
@@ -254,6 +435,9 @@ export function buildSemanticPageModel(
   const formControls: SemanticNode[] = [];
   const tables: SemanticNode[] = [];
   const readingSegments: SemanticReadingSegment[] = [];
+  const cards: SemanticNode[] = [];
+  const cardElementMap = findDetectedCards(rootDoc);
+  const emittedTexts = new Set<string>();
 
   // 1. Identify Main Content Container
   let mainContentEl: HTMLElement | null =
@@ -303,7 +487,7 @@ export function buildSemanticPageModel(
   // 3. Process Content Nodes inside host page body in natural document order
   const queryAllRelevant = Array.from(
     rootDoc.body.querySelectorAll<HTMLElement>(
-      'h1, h2, h3, h4, h5, h6, p, ul, ol, table, a[href], button, input, select, textarea, img, blockquote, dialog'
+      'h1, h2, h3, h4, h5, h6, p, ul, ol, table, a[href], button, input, select, textarea, img, blockquote, dialog, article, section, div, span'
     )
   );
 
@@ -313,6 +497,95 @@ export function buildSemanticPageModel(
   for (const el of queryAllRelevant) {
     if (isWidgetElement(el) || isElementHidden(el, rootDoc)) continue;
     if (processedElements.has(el)) continue;
+
+    // 0. Cards & Content Groups (Mission 04.2-D)
+    if (cardElementMap.has(el)) {
+      const card = cardElementMap.get(el)!;
+      card.internalElements.forEach((child) => processedElements.add(child));
+      processedElements.add(el);
+
+      nodeIdCounter++;
+      const nodeId = `sem-node-${nodeIdCounter}`;
+      const selector = getElementSelector(el);
+
+      const prefixAr = card.total > 1 ? `بطاقة ${card.index} من ${card.total}: ` : 'بطاقة: ';
+      let spokenAr = `${prefixAr}${card.title}. ${card.description}.`;
+      if (card.actionText) {
+        spokenAr += ` زر: ${card.actionText}.`;
+      }
+
+      const prefixEn = card.total > 1 ? `Card ${card.index} of ${card.total}: ` : 'Card: ';
+      let spokenEn = `${prefixEn}${card.title}. ${card.description}.`;
+      if (card.actionText) {
+        spokenEn += ` Action: ${card.actionText}.`;
+      }
+
+      const cardNode: SemanticNode = {
+        id: nodeId,
+        role: 'card',
+        name: card.title,
+        description: card.description,
+        selector,
+        element: el,
+        isFocusable: true,
+        isActivatable: Boolean(card.actionElement),
+        isHidden: false,
+        provenance: 'native-dom',
+        confidence: 'native',
+        cardData: {
+          title: card.title,
+          description: card.description,
+          actionText: card.actionText,
+          actionElement: card.actionElement,
+          index: card.index,
+          total: card.total,
+        },
+        children: [],
+      };
+
+      nodes.push(cardNode);
+      cards.push(cardNode);
+
+      // If card contains an authored heading, also record it in headings for hierarchy & navigation
+      const cardHeadingEl = card.element.querySelector<HTMLElement>('h1, h2, h3, h4, h5, h6');
+      if (cardHeadingEl) {
+        const level = parseInt(cardHeadingEl.tagName.substring(1), 10);
+        nodeIdCounter++;
+        const hNodeId = `sem-node-${nodeIdCounter}`;
+        const hNode: SemanticNode = {
+          id: hNodeId,
+          role: 'heading',
+          name: card.title,
+          description: '',
+          level,
+          selector: getElementSelector(cardHeadingEl),
+          element: cardHeadingEl,
+          isFocusable: true,
+          isActivatable: false,
+          isHidden: false,
+          provenance: 'native-dom',
+          confidence: 'native',
+          children: [],
+        };
+        nodes.push(hNode);
+        headings.push(hNode);
+      }
+
+      readingSegments.push({
+        id: `seg-${nodeId}`,
+        nodeId,
+        role: 'card',
+        text: `${card.title}. ${card.description}${card.actionText ? ' ' + card.actionText : ''}`,
+        spokenText: { ar: spokenAr, en: spokenEn },
+        element: el,
+        isInteractive: Boolean(card.actionElement),
+        cardData: cardNode.cardData,
+      });
+
+      emittedTexts.add(card.title);
+      emittedTexts.add(card.description);
+      continue;
+    }
 
     const tagName = el.tagName.toUpperCase();
     const selector = getElementSelector(el);
@@ -931,6 +1204,63 @@ export function buildSemanticPageModel(
         element: el,
         isInteractive: false,
       });
+      emittedTexts.add(text);
+      continue;
+    }
+
+    // I. Generic Non-Interactive Text Containers (Mission 04.2-D)
+    if (['DIV', 'SPAN', 'SECTION', 'ARTICLE'].includes(tagName)) {
+      // Must not contain any structural, block, or interactive elements
+      const hasStructuralOrInteractive = el.querySelector(
+        'input, select, textarea, button, a[href], table, ul, ol, h1, h2, h3, h4, h5, h6, form, p, div, article, section, header, footer, nav, aside'
+      ) !== null;
+      if (hasStructuralOrInteractive) continue;
+
+      const text = (el.textContent || '').replace(/\s+/g, ' ').trim();
+      if (!text || text.length < 2) continue;
+
+      if (emittedTexts.has(text)) continue;
+
+      let ancestorAlreadyProcessed = false;
+      let p = el.parentElement;
+      while (p && p !== rootDoc.body) {
+        if (processedElements.has(p)) {
+          ancestorAlreadyProcessed = true;
+          break;
+        }
+        p = p.parentElement;
+      }
+      if (ancestorAlreadyProcessed) continue;
+
+      processedElements.add(el);
+      Array.from(el.querySelectorAll<HTMLElement>('*')).forEach((c) => processedElements.add(c));
+      emittedTexts.add(text);
+
+      const node: SemanticNode = {
+        id: nodeId,
+        role: 'paragraph',
+        name: text,
+        description: '',
+        selector,
+        element: el,
+        isFocusable: false,
+        isActivatable: false,
+        isHidden: false,
+        provenance: 'native-dom',
+        confidence: 'native',
+        children: [],
+      };
+      nodes.push(node);
+
+      readingSegments.push({
+        id: `seg-${nodeId}`,
+        nodeId,
+        role: 'paragraph',
+        text,
+        spokenText: { ar: text, en: text },
+        element: el,
+        isInteractive: false,
+      });
       continue;
     }
   }
@@ -954,6 +1284,7 @@ export function buildSemanticPageModel(
     tables,
     lists,
     images,
+    cards,
     readingSegments,
     stats: {
       headingsCount: headings.length,
@@ -964,6 +1295,7 @@ export function buildSemanticPageModel(
       tablesCount: tables.length,
       listsCount: lists.length,
       imagesCount: images.length,
+      cardsCount: cards.length,
     },
     builtAt: Date.now(),
   };

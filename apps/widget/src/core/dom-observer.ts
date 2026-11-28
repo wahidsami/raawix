@@ -60,7 +60,7 @@ export class SemanticDomObserver {
         childList: true,
         subtree: true,
         attributes: true,
-        attributeFilter: ['aria-hidden', 'hidden', 'aria-expanded', 'aria-invalid', 'disabled', 'required'],
+        attributeFilter: ['aria-hidden', 'hidden', 'aria-expanded', 'aria-invalid', 'disabled', 'required', 'class', 'aria-selected', 'aria-checked'],
       });
       this.isObserving = true;
     } catch (err) {

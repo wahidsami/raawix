@@ -172,6 +172,23 @@ export class SpeechReader {
     } else {
       this.coordinator.updateModel(model);
     }
+
+    if (this.isSegmentQueueActive && this.segmentQueue.length > 0) {
+      const activeSeg = this.segmentQueue[this.currentSegmentIndex];
+      if (activeSeg) {
+        const matchingIdx = model.readingSegments.findIndex(
+          (s) => s.id === activeSeg.id || (s.element && s.element === activeSeg.element) || s.text === activeSeg.text
+        );
+        this.segmentQueue = model.readingSegments;
+        if (matchingIdx >= 0) {
+          this.currentSegmentIndex = matchingIdx;
+        } else {
+          this.currentSegmentIndex = Math.min(this.currentSegmentIndex, this.segmentQueue.length - 1);
+        }
+      } else {
+        this.segmentQueue = model.readingSegments;
+      }
+    }
   }
 
   public getSemanticModel(): SemanticPageModel {
@@ -464,6 +481,162 @@ export class SpeechReader {
       return { success: true };
     }
     return this.readPage();
+  }
+
+  // =========================================================================
+  // Semantic Browse Mode Navigation Methods (Mission 04.2-D)
+  // =========================================================================
+
+  /**
+   * Advances to next semantic content segment in the full page reading queue.
+   */
+  public nextContent(): { success: boolean; message?: string } {
+    const model = this.getSemanticModel();
+    if (this.segmentQueue.length !== model.readingSegments.length) {
+      this.segmentQueue = model.readingSegments;
+    }
+    return this.nextSegment();
+  }
+
+  /**
+   * Moves to previous semantic content segment in the full page reading queue.
+   */
+  public prevContent(): { success: boolean; message?: string } {
+    const model = this.getSemanticModel();
+    if (this.segmentQueue.length !== model.readingSegments.length) {
+      this.segmentQueue = model.readingSegments;
+    }
+    return this.previousSegment();
+  }
+
+  /**
+   * Navigates to the next heading segment.
+   */
+  public nextHeading(): { success: boolean; message?: string } {
+    const model = this.getSemanticModel();
+    this.segmentQueue = model.readingSegments;
+    const seg = this.getCoordinator().nextHeadingSegment();
+    if (seg) {
+      this.currentSegmentIndex = this.getCoordinator().getReadingIndex();
+      this.isSegmentQueueActive = true;
+      return this.playCurrentSegment();
+    }
+    const msg = this.locale === 'ar' ? 'لا توجد عناوين إضافية.' : 'No additional headings.';
+    this.speak(msg);
+    return { success: false, message: msg };
+  }
+
+  /**
+   * Navigates to the previous heading segment.
+   */
+  public previousHeading(): { success: boolean; message?: string } {
+    const model = this.getSemanticModel();
+    this.segmentQueue = model.readingSegments;
+    const seg = this.getCoordinator().previousHeadingSegment();
+    if (seg) {
+      this.currentSegmentIndex = this.getCoordinator().getReadingIndex();
+      this.isSegmentQueueActive = true;
+      return this.playCurrentSegment();
+    }
+    const msg = this.locale === 'ar' ? 'وصلت إلى أول عنوان.' : 'Reached the first heading.';
+    this.speak(msg);
+    return { success: false, message: msg };
+  }
+
+  /**
+   * Navigates to the next link segment.
+   */
+  public nextLink(): { success: boolean; message?: string } {
+    const model = this.getSemanticModel();
+    this.segmentQueue = model.readingSegments;
+    const seg = this.getCoordinator().nextLinkSegment();
+    if (seg) {
+      this.currentSegmentIndex = this.getCoordinator().getReadingIndex();
+      this.isSegmentQueueActive = true;
+      return this.playCurrentSegment();
+    }
+    const msg = this.locale === 'ar' ? 'لا توجد روابط إضافية.' : 'No additional links.';
+    this.speak(msg);
+    return { success: false, message: msg };
+  }
+
+  /**
+   * Navigates to the next landmark segment.
+   */
+  public nextLandmark(): { success: boolean; message?: string } {
+    const model = this.getSemanticModel();
+    this.segmentQueue = model.readingSegments;
+    const seg = this.getCoordinator().nextLandmarkSegment();
+    if (seg) {
+      this.currentSegmentIndex = this.getCoordinator().getReadingIndex();
+      this.isSegmentQueueActive = true;
+      return this.playCurrentSegment();
+    }
+    const msg = this.locale === 'ar' ? 'لا توجد معالم رئيسية إضافية.' : 'No additional landmarks.';
+    this.speak(msg);
+    return { success: false, message: msg };
+  }
+
+  /**
+   * Reads current card's full content.
+   */
+  public readCurrentCard(): { success: boolean; message?: string } {
+    const model = this.getSemanticModel();
+    this.segmentQueue = model.readingSegments;
+    const currentSeg = this.segmentQueue[this.currentSegmentIndex];
+    if (currentSeg && currentSeg.role === 'card') {
+      return this.playCurrentSegment();
+    }
+
+    const cardSeg = this.segmentQueue.find((s) => s.role === 'card');
+    if (cardSeg) {
+      this.currentSegmentIndex = this.segmentQueue.indexOf(cardSeg);
+      this.isSegmentQueueActive = true;
+      return this.playCurrentSegment();
+    }
+
+    const msg = this.locale === 'ar' ? 'لم يتم العثور على بطاقات في الصفحة.' : 'No cards found on this page.';
+    this.speak(msg);
+    return { success: false, message: msg };
+  }
+
+  /**
+   * Reads current item's description.
+   */
+  public readDescription(): { success: boolean; message?: string } {
+    const currentSeg = this.segmentQueue[this.currentSegmentIndex] || this.getCoordinator().getReadingSegment();
+    if (currentSeg?.cardData?.description) {
+      const desc = currentSeg.cardData.description;
+      const isAr = this.locale === 'ar';
+      const msg = isAr ? `وصف البطاقة: ${desc}` : `Card description: ${desc}`;
+      this.speak(msg);
+      return { success: true, message: msg };
+    }
+
+    if (currentSeg) {
+      const model = this.getSemanticModel();
+      const node = model.nodes.find((n) => n.id === currentSeg.nodeId);
+      if (node?.description) {
+        const isAr = this.locale === 'ar';
+        const msg = isAr ? `الوصف: ${node.description}` : `Description: ${node.description}`;
+        this.speak(msg);
+        return { success: true, message: msg };
+      }
+    }
+
+    const msg = this.locale === 'ar' ? 'لا يوجد وصف متاح للعنصر الحالي.' : 'No description available for the current item.';
+    this.speak(msg);
+    return { success: false, message: msg };
+  }
+
+  /**
+   * Gets current reading segment.
+   */
+  public getCurrentSegment(): SemanticReadingSegment | null {
+    if (this.currentSegmentIndex >= 0 && this.currentSegmentIndex < this.segmentQueue.length) {
+      return this.segmentQueue[this.currentSegmentIndex];
+    }
+    return this.getCoordinator().getReadingSegment();
   }
 
   /**

@@ -1,3 +1,65 @@
+# Tasks - Mission 04.2-D: Semantic Browse Mode & Intelligent Content Navigation
+
+- [x] 1. Repository & Baseline Preflight
+  - [x] Verify current HEAD is `be2e520e9ff9c2198de3e94cd0d3cacd39a6bb29` on branch `feature/semantic-core`
+  - [x] Verify clean working tree
+- [x] 2. Phase A: Source Code Audit & Architecture Inspection
+  - [x] Inspect `semantic-page-model.ts` for segment generation, non-interactive text handling, and grouping
+  - [x] Inspect `reader-mode.ts` for keyboard listener, browse mode state, and cursor sync
+  - [x] Inspect `navigation-coordinator.ts` for cursor movement and element targeting
+  - [x] Inspect `speech-reader.ts` for card context announcements and segment reading
+  - [x] Inspect `voice-assistant.ts` for browse mode voice commands
+  - [x] Inspect `dom-observer.ts` for dynamic mutation updates
+- [x] 3. Phase B: Extend `SemanticPageModel` (Core Feature A)
+  - [x] Support generic `div` and `span` content containers with visible text
+  - [x] Implement card / group detection (containers with title + description + optional action)
+  - [x] Implement strict ancestor-descendant deduplication (no redundant duplicate segments)
+  - [x] Strict exclusion of hidden (`display: none`, `visibility: hidden`, `aria-hidden="true"`, script/style, Raawi shadow DOM)
+  - [x] Preserve provenance and confidence metadata
+- [x] 4. Phase C: Explicit Semantic Browse Mode & Keyboard Navigation (Core Feature B)
+  - [x] Add explicit Browse Mode cursor methods to `ReaderModeManager` / `NavigationCoordinator`: `nextContent()`, `prevContent()`, `nextHeading()`, `prevHeading()`, `nextLink()`, `nextLandmark()`, `readCurrentCard()`, `readDescription()`, `repeatCurrent()`
+  - [x] Implement scoped keyboard listener on `document` (ArrowDown/Up, H/Shift+H, K, D, N, P, R) active only when `readerMode === 'reader'`
+  - [x] Enforce strict input isolation: never intercept keys in `input`, `textarea`, `select`, or `contenteditable`
+  - [x] Isolate Companion Mode: silent on focus transitions and no key hijacking
+  - [x] Visual focus/reading highlight sync on active segment
+- [x] 5. Phase D: Reading Experience & Context Announcements (Core Feature C)
+  - [x] Spoken card announcement format: Group role, Title, Description, and Action context
+  - [x] Structural hints: "Card 1 of 3", "Heading level X", etc.
+  - [x] RTL Arabic and LTR English phrasing
+- [x] 6. Phase E: Spoken Voice Commands for Semantic Browsing (Core Feature D)
+  - [x] Register bilingual commands in `voice-assistant.ts`:
+    - Next/prev content ("انتقل إلى المحتوى التالي" / "next content", "ارجع للمحتوى السابق" / "previous content")
+    - Next heading ("انتقل إلى العنوان التالي" / "next heading")
+    - Read current card ("اقرأ البطاقة الحالية" / "read current card")
+    - Read description ("اقرأ الوصف" / "read description")
+    - Repeat ("كرر المحتوى" / "repeat")
+    - Next link ("انتقل إلى الرابط التالي" / "next link")
+    - Read section ("اقرأ القسم الحالي" / "read this section")
+  - [x] Wire commands cleanly to `ReaderModeManager`
+- [x] 7. Phase F: Dynamic DOM & Observer Integration (Core Feature E)
+  - [x] Ensure `SemanticDomObserver` handles dynamic card/content additions/mutations without resetting cursor or stale references
+- [x] 8. Phase G: Automated Testing & Monorepo Verification
+  - [x] Author comprehensive test suite `apps/widget/test/mission-04-2-d.test.ts` (Fixtures A through H, 27 tests passed)
+  - [x] Run full scanner tests (`pnpm --filter @raawi-x/scanner test -- --run` -> 30 suites, 246 passed)
+  - [x] Run full widget tests (`pnpm tsx --test apps/widget/test/*.test.ts` -> 113 tests passed, 0 failures)
+  - [x] Build widget bundle (`pnpm --filter @raawi-x/widget build`)
+  - [x] Sync demo sites (`pnpm sync:demo-sites`) and verify matching SHA-256 hash (`09358F2943971792FD18AF221CEA9CAD10033F32384AE79832853F58F8338D24`) across all 3 bundles
+  - [x] Run demo sites verification (`pnpm test:demo-sites` -> all passed)
+- [x] 9. Phase H: Commit, Push & Final Delivery Report
+  - [x] Commit changes to `feature/semantic-core`
+  - [x] Push to `origin feature/semantic-core`
+  - [x] Produce comprehensive final report covering all required points
+
+## Review - Mission 04.2-D: Semantic Browse Mode & Intelligent Content Navigation
+- **Semantic Content Model Extension**: Enhanced `buildSemanticPageModel` in `semantic-page-model.ts` with `findDetectedCards()` detecting content groups/cards (titles, descriptions, action elements), assigning sibling numbering (e.g. Card 1 of 3), preserving heading hierarchy (`model.headings`), and extracting generic non-interactive text blocks in `div`/`span` without ancestor-descendant duplication.
+- **Explicit Semantic Browse Mode**: Implemented scoped keyboard listener on `document` in `ReaderModeManager` (ArrowDown/Up, H/Shift+H, K, D, N, P, R). Strict safeguards guarantee zero interception inside `input`, `textarea`, `select`, or `contenteditable`. Companion Mode stays silent and intercepts zero keys.
+- **Reading Experience**: Structured announcements format card group context, title, description, and action button relationship in Arabic RTL and English LTR without fragmented reading.
+- **Bilingual Voice Commands**: Registered semantic browsing commands in `voice-assistant.ts` ("انتقل إلى المحتوى التالي", "ارجع للمحتوى السابق", "اقرأ البطاقة الحالية", "اقرأ الوصف", "كرر المحتوى", "انتقل إلى الرابط التالي", "اقرأ القسم الحالي" / "next content", "previous content", "read current card", "read description", "repeat", "next link", "read this section") dispatching directly to `ReaderModeManager`.
+- **Dynamic DOM Resilience**: `SemanticDomObserver` monitors structural mutations and triggers debounced model rebuilds while `SpeechReader.setSemanticModel()` preserves reading segment cursor index.
+- **Testing Verification**: All 27 Mission 04.2-D tests passed. All 113 widget acceptance tests passed. All 246 scanner tests passed (30 suites). Demo sites test passed.
+- **Bundle Hash Synchronization**: Triple bundle SHA-256 identical: `09358F2943971792FD18AF221CEA9CAD10033F32384AE79832853F58F8338D24`.
+- **Deployment Safety**: Production and VPS deployments strictly prohibited and not attempted.
+
 # Tasks - Mission 04.2-C: Self-Voicing Widget, Guided Onboarding & Voice-Controlled Accessibility Preferences
 
 - [x] 1. Repository & Baseline Preflight

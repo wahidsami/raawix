@@ -534,6 +534,10 @@ export class VoiceAssistantComponent {
     }
   }
 
+  public destroy(): void {
+    this.close();
+  }
+
   /**
    * Pauses or resumes continuous speech recognition manually
    */
@@ -1333,6 +1337,9 @@ export class VoiceAssistantComponent {
 
     // B3. Repeat That / Say Again
     const repeatPatterns = [
+      'كرر المحتوى',
+      'اعد المحتوى',
+      'أعد المحتوى',
       'كرر الكلام',
       'كرر الرد',
       'أعد الكلام',
@@ -1340,6 +1347,7 @@ export class VoiceAssistantComponent {
       'أعد',
       'اعد',
       'ماذا قلت',
+      'repeat content',
       'repeat that',
       'repeat',
       'say again',
@@ -1348,6 +1356,10 @@ export class VoiceAssistantComponent {
 
     if (matchesAny(repeatPatterns)) {
       if (this.shouldSuppressDuplicate('repeat')) return;
+      if (this.readerModeManager) {
+        this.readerModeManager.repeatCurrent();
+        return;
+      }
       const msg = this.lastResponse || (isAr ? 'لا يوجد رد سابق لإعادته.' : 'No previous response to repeat.');
       this.respondAndContinue(msg);
       return;
@@ -1471,8 +1483,129 @@ export class VoiceAssistantComponent {
     }
 
     // =========================================================================
-    // Category C: Navigation (Headings & Links)
+    // Category C: Navigation (Headings, Links & Semantic Browse)
     // =========================================================================
+
+    // C0-A. Next Content (Semantic Browse Mode)
+    const nextContentPatterns = [
+      'انتقل إلى المحتوى التالي',
+      'انتقل الى المحتوى التالي',
+      'انتقل للمحتوى التالي',
+      'المحتوى التالي',
+      'اقرأ المحتوى التالي',
+      'اقرا المحتوى التالي',
+      'محتوى تالي',
+      'next content',
+      'go to next content',
+      'read next content',
+      'next item',
+    ];
+
+    if (matchesAny(nextContentPatterns)) {
+      if (this.shouldSuppressDuplicate('next-content')) return;
+      if (this.readerModeManager) {
+        this.readerModeManager.nextContent();
+      } else {
+        this.speechReader.nextContent();
+      }
+      return;
+    }
+
+    // C0-B. Previous Content (Semantic Browse Mode)
+    const prevContentPatterns = [
+      'ارجع للمحتوى السابق',
+      'ارجع الى المحتوى السابق',
+      'ارجع إلى المحتوى السابق',
+      'انتقل إلى المحتوى السابق',
+      'انتقل الى المحتوى السابق',
+      'انتقل للمحتوى السابق',
+      'المحتوى السابق',
+      'اقرأ المحتوى السابق',
+      'اقرا المحتوى السابق',
+      'محتوى سابق',
+      'previous content',
+      'go to previous content',
+      'read previous content',
+      'previous item',
+    ];
+
+    if (matchesAny(prevContentPatterns)) {
+      if (this.shouldSuppressDuplicate('prev-content')) return;
+      if (this.readerModeManager) {
+        this.readerModeManager.prevContent();
+      } else {
+        this.speechReader.prevContent();
+      }
+      return;
+    }
+
+    // C0-C. Read Current Card (Semantic Browse Mode)
+    const readCurrentCardPatterns = [
+      'اقرأ البطاقة الحالية',
+      'اقرا البطاقة الحالية',
+      'اقرأ هذه البطاقة',
+      'اقرا هذه البطاقة',
+      'اقرأ البطاقة',
+      'اقرا البطاقة',
+      'البطاقة الحالية',
+      'read current card',
+      'read the current card',
+      'read this card',
+      'current card',
+      'read card',
+    ];
+
+    if (matchesAny(readCurrentCardPatterns)) {
+      if (this.shouldSuppressDuplicate('read-card')) return;
+      if (this.readerModeManager) {
+        this.readerModeManager.readCurrentCard();
+      } else {
+        this.speechReader.readCurrentCard();
+      }
+      return;
+    }
+
+    // C0-D. Read Description (Semantic Browse Mode)
+    const readDescriptionPatterns = [
+      'اقرأ الوصف',
+      'اقرا الوصف',
+      'ما هو الوصف',
+      'الوصف',
+      'اقرأ وصف العنصر',
+      'اقرا وصف العنصر',
+      'read description',
+      'read the description',
+      'what is the description',
+      'read item description',
+    ];
+
+    if (matchesAny(readDescriptionPatterns)) {
+      if (this.shouldSuppressDuplicate('read-desc')) return;
+      if (this.readerModeManager) {
+        this.readerModeManager.readDescription();
+      } else {
+        this.speechReader.readDescription();
+      }
+      return;
+    }
+
+    // C0-E. Read Current Section
+    const readSectionPatterns = [
+      'اقرأ القسم الحالي',
+      'اقرا القسم الحالي',
+      'القسم الحالي',
+      'اقرأ هذا القسم',
+      'اقرا هذا القسم',
+      'read this section',
+      'read current section',
+      'current section',
+    ];
+
+    if (matchesAny(readSectionPatterns)) {
+      if (this.shouldSuppressDuplicate('read-section')) return;
+      this.speechReader.readCurrentSection();
+      return;
+    }
 
     // C1. Next Heading
     const nextHeadingPatterns = [
@@ -1551,6 +1684,8 @@ export class VoiceAssistantComponent {
 
     // C3. Next Link
     const nextLinkPatterns = [
+      'انتقل إلى الرابط التالي',
+      'انتقل الى الرابط التالي',
       'اقرأ الرابط التالي',
       'اقرا الرابط التالي',
       'انتقل للرابط التالي',
