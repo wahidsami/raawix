@@ -1,7 +1,7 @@
 -- ==============================================================================
 -- RAAWI X — STAGING DATABASE ENTITY & PROPERTY PROVISIONING SCRIPT
 -- Script: RAAWI_DEMO_LAB_STAGING_PROVISION.sql
--- Mission: RAAWI-05.10-C1.2 (Final Staging Execution Safety Review)
+-- Mission: RAAWI-05.10-C1.3 (Final Execution Readiness Corrections)
 -- Execution: Transaction-safe, idempotent, strict conflict checks, zero data loss
 -- Target Environment: Staging PostgreSQL (test-api.unifinitylab.com)
 -- ==============================================================================
@@ -45,11 +45,11 @@ DECLARE
 BEGIN
     RAISE NOTICE '============================================================';
     RAISE NOTICE 'Starting safe provisioning for DEMO-LAB in staging database';
-    RAISE NOTICE 'Mission: RAAWI-05.10-C1.2';
+    RAISE NOTICE 'Mission: RAAWI-05.10-C1.3';
     RAISE NOTICE '============================================================';
 
     -- ==========================================================================
-    -- 1. Resolve or Create Entity 'DEMO-LAB' (Strict Validation)
+    -- 1. Resolve or Create Entity 'DEMO-LAB' (Null-Safe Validation)
     -- ==========================================================================
     SELECT "id", "type", "nameEn", "status"
     INTO v_entity_id, v_entity_type, v_entity_name, v_entity_status
@@ -57,8 +57,8 @@ BEGIN
     WHERE "code" = 'DEMO-LAB';
 
     IF v_entity_id IS NOT NULL THEN
-        -- Entity exists: Validate identity and configuration match expected demo entity
-        IF v_entity_type <> 'private' THEN
+        -- Entity exists: Validate identity and configuration null-safely
+        IF v_entity_type IS DISTINCT FROM 'private' THEN
             RAISE EXCEPTION 'ABORT [Entity Security]: Existing Entity DEMO-LAB has unexpected type "%" (expected "private"). Do not repurpose existing entities.',
                 v_entity_type;
         END IF;
@@ -68,12 +68,13 @@ BEGIN
                 v_entity_name;
         END IF;
 
-        IF v_entity_status NOT IN ('active', 'onboarding') THEN
+        -- Reconcile: Accept both 'active' and 'onboarding' without mutating pre-existing configuration
+        IF v_entity_status IS DISTINCT FROM 'active' AND v_entity_status IS DISTINCT FROM 'onboarding' THEN
             RAISE EXCEPTION 'ABORT [Entity Security]: Existing Entity DEMO-LAB is in unexpected status "%" (expected "active" or "onboarding").',
                 v_entity_status;
         END IF;
 
-        RAISE NOTICE '[1/5] Reusing verified existing Entity DEMO-LAB (id: %)', v_entity_id;
+        RAISE NOTICE '[1/5] Reusing verified existing Entity DEMO-LAB (id: %, status: %)', v_entity_id, v_entity_status;
     ELSE
         -- Ensure no entity exists with demo names under a different code
         IF EXISTS (
@@ -129,7 +130,7 @@ BEGIN
 
         IF v_existing_prop_entity_id IS NULL THEN
             RAISE EXCEPTION 'ABORT [Property Security]: Property for bad-demo.unifinitylab.com exists with unassigned NULL entityId. Never claim unassigned properties silently.';
-        ELSIF v_existing_prop_entity_id <> v_entity_id THEN
+        ELSIF v_existing_prop_entity_id IS DISTINCT FROM v_entity_id THEN
             RAISE EXCEPTION 'ABORT [Property Security]: Property for bad-demo.unifinitylab.com belongs to another entity (entityId: %).', v_existing_prop_entity_id;
         END IF;
 
@@ -177,7 +178,7 @@ BEGIN
 
         IF v_existing_prop_entity_id IS NULL THEN
             RAISE EXCEPTION 'ABORT [Property Security]: Property for good-demo.unifinitylab.com exists with unassigned NULL entityId. Never claim unassigned properties silently.';
-        ELSIF v_existing_prop_entity_id <> v_entity_id THEN
+        ELSIF v_existing_prop_entity_id IS DISTINCT FROM v_entity_id THEN
             RAISE EXCEPTION 'ABORT [Property Security]: Property for good-demo.unifinitylab.com belongs to another entity (entityId: %).', v_existing_prop_entity_id;
         END IF;
 
@@ -224,9 +225,9 @@ BEGIN
         FROM "Site"
         WHERE "domain" = 'bad-demo.unifinitylab.com';
 
-        -- Foreign ownership check
-        IF (v_existing_site_entity_id IS NOT NULL AND v_existing_site_entity_id <> v_entity_id) OR
-           (v_existing_site_prop_id IS NOT NULL AND v_existing_site_prop_id <> v_bad_property_id) THEN
+        -- Foreign ownership check null-safely
+        IF (v_existing_site_entity_id IS NOT NULL AND v_existing_site_entity_id IS DISTINCT FROM v_entity_id) OR
+           (v_existing_site_prop_id IS NOT NULL AND v_existing_site_prop_id IS DISTINCT FROM v_bad_property_id) THEN
             RAISE EXCEPTION 'ABORT [Site Security]: Site bad-demo.unifinitylab.com belongs to foreign entity (%) or property (%). Do not steal associations.',
                 v_existing_site_entity_id, v_existing_site_prop_id;
         END IF;
@@ -238,7 +239,7 @@ BEGIN
                 SELECT 1 FROM "Scan" 
                 WHERE "hostname" = 'bad-demo.unifinitylab.com' 
                   AND "entityId" IS NOT NULL 
-                  AND "entityId" <> v_entity_id
+                  AND "entityId" IS DISTINCT FROM v_entity_id
             ) THEN
                 RAISE EXCEPTION 'ABORT [Site Security]: bad-demo.unifinitylab.com has scans owned by another entity. Aborting Site association.';
             END IF;
@@ -289,8 +290,8 @@ BEGIN
         FROM "Site"
         WHERE "domain" = 'good-demo.unifinitylab.com';
 
-        IF (v_existing_site_entity_id IS NOT NULL AND v_existing_site_entity_id <> v_entity_id) OR
-           (v_existing_site_prop_id IS NOT NULL AND v_existing_site_prop_id <> v_good_property_id) THEN
+        IF (v_existing_site_entity_id IS NOT NULL AND v_existing_site_entity_id IS DISTINCT FROM v_entity_id) OR
+           (v_existing_site_prop_id IS NOT NULL AND v_existing_site_prop_id IS DISTINCT FROM v_good_property_id) THEN
             RAISE EXCEPTION 'ABORT [Site Security]: Site good-demo.unifinitylab.com belongs to foreign entity (%) or property (%). Do not steal associations.',
                 v_existing_site_entity_id, v_existing_site_prop_id;
         END IF;
@@ -300,7 +301,7 @@ BEGIN
                 SELECT 1 FROM "Scan" 
                 WHERE "hostname" = 'good-demo.unifinitylab.com' 
                   AND "entityId" IS NOT NULL 
-                  AND "entityId" <> v_entity_id
+                  AND "entityId" IS DISTINCT FROM v_entity_id
             ) THEN
                 RAISE EXCEPTION 'ABORT [Site Security]: good-demo.unifinitylab.com has scans owned by another entity. Aborting Site association.';
             END IF;
@@ -356,24 +357,25 @@ BEGIN
     FROM "Scan"
     WHERE "scanId" = 'scan_1795871303051_5etxpmd';
 
-    -- Validate hostname
-    IF v_scan_hostname <> 'bad-demo.unifinitylab.com' THEN
+    -- Validate hostname null-safely
+    IF v_scan_hostname IS DISTINCT FROM 'bad-demo.unifinitylab.com' THEN
         RAISE EXCEPTION 'ABORT [Scan Security]: Reference scan hostname mismatch. Expected "bad-demo.unifinitylab.com", found "%"', v_scan_hostname;
     END IF;
 
-    -- Validate seed URL
-    IF v_scan_seed_url NOT LIKE '%bad-demo.unifinitylab.com%' THEN
-        RAISE EXCEPTION 'ABORT [Scan Security]: Reference scan seedUrl mismatch. Expected domain "bad-demo.unifinitylab.com", found "%"', v_scan_seed_url;
+    -- Tighten: Validate exact expected seed URL (allowing optional trailing slash)
+    IF v_scan_seed_url IS DISTINCT FROM 'https://bad-demo.unifinitylab.com/' AND
+       v_scan_seed_url IS DISTINCT FROM 'https://bad-demo.unifinitylab.com' THEN
+        RAISE EXCEPTION 'ABORT [Scan Security]: Reference scan seedUrl mismatch. Expected exact "https://bad-demo.unifinitylab.com/", found "%"', v_scan_seed_url;
     END IF;
 
-    -- Validate completed status
-    IF v_scan_status <> 'completed' THEN
+    -- Validate completed status null-safely
+    IF v_scan_status IS DISTINCT FROM 'completed' THEN
         RAISE EXCEPTION 'ABORT [Scan Security]: Reference scan status is not "completed". Found "%"', v_scan_status;
     END IF;
 
-    -- Validate ownership: either unassigned or already correctly linked
-    IF (v_scan_entity_id IS NOT NULL AND v_scan_entity_id <> v_entity_id) OR
-       (v_scan_prop_id IS NOT NULL AND v_scan_prop_id <> v_bad_property_id) THEN
+    -- Validate ownership null-safely: either unassigned or already correctly linked
+    IF (v_scan_entity_id IS NOT NULL AND v_scan_entity_id IS DISTINCT FROM v_entity_id) OR
+       (v_scan_prop_id IS NOT NULL AND v_scan_prop_id IS DISTINCT FROM v_bad_property_id) THEN
         RAISE EXCEPTION 'ABORT [Scan Security]: Reference scan is already associated with an unrelated entity (%) or property (%). Do not overwrite tenant associations.',
             v_scan_entity_id, v_scan_prop_id;
     END IF;
@@ -445,13 +447,39 @@ BEGIN
         RAISE EXCEPTION 'INVARIANT FAILED [6/8]: Good DOM Site not correctly linked to DEMO-LAB and Good DOM property (count: %)', v_check_count;
     END IF;
 
-    -- Invariant 7: Zero foreign or unassigned Site records for the demo domains
+    -- Invariant 7 (Corrected): Explicit NULL detection, domain-to-property verification, zero duplicates
+    -- 7a: Exactly 1 Bad DOM Site total in database
+    SELECT COUNT(*) INTO v_check_count FROM "Site" WHERE "domain" = 'bad-demo.unifinitylab.com';
+    IF v_check_count <> 1 THEN
+        RAISE EXCEPTION 'INVARIANT FAILED [7a/8]: Expected exactly 1 Bad DOM Site record, found %', v_check_count;
+    END IF;
+
+    -- 7b: Exactly 1 Good DOM Site total in database
+    SELECT COUNT(*) INTO v_check_count FROM "Site" WHERE "domain" = 'good-demo.unifinitylab.com';
+    IF v_check_count <> 1 THEN
+        RAISE EXCEPTION 'INVARIANT FAILED [7b/8]: Expected exactly 1 Good DOM Site record, found %', v_check_count;
+    END IF;
+
+    -- 7c: Explicit NULL detection: No demo Site has NULL entityId or NULL propertyId
     SELECT COUNT(*) INTO v_check_count
     FROM "Site"
     WHERE "domain" IN ('bad-demo.unifinitylab.com', 'good-demo.unifinitylab.com')
-      AND ("entityId" IS DISTINCT FROM v_entity_id OR "propertyId" NOT IN (v_bad_property_id, v_good_property_id));
+      AND ("entityId" IS NULL OR "propertyId" IS NULL);
     IF v_check_count <> 0 THEN
-        RAISE EXCEPTION 'INVARIANT FAILED [7/8]: Found % Site records for demo domains with invalid or unassigned ownership', v_check_count;
+        RAISE EXCEPTION 'INVARIANT FAILED [7c/8]: Found % demo Site record(s) with NULL entityId or propertyId', v_check_count;
+    END IF;
+
+    -- 7d: Exact domain-to-property exclusivity & zero cross-domain or foreign linking
+    SELECT COUNT(*) INTO v_check_count
+    FROM "Site"
+    WHERE "domain" IN ('bad-demo.unifinitylab.com', 'good-demo.unifinitylab.com')
+      AND (
+          "entityId" IS DISTINCT FROM v_entity_id OR
+          ("domain" = 'bad-demo.unifinitylab.com' AND "propertyId" IS DISTINCT FROM v_bad_property_id) OR
+          ("domain" = 'good-demo.unifinitylab.com' AND "propertyId" IS DISTINCT FROM v_good_property_id)
+      );
+    IF v_check_count <> 0 THEN
+        RAISE EXCEPTION 'INVARIANT FAILED [7d/8]: Found % malformed or cross-domain linked demo Site records', v_check_count;
     END IF;
 
     -- Invariant 8: Exactly 1 reference scan correctly linked to Bad DOM Property and DEMO-LAB
@@ -465,7 +493,7 @@ BEGIN
     END IF;
 
     RAISE NOTICE '============================================================';
-    RAISE NOTICE 'All 8 integrity invariants verified. Transaction committing.';
+    RAISE NOTICE 'All integrity invariants verified. Transaction committing.';
     RAISE NOTICE '============================================================';
 END $$;
 

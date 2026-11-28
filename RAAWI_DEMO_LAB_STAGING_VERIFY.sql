@@ -1,7 +1,7 @@
 -- ==============================================================================
 -- RAAWI X — STAGING DATABASE POST-PROVISIONING VERIFICATION SCRIPT
 -- Script: RAAWI_DEMO_LAB_STAGING_VERIFY.sql
--- Mission: RAAWI-05.10-C1.2 (Final Staging Execution Safety Review)
+-- Mission: RAAWI-05.10-C1.3 (Final Execution Readiness Corrections)
 -- Mode: READ-ONLY Verification Suite
 -- Target Environment: Staging PostgreSQL (test-api.unifinitylab.com)
 -- ==============================================================================
@@ -16,6 +16,7 @@ SELECT
     "nameAr",
     "type",
     "status",
+    ("status" IN ('active', 'onboarding')) AS status_valid,
     (SELECT COUNT(*) FROM "Property" WHERE "entityId" = e."id") AS properties_count,
     (SELECT COUNT(*) FROM "Site" WHERE "entityId" = e."id") AS sites_count,
     (SELECT COUNT(*) FROM "Scan" WHERE "entityId" = e."id") AS scans_count
@@ -23,9 +24,9 @@ FROM "Entity" e
 WHERE "code" = 'DEMO-LAB';
 
 -- Expected Output:
--- | entity_id      | code     | nameEn                  | nameAr                         | type    | status | properties_count | sites_count | scans_count |
--- |----------------|----------|-------------------------|--------------------------------|---------|--------|------------------|-------------|-------------|
--- | <dynamic-uuid> | DEMO-LAB | Accessibility Demo Lab  | مختبر إمكانية الوصول التجريبي   | private | active | 2                | 2           | 1           |
+-- | entity_id      | code     | nameEn                  | nameAr                         | type    | status              | status_valid | properties_count | sites_count | scans_count |
+-- |----------------|----------|-------------------------|--------------------------------|---------|---------------------|--------------|------------------|-------------|-------------|
+-- | <dynamic-uuid> | DEMO-LAB | Accessibility Demo Lab  | مختبر إمكانية الوصول التجريبي   | private | active / onboarding | true         | 2                | 2           | 1           |
 
 
 -- ------------------------------------------------------------------------------

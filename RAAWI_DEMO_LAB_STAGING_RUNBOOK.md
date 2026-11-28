@@ -1,5 +1,5 @@
 # RAAWI X — STAGING DEMO-LAB ENTITY & PROPERTY PROVISIONING RUNBOOK
-## Mission: RAAWI-05.10-C1.2 (Final Staging Execution Safety Review)
+## Mission: RAAWI-05.10-C1.3 (Final Execution Readiness Corrections)
 
 **Target Environment:** Staging PostgreSQL (`test-api.unifinitylab.com`)  
 **Database:** PostgreSQL 15+ (Prisma schema `public`)  
@@ -19,10 +19,10 @@
 > 1. AI agents are strictly prohibited from executing SQL directly against staging or production databases.
 > 2. Execution must be performed exclusively by the authorized Product Owner or DevOps engineer via Coolify Terminal or direct `psql`.
 > 3. All SQL commands must be invoked with `-X -v ON_ERROR_STOP=1` to guarantee a clean environment and immediate, nonzero termination on any error.
-> 4. Step 0 (Full Database Custom-Format Backup) is **mandatory** prior to running any provisioning script.
+> 4. Step 0 (Full Database Custom-Format Backup) is **mandatory** prior to running any provisioning script. Note: `pg_dump` backs up a single database; cluster-level global objects (roles/tablespaces) are not included.
 > 5. `RAAWI_DEMO_LAB_STAGING_PROVISION.sql` executes within an atomic transaction (`BEGIN; ... COMMIT;`). If any invariant assertion fails, the entire transaction rolls back automatically.
 > 6. **DO NOT EXECUTE GENERIC ROLLBACK SCRIPTS.** Blanket deletion or dissociation scripts cannot know whether an entity, property, or site was pre-existing or created by this run, and will cause catastrophic data loss.
-> 7. **DO NOT RESTORE PLAIN SQL DUMPS DIRECTLY OVER AN ACTIVE DATABASE.** Restoring plain SQL dumps into existing schemas triggers table existence conflicts and relation errors that abort under `ON_ERROR_STOP=1`. Restoration must follow the Disaster Recovery architecture in Section 7.
+> 7. **DO NOT RESTORE DIRECTLY OVER AN ACTIVE DATABASE.** Restoration must follow the Disaster Recovery architecture in Section 7, utilizing `--single-transaction --exit-on-error` into a separate disposable database, followed by application role permission grants and a controlled cutover via `DATABASE_URL`.
 
 ---
 
@@ -39,6 +39,9 @@ BACKUP_FILE="staging_full_backup_$(date +%Y%m%d_%H%M%S).dump"
 
 pg_dump -Fc -Z 6 --no-owner --no-privileges "${STAGING_PG_URL}" -f "${BACKUP_FILE}"
 ```
+
+> [!NOTE]
+> **Scope of Backup:** `pg_dump` backs up all schemas, tables, views, sequences, constraints, and data within the target database. It does **not** back up cluster-wide global objects (roles, users, permissions, or tablespaces). Existing database roles must remain intact in the PostgreSQL cluster.
 
 ### Backup Verification
 
@@ -66,11 +69,11 @@ psql -X -v ON_ERROR_STOP=1 "${STAGING_PG_URL}" -f RAAWI_DEMO_LAB_STAGING_PREFLIG
 
 | Query | Target / Domain | Expected Value | Action if Deviated |
 |:---|:---|:---|:---|
-| **1. Entity Check** | `DEMO-LAB` | 0 rows, or 1 row with `preflight_assessment = 'VALID_FOR_REUSE'` | If `CONFIG_MISMATCH_BLOCKING` or `NAME_CONFLICT_WARNING`, STOP. An unrelated entity with conflicting configuration exists. |
+| **1. Entity Check** | `DEMO-LAB` | 0 rows, or 1 row with `preflight_assessment = 'VALID_FOR_REUSE'` | If `CONFIG_MISMATCH_BLOCKING` or `NAME_CONFLICT_WARNING`, STOP. Note: Both `active` and `onboarding` are valid demo entity states. |
 | **2. Property Check** | `bad-demo` & `good-demo` | 0 rows, or rows with `ownership_status = 'VALID_FOR_REUSE'` | If `UNASSIGNED_PROPERTY_BLOCKING` or `FOREIGN_OWNED_BLOCKING`, STOP. Unassigned or foreign properties must not be claimed silently. |
 | **3. Site Check (Bad DOM)** | `bad-demo.unifinitylab.com` | Exactly 1 row with `site_readiness` in (`UNASSIGNED_READY_FOR_LINK`, `VALID_FOR_REUSE`) | If `FOREIGN_ENTITY_BLOCKING` or `MISMATCHED_PROPERTY_BLOCKING`, STOP. Site belongs to another tenant. |
 | **3. Site Check (Good DOM)** | `good-demo.unifinitylab.com` | 0 rows, or 1 row with `site_readiness` in (`UNASSIGNED_READY_FOR_LINK`, `VALID_FOR_REUSE`) | If foreign-owned or mismatched, STOP. |
-| **4. Scan Check** | `scan_1795871303051_5etxpmd` | Exactly 1 row with `scan_readiness` in (`UNASSIGNED_READY_FOR_LINK`, `ALREADY_CORRECTLY_LINKED`) | If 0 rows return, STOP. The reference scan is missing and must be completed by the crawler before provisioning. |
+| **4. Scan Check** | `scan_1795871303051_5etxpmd` | Exactly 1 row with `scan_readiness` in (`UNASSIGNED_READY_FOR_LINK`, `ALREADY_CORRECTLY_LINKED`) | If 0 rows return or seed URL does not match exact `https://bad-demo.unifinitylab.com/`, STOP. |
 | **5. AssistiveMap Check** | Bad DOM reference scan | ≥ 1 row with `has_map_json = true` and `has_label_overrides = true` | If false or 0 rows, assistive artifacts are missing from the scan. |
 | **6. Gate Checklist** | Full summary | `existing_demo_entities: 0-1`<br>`bad_properties_count: <= 1`<br>`good_properties_count: <= 1`<br>`unassigned_properties_count: 0`<br>`foreign_properties_count: 0`<br>`bad_sites_count: 1`<br>`good_sites_count: 0-1`<br>`foreign_sites_count: 0`<br>`mandatory_reference_scan_found: 1` | All gate conditions must be met before Step 2. |
 
@@ -89,7 +92,7 @@ psql -X -v ON_ERROR_STOP=1 "${STAGING_PG_URL}" -f RAAWI_DEMO_LAB_STAGING_PROVISI
 ```text
 ============================================================
 Starting safe provisioning for DEMO-LAB in staging database
-Mission: RAAWI-05.10-C1.2
+Mission: RAAWI-05.10-C1.3
 ============================================================
 NOTICE:  [1/5] Created new Entity DEMO-LAB (id: <uuid>)
 NOTICE:  [2/5] Created new Bad DOM Property (id: <uuid>)
@@ -98,7 +101,7 @@ NOTICE:  [4a/5] Associated unassigned Site bad-demo (id: ccecd810-2174-4945-9203
 NOTICE:  [4b/5] Created new Site good-demo (id: <uuid>) linked to DEMO-LAB
 NOTICE:  [5/5] Associated reference scan scan_1795871303051_5etxpmd (uuid: <uuid>) to DEMO-LAB and Bad DOM property
 ============================================================
-NOTICE:  All 8 integrity invariants verified. Transaction committing.
+NOTICE:  All integrity invariants verified. Transaction committing.
 ============================================================
 COMMIT
 ```
@@ -119,9 +122,9 @@ psql -X -v ON_ERROR_STOP=1 "${STAGING_PG_URL}" -f RAAWI_DEMO_LAB_STAGING_VERIFY.
 
 #### Query 1: Entity Verification
 ```text
- entity_id |   code   |         nameEn         |             nameAr             |  type   | status | properties_count | sites_count | scans_count 
------------+----------+------------------------+--------------------------------+---------+--------+------------------+-------------+-------------
- <uuid>    | DEMO-LAB | Accessibility Demo Lab | مختبر إمكانية الوصول التجريبي   | private | active |                2 |           2 |           1
+ entity_id |   code   |         nameEn         |             nameAr             |  type   |       status        | status_valid | properties_count | sites_count | scans_count 
+-----------+----------+------------------------+--------------------------------+---------+---------------------+--------------+------------------+-------------+-------------
+ <uuid>    | DEMO-LAB | Accessibility Demo Lab | مختبر إمكانية الوصول التجريبي   | private | active / onboarding | t            |                2 |           2 |           1
 (1 row)
 ```
 
@@ -191,26 +194,7 @@ curl -i "https://test-api.unifinitylab.com/api/widget/page-package?url=https%3A%
 - Headers:
   - `Access-Control-Allow-Origin: https://bad-demo.unifinitylab.com`
   - `Content-Type: application/json; charset=utf-8`
-- Body:
-  ```json
-  {
-    "pageVersionId": "<uuid>",
-    "matchedUrl": "https://bad-demo.unifinitylab.com/",
-    "matchConfidence": "high",
-    "fingerprint": { ... },
-    "assistiveMap": {
-      "labelOverrides": {
-        "#bad-name-input": { "label": "Full Legal Name", "source": "heuristics" },
-        "#bad-email-input": { "label": "Email Address", "source": "heuristics" },
-        "#bad-program-select": { "label": "Select Service Program", "source": "heuristics" },
-        "#bad-consent": { "label": "I confirm that the information provided is accurate.", "source": "heuristics" }
-      },
-      "imageDescriptions": {
-        "#fix-hero-img": { "alt": "Inclusive modern digital public services illustration", "source": "ai" }
-      }
-    }
-  }
-  ```
+- Body contains `pageVersionId`, `matchConfidence: "high"`, and `assistiveMap.labelOverrides`.
 
 ---
 
@@ -228,10 +212,7 @@ curl -i "https://test-api.unifinitylab.com/api/widget/page-package?url=https%3A%
 - Headers:
   - `Access-Control-Allow-Origin: https://bad-demo.unifinitylab.com`
   - `Content-Type: application/json; charset=utf-8`
-- Body:
-  - `matchConfidence`: `"high"`
-  - `matchedUrl`: `"https://bad-demo.unifinitylab.com/"`
-  - `assistiveMap`: Contains the exact expected `labelOverrides` and `imageDescriptions`.
+- Body contains `matchConfidence: "high"` and `matchedUrl: "https://bad-demo.unifinitylab.com/"`.
 
 ---
 
@@ -274,10 +255,7 @@ curl -i -X POST "https://test-api.unifinitylab.com/api/widget/telemetry" \
 
 **Expected HTTP Response:**
 - Status: `HTTP/1.1 202 Accepted`
-- Body:
-  ```json
-  {"accepted":true,"eventType":"page_view","tenantId":"DEMO-LAB"}
-  ```
+- Body: `{"accepted":true,"eventType":"page_view","tenantId":"DEMO-LAB"}`
 
 ---
 
@@ -298,7 +276,7 @@ flowchart TD
     ScenB --> ResB[Inspect preflight snapshot.<br>Account for concurrent staging activity.<br>Surgically revert only demo records.]
     
     Decision -->|Data corruption / System failure| ScenC[Scenario C: Full Disaster Recovery]
-    ScenC --> ResC[Deploy separate disposable target DB.<br>Execute pg_restore.<br>Verify relations before cutting over.]
+    ScenC --> ResC[Deploy separate disposable target DB.<br>Execute pg_restore --single-transaction.<br>Grant app role permissions & test access.<br>Controlled DATABASE_URL cutover.]
 ```
 
 ---
@@ -311,7 +289,7 @@ BEGIN;
 DO $$ ... $$;
 COMMIT;
 ```
-If any pre-condition check fails (e.g. missing reference scan, foreign tenant domain collision) or if any of the 8 pre-commit assertions fails:
+If any pre-condition check fails (e.g. missing reference scan, foreign tenant domain collision) or if any of the pre-commit assertions fails:
 - PostgreSQL immediately raises an exception.
 - The entire transaction is automatically rolled back by the database engine.
 - **State Guarantee:** Zero rows are inserted, updated, or deleted. The database remains in its exact pre-execution state.
@@ -339,14 +317,14 @@ If provisioning successfully committed, but a business or testing decision is ma
 
 ---
 
-### Scenario C: Full Disaster Recovery (`pg_restore` into Disposable Database)
+### Scenario C: Full Disaster Recovery (`pg_restore` into Disposable Database & Controlled Cutover)
 
 If a catastrophic database event occurs (e.g. storage corruption, accidental table truncation, or unrecoverable database state) requiring restoration from the Step 0 custom-format archive:
 
 > [!IMPORTANT]
 > **RESTORATION SAFETY RULE:**
 > Never execute `psql < backup.sql` or restore directly into an active, populated database.
-> The verified disaster recovery workflow restores the custom-format archive (`.dump`) into a **clean, separate database** using `pg_restore`.
+> The verified disaster recovery workflow restores the custom-format archive (`.dump`) into a **clean, separate database** using `pg_restore --exit-on-error --single-transaction`, grants necessary application-role privileges, verifies connectivity, and performs a controlled application cutover.
 
 #### 1. Provision a Clean Target Database
 Connect to the staging PostgreSQL server via administrative credentials:
@@ -357,17 +335,33 @@ STAGING_ADMIN_URL="postgresql://<admin-user>:<admin-password>@<staging-host>:543
 psql -X -v ON_ERROR_STOP=1 "${STAGING_ADMIN_URL}" -c "CREATE DATABASE staging_recovery_verify;"
 ```
 
-#### 2. Execute `pg_restore` into the Recovery Database
+#### 2. Execute Hardened `pg_restore` into the Recovery Database
+Use `--exit-on-error` and `--single-transaction` to ensure an all-or-nothing restoration that leaves no partial artifacts on failure:
 ```bash
-RECOVERY_DB_URL="postgresql://<user>:<password>@<staging-host>:5432/staging_recovery_verify"
+RECOVERY_DB_URL="postgresql://<admin-user>:<admin-password>@<staging-host>:5432/staging_recovery_verify"
 
-pg_restore -v --no-owner --no-privileges -d "${RECOVERY_DB_URL}" "${BACKUP_FILE}"
+pg_restore -v --exit-on-error --single-transaction --no-owner --no-privileges \
+  -d "${RECOVERY_DB_URL}" "${BACKUP_FILE}"
 ```
 
-#### 3. Verify Restored Data Integrity & Relations
-Run inspection queries against `staging_recovery_verify` to confirm that all schemas, constraints, and tables match expectations:
+#### 3. Grant Application DB Role Permissions
+Because `--no-owner --no-privileges` was used during dump and restore, table ownership resides with the restoring admin role. Explicitly grant permissions to the application role (e.g. `raawi`):
 ```bash
 psql -X -v ON_ERROR_STOP=1 "${RECOVERY_DB_URL}" -c "
+  GRANT ALL PRIVILEGES ON SCHEMA public TO \"raawi\";
+  GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO \"raawi\";
+  GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO \"raawi\";
+  ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO \"raawi\";
+  ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO \"raawi\";
+"
+```
+
+#### 4. Post-Restore Application-Role Connectivity & Table-Access Check
+Verify that the actual application role can authenticate and read tables from the recovery database:
+```bash
+APP_RECOVERY_URL="postgresql://raawi:<password>@<staging-host>:5432/staging_recovery_verify"
+
+psql -X -v ON_ERROR_STOP=1 "${APP_RECOVERY_URL}" -c "
 SELECT 
     (SELECT COUNT(*) FROM \"Entity\") AS entities,
     (SELECT COUNT(*) FROM \"Property\") AS properties,
@@ -378,13 +372,12 @@ SELECT
 "
 ```
 
-#### 4. Controlled Service Cutover
-Only after the restored database is verified by the DBA and Product Owner should application connection pools (`DATABASE_URL`) be repointed or the active database renamed during an authorized maintenance window:
-```bash
-# Example atomic database switch (under maintenance mode):
-psql -X -v ON_ERROR_STOP=1 "${STAGING_ADMIN_URL}" -c "
-  ALTER DATABASE \"<active-staging-db>\" RENAME TO \"staging_corrupted_archive\";
-  ALTER DATABASE staging_recovery_verify RENAME TO \"<active-staging-db>\";
-"
-```
-This guarantees zero accidental overwrites, preserves the corrupted state for post-mortem analysis, and ensures uninterrupted data consistency.
+#### 5. Controlled Maintenance-Window Cutover
+Do **not** perform in-place database renames. Execute cutover via controlled application configuration update:
+1. **Maintenance Mode:** Place Coolify / Staging environment in maintenance mode.
+2. **Drain Connections:** Stop or scale down backend container instances (`apps/scanner`) to cleanly terminate active connection pools.
+3. **Repoint Configuration:** Update the application environment variable:
+   `DATABASE_URL=postgresql://raawi:<password>@<staging-host>:5432/staging_recovery_verify`
+4. **Restart Services:** Restart the application containers.
+5. **Verify Live Health:** Execute `GET /api/widget/page-package` to confirm operational readiness.
+6. **Preserve Forensic Archive:** The original database (`staging_corrupted`) remains preserved untouched for offline forensics.

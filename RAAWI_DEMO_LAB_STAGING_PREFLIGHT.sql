@@ -1,7 +1,7 @@
 -- ==============================================================================
 -- RAAWI X — STAGING DATABASE PREFLIGHT INSPECTION SCRIPT
 -- Script: RAAWI_DEMO_LAB_STAGING_PREFLIGHT.sql
--- Mission: RAAWI-05.10-C1.2 (Final Staging Execution Safety Review)
+-- Mission: RAAWI-05.10-C1.3 (Final Execution Readiness Corrections)
 -- Mode: READ-ONLY (Transaction-free inspection queries)
 -- Target Environment: Staging PostgreSQL (test-api.unifinitylab.com)
 -- ==============================================================================
@@ -19,7 +19,10 @@ SELECT
     "createdAt", 
     "updatedAt",
     CASE 
-        WHEN "code" = 'DEMO-LAB' AND "type" = 'private' AND "nameEn" = 'Accessibility Demo Lab' THEN 'VALID_FOR_REUSE'
+        WHEN "code" = 'DEMO-LAB' 
+         AND "type" = 'private' 
+         AND "nameEn" = 'Accessibility Demo Lab' 
+         AND "status" IN ('active', 'onboarding') THEN 'VALID_FOR_REUSE'
         WHEN "code" = 'DEMO-LAB' THEN 'CONFIG_MISMATCH_BLOCKING'
         ELSE 'NAME_CONFLICT_WARNING'
     END AS preflight_assessment
@@ -31,6 +34,7 @@ WHERE "code" ILIKE 'DEMO-LAB'
 -- Expected Outcome:
 -- 0 rows on fresh staging.
 -- If 1 row exists, preflight_assessment MUST be 'VALID_FOR_REUSE'.
+-- Status 'active' and 'onboarding' are both valid states for the demo entity.
 -- If 'CONFIG_MISMATCH_BLOCKING' or 'NAME_CONFLICT_WARNING', STOP.
 
 
@@ -108,9 +112,10 @@ SELECT
     sc."entityId",
     e."code" AS entity_code,
     CASE 
-        WHEN sc."status" <> 'completed' THEN 'STATUS_NOT_COMPLETED_BLOCKING'
-        WHEN sc."hostname" <> 'bad-demo.unifinitylab.com' THEN 'HOSTNAME_MISMATCH_BLOCKING'
-        WHEN sc."seedUrl" NOT LIKE '%bad-demo.unifinitylab.com%' THEN 'SEED_URL_MISMATCH_BLOCKING'
+        WHEN sc."status" IS DISTINCT FROM 'completed' THEN 'STATUS_NOT_COMPLETED_BLOCKING'
+        WHEN sc."hostname" IS DISTINCT FROM 'bad-demo.unifinitylab.com' THEN 'HOSTNAME_MISMATCH_BLOCKING'
+        WHEN sc."seedUrl" IS DISTINCT FROM 'https://bad-demo.unifinitylab.com/' 
+         AND sc."seedUrl" IS DISTINCT FROM 'https://bad-demo.unifinitylab.com' THEN 'SEED_URL_MISMATCH_BLOCKING'
         WHEN sc."entityId" IS NULL AND sc."propertyId" IS NULL THEN 'UNASSIGNED_READY_FOR_LINK'
         WHEN e."code" = 'DEMO-LAB' AND p."domain" = 'bad-demo.unifinitylab.com' THEN 'ALREADY_CORRECTLY_LINKED'
         ELSE 'FOREIGN_ASSOCIATION_BLOCKING'
