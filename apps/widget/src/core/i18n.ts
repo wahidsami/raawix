@@ -257,6 +257,10 @@ export interface TranslationDictionary {
   speechPaused: string;
   speechStopped: string;
   speechUnsupported: string;
+  speechNoArabicVoice: string;
+  speechNoArabicVoiceDesc: string;
+  cloudTtsConsentLabel: string;
+  cloudTtsConsentDesc: string;
   noReadableContent: string;
   readingSourceSelection: string;
   readingSourcePage: string;
@@ -596,6 +600,10 @@ export const translations: Record<Locale, TranslationDictionary> = {
     speechPaused: 'تم الإيقاف المؤقت للقراءة',
     speechStopped: 'تم إيقاف القراءة',
     speechUnsupported: 'ميزة القراءة الصوتية غير مدعومة في هذا المتصفح',
+    speechNoArabicVoice: 'لا يتوفر صوت عربي محلي على هذا الجهاز',
+    speechNoArabicVoiceDesc: 'يرجى تثبيت حزمة صوتية عربية في نظام التشغيل أو تفعيل القراءة السحابية.',
+    cloudTtsConsentLabel: 'الموافقة على القراءة الصوتية السحابية',
+    cloudTtsConsentDesc: 'إرسال نصوص الصفحة غير الحساسة لإنتاج نطق عربي فائق الجودة.',
     noReadableContent: 'لم يتم العثور على محتوى نصي للقراءة في هذه الصفحة',
     readingSourceSelection: 'قراءة النص المحدد',
     readingSourcePage: 'قراءة الصفحة',
@@ -933,6 +941,10 @@ export const translations: Record<Locale, TranslationDictionary> = {
     speechPaused: 'Reading paused',
     speechStopped: 'Reading stopped',
     speechUnsupported: 'Speech synthesis is not supported in this browser',
+    speechNoArabicVoice: 'No local Arabic voice is installed on this device',
+    speechNoArabicVoiceDesc: 'Please install an Arabic voice pack in your operating system or enable cloud speech.',
+    cloudTtsConsentLabel: 'Consent to Cloud Text-to-Speech',
+    cloudTtsConsentDesc: 'Send non-sensitive page text to generate high-fidelity Arabic speech.',
     noReadableContent: 'No readable text content found on this page',
     readingSourceSelection: 'Reading Selected Text',
     readingSourcePage: 'Reading Page Content',

@@ -1362,12 +1362,13 @@ export class PanelComponent {
       this.render();
     });
 
-    // Explicit Page Reading Controls (Mission 05.5)
+    // Explicit Page Reading Controls (Mission 05.5 & RAAWI-COMPLETE-WIDGET-01)
     const btnStartReading = this.element.querySelector('#raawi-btn-start-reading');
     btnStartReading?.addEventListener('click', (e) => {
       e.preventDefault();
+      // Retain panel state: starting reading must NEVER collapse the widget panel
       this.readerModeManager?.startPageBrowsing(true);
-      this.state.setOpen(false);
+      this.render();
     });
 
     const btnPauseReading = this.element.querySelector('#raawi-btn-pause-reading');

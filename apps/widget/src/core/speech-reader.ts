@@ -29,9 +29,21 @@ import {
   prepareArabicTextForSpeech,
   isArabicText,
   resolveContentLanguage,
+  chunkTextForSpeech,
+  sanitizeTextForSpeech,
 } from './arabic-text-normalizer';
 
-export type SpeechState = 'idle' | 'playing' | 'paused' | 'stopped' | 'unsupported' | 'error';
+export type SpeechState = 'idle' | 'playing' | 'paused' | 'stopped' | 'unsupported' | 'error' | 'no-arabic-voice';
+
+/**
+ * Cloud Speech Provider Interface for High-Fidelity Arabic Neural TTS (Mission 04.2-B & RAAWI-COMPLETE-WIDGET-01)
+ * Used as high-quality fallback when browser/OS lacks native Arabic voices.
+ */
+export interface ICloudSpeechProvider {
+  name: string;
+  isAvailable(): boolean;
+  synthesize(text: string, lang: string): Promise<{ audioUrl?: string; audioBuffer?: ArrayBuffer }>;
+}
 
 /**
  * Common Speech Provider Interface (Mission 04.2-B)
@@ -96,6 +108,12 @@ export class SpeechReader {
   private readingFocusOverlay: ReadingFocusOverlay | null = null;
   private mutedPaceTimer: any = null;
 
+  // Centralized Playback Session & Audio Mutex (RAAWI-COMPLETE-WIDGET-01)
+  private activeSessionId: number = 0;
+  private cloudSpeechProvider: ICloudSpeechProvider | null = null;
+  private currentAudioElement: HTMLAudioElement | null = null;
+  private cloudTtsConsent: boolean = false;
+
   // Independent Spoken Feedback setting (Mission 05.6)
   private stateManager: StateManager | null = null;
   private spokenFeedbackEnabled: boolean = true;
@@ -120,12 +138,15 @@ export class SpeechReader {
     if (options && options.stateManager) {
       this.stateManager = options.stateManager;
       this.spokenFeedbackEnabled = this.stateManager.getSettings().spokenFeedbackEnabled !== false;
+      this.cloudTtsConsent = Boolean((this.stateManager.getSettings() as any).cloudTtsConsent);
       this.unsubscribeStateManager = this.stateManager.subscribe(() => {
-        const enabled = this.stateManager?.getSettings().spokenFeedbackEnabled !== false;
+        const settings = this.stateManager?.getSettings();
+        const enabled = settings?.spokenFeedbackEnabled !== false;
         if (this.spokenFeedbackEnabled && !enabled) {
           this.stop();
         }
         this.spokenFeedbackEnabled = enabled;
+        this.cloudTtsConsent = Boolean((settings as any)?.cloudTtsConsent);
       });
     } else if (options && typeof options.spokenFeedbackEnabled === 'boolean') {
       this.spokenFeedbackEnabled = options.spokenFeedbackEnabled;
@@ -149,6 +170,167 @@ export class SpeechReader {
       window.speechSynthesis !== null &&
       'SpeechSynthesisUtterance' in window
     );
+  }
+
+  public hasArabicVoice(): boolean {
+    if (!SpeechReader.isSupported()) return false;
+    const voices = this.getVoices();
+    if (voices.length === 0) return true; // Asynchronous loading or mock test environment
+    return voices.some((v) => {
+      const l = (v.lang || '').toLowerCase();
+      if (l.startsWith('ar')) return true;
+      const n = (v.name || '').toLowerCase();
+      return /naayf|salma|hoda|maged|tarik|shakir|zeina|hamid|zayd|arabic|عربي/i.test(n);
+    });
+  }
+
+  public setCloudSpeechProvider(provider: ICloudSpeechProvider | null, consent: boolean = false): void {
+    this.cloudSpeechProvider = provider;
+    this.cloudTtsConsent = consent;
+  }
+
+  public setCloudTtsConsent(consent: boolean): void {
+    this.cloudTtsConsent = consent;
+  }
+
+  public isCloudTtsConsented(): boolean {
+    return this.cloudTtsConsent;
+  }
+
+  private playViaCloudTts(
+    text: string,
+    lang: string,
+    onEnd?: () => void
+  ): { success: boolean; message?: string } {
+    if (!this.cloudSpeechProvider || !this.cloudSpeechProvider.isAvailable()) {
+      return { success: false, message: 'Cloud TTS provider is not available' };
+    }
+    const sessionId = this.activeSessionId;
+    this.setState('playing');
+
+    const safeText = sanitizeTextForSpeech(text);
+
+    this.cloudSpeechProvider
+      .synthesize(safeText, lang)
+      .then((res) => {
+        if (sessionId !== this.activeSessionId) return;
+        if (res.audioUrl && typeof Audio !== 'undefined') {
+          const audio = new Audio(res.audioUrl);
+          this.currentAudioElement = audio;
+          audio.onended = () => {
+            if (sessionId === this.activeSessionId) {
+              this.currentAudioElement = null;
+              this.setState('idle');
+              if (onEnd) onEnd();
+            }
+          };
+          audio.onerror = () => {
+            if (sessionId === this.activeSessionId) {
+              this.currentAudioElement = null;
+              this.setState('error');
+            }
+          };
+          audio.play().catch(() => {
+            this.setState('error');
+          });
+        } else {
+          this.setState('idle');
+          if (onEnd) onEnd();
+        }
+      })
+      .catch(() => {
+        if (sessionId === this.activeSessionId) {
+          this.setState('error');
+        }
+      });
+
+    return { success: true };
+  }
+
+  private playChunks(
+    chunks: string[],
+    targetLocale: Locale,
+    isAr: boolean,
+    onEnd?: () => void
+  ): { success: boolean; message?: string } {
+    const sessionId = this.activeSessionId;
+    let index = 0;
+
+    const playNext = () => {
+      if (sessionId !== this.activeSessionId) return;
+      if (index >= chunks.length) {
+        this.currentUtterance = null;
+        this.setState('idle');
+        if (onEnd) {
+          try {
+            onEnd();
+          } catch (err) {
+            console.error('[RaawiX SpeechReader] onEnd error:', err);
+          }
+        }
+        return;
+      }
+
+      const chunkText = chunks[index];
+      index++;
+
+      const UtteranceCtor =
+        typeof SpeechSynthesisUtterance !== 'undefined'
+          ? SpeechSynthesisUtterance
+          : typeof window !== 'undefined' && (window as any).SpeechSynthesisUtterance
+          ? (window as any).SpeechSynthesisUtterance
+          : null;
+
+      if (!UtteranceCtor) {
+        this.setState('unsupported');
+        return;
+      }
+
+      const utterance = new UtteranceCtor(chunkText);
+      utterance.rate = this.rate;
+      const voice = this.resolveVoice(isAr ? 'ar-SA' : targetLocale);
+      if (voice) {
+        utterance.voice = voice;
+        utterance.lang = voice.lang;
+      } else {
+        utterance.lang = isAr ? 'ar-SA' : 'en-US';
+      }
+
+      utterance.onstart = () => {
+        if (sessionId === this.activeSessionId) this.setState('playing');
+      };
+      utterance.onpause = () => {
+        if (sessionId === this.activeSessionId) this.setState('paused');
+      };
+      utterance.onresume = () => {
+        if (sessionId === this.activeSessionId) this.setState('playing');
+      };
+      utterance.onend = () => {
+        if (sessionId === this.activeSessionId) {
+          playNext();
+        }
+      };
+      utterance.onerror = (e: any) => {
+        if (sessionId === this.activeSessionId) {
+          if ((e as any).error === 'interrupted' || (e as any).error === 'canceled') {
+            this.setState('idle');
+          } else {
+            this.setState('error');
+          }
+          this.currentUtterance = null;
+        }
+      };
+
+      this.currentUtterance = utterance;
+      try {
+        window.speechSynthesis.speak(utterance);
+      } catch {
+        this.setState('error');
+      }
+    };
+
+    playNext();
+    return { success: true };
   }
 
   public getState(): SpeechState {
@@ -770,8 +952,33 @@ export class SpeechReader {
     const langRes = resolveContentLanguage(segment.element, this.locale);
     const isAr = langRes.lang.startsWith('ar') || this.locale === 'ar';
     const rawText = isAr ? segment.spokenText.ar : segment.spokenText.en;
-    const textToSpeak = isAr ? prepareArabicTextForSpeech(rawText) : rawText;
+    const textToSpeak = isAr ? prepareArabicTextForSpeech(rawText) : sanitizeTextForSpeech(rawText);
     this.lastSpokenText = textToSpeak;
+
+    // Guard against sending Arabic text to an English fallback synthesizer when no Arabic voice is installed
+    if (isAr && !this.hasArabicVoice()) {
+      if (this.cloudSpeechProvider && this.cloudSpeechProvider.isAvailable() && this.cloudTtsConsent) {
+        return this.playViaCloudTts(textToSpeak, 'ar-SA', () => {
+          if (this.isSegmentQueueActive && this.state !== 'paused' && this.state !== 'stopped') {
+            if (this.currentSegmentIndex + 1 < this.segmentQueue.length) {
+              this.currentSegmentIndex++;
+              this.playCurrentSegment();
+            } else {
+              this.clearHighlight();
+              this.isSegmentQueueActive = false;
+              this.setState('idle');
+            }
+          }
+        });
+      }
+
+      // DO NOT speak Arabic with an English voice! Emit friendly bilingual notice
+      const noticeAr = 'تنبيه: لا يتوفر صوت عربي محلي على هذا الجهاز لتشغيل القراءة الصوتية.';
+      const noticeEn = 'Notice: No local Arabic voice is available on this device for speech synthesis.';
+      const notice = this.locale === 'ar' ? noticeAr : noticeEn;
+      this.setState('no-arabic-voice');
+      return { success: false, message: notice };
+    }
 
     try {
       const UtteranceCtor =
@@ -921,7 +1128,7 @@ export class SpeechReader {
 
     const normLocale = (typeof targetLocale === 'string' ? targetLocale : (this.locale || 'ar')).toLowerCase();
     const isAr = normLocale.startsWith('ar') || isArabicText(cleanText);
-    const textToSpeak = isAr ? prepareArabicTextForSpeech(cleanText) : cleanText;
+    const textToSpeak = isAr ? prepareArabicTextForSpeech(cleanText) : sanitizeTextForSpeech(cleanText);
 
     this.lastSpokenText = textToSpeak;
     this.currentText = textToSpeak;
@@ -940,6 +1147,27 @@ export class SpeechReader {
         } catch {}
       }
       return { success: true, message: 'Spoken feedback is disabled by user setting' };
+    }
+
+    // Guard against speaking Arabic with an English synthesizer when no Arabic voice is installed
+    if (isAr && !this.hasArabicVoice()) {
+      if (this.cloudSpeechProvider && this.cloudSpeechProvider.isAvailable() && this.cloudTtsConsent) {
+        return this.playViaCloudTts(textToSpeak, 'ar-SA', onEnd);
+      }
+      const noticeAr = 'تنبيه: لا يتوفر صوت عربي محلي على هذا الجهاز لتشغيل القراءة الصوتية.';
+      const noticeEn = 'Notice: No local Arabic voice is available on this device.';
+      const notice = this.locale === 'ar' ? noticeAr : noticeEn;
+      this.setState('no-arabic-voice');
+      if (onEnd) {
+        setTimeout(onEnd, 50);
+      }
+      return { success: false, message: notice };
+    }
+
+    // Safe, sentence-aware chunking for long utterances
+    const chunks = chunkTextForSpeech(textToSpeak, 180);
+    if (chunks.length > 1) {
+      return this.playChunks(chunks, targetLocale, isAr, onEnd);
     }
 
     try {
@@ -1200,6 +1428,21 @@ export class SpeechReader {
   }
 
   private stopInternal(): void {
+    this.activeSessionId++;
+    if (this.mutedPaceTimer) {
+      clearTimeout(this.mutedPaceTimer);
+      this.mutedPaceTimer = null;
+    }
+    if (this.currentAudioElement) {
+      try {
+        this.currentAudioElement.pause();
+        this.currentAudioElement.currentTime = 0;
+        this.currentAudioElement.src = '';
+      } catch {
+        // Safe ignore
+      }
+      this.currentAudioElement = null;
+    }
     if (SpeechReader.isSupported()) {
       try {
         window.speechSynthesis.cancel();

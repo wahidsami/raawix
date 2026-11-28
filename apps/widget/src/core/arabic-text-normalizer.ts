@@ -105,6 +105,71 @@ export function normalizeArabicPunctuation(text: string): string {
 }
 
 /**
+ * Normalizes Arabic dates (both Gregorian and Hijri) into natural spoken words.
+ */
+export function normalizeArabicDates(text: string): string {
+  if (!text) return '';
+  let out = normalizeArabicNumerals(text);
+
+  const GREGORIAN_MONTHS: Record<string, string> = {
+    '1': 'يناير', '01': 'يناير',
+    '2': 'فبراير', '02': 'فبراير',
+    '3': 'مارس', '03': 'مارس',
+    '4': 'أبريل', '04': 'أبريل',
+    '5': 'مايو', '05': 'مايو',
+    '6': 'يونيو', '06': 'يونيو',
+    '7': 'يوليو', '07': 'يوليو',
+    '8': 'أغسطس', '08': 'أغسطس',
+    '9': 'سبتمبر', '09': 'سبتمبر',
+    '10': 'أكتوبر',
+    '11': 'نوفمبر',
+    '12': 'ديسمبر',
+  };
+
+  // 1. Explicit Hijri patterns: years 1300-1499 or explicit هـ suffix
+  out = out.replace(/(?:^|\b)(1[345]\d{2})[\/\-](\d{1,2})[\/\-](\d{1,2})\s*(?:هـ|ه)?/g, (match, y, m, d) => {
+    return ` ${d} من الشهر ${m} لعام ${y} هجرياً `;
+  });
+  out = out.replace(/(?:^|\b)(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})\s*(?:هـ|ه)/g, (match, y, m, d) => {
+    return ` ${d} من الشهر ${m} لعام ${y} هجرياً `;
+  });
+
+  // 2. Gregorian date patterns: years starting with 19xx or 20xx
+  out = out.replace(/(?:^|\b)((?:19|20)\d{2})[\/\-](\d{1,2})[\/\-](\d{1,2})\s*(?:م)?/g, (match, y, m, d) => {
+    const monthName = GREGORIAN_MONTHS[m] || `شهر ${m}`;
+    return ` ${d} ${monthName} عام ${y} ميلادياً `;
+  });
+
+  return out.replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Expands common Arabic abbreviations to clear spoken phrases.
+ */
+export function normalizeArabicAbbreviations(text: string): string {
+  if (!text) return '';
+  let out = text;
+
+  const ABBREVIATIONS: Array<[RegExp, string]> = [
+    [/(?:^|\s)أ\.د\.\s*/g, ' الأستاذ الدكتور '],
+    [/(?:^|\s)د\.\s*/g, ' دكتور '],
+    [/(?:^|\s)م\.\s*/g, ' مهندس '],
+    [/(?:^|\s)أ\.\s*/g, ' أستاذ '],
+    [/(?:^|\s)ص\.ب(?:\:|\s|$)/g, ' صندوق بريد '],
+    [/(?:^|\s)هـ(?:\s|[.,؛،]|$)/g, ' هجرياً '],
+    [/(?:^|\s)م(?:\s|[.,؛،]|$)/g, ' ميلادياً '],
+    [/(?:^|\s)ش\.م\.م(?:\s|[.,؛،]|$)/g, ' شركة مساهمة '],
+    [/(?:^|\s)إلخ(?:\s|[.,؛،]|$)/g, ' إلى آخره '],
+  ];
+
+  for (const [pattern, replacement] of ABBREVIATIONS) {
+    out = out.replace(pattern, replacement);
+  }
+
+  return out;
+}
+
+/**
  * Handles mixed Arabic-English text by ensuring adequate token separation
  * so Latin technical terms (e.g. HTML, CSS, JavaScript, API) do not conjoin
  * with Arabic prefix particles like 'و' or 'ب' or 'ف'.
@@ -123,6 +188,93 @@ export function normalizeMixedLanguageTokens(text: string): string {
 }
 
 /**
+ * Strips sensitive data (passwords, payment card numbers, CVVs, masked tokens)
+ * before passing text to any TTS synthesis or external audio services.
+ */
+export function sanitizeTextForSpeech(text: string): string {
+  if (!text) return '';
+  let out = text;
+
+  // Masked passwords: e.g. ••••••• or ********
+  out = out.replace(/[\u2022\*•]{3,}/g, ' محتوى محمي ');
+
+  // Payment card numbers: 13 to 19 contiguous or dashed/spaced digits
+  out = out.replace(/\b(?:\d{4}[ -]?){3}\d{1,4}\b/g, ' رقم بطاقة محمي ');
+
+  // CVV / CVC codes (e.g. CVV: 123)
+  out = out.replace(/\b(?:cvv|cvc|رمز الأمان)[\s:]*\d{3,4}\b/gi, ' رمز أمان محمي ');
+
+  return out;
+}
+
+/**
+ * Safe, sentence-aware chunking for speech synthesis.
+ * Ensures utterances do not exceed maxChunkLength (default 180 chars),
+ * avoiding Chromium's speech engine freeze/timeout bug on long utterances,
+ * without ever slicing words in the middle.
+ */
+export function chunkTextForSpeech(text: string, maxChunkLength: number = 180): string[] {
+  if (!text) return [];
+  const clean = text.trim();
+  if (!clean) return [];
+
+  if (clean.length <= maxChunkLength) {
+    return [clean];
+  }
+
+  // Split on natural sentence delimiters: period, exclamation, question marks, Arabic semicolon/comma, newline
+  const sentencePattern = /([^.?!؟؛\n\r]+[.?!؟؛\n\r]+|[^.?!؟؛\n\r]+$)/g;
+  const rawSentences = clean.match(sentencePattern) || [clean];
+
+  const chunks: string[] = [];
+  let currentChunk = '';
+
+  for (const sentence of rawSentences) {
+    const trimmed = sentence.trim();
+    if (!trimmed) continue;
+
+    if (trimmed.length > maxChunkLength) {
+      // If a single sentence exceeds maxChunkLength, split by word boundaries
+      if (currentChunk.trim().length > 0) {
+        chunks.push(currentChunk.trim());
+        currentChunk = '';
+      }
+
+      const words = trimmed.split(/\s+/);
+      let wordChunk = '';
+
+      for (const word of words) {
+        if ((wordChunk + ' ' + word).trim().length <= maxChunkLength) {
+          wordChunk = (wordChunk + ' ' + word).trim();
+        } else {
+          if (wordChunk.trim().length > 0) {
+            chunks.push(wordChunk.trim());
+          }
+          wordChunk = word;
+        }
+      }
+
+      if (wordChunk.trim().length > 0) {
+        currentChunk = wordChunk.trim();
+      }
+    } else if ((currentChunk + ' ' + trimmed).trim().length <= maxChunkLength) {
+      currentChunk = (currentChunk + ' ' + trimmed).trim();
+    } else {
+      if (currentChunk.trim().length > 0) {
+        chunks.push(currentChunk.trim());
+      }
+      currentChunk = trimmed;
+    }
+  }
+
+  if (currentChunk.trim().length > 0) {
+    chunks.push(currentChunk.trim());
+  }
+
+  return chunks;
+}
+
+/**
  * Master Arabic speech preparation pipeline.
  * Transforms raw textual content into clear, naturally enunciated speech text
  * without modifying the original host DOM elements.
@@ -133,13 +285,16 @@ export function prepareArabicTextForSpeech(text: string): string {
   if (!clean) return '';
 
   if (!isArabicText(clean)) {
-    return clean;
+    return sanitizeTextForSpeech(clean);
   }
 
   let prepared = clean;
+  prepared = sanitizeTextForSpeech(prepared);
   prepared = normalizeArabicNumerals(prepared);
+  prepared = normalizeArabicDates(prepared);
   prepared = normalizeArabicCurrencies(prepared);
   prepared = normalizePercentages(prepared);
+  prepared = normalizeArabicAbbreviations(prepared);
   prepared = normalizeMixedLanguageTokens(prepared);
   prepared = normalizeArabicPunctuation(prepared);
 

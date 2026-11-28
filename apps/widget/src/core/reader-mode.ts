@@ -303,11 +303,6 @@ export class ReaderModeManager {
   public startPageBrowsing(fromBeginning: boolean = false): { success: boolean; message?: string } {
     this.setMode('reader');
     this.isBrowsingActive = true;
-    const isAr = this.stateManager.getLocale() === 'ar';
-    const instruction = isAr
-      ? 'بدء قراءة الصفحة. استخدم السهم لأسفل للانتقال للأمام، والسهم لأعلى للرجوع للخلف، أو R لإعادة قراءة العنصر الحالي.'
-      : 'Started reading page. Use Down Arrow to move forward, Up Arrow to move backward, or R to repeat the current item.';
-    this.speechReader.speak(instruction, isAr ? 'ar-SA' : 'en-US');
     return this.speechReader.readPage(fromBeginning);
   }
 

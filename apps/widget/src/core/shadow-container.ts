@@ -352,6 +352,10 @@ export class RaawiAccessibilityWidget extends HTMLElement {
     this.state.setOpen(true);
   }
 
+  public isOpen(): boolean {
+    return this.state.getIsOpen();
+  }
+
   public close(): void {
     if (this.speechReader) {
       this.speechReader.stop();
@@ -704,6 +708,15 @@ export class RaawiAccessibilityWidget extends HTMLElement {
     // Check if target is outside this custom element (i.e. inside host document)
     const target = e.target as HTMLElement | null;
     if (target && target !== this && !this.contains(target)) {
+      // Starting reading and programmatic cursor traversal must NEVER collapse the panel or jerk focus
+      if (
+        this.speechReader?.isQueueActive() ||
+        target.hasAttribute('data-raawi-temp-focus') ||
+        target.hasAttribute('data-raawi-reading-highlight')
+      ) {
+        return;
+      }
+
       if (isFormOpen) {
         this.formAssistant.focusFirstElement();
       } else {

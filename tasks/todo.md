@@ -279,9 +279,127 @@
 ### Phase 5: Delivery & Comprehensive Report
 - [x] Author and present detailed Forensic Audit Report to Product Owner.
 
+
+
 ---
 
-# Tasks — Mission 05.10-C1.5: Canonical Demo Tenant Alignment
+# Tasks — Mission RAAWI-DGA-COMPLETION-01: DGA Requirements Completion & Product Stabilization
+
+**Mission ID:** `RAAWI-DGA-COMPLETION-01`  
+**Repository:** `d:\Waheed\RaawiX`  
+**Branch:** `feature/semantic-core`  
+**Baseline HEAD:** `8b140194a3e66e9b8dced4d485b516d3ea625e24`  
+
+## Detailed Work Breakdown & Checklist
+
+### Phase 1: Accessibility Widget — Complete Functional Stabilization (`RAAWI-COMPLETE-WIDGET-01`)
+- [x] **Fix Start Reading Panel Collapse & Focus Management:**
+  - [x] Audit `panel.ts`, `speech-reader.ts`, `reader-mode.ts`, and `widget.ts` outside-click and focusin listeners.
+  - [x] Suppress panel auto-collapse when reader cursor moves focus to host DOM elements.
+  - [x] Implement explicit focus-ownership model preserving panel state during reading, pause, resume, and stop.
+  - [x] Ensure nested dialogs and flyouts preserve predictable focus restoration without keyboard trapping.
+  - [x] Verify Escape key behavior and bidirectional keyboard navigation.
+- [x] **Centralized Speech Playback Controller & Mutex:**
+  - [x] Implement shared `SpeechLifecycleController` or audio mutex ensuring single active playback session.
+  - [x] Enforce cancellation of previous utterances before starting replacement.
+  - [x] Prevent concurrent/overlapping audio between panel self-voicing, reader mode, and voice assistant.
+  - [x] Protect against duplicate event subscriptions on repeated activation.
+- [x] **Arabic Voice Support & Cloud TTS Fallback:**
+  - [x] Implement robust voice detection distinguishing genuine Arabic voices from fallback English phonetics.
+  - [x] Never send Arabic text to an English voice; surface clear bilingual status messages if no Arabic voice is present.
+  - [x] Implement pluggable Cloud TTS interface (`ISpeechProvider`) supporting Saudi Arabic voice (`ar-SA-HamedNeural` or equivalent) with user consent.
+  - [x] Ensure zero transmission of passwords, payment details, or sensitive form values.
+- [x] **Arabic Text Preprocessing & Speech Segmentation:**
+  - [x] Enhance `arabic-text-normalizer.ts` for digits, currencies, dates, punctuation, and abbreviations.
+  - [x] Implement sentence-aware chunking preventing arbitrary word splitting or utterance timeouts in Chromium.
+  - [x] Maintain accurate reading queue pointer and highlight tracking across chunks.
+- [x] **Spoken-Content Accuracy:**
+  - [x] Ensure Reader only speaks visible host page content without hallucinated or duplicated items.
+  - [x] Maintain strict separation between Reader mode and Companion AI mode.
+- [x] **Widget Automated Tests & Verification:**
+  - [x] Write unit and browser interaction tests verifying panel persistence, audio mutex, chunking, and voice selection (`apps/widget/test/mission-dga-widget.test.ts` - 9/9 passed).
+  - [x] Verify single vanilla bundle independence (zero React/Vue dependencies).
+  - [x] Commit and push Phase 1.
+
+### Phase 2: Complete WCAG 2.2 Engine Support (`RAAWI-COMPLETE-WCAG22-02`)
+- [ ] **Metadata Architecture Upgrade:**
+  - [ ] Register all 9 new WCAG 2.2 criteria in `packages/core/src/wcag-metadata.ts` with complete Arabic and English descriptions, guidelines, and levels.
+  - [ ] Audit existing WCAG 2.1 metadata ensuring 100% bilingual completeness.
+  - [ ] Handle SC 4.1.1 removal for WCAG 2.2 while preserving backward compatibility for WCAG 2.1.
+- [ ] **Implement New WCAG 2.2 Rules:**
+  - [ ] **SC 2.5.8 (Target Size Minimum - AA):** 24x24 CSS px bounding box, 24px spacing exception, inline targets, user-agent controls.
+  - [ ] **SC 2.4.11 & 2.4.12 (Focus Not Obscured - AA / AAA):** Viewport intersection and sticky/fixed overlay occlusion detection.
+  - [ ] **SC 2.4.13 (Focus Appearance - AAA):** Measurable contrast and outline area calculations or review classification.
+  - [ ] **SC 2.5.7 (Dragging Movements - AA):** Detect drag-only interfaces lacking single-pointer controls.
+  - [ ] **SC 3.2.6 (Consistent Help - A):** Multi-page crawl consistency verification for help mechanisms.
+  - [ ] **SC 3.3.7 (Redundant Entry - A):** Multi-step form analysis checking repeated input fields.
+  - [ ] **SC 3.3.8 & 3.3.9 (Accessible Authentication - AA / AAA):** Cognitive challenges, password manager compatibility, paste blocking.
+- [ ] **Assessment Classification & Scoring Engine:**
+  - [ ] Classify findings as `PASS`, `FAIL`, `MANUAL_REVIEW`, `NOT_TESTED`, `NOT_APPLICABLE`, or `ERROR`.
+  - [ ] Version-aware scoring engine in `apps/scanner/src/utils/compliance-scoring.ts`.
+- [ ] **WCAG Versioning Across Schema & API:**
+  - [ ] Add `wcagVersion String @default("2.1")` and `conformanceLevel` to Prisma `Scan` model in `schema.prisma`.
+  - [ ] Create Prisma database migration file (`20261128_add_wcag_version_and_scan_name`).
+  - [ ] Update `ScanConfig`, API endpoints, and runner to accept and enforce `wcagVersion`.
+- [ ] **Automated Tests:**
+  - [ ] Add unit tests for all 9 criteria against synthetic HTML fixtures.
+  - [ ] Commit and push Phase 2.
+
+### Phase 3: Complete Arabic Localization — Dashboard, API & Reports (`RAAWI-COMPLETE-ARABIC-03`)
+- [ ] **Eliminate Brittle Regex Translation:**
+  - [ ] Build canonical bilingual finding dictionary in `@raawi-x/core` and backend report generator.
+  - [ ] Ensure backend provides localized finding titles, summaries, impact, and remediation directly.
+- [ ] **Complete Dashboard Localization:**
+  - [ ] Audit and close all missing Arabic strings in `ar.json` across all views (Overview, Entities, Sites, Scan Results, Agent Findings, Settings).
+  - [ ] Ensure zero English fallback messages when Arabic is selected.
+- [ ] **Localized AI Agent Output Contracts:**
+  - [ ] Inject explicit language context into LLM agent prompts; structure findings with localized narrative and technical evidence.
+- [ ] **PDF Export Localization:**
+  - [ ] Localize standard PDF template and fallback `pdf-lib-fallback-report.ts`.
+  - [ ] Ensure RTL layout, Arabic fonts, translated tables, and severity labels.
+- [ ] **Excel Export Localization:**
+  - [ ] Localize sheet names, column headers, cell values (severities, statuses, categories).
+  - [ ] Ensure RTL presentation while preserving formulas, URLs, and code snippets.
+- [ ] **Automated Localization Regression Gate:**
+  - [ ] Create automated test validating key parity, absence of English finding strings, and correct export localization.
+  - [ ] Commit and push Phase 3.
+
+### Phase 4: Close All Historical DGA Requirements (`RAAWI-COMPLETE-DGA-04`)
+- [ ] **DGA-01 (Platform A11y):** Add CI Playwright-axe accessibility tests for report-ui pages and dialogs.
+- [ ] **DGA-02 (Scan Comparison Engine):**
+  - [ ] Implement fingerprint-based comparison engine (`NEW`, `RESOLVED`, `PERSISTENT`, `REAPPEARED`, `CHANGED`).
+  - [ ] Add comparison API endpoint (`GET /api/scans/:id/compare/:targetId`).
+  - [ ] Add comparison UI view in dashboard with score and severity deltas.
+- [ ] **DGA-03 (Screenshot Evidence & Bounding Boxes):**
+  - [ ] Connect crop coordinates to UI visual bounding-box overlay on screenshot viewer.
+- [ ] **DGA-05 (WCAG Metadata):** Fully integrated in Phase 2.
+- [ ] **DGA-08 (Scan Custom Naming):**
+  - [ ] Add `name String?` to `Scan` model in Prisma schema and migration.
+  - [ ] Support scan naming in creation API, list views, and detail headers.
+- [ ] **DGA-10 (Multi-Page Crawling):** Synthetic test suite validating BFS limits, URL normalization, deduplication.
+- [ ] **DGA-11 (Authenticated Scanning):** Synthetic test fixture validating login form, cookie extraction, session storage persistence.
+- [ ] **DGA-12 (Classic vs Agent UI):** Preserve and verify clear tab separation and independent scoring.
+- [ ] **DGA-13 (PDF Export Controls):** Confirm single unified export action across views.
+- [ ] **DGA-14 & DGA-15 (Report Language Consistency):** Verified via Phase 3.
+- [ ] **DGA-16 (Add Entity E2E Tests):** Playwright automated component/E2E test for Add Entity modal.
+- [ ] **DGA-17 (Direct Scan Navigation):** Verify direct routing `/scans/:id` with deep links.
+- [ ] **DGA-18 (Severity-First Sorting):** Confirm Critical -> Serious -> Moderate -> Minor sort across all views.
+- [ ] **DGA-19 (Trace Playback):** Implement interactive step-by-step scrubber/timeline player for agent traces.
+- [ ] **DGA-20 (Not Applicable Logic):** Investigate all-N/A anomaly; enforce strict distinction between PASS, FAIL, N/A, and ERROR.
+- [ ] Commit and push Phase 4.
+
+### Phase 5: Complete End-to-End Acceptance (`RAAWI-COMPLETE-ACCEPTANCE-05`)
+- [ ] Run full regression test suites across Scanner, Widget, Rules, Report UI.
+- [ ] Execute manual verification protocols (Arabic speech listening, PDF/Excel visual checks).
+- [ ] Generate all 6 mandatory final markdown reports:
+  - [ ] `RAAWI_DGA_COMPLETION_REPORT.md`
+  - [ ] `RAAWI_WCAG22_IMPLEMENTATION_MATRIX.md`
+  - [ ] `RAAWI_WIDGET_ACCEPTANCE_REPORT.md`
+  - [ ] `RAAWI_ARABIC_LOCALIZATION_REPORT.md`
+  - [ ] `RAAWI_DGA_20_ACCEPTANCE_MATRIX.md`
+  - [ ] `RAAWI_FINAL_REGRESSION_REPORT.md`
+- [ ] Final commit & push with verification report.
+
 
 **Mission ID:** `RAAWIX-M05.10-C1.5`  
 **Repository:** `d:\Waheed\RaawiX`  
