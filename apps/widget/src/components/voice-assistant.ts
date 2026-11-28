@@ -551,10 +551,17 @@ export class VoiceAssistantComponent {
     this.element.removeEventListener('keydown', this.onDialogKeyDownBound);
 
     // Restore focus back to original trigger element
-    if (this.previouslyFocusedElement && typeof this.previouslyFocusedElement.focus === 'function') {
+    if (
+      this.previouslyFocusedElement &&
+      this.previouslyFocusedElement.isConnected &&
+      typeof this.previouslyFocusedElement.focus === 'function'
+    ) {
       try {
         this.previouslyFocusedElement.focus();
       } catch (e) {}
+    } else {
+      const fallbackBtn = this.shadow.querySelector<HTMLElement>('#raawi-header-voice-btn');
+      fallbackBtn?.focus();
     }
   }
 

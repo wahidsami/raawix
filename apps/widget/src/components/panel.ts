@@ -166,11 +166,11 @@ export class PanelComponent {
    */
   public getFocusableElements(): HTMLElement[] {
     const selector = [
-      'a[href]',
-      'button:not([disabled])',
-      'input:not([disabled])',
-      'select:not([disabled])',
-      'textarea:not([disabled])',
+      'a[href]:not([tabindex="-1"])',
+      'button:not([disabled]):not([tabindex="-1"])',
+      'input:not([disabled]):not([tabindex="-1"])',
+      'select:not([disabled]):not([tabindex="-1"])',
+      'textarea:not([disabled]):not([tabindex="-1"])',
       '[tabindex]:not([tabindex="-1"])',
     ].join(', ');
 
@@ -179,6 +179,7 @@ export class PanelComponent {
     return candidates.filter((el) => {
       if (el.hasAttribute('disabled')) return false;
       if (el.getAttribute('aria-hidden') === 'true') return false;
+      if (el.getAttribute('tabindex') === '-1') return false;
 
       // Filter out elements residing inside inactive/hidden tab panels
       const parentPanel = el.closest('[role="tabpanel"]') as HTMLElement | null;
@@ -246,6 +247,22 @@ export class PanelComponent {
   }
 
   private render(): void {
+    // Preserve focused element identity across re-render to avoid losing keyboard focus
+    const rootNode = this.element.getRootNode() as ShadowRoot | Document | null;
+    const activeEl = (rootNode && 'activeElement' in rootNode ? (rootNode as any).activeElement : null) as HTMLElement | null;
+    let focusRestoreSelector: string | null = null;
+    if (activeEl && this.element.contains(activeEl)) {
+      if (activeEl.id) {
+        focusRestoreSelector = `#${activeEl.id}`;
+      } else if (activeEl.getAttribute('data-tab')) {
+        focusRestoreSelector = `.raawi-tab-btn[data-tab="${activeEl.getAttribute('data-tab')}"]`;
+      } else if (activeEl.getAttribute('data-preset')) {
+        focusRestoreSelector = `.raawi-preset-btn[data-preset="${activeEl.getAttribute('data-preset')}"]`;
+      } else if (activeEl.getAttribute('data-testid')) {
+        focusRestoreSelector = `[data-testid="${activeEl.getAttribute('data-testid')}"]`;
+      }
+    }
+
     const t = this.i18n.t();
     const locale = this.state.getLocale();
     const settings = this.state.getSettings();
@@ -842,6 +859,15 @@ export class PanelComponent {
 
     this.attachDomEvents();
     this.updateVisibility();
+
+    if (focusRestoreSelector) {
+      const elToFocus = this.element.querySelector<HTMLElement>(focusRestoreSelector);
+      if (elToFocus) {
+        try {
+          elToFocus.focus();
+        } catch (e) {}
+      }
+    }
   }
 
   private attachDomEvents(): void {
@@ -881,7 +907,12 @@ export class PanelComponent {
       const tabOrder: TabId[] = ['assist', 'vision', 'reading', 'tools'];
       const isRtl = this.state.getDirection() === 'rtl';
       let nextTab: TabId | null = null;
-      const currentIndex = tabOrder.indexOf(this.state.getActiveTab());
+
+      const targetBtn = (keyEvent.target as HTMLElement)?.closest<HTMLButtonElement>('.raawi-tab-btn[data-tab]');
+      const focusedTabId = targetBtn?.getAttribute('data-tab') as TabId | null;
+      const currentIndex = focusedTabId && tabOrder.includes(focusedTabId)
+        ? tabOrder.indexOf(focusedTabId)
+        : tabOrder.indexOf(this.state.getActiveTab());
 
       if (keyEvent.key === 'ArrowRight') {
         keyEvent.preventDefault();
@@ -911,9 +942,12 @@ export class PanelComponent {
 
       if (nextTab) {
         this.state.setActiveTab(nextTab);
-        this.render();
-        const targetBtn = this.element.querySelector<HTMLButtonElement>(`#raawi-tab-${nextTab}`);
-        targetBtn?.focus();
+        if (this.lastTab !== nextTab) {
+          this.lastTab = nextTab;
+          this.render();
+        }
+        const newTargetBtn = this.element.querySelector<HTMLButtonElement>(`#raawi-tab-${nextTab}`);
+        newTargetBtn?.focus();
       }
     });
 
@@ -924,7 +958,12 @@ export class PanelComponent {
         const tab = btn.getAttribute('data-tab') as TabId;
         if (tab) {
           this.state.setActiveTab(tab);
-          this.render();
+          if (this.lastTab !== tab) {
+            this.lastTab = tab;
+            this.render();
+          }
+          const targetBtn = this.element.querySelector<HTMLButtonElement>(`#raawi-tab-${tab}`);
+          targetBtn?.focus();
         }
       });
     });
