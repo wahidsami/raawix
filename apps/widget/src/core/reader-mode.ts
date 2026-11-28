@@ -32,6 +32,7 @@ export class ReaderModeManager {
   private boundOnFocusIn: ((e: FocusEvent) => void) | null = null;
   private boundOnChange: ((e: Event) => void) | null = null;
   private boundOnKeyDown: ((e: KeyboardEvent) => void) | null = null;
+  private isBrowsingActive: boolean = false;
 
   constructor(speechReader: SpeechReader, stateManager: StateManager) {
     this.speechReader = speechReader;
@@ -128,7 +129,11 @@ export class ReaderModeManager {
         return; // NEVER intercept in contenteditable!
       }
       if (isWidgetElement(target)) {
-        return; // Let widget handle its own controls
+        // If target is inside an open widget panel dialog, let widget panel handle its own tabs/controls
+        const panel = typeof target.closest === 'function' ? target.closest('#raawi-accessibility-panel') : null;
+        if (panel && panel.classList.contains('open')) {
+          return;
+        }
       }
     }
 
@@ -137,6 +142,16 @@ export class ReaderModeManager {
 
     const key = (e.key || '').toLowerCase();
     const code = e.code || '';
+
+    // Escape -> Exit active Browse Mode safely
+    if (key === 'escape') {
+      if (this.isBrowsing()) {
+        e.preventDefault();
+        e.stopPropagation();
+        this.stopBrowsing();
+        return;
+      }
+    }
 
     // Down Arrow or N -> Next Content
     if (key === 'arrowdown' || code === 'ArrowDown' || (key === 'n' && !e.shiftKey)) {
@@ -192,8 +207,42 @@ export class ReaderModeManager {
   }
 
   // =========================================================================
-  // Semantic Browse Mode Public API (Mission 04.2-D)
+  // Semantic Browse Mode Public API (Mission 04.2-D & Mission 05.5)
   // =========================================================================
+
+  /**
+   * Explicitly starts semantic page reading from the beginning or nearest position.
+   */
+  public startPageBrowsing(fromBeginning: boolean = false): { success: boolean; message?: string } {
+    this.setMode('reader');
+    this.isBrowsingActive = true;
+    const isAr = this.stateManager.getLocale() === 'ar';
+    const instruction = isAr
+      ? 'بدء قراءة الصفحة. استخدم السهم لأسفل للانتقال للأمام، والسهم لأعلى للرجوع للخلف، أو R لإعادة قراءة العنصر الحالي.'
+      : 'Started reading page. Use Down Arrow to move forward, Up Arrow to move backward, or R to repeat the current item.';
+    this.speechReader.speak(instruction, isAr ? 'ar-SA' : 'en-US');
+    return this.speechReader.readPage(fromBeginning);
+  }
+
+  public pauseBrowsing(): void {
+    this.speechReader.pause();
+  }
+
+  public resumeBrowsing(): void {
+    this.speechReader.resume();
+  }
+
+  public stopBrowsing(): void {
+    this.isBrowsingActive = false;
+    this.speechReader.stop();
+    const isAr = this.stateManager.getLocale() === 'ar';
+    const msg = isAr ? 'تم إيقاف قراءة الصفحة.' : 'Page reading stopped.';
+    this.speechReader.speak(msg, isAr ? 'ar-SA' : 'en-US');
+  }
+
+  public isBrowsing(): boolean {
+    return this.isBrowsingActive || this.speechReader.isQueueActive();
+  }
 
   public nextContent(): void {
     this.speechReader.nextContent();

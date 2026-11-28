@@ -300,6 +300,21 @@ export interface TranslationDictionary {
   onboardingCardTitle: string;
   onboardingCardDesc: string;
   startOnboardingBtn: string;
+
+  // Mission 05.5: Semantic Page Browsing & Push-to-Talk Voice Assistant
+  startReadingPage: string;
+  pauseReading: string;
+  resumeReading: string;
+  stopReading: string;
+  readingControlsDesc: string;
+  pushToTalkHold: string;
+  pushToTalkListening: string;
+  pushToTalkProcessing: string;
+  pushToTalkResponding: string;
+  pushToTalkReadyNotice: string;
+  pushToTalkListeningNotice: string;
+  pushToTalkProcessingNotice: string;
+  voiceStatusMicUnavailable: string;
 }
 
 export const translations: Record<Locale, TranslationDictionary> = {
@@ -590,6 +605,21 @@ export const translations: Record<Locale, TranslationDictionary> = {
     onboardingCardTitle: 'الجولة الإرشادية التعريفية',
     onboardingCardDesc: 'تعرف على إمكانيات راوي إكس وطرق التنقل ولوحة المفاتيح واختيار نمط القراءة المناسب لك',
     startOnboardingBtn: 'بدء الجولة التعريفية',
+
+    // Mission 05.5: Semantic Page Browsing & Push-to-Talk Voice Assistant
+    startReadingPage: 'ابدأ قراءة الصفحة',
+    pauseReading: 'إيقاف مؤقت',
+    resumeReading: 'استئناف',
+    stopReading: 'إيقاف القراءة',
+    readingControlsDesc: 'استكشف العناوين والبطاقات والأوصاف والفقرات باستخدام مفاتيح الأسهم',
+    pushToTalkHold: 'اضغط باستمرار للتحدث',
+    pushToTalkListening: 'أنا أستمع. اترك الزر عند الانتهاء',
+    pushToTalkProcessing: 'وصلني طلبك، جارٍ المعالجة',
+    pushToTalkResponding: 'جارٍ الرد...',
+    pushToTalkReadyNotice: 'راوي جاهز للاستماع. اضغط باستمرار وتحدث.',
+    pushToTalkListeningNotice: 'أنا أستمع. اترك الزر عند الانتهاء.',
+    pushToTalkProcessingNotice: 'وصلني طلبك، جارٍ المعالجة.',
+    voiceStatusMicUnavailable: 'الميكروفون غير متاح',
   },
   en: {
     widgetTitle: 'Accessibility & Usability Options',
@@ -878,6 +908,21 @@ export const translations: Record<Locale, TranslationDictionary> = {
     onboardingCardTitle: 'Guided Onboarding Tour',
     onboardingCardDesc: 'Learn Raawi X features, keyboard navigation, voice controls, and choose your reading mode',
     startOnboardingBtn: 'Start Onboarding Tour',
+
+    // Mission 05.5: Semantic Page Browsing & Push-to-Talk Voice Assistant
+    startReadingPage: 'Start Reading This Page',
+    pauseReading: 'Pause',
+    resumeReading: 'Resume',
+    stopReading: 'Stop Reading',
+    readingControlsDesc: 'Explore headings, cards, descriptions and paragraphs using arrow keys',
+    pushToTalkHold: 'Press and hold to talk',
+    pushToTalkListening: 'Listening. Release when finished',
+    pushToTalkProcessing: 'I received your request. Processing',
+    pushToTalkResponding: 'Responding...',
+    pushToTalkReadyNotice: 'Ready to listen. Press and hold to speak.',
+    pushToTalkListeningNotice: 'Listening. Release when finished.',
+    pushToTalkProcessingNotice: 'I received your request. Processing.',
+    voiceStatusMicUnavailable: 'Microphone unavailable',
   },
 };
 

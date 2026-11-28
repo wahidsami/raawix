@@ -229,6 +229,12 @@ export class VoiceAssistantComponent {
   private ttsRecoveryTimer: any = null;
   private diagnosticEvents: Array<{ type: string; timestamp: number; details?: any }> = [];
 
+  // Mission 05.5 Push-to-Talk (Walkie-Talkie) state
+  private isHoldingTalk: boolean = false;
+  private lastTalkInteractionTime: number = 0;
+  private onWindowBlurBound: () => void;
+  private onVisibilityChangeBound: () => void;
+
   // Mission 04.2-C Extensions: Pending Confirmation & ReaderModeManager reference
   private readerModeManager?: any;
   private pendingConfirmationAction: 'reset_settings' | 'exit_session' | 'disable_reader' | null = null;
@@ -257,6 +263,14 @@ export class VoiceAssistantComponent {
     this.readerModeManager = readerModeManager;
 
     this.onDialogKeyDownBound = this.handleDialogKeyDown.bind(this);
+    this.onWindowBlurBound = () => {
+      if (this.isHoldingTalk) this.handleTalkCancel();
+    };
+    this.onVisibilityChangeBound = () => {
+      if (typeof document !== 'undefined' && document.hidden && this.isHoldingTalk) {
+        this.handleTalkCancel();
+      }
+    };
 
     // Subscribe to SpeechReader playback lifecycle to synchronize session states
     this.speechReader.subscribe((speechState) => {
@@ -313,8 +327,9 @@ export class VoiceAssistantComponent {
 
   public getStatus(): VoiceStatus {
     switch (this.sessionState) {
-      case 'CLOSED':
       case 'IDLE':
+        return 'ready';
+      case 'CLOSED':
         return 'waiting';
       case 'INITIALIZING':
         return 'requesting';
@@ -400,7 +415,12 @@ export class VoiceAssistantComponent {
   }
 
   public focusFirstElement(): void {
-    // Focus the primary interactive control (microphone pause/resume toggle)
+    // Focus the primary interactive control (Push-to-Talk button or mic toggle)
+    const talkBtn = this.element.querySelector<HTMLElement>('#raawi-voice-talk-btn');
+    if (talkBtn && !talkBtn.hasAttribute('disabled')) {
+      talkBtn.focus();
+      return;
+    }
     const toggleBtn = this.element.querySelector<HTMLElement>('#raawi-voice-start-btn');
     if (toggleBtn && !toggleBtn.hasAttribute('disabled')) {
       toggleBtn.focus();
@@ -470,24 +490,39 @@ export class VoiceAssistantComponent {
     const t = this.i18n.t();
     const isAr = this.state.getLocale() === 'ar';
     const welcomeText = isAr
-      ? (t.voiceAssistantWelcome || 'مرحباً! أنا راوي، مساعدك لإمكانية الوصول. كيف يمكنني مساعدتك اليوم؟')
-      : (t.voiceAssistantWelcome || "Hello! I'm Raawi, your accessibility assistant. What would you like me to help you with today?");
+      ? (t.pushToTalkReadyNotice || 'راوي جاهز للاستماع. اضغط باستمرار وتحدث.')
+      : (t.pushToTalkReadyNotice || 'Ready to listen. Press and hold to speak.');
 
     this.lastResponse = welcomeText;
     this.updateResponseDisplay(welcomeText);
 
-    // 1. Hands-Free: Initialize continuous microphone hardware & recognition
-    this.setSessionState('INITIALIZING');
-    this.startAudioMeter();
-    this.startRecognitionInstance();
+    // Push-to-Talk Lifecycle: Mic is OFF by default on open()
+    this.setSessionState('IDLE');
+    this.isHoldingTalk = false;
 
-    // 2. Play welcome announcement in safe half-duplex Mode 1
-    // Suspends speech recognition while speaking so Raawi never hears or interrupts itself.
-    // When finished (+ 250ms recovery interval), recognition starts cleanly in LISTENING state.
+    // Attach safety window blur and visibilitychange listeners
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('blur', this.onWindowBlurBound);
+      window.addEventListener('blur', this.onWindowBlurBound);
+    }
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.onVisibilityChangeBound);
+      document.addEventListener('visibilitychange', this.onVisibilityChangeBound);
+    }
+
+    // Play welcome announcement (Push-to-Talk guidance) without turning mic on
     this.speakAnnouncement(welcomeText);
   }
 
   public close(): void {
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('blur', this.onWindowBlurBound);
+    }
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.onVisibilityChangeBound);
+    }
+    this.isHoldingTalk = false;
+
     if (this.ttsRecoveryTimer) {
       clearTimeout(this.ttsRecoveryTimer);
       this.ttsRecoveryTimer = null;
@@ -523,37 +558,121 @@ export class VoiceAssistantComponent {
   }
 
   /**
-   * Pauses or resumes continuous speech recognition manually
+   * Push-to-Talk Lifecycle Handlers (Mission 05.5)
+   */
+  public handleTalkStart(): void {
+    if (this.sessionState === 'ERROR') {
+      const err = this.i18n.t().voiceStatusUnavailable || 'Microphone unavailable';
+      this.announce(err);
+      return;
+    }
+
+    this.lastTalkInteractionTime = Date.now();
+    this.isHoldingTalk = true;
+
+    // Interrupt any active speech/announcement
+    if (this.speechReader) {
+      try { this.speechReader.stop(); } catch {}
+    }
+    if (typeof window !== 'undefined' && window.speechSynthesis) {
+      try { window.speechSynthesis.cancel(); } catch {}
+    }
+
+    this.setSessionState('LISTENING');
+    const isAr = this.state.getLocale() === 'ar';
+    const listeningNotice = isAr
+      ? (this.i18n.t().pushToTalkListeningNotice || 'يستمع الآن... تحدث ثم ارفع يدك للإرسال.')
+      : (this.i18n.t().pushToTalkListeningNotice || 'Listening now... speak then release to send.');
+    this.announce(listeningNotice);
+
+    this.startAudioMeter();
+    this.startRecognitionInstance();
+  }
+
+  public handleTalkEnd(): void {
+    if (!this.isHoldingTalk && this.sessionState !== 'LISTENING' && this.sessionState !== 'SPEECH_DETECTED' && this.sessionState !== 'TRANSCRIBING') {
+      return;
+    }
+    this.lastTalkInteractionTime = Date.now();
+    this.isHoldingTalk = false;
+
+    // Transition to processing state immediately
+    this.setSessionState('PROCESSING_COMMAND');
+    const isAr = this.state.getLocale() === 'ar';
+    const processingNotice = isAr
+      ? (this.i18n.t().pushToTalkProcessingNotice || 'جارٍ المعالجة...')
+      : (this.i18n.t().pushToTalkProcessingNotice || 'Processing your request...');
+    this.announce(processingNotice);
+
+    // Stop recognition instance to trigger final results
+    if (this.speechRecognition) {
+      try {
+        if (typeof this.speechRecognition.stop === 'function') {
+          this.speechRecognition.stop();
+        }
+      } catch (e) {}
+    }
+    this.stopAudioMeter();
+
+    // Fallback: If interim transcript was spoken without a final event, process it after a short delay
+    setTimeout(() => {
+      if (this.sessionState === 'PROCESSING_COMMAND' && !this.lastTranscript && this.lastInterimTranscript) {
+        const fallbackText = this.lastInterimTranscript.trim();
+        this.lastInterimTranscript = '';
+        this.lastTranscript = fallbackText;
+        this.updateTranscriptDisplay('', this.lastTranscript);
+        this.processVoiceCommand(this.lastTranscript);
+      } else if (this.sessionState === 'PROCESSING_COMMAND' && !this.lastTranscript) {
+        this.setSessionState('IDLE');
+      }
+    }, 450);
+  }
+
+  public handleTalkCancel(): void {
+    if (!this.isHoldingTalk && this.sessionState !== 'LISTENING' && this.sessionState !== 'SPEECH_DETECTED' && this.sessionState !== 'TRANSCRIBING') {
+      return;
+    }
+    this.lastTalkInteractionTime = Date.now();
+    this.isHoldingTalk = false;
+
+    if (this.speechRecognition) {
+      try {
+        if (typeof this.speechRecognition.abort === 'function') {
+          this.speechRecognition.abort();
+        } else {
+          this.speechRecognition.stop();
+        }
+      } catch (e) {}
+    }
+    this.stopAudioMeter();
+    this.setSessionState('IDLE');
+    const isAr = this.state.getLocale() === 'ar';
+    this.announce(isAr ? 'تم إلغاء الاستماع' : 'Listening cancelled');
+  }
+
+  /**
+   * Pauses or resumes speech recognition manually
    */
   public toggleMicrophone(): void {
-    if (this.sessionState === 'PAUSED') {
-      // Resume listening
-      this.setSessionState('INITIALIZING');
-      this.startAudioMeter();
-      this.startRecognitionInstance();
-      this.announce(this.i18n.t().voiceStatusListening || 'Listening resumed');
+    if (this.sessionState === 'PAUSED' || this.sessionState === 'IDLE') {
+      this.handleTalkStart();
     } else {
-      // Pause listening
       this.pauseContinuousSession();
     }
   }
 
   /**
-   * Primary continuous listening toggle method (keeps backward-compatibility with startListening)
+   * Backward-compatible listening control
    */
   public startListening(): void {
-    if (this.sessionState === 'PAUSED' || this.sessionState === 'CLOSED') {
-      this.toggleMicrophone();
-    }
+    this.handleTalkStart();
   }
 
   /**
-   * Pauses continuous listening (keeps backward-compatibility with stopListening)
+   * Backward-compatible listening control
    */
   public stopListening(): void {
-    if (this.sessionState !== 'PAUSED' && this.sessionState !== 'CLOSED') {
-      this.pauseContinuousSession();
-    }
+    this.handleTalkEnd();
   }
 
   private pauseContinuousSession(): void {
@@ -789,27 +908,25 @@ export class VoiceAssistantComponent {
           return;
         }
 
-        // Intentional end (closed, paused, or error)
-        if (!this.isModalOpen || this.sessionState === 'CLOSED' || this.sessionState === 'PAUSED' || this.sessionState === 'ERROR') {
+        // Intentional end (closed, paused, idle, processing, speaking, or error)
+        if (!this.isModalOpen || this.sessionState === 'CLOSED' || this.sessionState === 'PAUSED' || this.sessionState === 'ERROR' || this.sessionState === 'IDLE' || this.sessionState === 'PROCESSING_COMMAND' || this.sessionState === 'RAAWI_SPEAKING') {
           this.stopAudioMeter();
           return;
         }
 
-        // Unexpected disconnect: recover recognition with bounded exponential backoff
-        if (this.reconnectAttempts < 5) {
+        // Only recover if user is still actively holding talk button
+        if (this.isHoldingTalk && this.reconnectAttempts < 5) {
           this.reconnectAttempts++;
           const delay = Math.min(1000, 150 * Math.pow(1.5, this.reconnectAttempts));
           this.setSessionState('RECOVERING_RECOGNITION');
           this.reconnectTimer = setTimeout(() => {
-            if (this.isModalOpen && this.sessionState !== 'CLOSED' && this.sessionState !== 'PAUSED' && !this.isRecognitionSuspendedForTTS) {
+            if (this.isModalOpen && this.isHoldingTalk && !this.isRecognitionSuspendedForTTS) {
               this.startRecognitionInstance();
             }
           }, delay);
         } else {
-          this.setSessionState('ERROR');
-          this.errorMessage = 'Speech recognition disconnected. Please try resuming microphone.';
-          this.updateStatusDisplay();
-          this.announce(this.errorMessage);
+          this.setSessionState('IDLE');
+          this.stopAudioMeter();
         }
       };
 
@@ -1109,21 +1226,19 @@ export class VoiceAssistantComponent {
       this.ttsRecoveryTimer = null;
     }
 
-    this.setSessionState('RECOVERING_RECOGNITION');
-
-    // 250ms recovery interval before re-enabling microphone
+    // In Push-to-Talk lifecycle: return to IDLE (READY), mic remains OFF until user presses Talk
     this.ttsRecoveryTimer = setTimeout(() => {
       this.ttsRecoveryTimer = null;
       if (!this.isModalOpen || this.sessionState === 'CLOSED' || this.sessionState === 'PAUSED') {
         return;
       }
       this.isRecognitionSuspendedForTTS = false;
-      this.setSessionState('LISTENING');
-      this.startRecognitionInstance();
+      this.setSessionState('IDLE');
+      this.stopAudioMeter();
       if (onCompleted) {
         onCompleted();
       }
-    }, 250);
+    }, 150);
   }
 
   /**
@@ -2835,6 +2950,9 @@ export class VoiceAssistantComponent {
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
+      if (this.isHoldingTalk) {
+        this.handleTalkCancel();
+      }
       this.close();
       return;
     }
@@ -2871,92 +2989,108 @@ export class VoiceAssistantComponent {
     const errorContainer = this.element.querySelector('#raawi-voice-error-container');
     const pausedNotice = this.element.querySelector('#raawi-voice-paused-notice');
 
-    let badgeText = t.voiceStatusListening || 'Listening continuously...';
-    let badgeClass = 'raawi-badge-danger';
-    let icon = '🔴';
-    let isPulsing = true;
+    let badgeText = t.voiceStatusReady || 'Ready';
+    let badgeClass = 'raawi-badge-neutral';
+    let icon = '🟢';
+    let isPulsing = false;
 
     switch (this.sessionState) {
       case 'INITIALIZING':
       case 'REQUESTING_PERMISSION':
-        badgeText = t.voiceStatusInitializing || (isAr ? 'تهيئة الميكروفون...' : 'Initializing Microphone...');
+        badgeText = t.voiceStatusInitializing || (isAr ? 'تهيئة...' : 'Initializing...');
         badgeClass = 'raawi-badge-info';
         icon = '⏳';
         isPulsing = false;
         break;
       case 'GREETING_AND_LISTENING':
       case 'LISTENING':
-        badgeText = t.voiceStatusListening || (isAr ? 'يستمع تلقائياً...' : 'Listening continuously...');
-        badgeClass = 'raawi-badge-danger';
-        icon = '🔴';
-        isPulsing = true;
-        break;
       case 'SPEECH_DETECTED':
-        badgeText = t.voiceStatusSpeechDetected || (isAr ? 'تم رصد كلام...' : 'Speech Detected...');
-        badgeClass = 'raawi-badge-danger';
-        icon = '🗣️';
-        isPulsing = true;
-        break;
       case 'TRANSCRIBING':
-        badgeText = t.voiceStatusRecognizing || (isAr ? 'جارٍ الاستماع...' : 'Transcribing Speech...');
-        badgeClass = 'raawi-badge-warning';
-        icon = '🗣️';
+        badgeText = t.pushToTalkListening || (isAr ? 'يستمع الآن...' : 'Listening...');
+        badgeClass = 'raawi-badge-success';
+        icon = '🎙️';
         isPulsing = true;
         break;
       case 'PROCESSING_COMMAND':
-        badgeText = t.voiceStatusMatch || (isAr ? 'معالجة الأمر...' : 'Processing Command...');
-        badgeClass = 'raawi-badge-success';
+        badgeText = t.voiceStatusProcessing || (isAr ? 'جارٍ المعالجة...' : 'Processing...');
+        badgeClass = 'raawi-badge-warning';
         icon = '⚡';
         isPulsing = false;
         break;
       case 'SPEAKING_RESPONSE':
       case 'RAAWI_SPEAKING':
-        badgeText = t.voiceStatusSpeaking || (isAr ? 'يتحدث (الميكروفون معلق مؤقتاً)' : 'Speaking (Safe Half-Duplex)');
+        badgeText = t.voiceStatusSpeaking || (isAr ? 'يتحدث...' : 'Speaking...');
         badgeClass = 'raawi-badge-info';
         icon = '🔊';
         isPulsing = false;
         break;
       case 'IDLE':
-        badgeText = isAr ? 'خامل' : 'Idle';
+        badgeText = t.voiceStatusReady || (isAr ? 'جاهز للاستماع' : 'Ready');
         badgeClass = 'raawi-badge-neutral';
-        icon = '🎙️';
+        icon = '🟢';
         isPulsing = false;
         break;
       case 'READING_PAGE':
-        badgeText = t.voiceStatusReadingPage || (isAr ? 'قراءة الصفحة (الميكروفون نشط)' : 'Reading Page (Listening...)');
+        badgeText = t.voiceStatusReadingPage || (isAr ? 'قراءة الصفحة...' : 'Reading Page...');
         badgeClass = 'raawi-badge-info';
         icon = '📖';
-        isPulsing = true;
+        isPulsing = false;
         break;
       case 'RECOVERING_RECOGNITION':
-        badgeText = isAr ? 'استعادة الاتصال بالميكروفون...' : 'Reconnecting Microphone...';
+        badgeText = isAr ? 'استعادة الاتصال...' : 'Reconnecting...';
         badgeClass = 'raawi-badge-warning';
         icon = '⏳';
         isPulsing = false;
         break;
       case 'PAUSED':
-        badgeText = t.voiceStatusPaused || (isAr ? 'الميكروفون متوقف مؤقتاً' : 'Microphone Paused');
+        badgeText = t.voiceStatusPaused || (isAr ? 'متوقف مؤقتاً' : 'Paused');
         badgeClass = 'raawi-badge-neutral';
         icon = '⏸️';
         isPulsing = false;
         break;
       case 'ERROR':
-        badgeText = t.voiceStatusUnavailable || (isAr ? 'الخدمة الصوتية غير متاحة' : 'Speech Unavailable');
+        badgeText = t.voiceStatusMicUnavailable || (isAr ? 'الميكروفون غير متاح' : 'Mic Unavailable');
         badgeClass = 'raawi-badge-danger';
         icon = '⚠️';
         isPulsing = false;
         break;
       case 'CLOSED':
       default:
-        badgeText = t.voiceStatusReady || 'Ready';
+        badgeText = t.voiceStatusReady || (isAr ? 'جاهز للاستماع' : 'Ready');
         badgeClass = 'raawi-badge-neutral';
-        icon = '🎙️';
+        icon = '🟢';
         isPulsing = false;
     }
 
     if (badge) {
       badge.className = `raawi-badge ${badgeClass} ${isPulsing ? 'raawi-mic-pulsing' : ''}`;
       badge.textContent = `${icon} ${badgeText}`;
+    }
+
+    const talkBtn = this.element.querySelector<HTMLButtonElement>('#raawi-voice-talk-btn');
+    const talkLabel = this.element.querySelector<HTMLElement>('#raawi-voice-talk-label');
+    if (talkBtn && talkLabel) {
+      if (this.sessionState === 'LISTENING' || this.sessionState === 'SPEECH_DETECTED' || this.sessionState === 'TRANSCRIBING') {
+        talkBtn.style.background = '#0d9488';
+        talkBtn.style.color = '#ffffff';
+        talkBtn.setAttribute('aria-pressed', 'true');
+        talkLabel.textContent = isAr ? 'يستمع الآن... ارفع يدك للإرسال' : 'Listening... release to send';
+      } else if (this.sessionState === 'PROCESSING_COMMAND') {
+        talkBtn.style.background = '#fef3c7';
+        talkBtn.style.color = '#92400e';
+        talkBtn.setAttribute('aria-pressed', 'false');
+        talkLabel.textContent = isAr ? 'جارٍ معالجة طلبك...' : 'Processing request...';
+      } else if (this.sessionState === 'ERROR') {
+        talkBtn.style.background = '#fee2e2';
+        talkBtn.style.color = '#991b1b';
+        talkBtn.setAttribute('aria-pressed', 'false');
+        talkLabel.textContent = isAr ? 'الميكروفون غير متاح' : 'Microphone Unavailable';
+      } else {
+        talkBtn.style.background = '#f0fdfa';
+        talkBtn.style.color = '#0f766e';
+        talkBtn.setAttribute('aria-pressed', 'false');
+        talkLabel.textContent = isAr ? 'اضغط باستمرار للتحدث' : 'Hold to Speak';
+      }
     }
 
     // Update single secondary Pause/Resume control
@@ -3096,11 +3230,11 @@ export class VoiceAssistantComponent {
             </h3>
           </div>
           <div style="display: flex; align-items: center; gap: 8px;">
-            <span id="raawi-vad-badge" class="raawi-badge raawi-badge-neutral" style="font-size: 0.75rem; font-weight: 500;">
+            <span id="raawi-vad-badge" class="raawi-badge raawi-badge-neutral" style="display: none; font-size: 0.75rem; font-weight: 500;">
               🔇 VAD: Silence
             </span>
-            <span id="raawi-voice-status-badge" class="raawi-badge raawi-badge-danger raawi-mic-pulsing" style="font-size: 0.85rem; font-weight: 600;">
-              🔴 ${escapeHtml(t.voiceStatusListening || 'Listening continuously...')}
+            <span id="raawi-voice-status-badge" class="raawi-badge raawi-badge-neutral" style="font-size: 0.85rem; font-weight: 600;">
+              🟢 ${escapeHtml(t.voiceStatusReady || (isRtl ? 'جاهز للاستماع' : 'Ready'))}
             </span>
             <button type="button" id="raawi-voice-minimize-btn" style="background: none; border: none; font-size: 1.2rem; color: #64748b; cursor: pointer; padding: 0 4px;" aria-label="${escapeHtml(isRtl ? 'تصغير لوحة المساعد الصوتي' : 'Minimize Voice Assistant')}" title="${escapeHtml(isRtl ? 'تصغير' : 'Minimize')}">
               🗕
@@ -3139,6 +3273,45 @@ export class VoiceAssistantComponent {
             <div class="raawi-mic-meter-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="raawi-mic-meter-bar">
               <div class="raawi-mic-meter-fill" id="raawi-mic-meter-fill" style="width: 0%;" aria-valuenow="0"></div>
             </div>
+          </div>
+        </div>
+
+        <!-- Prominent Push-to-Talk (Walkie-Talkie) Button (Mission 05.5) -->
+        <div style="margin: 14px 0 16px 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;">
+          <button
+            type="button"
+            id="raawi-voice-talk-btn"
+            data-testid="raawi-voice-talk-btn"
+            class="raawi-voice-talk-btn"
+            aria-label="${isRtl ? 'اضغط باستمرار للتحدث، ارفع يدك للإرسال' : 'Press and hold to talk, release to send'}"
+            aria-pressed="${this.sessionState === 'LISTENING' ? 'true' : 'false'}"
+            style="
+              width: 100%;
+              padding: 16px 20px;
+              font-size: 1.05rem;
+              font-weight: 700;
+              border-radius: 12px;
+              border: 2px solid #0d9488;
+              background: #f0fdfa;
+              color: #0f766e;
+              cursor: pointer;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              gap: 10px;
+              transition: all 0.15s ease-in-out;
+              touch-action: none;
+              user-select: none;
+              -webkit-user-select: none;
+            "
+          >
+            <span style="font-size: 1.4rem;" aria-hidden="true">🎙️</span>
+            <span id="raawi-voice-talk-label">
+              ${isRtl ? 'اضغط باستمرار للتحدث' : 'Hold to Speak'}
+            </span>
+          </button>
+          <div id="raawi-voice-talk-hint" style="font-size: 0.78rem; color: #64748b; text-align: center;">
+            ${isRtl ? 'اضغط باستمرار بالماوس أو اللمس أو مفتاح المسافة (Space)، ثم ارفع يدك للإرسال.' : 'Hold with mouse, touch, or Space key. Release to send.'}
           </div>
         </div>
 
@@ -3258,6 +3431,72 @@ export class VoiceAssistantComponent {
     // Close / Exit
     this.element.querySelector('#raawi-voice-close-x')?.addEventListener('click', () => this.close());
     this.element.querySelector('#raawi-voice-exit-btn')?.addEventListener('click', () => this.close());
+
+    // Prominent Push-to-Talk (Walkie-Talkie) Button (Mission 05.5)
+    const talkBtn = this.element.querySelector('#raawi-voice-talk-btn') as HTMLElement | null;
+    if (talkBtn) {
+      talkBtn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        try {
+          (e.target as HTMLElement).setPointerCapture(e.pointerId);
+        } catch {}
+        this.handleTalkStart();
+      });
+
+      talkBtn.addEventListener('pointerup', (e) => {
+        e.preventDefault();
+        this.handleTalkEnd();
+      });
+
+      talkBtn.addEventListener('pointercancel', () => {
+        this.handleTalkCancel();
+      });
+
+      talkBtn.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        this.handleTalkStart();
+      }, { passive: false });
+
+      talkBtn.addEventListener('touchend', (e) => {
+        e.preventDefault();
+        this.handleTalkEnd();
+      });
+
+      talkBtn.addEventListener('touchcancel', () => {
+        this.handleTalkCancel();
+      });
+
+      talkBtn.addEventListener('keydown', (e: KeyboardEvent) => {
+        if (e.code === 'Space' || e.key === ' ') {
+          e.preventDefault();
+          if (!this.isHoldingTalk) {
+            this.handleTalkStart();
+          }
+        }
+      });
+
+      talkBtn.addEventListener('keyup', (e: KeyboardEvent) => {
+        if (e.code === 'Space' || e.key === ' ') {
+          e.preventDefault();
+          if (this.isHoldingTalk) {
+            this.handleTalkEnd();
+          }
+        }
+      });
+
+      // Accessible click toggle fallback (for assistive tech synthesized clicks)
+      talkBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        if (this.lastTalkInteractionTime && Date.now() - this.lastTalkInteractionTime < 450) {
+          return;
+        }
+        if (this.sessionState === 'LISTENING') {
+          this.handleTalkEnd();
+        } else {
+          this.handleTalkStart();
+        }
+      });
+    }
 
     // Secondary microphone Pause/Resume toggle
     this.element.querySelector('#raawi-voice-start-btn')?.addEventListener('click', () => {

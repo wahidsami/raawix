@@ -201,6 +201,8 @@ export function isWidgetElement(el: HTMLElement | null): boolean {
     if (hostTag === 'raawi-accessibility-widget' || host?.id?.includes('widget') || host?.id?.includes('raawi')) return true;
   }
 
+  if (typeof el.closest !== 'function') return false;
+
   return Boolean(
     el.closest('raawi-accessibility-widget') ||
       el.closest('.raawi-theme') ||

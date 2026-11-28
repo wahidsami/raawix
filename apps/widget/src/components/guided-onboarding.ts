@@ -20,7 +20,7 @@ export class GuidedOnboarding {
   private speechReader: SpeechReader;
   private readerModeManager: ReaderModeManager | null = null;
   private currentStep: number = 1;
-  private totalSteps: number = 3;
+  private totalSteps: number = 4;
   private isShowing: boolean = false;
   private element: HTMLElement;
   private onCompleteCallback?: () => void;
@@ -177,13 +177,63 @@ export class GuidedOnboarding {
       stepHtml = `
         <div class="raawi-onboarding-card">
           <div class="raawi-onboarding-header">
-            <h3>${isAr ? '⌨️ اختصارات لوحة المفاتيح والتحكم الصوتي' : '⌨️ Shortcuts & Voice Control'}</h3>
+            <h3>${isAr ? '🎙️ تصفح المحتوى والمساعد الصوتي اللاسلكي' : '🎙️ Semantic Browsing & Push-to-Talk'}</h3>
             <span class="raawi-badge">${isAr ? `الخطوة 3 من ${this.totalSteps}` : `Step 3 of ${this.totalSteps}`}</span>
           </div>
-          <ul class="raawi-onboarding-list" style="margin: 12px 0; padding-${isRtl ? 'right' : 'left'}: 20px; color: #334155; font-size: 0.9rem; line-height: 1.6;">
-            <li><b>Ctrl + F9:</b> ${isAr ? 'فتح وإغلاق أدوات إمكانية الوصول لراوي.' : 'Open or close Raawi accessibility tools.'}</li>
-            <li><b>Ctrl + F10:</b> ${isAr ? 'بدء المساعد الصوتي المستمر والتحدث بأي أمر.' : 'Start hands-free continuous voice assistant.'}</li>
-            <li><b>Tab / الأسهم:</b> ${isAr ? 'التنقل السلس بين الأقسام الأربعة: المساعدة، الرؤية، القراءة، والأدوات.' : 'Navigate smoothly across Assist, Vision, Reading, and Tools.'}</li>
+          <p class="raawi-onboarding-text">
+            ${
+              isAr
+                ? 'يمكنك قراءة وتصفح أي بطاقة أو نص أو عنوان باستخدام الأسهم (السهم لأسفل للتالي، والسهم لأعلى للسابق). وللتحدث مع راوي، اضغط باستمرار على زر التحدث للتحدث وارفع يدك للإرسال.'
+                : 'Navigate through headings, text, and cards using Arrow keys (Down for next, Up for previous). To talk with Raawi, press and hold the talk button, then release to send.'
+            }
+          </p>
+          <!-- Interactive Local Push-to-Talk Practice Button -->
+          <div style="margin: 14px 0; display: flex; flex-direction: column; align-items: center; gap: 6px;">
+            <button
+              type="button"
+              id="raawi-onboarding-practice-talk-btn"
+              data-testid="raawi-onboarding-practice-talk-btn"
+              class="btn raawi-btn-primary"
+              style="padding: 12px 20px; font-weight: 700; width: 100%; max-width: 320px;"
+            >
+              🎙️ ${isAr ? 'تجربة التحدث: اضغط للتجربة' : 'Practice Talk: Hold or Click'}
+            </button>
+            <span id="raawi-onboarding-practice-feedback" style="font-size: 0.82rem; color: #0d9488; font-weight: 600; min-height: 18px;"></span>
+          </div>
+          <div class="raawi-onboarding-actions" style="margin-top: 14px;">
+            <button type="button" class="btn raawi-btn-primary" id="raawi-onboarding-next-btn">
+              ${isAr ? 'التالي: الأسئلة الحوارية الذكية ←' : 'Next: Conversational Intelligence →'}
+            </button>
+            <button type="button" class="btn raawi-btn-secondary" id="raawi-onboarding-finish-btn">
+              ${isAr ? '🚀 ابدأ الاستخدام الآن' : '🚀 Start Using Raawi'}
+            </button>
+            <button type="button" class="btn raawi-btn-secondary" id="raawi-onboarding-prev-btn">
+              ${isAr ? '← السابق' : '← Previous'}
+            </button>
+            <button type="button" class="btn raawi-btn-secondary" id="raawi-onboarding-repeat-btn">
+              ${isAr ? '🔊 إعادة الاستماع' : '🔊 Repeat'}
+            </button>
+          </div>
+        </div>
+      `;
+    } else if (this.currentStep === 4) {
+      stepHtml = `
+        <div class="raawi-onboarding-card">
+          <div class="raawi-onboarding-header">
+            <h3>${isAr ? '💡 الأسئلة الذكية وتصفح الموقع' : '💡 Conversational Website Intelligence'}</h3>
+            <span class="raawi-badge">${isAr ? `الخطوة 4 من ${this.totalSteps}` : `Step 4 of ${this.totalSteps}`}</span>
+          </div>
+          <p class="raawi-onboarding-text">
+            ${
+              isAr
+                ? 'يمكنك سؤال راوي عن أي معلومة في الموقع: "أين سياسة الاسترجاع؟"، "ما الحقول المطلوبة؟"، أو "اشرح البطاقة الثانية". وسيجيبك راوي بصوته وينقلك إليها مباشرة!'
+                : 'You can ask Raawi anything about the website in plain language: "Where is the refund policy?", "What are the required fields?", or "Explain the second card". Raawi finds the content, speaks the answer, and scrolls to it.'
+            }
+          </p>
+          <ul class="raawi-onboarding-list" style="margin: 12px 0; padding-${isRtl ? 'right' : 'left'}: 20px; color: #334155; font-size: 0.88rem; line-height: 1.6;">
+            <li><b>Ctrl + F9:</b> ${isAr ? 'فتح وإغلاق أدوات راوي.' : 'Open or close Raawi accessibility panel.'}</li>
+            <li><b>Ctrl + F10:</b> ${isAr ? 'بدء المساعد الصوتي للتحدث باللاسلكي.' : 'Open Push-to-Talk voice assistant.'}</li>
+            <li><b>Escape:</b> ${isAr ? 'إغلاق أي نافذة أو الخروج من قراءة المحتوى.' : 'Close any dialog or exit browsing.'}</li>
           </ul>
           <div class="raawi-onboarding-actions" style="margin-top: 16px;">
             <button type="button" class="btn raawi-btn-primary" id="raawi-onboarding-finish-btn">
@@ -228,6 +278,24 @@ export class GuidedOnboarding {
     repeatBtn?.addEventListener('click', () => {
       this.speakCurrentStep();
     });
+
+    // Practice Talk Button (Step 3 - 100% local, zero AI cost)
+    const practiceBtn = this.element.querySelector('#raawi-onboarding-practice-talk-btn') as HTMLElement | null;
+    const practiceFeedback = this.element.querySelector('#raawi-onboarding-practice-feedback');
+    if (practiceBtn) {
+      const handlePracticeSuccess = () => {
+        if (practiceFeedback) {
+          practiceFeedback.textContent = isAr ? '✓ تم التدريب بنجاح! راوي سمعك بوضوح.' : '✓ Practice successful! Raawi heard you loud and clear.';
+        }
+        const confirmMsg = isAr ? 'تم التدريب بنجاح! راوي سمعك بوضوح.' : 'Practice successful! Raawi heard you loud and clear.';
+        this.speechReader.speak(confirmMsg, isAr ? 'ar-SA' : 'en-US');
+      };
+
+      practiceBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        handlePracticeSuccess();
+      });
+    }
 
     // Exit / Skip
     const exitBtn = this.element.querySelector('#raawi-onboarding-exit-btn');
@@ -276,14 +344,16 @@ export class GuidedOnboarding {
     });
 
     // Finish
-    const finishBtn = this.element.querySelector('#raawi-onboarding-finish-btn');
-    finishBtn?.addEventListener('click', () => {
-      this.state.updateSetting('onboardingCompleted', true);
-      const msg = isAr
-        ? 'اكتملت الجولة التعريفية بنجاح! راوي جاهز الآن للاستخدام.'
-        : 'Onboarding completed successfully! Raawi is now ready to use.';
-      this.close();
-      this.speechReader.speak(msg, isAr ? 'ar-SA' : 'en-US');
+    const finishBtns = this.element.querySelectorAll('#raawi-onboarding-finish-btn');
+    finishBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.state.updateSetting('onboardingCompleted', true);
+        const msg = isAr
+          ? 'اكتملت الجولة التعريفية بنجاح! راوي جاهز الآن للاستخدام.'
+          : 'Onboarding completed successfully! Raawi is now ready to use.';
+        this.close();
+        this.speechReader.speak(msg, isAr ? 'ar-SA' : 'en-US');
+      });
     });
   }
 
@@ -301,8 +371,12 @@ export class GuidedOnboarding {
         : 'Step 2: Do you already use another screen reader such as NVDA or JAWS? Option 1: No, I do not use another screen reader, to activate Reader Mode. Option 2: Yes, I already use a screen reader, to activate Companion Mode.';
     } else if (this.currentStep === 3) {
       text = isAr
-        ? 'الخطوة الثالثة: اختصارات لوحة المفاتيح. اضغط كنترول مع إف 9 لفتح وإغلاق أدوات راوي. اضغط كنترول مع إف 10 لبدء المساعد الصوتي المستمر. اضغط زر إنهاء لبدء التصفح.'
-        : 'Step 3: Keyboard shortcuts. Press Ctrl + F9 to toggle Raawi tools. Press Ctrl + F10 to start hands-free voice control. Press Finish to start browsing.';
+        ? 'الخطوة الثالثة: تصفح محتوى الصفحة بالأسهم والتحدث اللاسلكي. استخدم السهم لأسفل ولأعلى لقراءة نصوص وبطاقات الصفحة. اضغط باستمرار على زر التحدث للتحدث ثم ارفع يدك للإرسال.'
+        : 'Step 3: Semantic browsing and Push-to-Talk. Use Down and Up Arrow keys to read through cards and page text. Hold the talk button to speak, then release to send.';
+    } else if (this.currentStep === 4) {
+      text = isAr
+        ? 'الخطوة الرابعة: الأسئلة الحوارية الذكية. يمكنك سؤال راوي عن أي شيء في الموقع وسيجيبك بصوته وينقلك مباشرة إلى المعلومة. اضغط زر إنهاء لبدء التصفح.'
+        : 'Step 4: Conversational Web Intelligence. You can ask Raawi anything about the website and it will answer by voice and scroll directly to it. Press Finish to start browsing.';
     }
 
     if (text) {

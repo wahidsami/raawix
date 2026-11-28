@@ -528,6 +528,37 @@ export class PanelComponent {
 
       <!-- Tab Content: Reading -->
       <div id="raawi-tabpanel-reading" class="raawi-tab-body" role="tabpanel" aria-labelledby="raawi-tab-reading" tabindex="0" style="display: ${activeTab === 'reading' ? 'flex' : 'none'};">
+        <!-- Explicit Page Reading Controls Card (Mission 05.5) -->
+        <div class="raawi-control-card" id="raawi-page-reading-card" data-testid="raawi-page-reading-card">
+          <div class="raawi-control-header">
+            <div class="raawi-control-header-left">
+              <div class="raawi-control-icon-wrap" aria-hidden="true">${TAB_ICONS.reading}</div>
+              <div>
+                <div class="raawi-control-title">${t.startReadingPage}</div>
+                <div class="raawi-control-desc">${t.readingControlsDesc}</div>
+              </div>
+            </div>
+          </div>
+          <div class="raawi-tts-controls" style="margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="raawi-tts-btn raawi-tts-btn-primary" id="raawi-btn-start-reading" data-testid="raawi-btn-start-reading" aria-label="${t.startReadingPage}">
+              <span class="raawi-tts-btn-icon" aria-hidden="true">${TOOLS_ICONS.play}</span>
+              <span>${t.startReadingPage}</span>
+            </button>
+            <button type="button" class="raawi-tts-btn" id="raawi-btn-pause-reading" data-testid="raawi-btn-pause-reading" aria-label="${t.pauseReading}">
+              <span class="raawi-tts-btn-icon" aria-hidden="true">${TOOLS_ICONS.pause}</span>
+              <span>${t.pauseReading}</span>
+            </button>
+            <button type="button" class="raawi-tts-btn" id="raawi-btn-resume-reading" data-testid="raawi-btn-resume-reading" aria-label="${t.resumeReading}">
+              <span class="raawi-tts-btn-icon" aria-hidden="true">${TOOLS_ICONS.play}</span>
+              <span>${t.resumeReading}</span>
+            </button>
+            <button type="button" class="raawi-tts-btn" id="raawi-btn-stop-reading" data-testid="raawi-btn-stop-reading" aria-label="${t.stopReading}">
+              <span class="raawi-tts-btn-icon" aria-hidden="true">${TOOLS_ICONS.stop}</span>
+              <span>${t.stopReading}</span>
+            </button>
+          </div>
+        </div>
+
         <!-- 0. Semantic Reader Mode (Mission 03 & Mission 04.2-B) -->
         <div class="raawi-control-card raawi-reader-mode-card" id="raawi-reader-mode-card" data-testid="raawi-reader-mode-card">
           <div class="raawi-reader-card-header">
@@ -1196,6 +1227,32 @@ export class PanelComponent {
         })
       );
       this.render();
+    });
+
+    // Explicit Page Reading Controls (Mission 05.5)
+    const btnStartReading = this.element.querySelector('#raawi-btn-start-reading');
+    btnStartReading?.addEventListener('click', (e) => {
+      e.preventDefault();
+      this.readerModeManager?.startPageBrowsing(true);
+      this.state.setOpen(false);
+    });
+
+    const btnPauseReading = this.element.querySelector('#raawi-btn-pause-reading');
+    btnPauseReading?.addEventListener('click', (e) => {
+      e.preventDefault();
+      this.readerModeManager?.pauseBrowsing();
+    });
+
+    const btnResumeReading = this.element.querySelector('#raawi-btn-resume-reading');
+    btnResumeReading?.addEventListener('click', (e) => {
+      e.preventDefault();
+      this.readerModeManager?.resumeBrowsing();
+    });
+
+    const btnStopReading = this.element.querySelector('#raawi-btn-stop-reading');
+    btnStopReading?.addEventListener('click', (e) => {
+      e.preventDefault();
+      this.readerModeManager?.stopBrowsing();
     });
 
     // Reader mode segmented buttons (Mission 03)

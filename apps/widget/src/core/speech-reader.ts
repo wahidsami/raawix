@@ -129,6 +129,18 @@ export class SpeechReader {
     return this.state;
   }
 
+  public isQueueActive(): boolean {
+    return this.isSegmentQueueActive;
+  }
+
+  public isSpeaking(): boolean {
+    return this.state === 'speaking' || this.state === 'playing';
+  }
+
+  public isPaused(): boolean {
+    return this.state === 'paused';
+  }
+
   public getRate(): number {
     return this.rate;
   }

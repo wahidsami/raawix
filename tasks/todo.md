@@ -1,52 +1,64 @@
-# Tasks - Mission 05.4: Widget Self-Voicing, Tab Layout & Accessible Control Naming
+# Tasks - Mission 05.5: Blind User Experience, Semantic Page Browsing & Push-to-Talk Voice Assistant
 
-- [x] 1. Preflight & Root Cause Analysis
-  - [x] Verify Git baseline: HEAD `13646e542f96b77b4ee7a771b105d4e92f7ed7d7` on branch `feature/semantic-core`
-  - [x] Inspect existing widget self-voicing announcements, tab styles, and toggle naming
-  - [x] Identify root causes of tabpanel dump, tab bar layout collision, and generic toggle announcements
-- [x] 2. Self-Voicing Concise Announcements & Tab Panel Handling (`apps/widget/src/core/widget-self-voicing.ts`)
-  - [x] Implement concise element announcements: Name first, role once, state only when applicable, tab position
-  - [x] Suppress full recursive text dump on `role="tabpanel"` / `.raawi-tab-body` focus (announce `<TabName>, panel.`)
-  - [x] Robust accessible name resolution (aria-label, aria-labelledby, label[for], enclosing label, card title)
-  - [x] Announce updated state once on control activation (change listener)
-  - [x] Deduplicate announcements within 350ms window
-  - [x] Preserve backwards compatibility for legacy instruction tests
-- [x] 3. Tab Bar Visual Stacking Context & Mobile Layout (`apps/widget/src/styles/widget-styles.ts`)
-  - [x] Fix stacking contexts: header `z-index: 15`, tab bar `z-index: 10`, tab body `z-index: 1`
-  - [x] Fix flex layout: `.raawi-panel-header` flex-shrink: 0, `.raawi-tab-bar` flex-shrink: 0, `.raawi-tab-body` `flex: 1 1 auto; min-height: 0;`
-  - [x] Add responsive styling for mobile viewports (320px/375px/768px) ensuring zero clipping or obscuration
-- [x] 4. Accessible Names & ARIA Attributes for Controls (`apps/widget/src/components/panel.ts`, `guided-form-assistant.ts`)
-  - [x] Add `role="switch"` and dynamic `aria-checked` to all setting toggle switches
-  - [x] Ensure explicit accessible `aria-label` on `#raawi-toggle-quick-voice` and `#raawi-toggle-quick-voice-autolisten`
-  - [x] Add `aria-label` to `#raawi-assistant-consent-chk` in `guided-form-assistant.ts`
-- [x] 5. Mission 05.4 Acceptance Test Suite (`apps/widget/test/mission-05-4.test.ts`)
-  - [x] Test concise tab focus announcement (EN: "Assist, tab, selected, 1 of 4." / AR: "المساعدة، تبويب، محدد، 1 من 4.")
-  - [x] Test tabpanel focus announcement without recursive text dump ("Assist, panel.")
-  - [x] Test toggle switch focus and activation announcements
-  - [x] Test checkbox focus and activation announcements
-  - [x] Test button focus announcement
-  - [x] Test CSS stacking and flex properties
-- [x] 6. Viewport Screenshot Verification
-  - [x] Capture widget rendered at 320px, 375px, 768px, and 1280px in AR and EN
-  - [x] Verify tab bar visibility, positioning above active content panel, and non-overlapping bounding rects
-- [x] 7. Regression Testing, Monorepo Build & Bundle Synchronization
-  - [x] Run full scanner tests: 32/32 files, 272/272 tests passing
-  - [x] Run full widget tests: 33/33 tests passing across `mission-04-2-c` and `mission-05-4`, 29/29 passing in `mission-05`
-  - [x] Build widget bundle and sync all 3 distribution paths with identical SHA-256 (`501C0BEFDEE7A288420556131CEE4F989B5402BE52D5AA59CC8EB336ABB03FDA`)
-  - [x] Run demo sites verification: 100% verified across Good DOM, Bad DOM, and runtime independence
-- [x] 8. Git Commit, Push & Delivery Report
+- [x] 1. Mandatory Preflight & Architecture Inspection
+  - [x] Verify Git baseline: HEAD `7cc1323aeff7ee1659c4179ca0b11e6cdd18ed20` on `feature/semantic-core`
+  - [x] Verify clean working tree
+  - [x] Inspect existing semantic browsing, speech reader, voice recognition, arbitration, panel, and onboarding
+  - [x] Identify root cause of why ordinary website content was not discoverable via arrows (launcher focus dropped events; readerMode defaulted to off; missing explicit Start Reading card)
+- [x] 2. Workstream A — Real Semantic Page Browsing (`reader-mode.ts`, `speech-reader.ts`, `panel.ts`)
+  - [x] Add explicit accessible "Start Reading This Page" ("ابدأ قراءة الصفحة") control in Reading tab
+  - [x] Add controls: Start Reading, Pause Reading, Resume Reading, Stop Reading
+  - [x] Establish initial reading position and speak first segment with navigation guidance
+  - [x] Reconcile shortcut mapping: Down Arrow/N (next), Up Arrow/P (prev), H/Shift+H (headings), K (links), D (landmarks), R (repeat current segment), Escape (exit browse)
+  - [x] Ensure full card hierarchy is read as a coherent entity (card title + description + associated action/button)
+  - [x] Support headings, paragraphs, generic div/span blocks, service cards, lists, tables, images, notices
+  - [x] Strict keyboard isolation: do not hijack arrows in inputs, textareas, selects, contenteditable, or Companion Mode
+- [x] 3. Workstream B & C — Push-to-Talk Voice Assistant (`voice-assistant.ts`, `panel.ts`)
+  - [x] Replace continuous auto-mic activation with Push-to-Talk (walkie-talkie) lifecycle
+  - [x] Ensure mic is strictly OFF by default when opening Voice Assistant
+  - [x] Implement Push-to-Talk lifecycle: `READY → LISTENING → PROCESSING → RESPONDING → READY`
+  - [x] Support Mouse (pointerdown/pointerup), Touch (touchstart/touchend), Keyboard (Space down/up), and Screen-reader click-toggle fallback
+  - [x] Robust safety & cancellation: blur, visibility change, escape, permission denied, unmount
+  - [x] Route recognized speech through deterministic commands first, then conversational intelligence (`ConversationalEngine`)
+  - [x] Redesign Voice Assistant popup: remove technical diagnostics (e.g. `VAD: Speech`), replace with human-friendly bilingual status pills
+  - [x] Preserve subordinate text-input alternative
+  - [x] Update Quick Voice toggles to respect Push-to-Talk default (no auto-listen override)
+- [x] 4. Workstream D — Unified Accessible Onboarding (`guided-onboarding.ts`)
+  - [x] Update onboarding tour: Step 1 (Reader vs Companion), Step 2 (Semantic Browsing), Step 3 (Push-to-Talk Walkie-Talkie), Step 4 (Natural Questions & Follow-ups)
+  - [x] Ensure zero paid AI calls during onboarding practice (interactive local simulation)
+  - [x] Bilingual RTL/LTR parity with concise focus announcements
+- [x] 5. Workstream E — Keyboard Shortcut Consolidation
+  - [x] Reconcile all shortcuts across widget and documentation (ensure R = Repeat segment in Browse Mode, explicit UI for mode toggle)
+  - [x] Provide consolidated bilingual shortcut reference table
+- [x] 6. Comprehensive Automated Acceptance Test Suite (`mission-05-5.test.ts`)
+  - [x] Test Semantic Page Browsing on service card fixture, paragraphs, headings, lists, tables
+  - [x] Test arrow navigation, N/P, H/Shift+H, K, D, R (repeat), Escape
+  - [x] Test form/input isolation and Companion Mode non-interference
+  - [x] Test Push-to-Talk state machine: pointer, touch, space bar, screen-reader click fallback
+  - [x] Test voice question routing to conversational engine and SpeechReader response
+  - [x] Test voice assistant popup redesign and status texts
+  - [x] Test updated onboarding steps
+- [x] 7. Viewport & Browser Layout Verification
+  - [x] Verify layout at 320px, 375px, 768px, and 1280px in AR and EN
+  - [x] Verify Push-to-Talk button accessibility and visibility
+- [x] 8. Monorepo Regressions, Production Build & Sync
+  - [x] Run full scanner tests (32 test files, 272 tests passed)
+  - [x] Run widget test suite (76 tests passed: Mission 04.2-C, 05, 05.4, 05.5)
+  - [x] Build widget production bundle and sync all 3 distribution copies with matching SHA-256 (`D477E37ACBB93373AA74EC85D5962C10E242A71B75E914E7BA193C1EC954F2B1`)
+  - [x] Run `pnpm test:demo-sites` (Passed completely with Good DOM & Bad DOM verification)
+- [x] 9. UAT Deliverables, Git Commit & Remote Push
+  - [x] Compile comprehensive UAT Guide (6 scenarios with step-by-step setup, expectations, criteria)
   - [x] Commit all changes to `origin/feature/semantic-core`
-  - [x] Compile comprehensive final report with AR/EN shortcut tables, before/after announcements, and screenshot evidence
+  - [x] Push to git remote
 
-## Review & Verification Summary
-- **Baseline Commit:** `13646e542f96b77b4ee7a771b105d4e92f7ed7d7`
-- **Branch:** `feature/semantic-core`
-- **Mission Status:** Completed. All self-voicing conciseness, tab layout stacking contexts, and accessible control naming criteria fully implemented, tested, and verified.
+## Verification Review & Results
 - **Automated Tests:**
-  - Mission 05.4 widget acceptance suite: 16/16 tests passing.
-  - Mission 04.2-C widget regression suite: 17/17 tests passing.
-  - Mission 05 widget conversational suite: 29/29 tests passing.
-  - Full scanner test suite: 272/272 tests passing across 32 files.
-  - Demo sites verification: Good DOM & Bad DOM 100% verified.
-- **Bundle SHA-256:** `501C0BEFDEE7A288420556131CEE4F989B5402BE52D5AA59CC8EB336ABB03FDA` identical in all 3 distribution paths.
-- **Deployment Safety:** Production deployment PROHIBITED. Staging/VPS deployment NOT AUTHORIZED. Changes pushed cleanly to git remote.
+  - `apps/scanner`: 272/272 tests passing across 32 test files.
+  - `apps/widget`: 76/76 acceptance tests passing across all suites (`mission-05-5.test.ts`, `mission-05-4.test.ts`, `mission-04-2-c.test.ts`, `mission-05.test.ts`).
+  - `demo-sites`: Full independent runtime verification passed, Good DOM & Bad DOM server tests passed.
+- **Bundle SHA-256 Consistency:**
+  - `apps/widget/dist/widget.iife.js`: `D477E37ACBB93373AA74EC85D5962C10E242A71B75E914E7BA193C1EC954F2B1`
+  - `demo-sites/good-dom/widget.iife.js`: `D477E37ACBB93373AA74EC85D5962C10E242A71B75E914E7BA193C1EC954F2B1`
+  - `demo-sites/bad-dom/widget.iife.js`: `D477E37ACBB93373AA74EC85D5962C10E242A71B75E914E7BA193C1EC954F2B1`
+- **Screenshots:**
+  - 12 screenshots captured across 320px, 375px, 768px, and 1280px viewports covering Reading Tab, Push-to-Talk Voice Assistant (Arabic and English) saved to `test-results/mission-05-5/`.
