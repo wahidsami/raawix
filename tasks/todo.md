@@ -1,3 +1,67 @@
+# Tasks - Mission 04: End-to-End Accessibility Integration & Acceptance Readiness
+
+- [x] 1. Phase A: Baseline & Repository Verification
+  - [x] Verify current Git branch is `feature/semantic-core` and HEAD is `6ad18d6`
+  - [x] Confirm ancestry contains Mission 02 (`a1f99c7`) and Mission 05.4-C (`c1a2d4c`)
+  - [x] Verify clean working tree and remote synchronization
+- [x] 2. Phase B: Complete End-to-End Architecture Audit
+  - [x] Audit Scanner pipeline: Playwright capture, accessibility tree, computed styles, WCAG RuleEngine, VisionAnalyzer (Gemini & OpenAI), AssistiveMapGenerator, AssistiveMap persistence
+  - [x] Audit Backend pipeline: page-package endpoint, database repository, entity/property resolution, page versions, canonical URL matching, page fingerprints
+  - [x] Audit Widget pipeline: MapApiClient, FreshnessEngine, DomRemediator, SemanticPageModel, Accessible Name computation, SemanticDomObserver, NavigationCoordinator, SpeechReader, ReaderModeManager, VoiceAssistant, Panel lifecycle
+  - [x] Produce complete component dependency map and identify any integration disconnects or gaps
+- [x] 3. Phase C: Good DOM End-to-End Acceptance
+  - [x] Verify complete pipeline on Good DOM demo site
+  - [x] Confirm no unnecessary AI-generated alterations or DOM modifications occur on well-authored accessible markup
+  - [x] Verify correct heading hierarchy, landmarks, reading order, accessible names, table relationships, and form labels
+- [x] 4. Phase D: Bad DOM End-to-End Acceptance
+  - [x] Verify complete pipeline on Bad DOM demo site with intentional defects preserved
+  - [x] Verify scanner identification of missing alts, unlabeled controls, poor contrast, and form errors
+  - [x] Verify AssistiveMap generation, persistence, retrieval, and DomRemediator repair application
+  - [x] Verify corrected SemanticPageModel and Semantic Reader navigation and speech output
+  - [x] Verify remediation reversibility and uncertain AI label framing
+- [x] 5. Phase E: Semantic Reader Functional Verification
+  - [x] Verify all reading modes: full-page, main content, headings, links, paragraphs, lists, tables, images
+  - [x] Verify reading controls: pause, resume from exact location, stop, repeat, next segment, prev segment
+  - [x] Verify NavigationCoordinator decoupled navigation (headings, landmarks, links, buttons, form controls)
+  - [x] Verify contextual positioning reporting (page, heading, section, segment position)
+- [x] 6. Phase F & G: Real Keyboard, Reader Mode & Screen Reader Companion Compatibility
+  - [x] Verify Reader Mode keyboard navigation (Tab, Shift+Tab, Enter, Space, Escape, H, Shift+H, K, D, N, P, R)
+  - [x] Verify strict privacy: passwords, OTPs, credit cards never announced; typing never echoed
+  - [x] Verify Screen Reader Companion Mode silence on focus transitions and on-demand summaries
+  - [x] Document manual test procedure and matrix for NVDA, JAWS, and VoiceOver
+- [x] 7. Phase H & I: Dynamic DOM Resilience & AI Provider Harmonization
+  - [x] Verify SemanticDomObserver under SPA mutations, route transitions, modal dialogs, dynamic form errors
+  - [x] Verify both `AI_PROVIDER=openai` and `AI_PROVIDER=gemini` independently without silent fallback
+  - [x] Verify token budgets, circuit breaker, rate limiters, and safety constraints
+- [x] 8. Phase J & K: End-to-End Automated Testing & Defect Resolution
+  - [x] Author comprehensive E2E integration test suite (`apps/scanner/src/e2e-acceptance.test.ts` and `apps/widget/test/e2e-acceptance.test.ts`)
+  - [x] Run full scanner tests (`pnpm --filter @raawi-x/scanner test -- --run`) -> 29 test files, 229 passed
+  - [x] Run full widget tests (`pnpm tsx --test apps/widget/test/*.test.ts`) -> 20 suites, 77 passed
+  - [x] Fix any detected integration gaps (image remediation provenance mapping, focus transfer, synchronous mock timing)
+- [x] 9. Phase L: VPS Staging Deployment Readiness Document
+  - [x] Create detailed staging deployment readiness guide (`docs/VPS_STAGING_DEPLOYMENT_READINESS.md`)
+  - [x] Detail required services, resource specs, port mappings, environment variables, security constraints, and rollback plan
+- [x] 10. Phase M & N: Build, Bundle Synchronization, Git Delivery & Final Report
+  - [x] Rebuild widget and scanner (`pnpm --filter @raawi-x/widget build && pnpm --filter @raawi-x/scanner build`)
+  - [x] Synchronize `widget.iife.js` across `dist/`, `demo-sites/good-dom/`, and `demo-sites/bad-dom/`
+  - [x] Verify matching SHA-256 hashes across all 3 bundles (`00D9D53C0F99EB121C6C78E89143B904B006774DD2D2FEC0EFED2DE313D87ACA`)
+  - [x] Commit and push to `origin feature/semantic-core` (Production deployment PROHIBITED)
+  - [x] Produce comprehensive 16-section final delivery report
+
+## Review - Mission 04: End-to-End Accessibility Integration & Acceptance Readiness
+- **Complete Architecture Verification**: Audited and proved the end-to-end accessibility pipeline from Crawler -> RuleEngine -> AI Vision (OpenAI & Gemini) -> AssistiveMap -> DB -> PagePackage API -> FreshnessEngine -> DomRemediator -> SemanticPageModel -> Semantic Reader.
+- **Good DOM Acceptance**: Evaluated `demo-sites/good-dom/index.html`. Confirmed zero false WCAG violations, verified that AssistiveMap produces zero unnecessary overrides on well-authored markup, and demonstrated non-destructive reading with zero DOM alterations.
+- **Bad DOM Acceptance**: Evaluated `demo-sites/bad-dom/index.html` with all 9 documented intentional defects preserved (D-01 to D-09). RuleEngine detected missing alt and controls; AssistiveMap generated repairs; DomRemediator safely applied remediations (`data-raawi-remediated-alt="true"`, `data-raawi-remediated-label="true"`); and `revert()` cleanly restored pristine original DOM.
+- **Semantic Reader Engine**: Validated segment-by-segment speech queue, next/previous segment, pause, resume from exact location, stop, repeat, 3-cursor separation (Reading, Navigation, Browser Focus), and temporary tabindex management (`data-raawi-temp-focus`).
+- **Reader Mode & Companion Mode**: Proved that Reader Mode narrates meaningful focus transitions and form states while strictly masking passwords and OTPs, whereas Screen Reader Companion Mode remains silent on focus transitions to eliminate audio collisions with NVDA, JAWS, and VoiceOver.
+- **Dynamic DOM Resilience**: Proved that `SemanticDomObserver` ignores internal widget mutations and safely triggers debounced model updates on host page DOM modifications.
+- **AI Provider Harmonization**: Validated both `AI_PROVIDER=openai` and `AI_PROVIDER=gemini` with strict startup validation, rolling rate limiters, per-scan ceilings, circuit breakers, and zero credential leakage.
+- **Automated Test Results**: All 229 scanner tests passed (29 test files). All 77 widget tests passed (20 suites). Both packages compiled cleanly with zero TypeScript errors.
+- **Bundle Synchronization**: Verified identical SHA-256 hash `00d9d53c0f99eb121c6c78e89143b904b006774dd2d2fec0efed2de313d87aca` across `apps/widget/dist/widget.iife.js`, `demo-sites/good-dom/widget.iife.js`, and `demo-sites/bad-dom/widget.iife.js`.
+- **VPS Staging Guide**: Created comprehensive `docs/VPS_STAGING_DEPLOYMENT_READINESS.md` detailing hardware, port topology, environment variables, security constraints, and rollback runbook.
+- **Production Safety**: Production deployment was STRICTLY PROHIBITED and NOT ATTEMPTED. VPS deployment was NOT ATTEMPTED. All delivery restricted to Git on `feature/semantic-core`.
+
+
 # Tasks - Mission 03: Unified Semantic Reader & Keyboard Navigation Engine
 
 - [x] 1. Phase A: Repository, Baseline & Source Audit

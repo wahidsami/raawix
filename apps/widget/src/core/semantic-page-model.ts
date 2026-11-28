@@ -830,12 +830,21 @@ export function buildSemanticPageModel(
         }
       }
 
-      if ((alt === null || alt.trim().length === 0) && mapImageDesc) {
+      if ((alt === null || alt.trim().length === 0 || el.hasAttribute('data-raawi-remediated-alt')) && mapImageDesc) {
         if (mapImageDesc.alt && mapImageDesc.alt.trim()) {
           alt = mapImageDesc.alt.trim();
-          provenance = mapImageDesc.source === 'openai' || mapImageDesc.source === 'gemini' || mapImageDesc.source === 'ai-vision' ? 'ai-vision' : 'assistive-map';
+          provenance =
+            mapImageDesc.source === 'openai' ||
+            mapImageDesc.source === 'gemini' ||
+            mapImageDesc.source === 'ai-vision' ||
+            mapImageDesc.source === 'vision'
+              ? 'ai-vision'
+              : 'assistive-map';
           confidence = mapImageDesc.confidence === 'high' || mapImageDesc.confidence > 0.9 ? 'ai-enriched' : 'repaired';
         }
+      } else if (el.hasAttribute('data-raawi-remediated-alt')) {
+        provenance = 'deterministic-remediation';
+        confidence = 'repaired';
       }
 
       if (isDecorative) {
