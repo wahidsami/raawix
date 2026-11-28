@@ -6,7 +6,7 @@ FROM node:20-bookworm-slim AS build
 # Cache apt metadata/packages between builds (BuildKit)
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates fonts-noto-core \
+    apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates fonts-noto-core postgresql-client \
     && rm -rf /var/lib/apt/lists/*
 RUN corepack enable
 WORKDIR /app
@@ -15,6 +15,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json ./
 COPY packages ./packages
 COPY apps/agent-runtime ./apps/agent-runtime
 COPY apps/scanner ./apps/scanner
+COPY RAAWI_DEMO_LAB_STAGING_PREFLIGHT.sql RAAWI_DEMO_LAB_STAGING_PROVISION.sql RAAWI_DEMO_LAB_STAGING_VERIFY.sql ./apps/scanner/sql/
 
 # Ensure devDependencies are installed for build (override Coolify build-time NODE_ENV=production)
 ENV NODE_ENV=development
@@ -40,5 +41,5 @@ EXPOSE 3001
 ENV NODE_OPTIONS=--dns-result-order=ipv4first
 
 # Auto-resolve the specifically corrupted migration if it exists in a failed state
-# Then run deploy and start
-CMD ["sh", "-c", "npx prisma migrate resolve --applied 20250205000000_add_agent_finding_and_page_agent_path || true && pnpm db:migrate:deploy && node dist/index.js"]
+# Run deploy, execute controlled staging-only provisioning hook (if enabled), and start
+CMD ["sh", "-c", "npx prisma migrate resolve --applied 20250205000000_add_agent_finding_and_page_agent_path || true && pnpm db:migrate:deploy && node scripts/staging-demo-lab-runner.mjs && node dist/index.js"]

@@ -125,3 +125,54 @@
 - [x] Commit with clean semantic commit message (`771162f`).
 - [x] Push to `origin/feature/semantic-core`.
 - [x] Deliver comprehensive audit completion report.
+
+---
+
+# Tasks — Controlled Coolify Staging Deployment & Database Provisioning Hook
+
+**Repository:** `d:\Waheed\RaawiX`  
+**Branch:** `feature/semantic-core`  
+**Target:** Scanner API Coolify Staging Deployment  
+
+## Implementation Checklist
+
+### Phase 1: Dockerfile & SQL Asset Availability
+- [x] In `apps/scanner/Dockerfile`:
+  - [x] Install `postgresql-client` alongside `openssl ca-certificates fonts-noto-core`.
+  - [x] Copy the three canonical SQL files from repository root into `/app/apps/scanner/sql/`:
+    - `RAAWI_DEMO_LAB_STAGING_PREFLIGHT.sql`
+    - `RAAWI_DEMO_LAB_STAGING_PROVISION.sql`
+    - `RAAWI_DEMO_LAB_STAGING_VERIFY.sql`
+  - [x] Update `CMD` to execute the controlled provisioning hook before `node dist/index.js`.
+
+### Phase 2: Controlled Staging Deployment Runner (`staging-demo-lab-runner.mjs`)
+- [x] Create `apps/scanner/scripts/staging-demo-lab-runner.mjs`:
+  - [x] Step 1: Gate check — if `RAAWI_STAGING_PROVISION_RUN !== 'true'`, log skip and exit 0 immediately (<5ms).
+  - [x] Step 2: Environment & identity validation:
+    - Verify `RAAWI_STAGING_PROVISION_TARGET === 'staging'`.
+    - Verify `DATABASE_URL` is set without exposing credentials in logs.
+    - Validate connected PostgreSQL database identity (`current_database()`, `current_user`).
+    - Verify database contains expected staging reference scan `scan_1795871303051_5etxpmd`.
+  - [x] Step 3: Preflight execution:
+    - Execute `RAAWI_DEMO_LAB_STAGING_PREFLIGHT.sql` via `psql`.
+    - Perform machine-checkable gate checklist query (Query 6) asserting 0 foreign scans, 0 foreign properties, 0 foreign sites, reference scan exists.
+    - Abort on any gate deviation before provisioning.
+  - [x] Step 4: Atomic provisioning:
+    - Execute `RAAWI_DEMO_LAB_STAGING_PROVISION.sql` via `psql` with `-X -v ON_ERROR_STOP=1`.
+    - Enforce atomic transaction and invariant assertions.
+  - [x] Step 5: Verification & negative anomaly assertions:
+    - Execute `RAAWI_DEMO_LAB_STAGING_VERIFY.sql` via `psql`.
+    - Run machine-checkable assertion confirming all 12 negative anomaly counters equal 0.
+  - [x] Step 6: Log success banner with instructions to disable one-time switch after deployment.
+
+### Phase 3: Local Verification & Automated Testing
+- [x] Run test suite verifying:
+  - [x] Hook exits 0 immediately when `RAAWI_STAGING_PROVISION_RUN` is not set.
+  - [x] Hook aborts if `RAAWI_STAGING_PROVISION_TARGET !== 'staging'`.
+  - [x] Hook executes full sequence (validation -> preflight -> provision -> verify) against local PostgreSQL when enabled.
+  - [x] Hook is idempotent on repeated runs.
+
+### Phase 4: Git Commit & Remote Push
+- [x] Stage Dockerfile, runner script, and task list.
+- [x] Commit and push to `origin/feature/semantic-core`.
+- [x] Deliver deployment readiness report.
