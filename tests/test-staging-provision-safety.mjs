@@ -17,15 +17,17 @@ const VALID_STAGING_DB = 'raawi_x_phase2_test';
 const WRONG_DB = 'raawi_wrong_name_test';
 
 const PG_URL_DEFAULT = `postgresql://${DB_USER}:${DB_PASS}@${DB_HOST}:${DB_PORT}/postgres`;
-const PG_URL_VALID = `postgresql://${DB_USER}:${DB_PASS}@${DB_HOST}:${DB_PORT}/${VALID_STAGING_DB}`;
-const PG_URL_WRONG = `postgresql://${DB_USER}:${DB_PASS}@${DB_HOST}:${DB_PORT}/${WRONG_DB}`;
+const PG_URL_VALID = `postgresql://${DB_USER}:${DB_PASS}@${DB_HOST}:${DB_PORT}/${VALID_STAGING_DB}?schema=public`;
+const PG_URL_WRONG = `postgresql://${DB_USER}:${DB_PASS}@${DB_HOST}:${DB_PORT}/${WRONG_DB}?schema=public`;
 
 const SCRIPT_PATH = 'apps/scanner/scripts/staging-demo-lab-runner.mjs';
 const SENTINEL_FILE = resolve(tmpdir(), '.raawi_staging_provisioned');
 
 function runPsql(dbUrl, sql) {
+  const parsed = new URL(dbUrl);
+  parsed.searchParams.delete('schema');
   const env = { ...process.env, PGPASSWORD: DB_PASS };
-  const res = spawnSync('psql', ['-X', '-v', 'ON_ERROR_STOP=1', dbUrl], {
+  const res = spawnSync('psql', ['-X', '-v', 'ON_ERROR_STOP=1', parsed.toString()], {
     input: sql,
     encoding: 'utf8',
     env,
@@ -175,6 +177,7 @@ function invokeRunner(args = [], envOverrides = {}) {
   const env = {
     ...process.env,
     PGPASSWORD: DB_PASS,
+    RAAWI_EXPECTED_DATABASE_HOST: 'localhost',
     ...envOverrides,
   };
   return spawnSync(process.execPath, [SCRIPT_PATH, ...args], {
@@ -193,7 +196,7 @@ async function runSafetySuite() {
   // -----------------------------------------------------------------------------
   // Test 1: Incorrect database fingerprint / DB name mismatch
   // -----------------------------------------------------------------------------
-  console.log('>>> TEST 1: Incorrect database name assertion (Must fail before migration/preflight)');
+  console.log('>>> TEST 1a: Incorrect database name assertion (Must fail before migration/preflight)');
   resetDatabase(WRONG_DB);
   const t1 = invokeRunner(['--pre-check'], {
     RAAWI_STAGING_PROVISION_RUN: 'true',
@@ -204,6 +207,30 @@ async function runSafetySuite() {
     throw new Error(`Test 1 Failed: Expected exit 1 with Database identity mismatch, got:\n${t1.stderr || t1.stdout}`);
   }
   console.log('PASSED: Rejected incorrect database name before any operations.\n');
+
+  console.log('>>> TEST 1b: Missing mandatory RAAWI_EXPECTED_DATABASE_HOST (Must fail before migration/preflight)');
+  const t1b = invokeRunner(['--pre-check'], {
+    RAAWI_STAGING_PROVISION_RUN: 'true',
+    RAAWI_STAGING_PROVISION_TARGET: 'staging',
+    RAAWI_EXPECTED_DATABASE_HOST: '', // Missing
+    DATABASE_URL: PG_URL_VALID,
+  });
+  if (t1b.status === 0 || !t1b.stderr.includes('RAAWI_EXPECTED_DATABASE_HOST environment variable is mandatory')) {
+    throw new Error(`Test 1b Failed: Expected exit 1 with mandatory host error, got:\n${t1b.stderr || t1b.stdout}`);
+  }
+  console.log('PASSED: Rejected missing mandatory database host.\n');
+
+  console.log('>>> TEST 1c: Mismatched RAAWI_EXPECTED_DATABASE_HOST (Must fail before migration/preflight)');
+  const t1c = invokeRunner(['--pre-check'], {
+    RAAWI_STAGING_PROVISION_RUN: 'true',
+    RAAWI_STAGING_PROVISION_TARGET: 'staging',
+    RAAWI_EXPECTED_DATABASE_HOST: 'foreign-unknown-host', // Mismatch
+    DATABASE_URL: PG_URL_VALID,
+  });
+  if (t1c.status === 0 || !t1c.stderr.includes('FATAL: Database host mismatch')) {
+    throw new Error(`Test 1c Failed: Expected exit 1 with host mismatch error, got:\n${t1c.stderr || t1c.stdout}`);
+  }
+  console.log('PASSED: Rejected mismatched database host.\n');
 
   // -----------------------------------------------------------------------------
   // Test 2: Production target guard

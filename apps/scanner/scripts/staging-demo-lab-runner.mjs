@@ -81,6 +81,23 @@ function maskDatabaseUrl(urlStr) {
   }
 }
 
+// Sanitize DATABASE_URL for native psql client:
+// Strips Prisma-specific parameters (like ?schema=public) that cause psql URI parser to fail,
+// while strictly preserving SSL mode and all standard libpq parameters.
+function sanitizeDatabaseUrlForPsql(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    parsed.searchParams.delete('schema');
+    parsed.searchParams.delete('connection_limit');
+    parsed.searchParams.delete('pool_timeout');
+    return parsed.toString();
+  } catch {
+    return rawUrl;
+  }
+}
+
+const psqlDbUrl = sanitizeDatabaseUrlForPsql(rawDbUrl);
+
 console.log(`[Staging Provision] Target Database Endpoint: ${maskDatabaseUrl(rawDbUrl)}`);
 
 // ------------------------------------------------------------------------------
@@ -101,7 +118,7 @@ try {
 }
 
 function runPsql(sqlCommand, { args = [] } = {}) {
-  const psqlArgs = ['-X', '-v', 'ON_ERROR_STOP=1', ...args, rawDbUrl];
+  const psqlArgs = ['-X', '-v', 'ON_ERROR_STOP=1', ...args, psqlDbUrl];
   if (sqlCommand) {
     psqlArgs.push('-c', sqlCommand);
   }
@@ -120,7 +137,7 @@ function runPsqlFile(filePath) {
   }
 
   console.log(`[Staging Provision] Executing SQL script: ${filePath}`);
-  const res = spawnSync('psql', ['-X', '-v', 'ON_ERROR_STOP=1', rawDbUrl, '-f', filePath], {
+  const res = spawnSync('psql', ['-X', '-v', 'ON_ERROR_STOP=1', psqlDbUrl, '-f', filePath], {
     encoding: 'utf8',
     maxBuffer: 30 * 1024 * 1024,
   });
@@ -150,7 +167,31 @@ function locateSqlFile(filename) {
 // 4. Assert Actual Database Identity, Host, & Staging Fingerprint
 // ------------------------------------------------------------------------------
 function assertDatabaseIdentity() {
-  console.log('[Staging Provision] [Identity Guard] Asserting database name, host, and fingerprint...');
+  console.log('[Staging Provision] [Identity Guard] Asserting database host, database name, and fingerprint...');
+
+  // Mandatory Host Assertion (evaluated prior to establishing database connection)
+  const expectedHost = process.env.RAAWI_EXPECTED_DATABASE_HOST
+    ? process.env.RAAWI_EXPECTED_DATABASE_HOST.trim().toLowerCase()
+    : null;
+
+  if (!expectedHost) {
+    console.error('[Staging Provision] FATAL: Safety violation.');
+    console.error('[Staging Provision] RAAWI_EXPECTED_DATABASE_HOST environment variable is mandatory when RAAWI_STAGING_PROVISION_RUN=true.');
+    console.error('[Staging Provision] Please configure RAAWI_EXPECTED_DATABASE_HOST in Coolify.');
+    process.exit(1);
+  }
+
+  try {
+    const parsedUrl = new URL(rawDbUrl);
+    if (parsedUrl.hostname.toLowerCase() !== expectedHost) {
+      console.error('[Staging Provision] FATAL: Database host mismatch.');
+      console.error(`[Staging Provision] Expected host: "${expectedHost}". Actual host: "${parsedUrl.hostname}".`);
+      process.exit(1);
+    }
+  } catch {
+    console.error('[Staging Provision] FATAL: Unable to parse host from DATABASE_URL.');
+    process.exit(1);
+  }
 
   const identityCheck = runPsql('SELECT current_database(), current_user, inet_server_addr();', {
     args: ['-A', '-t', '-F', '|'],
@@ -177,22 +218,6 @@ function assertDatabaseIdentity() {
     console.error(`[Staging Provision] Actual connected database: "${currentDb}".`);
     console.error('[Staging Provision] Aborting immediately before any migration or database-changing operation.');
     process.exit(1);
-  }
-
-  // Assert Host if configured
-  if (process.env.RAAWI_EXPECTED_DATABASE_HOST) {
-    try {
-      const parsedUrl = new URL(rawDbUrl);
-      const expectedHost = process.env.RAAWI_EXPECTED_DATABASE_HOST.trim().toLowerCase();
-      if (parsedUrl.hostname.toLowerCase() !== expectedHost) {
-        console.error('[Staging Provision] FATAL: Database host mismatch.');
-        console.error(`[Staging Provision] Expected host: "${expectedHost}". Actual host: "${parsedUrl.hostname}".`);
-        process.exit(1);
-      }
-    } catch {
-      console.error('[Staging Provision] FATAL: Unable to parse host from DATABASE_URL.');
-      process.exit(1);
-    }
   }
 
   // Staging Fingerprint Assertion: Mandatory reference scan must exist for bad-demo.unifinitylab.com
