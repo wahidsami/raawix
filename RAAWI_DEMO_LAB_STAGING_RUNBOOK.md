@@ -19,32 +19,37 @@
 > 1. AI agents are strictly prohibited from executing SQL directly against staging or production databases.
 > 2. Execution must be performed exclusively by the authorized Product Owner or DevOps engineer via Coolify Terminal or direct `psql`.
 > 3. All SQL commands must be invoked with `-X -v ON_ERROR_STOP=1` to guarantee a clean environment and immediate, nonzero termination on any error.
-> 4. Step 0 (Database Backup) is **mandatory** prior to running any provisioning script.
+> 4. Step 0 (Full Database Custom-Format Backup) is **mandatory** prior to running any provisioning script.
 > 5. `RAAWI_DEMO_LAB_STAGING_PROVISION.sql` executes within an atomic transaction (`BEGIN; ... COMMIT;`). If any invariant assertion fails, the entire transaction rolls back automatically.
-> 6. **DO NOT EXECUTE GENERIC ROLLBACK SCRIPTS.** Blanket deletion or dissociation scripts cannot know whether an entity, property, or site was pre-existing or created by this run, and will cause catastrophic data loss. Restoration from the Step 0 backup is the only safe recovery path.
+> 6. **DO NOT EXECUTE GENERIC ROLLBACK SCRIPTS.** Blanket deletion or dissociation scripts cannot know whether an entity, property, or site was pre-existing or created by this run, and will cause catastrophic data loss.
+> 7. **DO NOT RESTORE PLAIN SQL DUMPS DIRECTLY OVER AN ACTIVE DATABASE.** Restoring plain SQL dumps into existing schemas triggers table existence conflicts and relation errors that abort under `ON_ERROR_STOP=1`. Restoration must follow the Disaster Recovery architecture in Section 7.
 
 ---
 
-## 2. Step 0: Pre-Execution Safety Backup
+## 2. Step 0: Pre-Execution Full Database Backup (`pg_dump -Fc`)
 
-Before executing any SQL, create an isolated logical backup of the affected tables:
+Before executing any provisioning SQL, create a complete, compressed, custom-format database backup using PostgreSQL's native `pg_dump -Fc`:
 
 ```bash
-# Set staging connection string or credentials
+# Set staging connection string
 STAGING_PG_URL="postgresql://<user>:<password>@<staging-host>:5432/<staging-db>"
 
-# Create timestamped table-level backup
-pg_dump "${STAGING_PG_URL}" \
-  -t '"Entity"' \
-  -t '"Property"' \
-  -t '"Site"' \
-  -t '"Scan"' \
-  -f "staging_pre_demo_lab_backup_$(date +%Y%m%d_%H%M%S).sql"
+# Generate timestamped custom-format archive
+BACKUP_FILE="staging_full_backup_$(date +%Y%m%d_%H%M%S).dump"
+
+pg_dump -Fc -Z 6 --no-owner --no-privileges "${STAGING_PG_URL}" -f "${BACKUP_FILE}"
 ```
 
-Verify that the backup file is created and non-empty before proceeding:
+### Backup Verification
+
+Verify that the backup archive was created, is non-empty, and its table of contents can be read:
+
 ```bash
-ls -lh staging_pre_demo_lab_backup_*.sql
+# 1. Check file size
+ls -lh "${BACKUP_FILE}"
+
+# 2. Verify archive readability and list contained relations
+pg_restore -l "${BACKUP_FILE}" | head -n 25
 ```
 
 ---
@@ -276,21 +281,110 @@ curl -i -X POST "https://test-api.unifinitylab.com/api/widget/telemetry" \
 
 ---
 
-## 7. Primary Database Restoration & Disaster Recovery
+## 7. Disaster Recovery & Operational Rollback Architecture
 
-> [!CAUTION]
-> **RESTORATION POLICY & WARNING:**
-> - **DO NOT EXECUTE GENERIC ROLLBACK SCRIPTS.** Blanket deletion or dissociation scripts cannot determine whether an entity, property, site, or scan was pre-existing or created during this provisioning run. Running generic scripts risks deleting pre-existing tenants or clearing valid associations.
-> - **The single authorized restoration procedure is restoring the Step 0 database backup.**
+Three distinct recovery scenarios must be recognized and handled according to their exact operational characteristics:
 
-### Standard Restoration Procedure
-
-If provisioning fails, assertions trigger an unexpected state, or operational rollback is required:
-
-```bash
-# 1. Terminate active backend pool connections if necessary (via Coolify or psql admin)
-# 2. Restore the pre-execution backup created in Step 0:
-psql -X -v ON_ERROR_STOP=1 "${STAGING_PG_URL}" -f staging_pre_demo_lab_backup_<TIMESTAMP>.sql
+```mermaid
+flowchart TD
+    Issue[Operation or Verification Issue] --> CheckState{Was the transaction committed?}
+    
+    CheckState -->|No: Abort prior to COMMIT| ScenA[Scenario A: Automatic Rollback]
+    ScenA --> ResA[PostgreSQL engine aborts transaction.<br>Zero mutations persist in DB.<br>No recovery actions required.]
+    
+    CheckState -->|Yes: Successfully committed| Decision{Nature of issue?}
+    
+    Decision -->|Business / Product decision to undo| ScenB[Scenario B: Post-Commit DBA Reconciliation]
+    ScenB --> ResB[Inspect preflight snapshot.<br>Account for concurrent staging activity.<br>Surgically revert only demo records.]
+    
+    Decision -->|Data corruption / System failure| ScenC[Scenario C: Full Disaster Recovery]
+    ScenC --> ResC[Deploy separate disposable target DB.<br>Execute pg_restore.<br>Verify relations before cutting over.]
 ```
 
-This restores `"Entity"`, `"Property"`, `"Site"`, and `"Scan"` tables to their exact pre-provisioning state with 100% data integrity and zero risk of cascading loss.
+---
+
+### Scenario A: Provisioning Failure Before COMMIT (Automatic Transaction Rollback)
+
+`RAAWI_DEMO_LAB_STAGING_PROVISION.sql` executes entirely within an explicit atomic transaction block:
+```sql
+BEGIN;
+DO $$ ... $$;
+COMMIT;
+```
+If any pre-condition check fails (e.g. missing reference scan, foreign tenant domain collision) or if any of the 8 pre-commit assertions fails:
+- PostgreSQL immediately raises an exception.
+- The entire transaction is automatically rolled back by the database engine.
+- **State Guarantee:** Zero rows are inserted, updated, or deleted. The database remains in its exact pre-execution state.
+- **Required Action:** Do NOT attempt database restoration. Simply inspect the logged error, resolve the precondition, and re-run.
+
+---
+
+### Scenario B: Post-Commit Operational Undo (DBA-Controlled Reconciliation)
+
+If provisioning successfully committed, but a business or testing decision is made to undo or revert the demo lab configuration:
+
+> [!CAUTION]
+> **CONCURRENT STAGING WRITES POLICY:**
+> Staging may have processed unrelated activity (e.g., crawler runs for other domains, user feedback, scanner settings updates, or concurrent scans) after Step 0.
+> **DO NOT blindly restore the entire database backup over the active staging environment**, as doing so would destroy all unrelated work performed since the backup was taken.
+
+**DBA Reconciliation Protocol:**
+1. **Audit Preflight Snapshot:** Refer to the preflight query results captured in Step 1 to identify which exact records pre-existed.
+2. **Surgical Disassociation:**
+   - If `scan_1795871303051_5etxpmd` originally had `propertyId = NULL` and `entityId = NULL`, revert only those two columns on that specific scan.
+   - If `bad-demo.unifinitylab.com` Site originally had `propertyId = NULL` and `entityId = NULL`, revert only those two columns on that specific site.
+   - If `good-demo.unifinitylab.com` Site was newly inserted and has 0 dependent page versions or widget events, it may be removed. If it was pre-existing, revert its associations.
+   - Only remove `DEMO-LAB` Properties and Entity if no concurrent or subsequent scans/relations depend on them.
+3. Every corrective query must be reviewed by the DBA against live records before execution.
+
+---
+
+### Scenario C: Full Disaster Recovery (`pg_restore` into Disposable Database)
+
+If a catastrophic database event occurs (e.g. storage corruption, accidental table truncation, or unrecoverable database state) requiring restoration from the Step 0 custom-format archive:
+
+> [!IMPORTANT]
+> **RESTORATION SAFETY RULE:**
+> Never execute `psql < backup.sql` or restore directly into an active, populated database.
+> The verified disaster recovery workflow restores the custom-format archive (`.dump`) into a **clean, separate database** using `pg_restore`.
+
+#### 1. Provision a Clean Target Database
+Connect to the staging PostgreSQL server via administrative credentials:
+```bash
+STAGING_ADMIN_URL="postgresql://<admin-user>:<admin-password>@<staging-host>:5432/postgres"
+
+# Create a clean, isolated recovery database
+psql -X -v ON_ERROR_STOP=1 "${STAGING_ADMIN_URL}" -c "CREATE DATABASE staging_recovery_verify;"
+```
+
+#### 2. Execute `pg_restore` into the Recovery Database
+```bash
+RECOVERY_DB_URL="postgresql://<user>:<password>@<staging-host>:5432/staging_recovery_verify"
+
+pg_restore -v --no-owner --no-privileges -d "${RECOVERY_DB_URL}" "${BACKUP_FILE}"
+```
+
+#### 3. Verify Restored Data Integrity & Relations
+Run inspection queries against `staging_recovery_verify` to confirm that all schemas, constraints, and tables match expectations:
+```bash
+psql -X -v ON_ERROR_STOP=1 "${RECOVERY_DB_URL}" -c "
+SELECT 
+    (SELECT COUNT(*) FROM \"Entity\") AS entities,
+    (SELECT COUNT(*) FROM \"Property\") AS properties,
+    (SELECT COUNT(*) FROM \"Site\") AS sites,
+    (SELECT COUNT(*) FROM \"Scan\") AS scans,
+    (SELECT COUNT(*) FROM \"PageVersion\") AS page_versions,
+    (SELECT COUNT(*) FROM \"AssistiveMap\") AS assistive_maps;
+"
+```
+
+#### 4. Controlled Service Cutover
+Only after the restored database is verified by the DBA and Product Owner should application connection pools (`DATABASE_URL`) be repointed or the active database renamed during an authorized maintenance window:
+```bash
+# Example atomic database switch (under maintenance mode):
+psql -X -v ON_ERROR_STOP=1 "${STAGING_ADMIN_URL}" -c "
+  ALTER DATABASE \"<active-staging-db>\" RENAME TO \"staging_corrupted_archive\";
+  ALTER DATABASE staging_recovery_verify RENAME TO \"<active-staging-db>\";
+"
+```
+This guarantees zero accidental overwrites, preserves the corrupted state for post-mortem analysis, and ensures uninterrupted data consistency.
