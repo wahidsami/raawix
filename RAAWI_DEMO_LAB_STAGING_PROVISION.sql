@@ -1,7 +1,7 @@
 -- ==============================================================================
 -- RAAWI X — STAGING DATABASE ENTITY & PROPERTY PROVISIONING SCRIPT
 -- Script: RAAWI_DEMO_LAB_STAGING_PROVISION.sql
--- Mission: RAAWI-05.10-C1.3 (Final Execution Readiness Corrections)
+-- Mission: RAAWI-05.10-C1.3.1 (Final Scan Ownership Guard)
 -- Execution: Transaction-safe, idempotent, strict conflict checks, zero data loss
 -- Target Environment: Staging PostgreSQL (test-api.unifinitylab.com)
 -- ==============================================================================
@@ -45,7 +45,7 @@ DECLARE
 BEGIN
     RAISE NOTICE '============================================================';
     RAISE NOTICE 'Starting safe provisioning for DEMO-LAB in staging database';
-    RAISE NOTICE 'Mission: RAAWI-05.10-C1.3';
+    RAISE NOTICE 'Mission: RAAWI-05.10-C1.3.1';
     RAISE NOTICE '============================================================';
 
     -- ==========================================================================
@@ -210,9 +210,25 @@ BEGIN
     END IF;
 
     -- ==========================================================================
-    -- 4. Associate Sites with DEMO-LAB (Strict Precondition Checks)
+    -- 4. Associate Sites with DEMO-LAB (Unified Scan Ownership & Precondition Checks)
     -- ==========================================================================
-    -- 4a. Bad DOM Site
+    -- 4a. Bad DOM Site: Enforce domain scan-ownership precondition BEFORE any Site action
+    SELECT COUNT(*) INTO v_check_count
+    FROM "Scan" sc
+    LEFT JOIN "Property" p ON sc."propertyId" = p."id"
+    WHERE sc."hostname" = 'bad-demo.unifinitylab.com'
+      AND (
+          (sc."entityId" IS NOT NULL AND sc."entityId" IS DISTINCT FROM v_entity_id) OR
+          (sc."propertyId" IS NOT NULL AND sc."propertyId" IS DISTINCT FROM v_bad_property_id) OR
+          (p."entityId" IS NOT NULL AND p."entityId" IS DISTINCT FROM v_entity_id) OR
+          (p."domain" IS NOT NULL AND p."domain" IS DISTINCT FROM 'bad-demo.unifinitylab.com')
+      );
+
+    IF v_check_count > 0 THEN
+        RAISE EXCEPTION 'ABORT [Scan Security]: bad-demo.unifinitylab.com has % scan(s) associated with a foreign entity or property. Do not adopt foreign scans.',
+            v_check_count;
+    END IF;
+
     SELECT COUNT(*) INTO v_site_count
     FROM "Site"
     WHERE "domain" = 'bad-demo.unifinitylab.com';
@@ -232,18 +248,8 @@ BEGIN
                 v_existing_site_entity_id, v_existing_site_prop_id;
         END IF;
 
-        -- Unassigned check: confirm expected preconditions before associating
+        -- Unassigned check: safely link
         IF v_existing_site_entity_id IS NULL OR v_existing_site_prop_id IS NULL THEN
-            -- Verify no scans for this hostname belong to another entity
-            IF EXISTS (
-                SELECT 1 FROM "Scan" 
-                WHERE "hostname" = 'bad-demo.unifinitylab.com' 
-                  AND "entityId" IS NOT NULL 
-                  AND "entityId" IS DISTINCT FROM v_entity_id
-            ) THEN
-                RAISE EXCEPTION 'ABORT [Site Security]: bad-demo.unifinitylab.com has scans owned by another entity. Aborting Site association.';
-            END IF;
-
             UPDATE "Site"
             SET "propertyId" = v_bad_property_id,
                 "entityId"   = v_entity_id,
@@ -277,7 +283,23 @@ BEGIN
         RAISE NOTICE '[4a/5] Created new Site bad-demo (id: %) linked to DEMO-LAB', v_bad_site_id;
     END IF;
 
-    -- 4b. Good DOM Site
+    -- 4b. Good DOM Site: Enforce domain scan-ownership precondition BEFORE any Site action
+    SELECT COUNT(*) INTO v_check_count
+    FROM "Scan" sc
+    LEFT JOIN "Property" p ON sc."propertyId" = p."id"
+    WHERE sc."hostname" = 'good-demo.unifinitylab.com'
+      AND (
+          (sc."entityId" IS NOT NULL AND sc."entityId" IS DISTINCT FROM v_entity_id) OR
+          (sc."propertyId" IS NOT NULL AND sc."propertyId" IS DISTINCT FROM v_good_property_id) OR
+          (p."entityId" IS NOT NULL AND p."entityId" IS DISTINCT FROM v_entity_id) OR
+          (p."domain" IS NOT NULL AND p."domain" IS DISTINCT FROM 'good-demo.unifinitylab.com')
+      );
+
+    IF v_check_count > 0 THEN
+        RAISE EXCEPTION 'ABORT [Scan Security]: good-demo.unifinitylab.com has % scan(s) associated with a foreign entity or property. Do not adopt foreign scans.',
+            v_check_count;
+    END IF;
+
     SELECT COUNT(*) INTO v_site_count
     FROM "Site"
     WHERE "domain" = 'good-demo.unifinitylab.com';
@@ -297,15 +319,6 @@ BEGIN
         END IF;
 
         IF v_existing_site_entity_id IS NULL OR v_existing_site_prop_id IS NULL THEN
-            IF EXISTS (
-                SELECT 1 FROM "Scan" 
-                WHERE "hostname" = 'good-demo.unifinitylab.com' 
-                  AND "entityId" IS NOT NULL 
-                  AND "entityId" IS DISTINCT FROM v_entity_id
-            ) THEN
-                RAISE EXCEPTION 'ABORT [Site Security]: good-demo.unifinitylab.com has scans owned by another entity. Aborting Site association.';
-            END IF;
-
             UPDATE "Site"
             SET "propertyId" = v_good_property_id,
                 "entityId"   = v_entity_id,

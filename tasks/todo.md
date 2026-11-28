@@ -90,3 +90,38 @@
    - `apps/widget/dist/widget.iife.js`: `b615f48729f66d30f6444fc8de36a2378889c692975506a7a25f41a64563b07e`
    - `demo-sites/good-dom/widget.iife.js`: `b615f48729f66d30f6444fc8de36a2378889c692975506a7a25f41a64563b07e`
    - `demo-sites/bad-dom/widget.iife.js`: `b615f48729f66d30f6444fc8de36a2378889c692975506a7a25f41a64563b07e`
+
+---
+
+# Tasks — Mission 05.10-C1.3.1: Final Scan Ownership Guard
+
+**Mission ID:** `RAAWIX-M05.10-C1.3.1`  
+**Repository:** `d:\Waheed\RaawiX`  
+**Branch:** `feature/semantic-core`  
+**Baseline HEAD:** `80aed169bf8be434f31c96937f1cbbd25bb92749`  
+
+## Implementation Checklist
+
+### Phase 1: SQL Script Hardening
+- [x] In `RAAWI_DEMO_LAB_STAGING_PROVISION.sql`:
+  - [x] Implement unified scan-ownership precondition in Section 4a (Bad DOM) before Site checks/mutation.
+  - [x] Implement unified scan-ownership precondition in Section 4b (Good DOM) before Site checks/mutation.
+  - [x] Reject any non-null `Scan.entityId` not belonging to `DEMO-LAB`.
+  - [x] Reject any non-null `Scan.propertyId` not belonging to corresponding demo Property ID.
+  - [x] Reject any scan whose referenced `Property` belongs to another entity or another domain.
+- [x] In `RAAWI_DEMO_LAB_STAGING_PREFLIGHT.sql`:
+  - [x] Add `foreign_scans_count` to Query 6 checklist and gate condition (`MUST be 0`).
+
+### Phase 2: Local PostgreSQL 17 Automated Verification
+- [x] Implement four focused local tests:
+  - [x] Test 1: Good DOM Site missing, existing Good DOM scan has foreign entity -> must abort & rollback.
+  - [x] Test 2: Partially unassigned Good DOM Site with foreign Property-linked scan -> must abort & rollback.
+  - [x] Test 3: Partially unassigned Bad DOM Site with foreign Property-linked scan -> must abort & rollback.
+  - [x] Test 4: Correctly owned and genuinely unassigned scan histories -> must succeed without modifying unrelated associations.
+- [x] Execute verification against local PostgreSQL (100% passed, zero defects).
+
+### Phase 3: Git Commit & Remote Push
+- [ ] Stage modified SQL and task tracking files.
+- [ ] Commit with clean semantic commit message.
+- [ ] Push to `origin/feature/semantic-core`.
+- [ ] Deliver comprehensive audit completion report.

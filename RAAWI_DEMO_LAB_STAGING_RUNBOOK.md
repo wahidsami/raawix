@@ -1,5 +1,5 @@
 # RAAWI X — STAGING DEMO-LAB ENTITY & PROPERTY PROVISIONING RUNBOOK
-## Mission: RAAWI-05.10-C1.3 (Final Execution Readiness Corrections)
+## Mission: RAAWI-05.10-C1.3.1 (Final Scan Ownership Guard)
 
 **Target Environment:** Staging PostgreSQL (`test-api.unifinitylab.com`)  
 **Database:** PostgreSQL 15+ (Prisma schema `public`)  
@@ -75,7 +75,7 @@ psql -X -v ON_ERROR_STOP=1 "${STAGING_PG_URL}" -f RAAWI_DEMO_LAB_STAGING_PREFLIG
 | **3. Site Check (Good DOM)** | `good-demo.unifinitylab.com` | 0 rows, or 1 row with `site_readiness` in (`UNASSIGNED_READY_FOR_LINK`, `VALID_FOR_REUSE`) | If foreign-owned or mismatched, STOP. |
 | **4. Scan Check** | `scan_1795871303051_5etxpmd` | Exactly 1 row with `scan_readiness` in (`UNASSIGNED_READY_FOR_LINK`, `ALREADY_CORRECTLY_LINKED`) | If 0 rows return or seed URL does not match exact `https://bad-demo.unifinitylab.com/`, STOP. |
 | **5. AssistiveMap Check** | Bad DOM reference scan | ≥ 1 row with `has_map_json = true` and `has_label_overrides = true` | If false or 0 rows, assistive artifacts are missing from the scan. |
-| **6. Gate Checklist** | Full summary | `existing_demo_entities: 0-1`<br>`bad_properties_count: <= 1`<br>`good_properties_count: <= 1`<br>`unassigned_properties_count: 0`<br>`foreign_properties_count: 0`<br>`bad_sites_count: 1`<br>`good_sites_count: 0-1`<br>`foreign_sites_count: 0`<br>`mandatory_reference_scan_found: 1` | All gate conditions must be met before Step 2. |
+| **6. Gate Checklist** | Full summary | `existing_demo_entities: 0-1`<br>`bad_properties_count: <= 1`<br>`good_properties_count: <= 1`<br>`unassigned_properties_count: 0`<br>`foreign_properties_count: 0`<br>`bad_sites_count: 1`<br>`good_sites_count: 0-1`<br>`foreign_sites_count: 0`<br>`foreign_scans_count: 0`<br>`mandatory_reference_scan_found: 1` | All gate conditions must be met before Step 2. |
 
 ---
 
@@ -92,7 +92,7 @@ psql -X -v ON_ERROR_STOP=1 "${STAGING_PG_URL}" -f RAAWI_DEMO_LAB_STAGING_PROVISI
 ```text
 ============================================================
 Starting safe provisioning for DEMO-LAB in staging database
-Mission: RAAWI-05.10-C1.3
+Mission: RAAWI-05.10-C1.3.1
 ============================================================
 NOTICE:  [1/5] Created new Entity DEMO-LAB (id: <uuid>)
 NOTICE:  [2/5] Created new Bad DOM Property (id: <uuid>)
@@ -164,9 +164,9 @@ psql -X -v ON_ERROR_STOP=1 "${STAGING_PG_URL}" -f RAAWI_DEMO_LAB_STAGING_VERIFY.
 
 #### Query 6: Negative Anomaly Verification (Must all be 0)
 ```text
- duplicate_entities | duplicate_bad_properties | duplicate_good_properties | unassigned_properties | foreign_owned_properties | duplicate_bad_sites | duplicate_good_sites | unassigned_sites | foreign_or_mismatched_sites | missing_reference_scan | scan_link_anomalies 
---------------------+--------------------------+---------------------------+-----------------------+--------------------------+---------------------+----------------------+------------------+-----------------------------+------------------------+---------------------
-                  0 |                        0 |                         0 |                     0 |                        0 |                   0 |                    0 |                0 |                           0 |                      0 |                   0
+ duplicate_entities | duplicate_bad_properties | duplicate_good_properties | unassigned_properties | foreign_owned_properties | duplicate_bad_sites | duplicate_good_sites | unassigned_sites | foreign_or_mismatched_sites | missing_reference_scan | scan_link_anomalies | foreign_demo_domain_scans 
+--------------------+--------------------------+---------------------------+-----------------------+--------------------------+---------------------+----------------------+------------------+-----------------------------+------------------------+---------------------+---------------------------
+                  0 |                        0 |                         0 |                     0 |                        0 |                   0 |                    0 |                0 |                           0 |                      0 |                   0 |                         0
 (1 row)
 ```
 

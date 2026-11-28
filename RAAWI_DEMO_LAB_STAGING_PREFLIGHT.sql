@@ -170,6 +170,20 @@ SELECT
     (SELECT COUNT(*) FROM "Site" WHERE "domain" IN ('bad-demo.unifinitylab.com', 'good-demo.unifinitylab.com') AND ("entityId" IS NULL OR "propertyId" IS NULL)) AS unassigned_sites_count,
     (SELECT COUNT(*) FROM "Site" s LEFT JOIN "Entity" e ON s."entityId" = e."id" WHERE s."domain" IN ('bad-demo.unifinitylab.com', 'good-demo.unifinitylab.com') AND s."entityId" IS NOT NULL AND (e."code" IS NULL OR e."code" <> 'DEMO-LAB')) AS foreign_sites_count,
     
+    -- Scan Checks per Domain
+    (SELECT COUNT(*) 
+     FROM "Scan" sc
+     LEFT JOIN "Property" p ON sc."propertyId" = p."id"
+     LEFT JOIN "Entity" se ON sc."entityId" = se."id"
+     LEFT JOIN "Entity" pe ON p."entityId" = pe."id"
+     WHERE sc."hostname" IN ('bad-demo.unifinitylab.com', 'good-demo.unifinitylab.com')
+       AND (
+           (sc."entityId" IS NOT NULL AND (se."code" IS NULL OR se."code" <> 'DEMO-LAB')) OR
+           (sc."propertyId" IS NOT NULL AND (p."domain" IS NULL OR p."domain" <> sc."hostname")) OR
+           (p."entityId" IS NOT NULL AND (pe."code" IS NULL OR pe."code" <> 'DEMO-LAB'))
+       )
+    ) AS foreign_scans_count,
+    
     -- Mandatory Scan Check
     (SELECT COUNT(*) FROM "Scan" WHERE "scanId" = 'scan_1795871303051_5etxpmd' AND "status" = 'completed') AS mandatory_reference_scan_found;
 
@@ -183,4 +197,5 @@ SELECT
 -- - good_sites_count: 0 or 1
 -- - unassigned_sites_count: <= 2 (unassigned sites will be safely associated)
 -- - foreign_sites_count: MUST be 0
+-- - foreign_scans_count: MUST be 0
 -- - mandatory_reference_scan_found: MUST be 1

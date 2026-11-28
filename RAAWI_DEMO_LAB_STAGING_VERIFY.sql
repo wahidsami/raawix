@@ -171,9 +171,19 @@ SELECT
      LEFT JOIN "Entity" e ON sc."entityId" = e."id"
      LEFT JOIN "Property" p ON sc."propertyId" = p."id"
      WHERE sc."scanId" = 'scan_1795871303051_5etxpmd'
-       AND (e."code" IS DISTINCT FROM 'DEMO-LAB' OR p."domain" IS DISTINCT FROM 'bad-demo.unifinitylab.com')) AS scan_link_anomalies;
+       AND (e."code" IS DISTINCT FROM 'DEMO-LAB' OR p."domain" IS DISTINCT FROM 'bad-demo.unifinitylab.com')) AS scan_link_anomalies,
+       
+    -- 10. Scans: Any scan for demo hostnames associated with a foreign entity or property
+    (SELECT COUNT(*) FROM "Scan" sc
+     LEFT JOIN "Entity" e ON sc."entityId" = e."id"
+     LEFT JOIN "Property" p ON sc."propertyId" = p."id"
+     WHERE sc."hostname" IN ('bad-demo.unifinitylab.com', 'good-demo.unifinitylab.com')
+       AND (
+           (sc."entityId" IS NOT NULL AND (e."code" IS NULL OR e."code" <> 'DEMO-LAB')) OR
+           (sc."propertyId" IS NOT NULL AND (p."domain" IS NULL OR p."domain" <> sc."hostname"))
+       )) AS foreign_demo_domain_scans;
 
 -- Expected Output: Every single anomaly count MUST be 0
--- | duplicate_entities | duplicate_bad_properties | duplicate_good_properties | unassigned_properties | foreign_owned_properties | duplicate_bad_sites | duplicate_good_sites | unassigned_sites | foreign_or_mismatched_sites | missing_reference_scan | scan_link_anomalies |
--- |--------------------|--------------------------|---------------------------|-----------------------|--------------------------|---------------------|----------------------|------------------|-----------------------------|------------------------|---------------------|
--- | 0                  | 0                        | 0                         | 0                     | 0                        | 0                   | 0                    | 0                | 0                           | 0                      | 0                   |
+-- | duplicate_entities | duplicate_bad_properties | duplicate_good_properties | unassigned_properties | foreign_owned_properties | duplicate_bad_sites | duplicate_good_sites | unassigned_sites | foreign_or_mismatched_sites | missing_reference_scan | scan_link_anomalies | foreign_demo_domain_scans |
+-- |--------------------|--------------------------|---------------------------|-----------------------|--------------------------|---------------------|----------------------|------------------|-----------------------------|------------------------|---------------------|---------------------------|
+-- | 0                  | 0                        | 0                         | 0                     | 0                        | 0                   | 0                    | 0                | 0                           | 0                      | 0                   | 0                         |
