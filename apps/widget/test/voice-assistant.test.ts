@@ -210,13 +210,13 @@ describe('Mission 05.2: Voice Assistance Mode & SpeechReader', () => {
     assert.ok(liveRegion, 'In-modal live region must be present');
 
     setTimeout(() => {
-      // After speech ends, transitions to listening or waiting
+      // After speech ends, transitions to ready/waiting (Push-to-Talk) or listening
       const st = voiceAssistant.getStatus();
-      assert.ok(st === 'listening' || st === 'waiting');
+      assert.ok(st === 'listening' || st === 'waiting' || st === 'ready');
       voiceAssistant.close();
       assert.equal(voiceAssistant.isOpen(), false);
       done();
-    }, 50);
+    }, 200);
   });
 
   test('4. Deterministic allowlisted voice command registry execution (English & Arabic)', () => {

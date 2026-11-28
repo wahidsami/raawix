@@ -250,7 +250,19 @@ export class SpeechReader {
 
     this.segmentQueue = [...model.readingSegments];
     if (fromBeginning || this.currentSegmentIndex < 0 || this.currentSegmentIndex >= this.segmentQueue.length) {
-      this.currentSegmentIndex = 0;
+      let startIdx = 0;
+      if (fromBeginning && typeof document !== 'undefined') {
+        const mainEl = document.querySelector('main, [role="main"], #main-content, #main, article') as HTMLElement;
+        if (mainEl) {
+          const found = this.segmentQueue.findIndex(
+            (s) => s.element && (s.element === mainEl || mainEl.contains(s.element))
+          );
+          if (found !== -1) {
+            startIdx = found;
+          }
+        }
+      }
+      this.currentSegmentIndex = startIdx;
     }
 
     this.isSegmentQueueActive = true;

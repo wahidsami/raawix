@@ -1,64 +1,27 @@
-# Tasks - Mission 05.5: Blind User Experience, Semantic Page Browsing & Push-to-Talk Voice Assistant
+# Mission 05.5 — Final UAT Gate Corrections Plan
 
-- [x] 1. Mandatory Preflight & Architecture Inspection
-  - [x] Verify Git baseline: HEAD `7cc1323aeff7ee1659c4179ca0b11e6cdd18ed20` on `feature/semantic-core`
-  - [x] Verify clean working tree
-  - [x] Inspect existing semantic browsing, speech reader, voice recognition, arbitration, panel, and onboarding
-  - [x] Identify root cause of why ordinary website content was not discoverable via arrows (launcher focus dropped events; readerMode defaulted to off; missing explicit Start Reading card)
-- [x] 2. Workstream A — Real Semantic Page Browsing (`reader-mode.ts`, `speech-reader.ts`, `panel.ts`)
-  - [x] Add explicit accessible "Start Reading This Page" ("ابدأ قراءة الصفحة") control in Reading tab
-  - [x] Add controls: Start Reading, Pause Reading, Resume Reading, Stop Reading
-  - [x] Establish initial reading position and speak first segment with navigation guidance
-  - [x] Reconcile shortcut mapping: Down Arrow/N (next), Up Arrow/P (prev), H/Shift+H (headings), K (links), D (landmarks), R (repeat current segment), Escape (exit browse)
-  - [x] Ensure full card hierarchy is read as a coherent entity (card title + description + associated action/button)
-  - [x] Support headings, paragraphs, generic div/span blocks, service cards, lists, tables, images, notices
-  - [x] Strict keyboard isolation: do not hijack arrows in inputs, textareas, selects, contenteditable, or Companion Mode
-- [x] 3. Workstream B & C — Push-to-Talk Voice Assistant (`voice-assistant.ts`, `panel.ts`)
-  - [x] Replace continuous auto-mic activation with Push-to-Talk (walkie-talkie) lifecycle
-  - [x] Ensure mic is strictly OFF by default when opening Voice Assistant
-  - [x] Implement Push-to-Talk lifecycle: `READY → LISTENING → PROCESSING → RESPONDING → READY`
-  - [x] Support Mouse (pointerdown/pointerup), Touch (touchstart/touchend), Keyboard (Space down/up), and Screen-reader click-toggle fallback
-  - [x] Robust safety & cancellation: blur, visibility change, escape, permission denied, unmount
-  - [x] Route recognized speech through deterministic commands first, then conversational intelligence (`ConversationalEngine`)
-  - [x] Redesign Voice Assistant popup: remove technical diagnostics (e.g. `VAD: Speech`), replace with human-friendly bilingual status pills
-  - [x] Preserve subordinate text-input alternative
-  - [x] Update Quick Voice toggles to respect Push-to-Talk default (no auto-listen override)
-- [x] 4. Workstream D — Unified Accessible Onboarding (`guided-onboarding.ts`)
-  - [x] Update onboarding tour: Step 1 (Reader vs Companion), Step 2 (Semantic Browsing), Step 3 (Push-to-Talk Walkie-Talkie), Step 4 (Natural Questions & Follow-ups)
-  - [x] Ensure zero paid AI calls during onboarding practice (interactive local simulation)
-  - [x] Bilingual RTL/LTR parity with concise focus announcements
-- [x] 5. Workstream E — Keyboard Shortcut Consolidation
-  - [x] Reconcile all shortcuts across widget and documentation (ensure R = Repeat segment in Browse Mode, explicit UI for mode toggle)
-  - [x] Provide consolidated bilingual shortcut reference table
-- [x] 6. Comprehensive Automated Acceptance Test Suite (`mission-05-5.test.ts`)
-  - [x] Test Semantic Page Browsing on service card fixture, paragraphs, headings, lists, tables
-  - [x] Test arrow navigation, N/P, H/Shift+H, K, D, R (repeat), Escape
-  - [x] Test form/input isolation and Companion Mode non-interference
-  - [x] Test Push-to-Talk state machine: pointer, touch, space bar, screen-reader click fallback
-  - [x] Test voice question routing to conversational engine and SpeechReader response
-  - [x] Test voice assistant popup redesign and status texts
-  - [x] Test updated onboarding steps
-- [x] 7. Viewport & Browser Layout Verification
-  - [x] Verify layout at 320px, 375px, 768px, and 1280px in AR and EN
-  - [x] Verify Push-to-Talk button accessibility and visibility
-- [x] 8. Monorepo Regressions, Production Build & Sync
-  - [x] Run full scanner tests (32 test files, 272 tests passed)
-  - [x] Run widget test suite (76 tests passed: Mission 04.2-C, 05, 05.4, 05.5)
-  - [x] Build widget production bundle and sync all 3 distribution copies with matching SHA-256 (`D477E37ACBB93373AA74EC85D5962C10E242A71B75E914E7BA193C1EC954F2B1`)
-  - [x] Run `pnpm test:demo-sites` (Passed completely with Good DOM & Bad DOM verification)
-- [x] 9. UAT Deliverables, Git Commit & Remote Push
-  - [x] Compile comprehensive UAT Guide (6 scenarios with step-by-step setup, expectations, criteria)
-  - [x] Commit all changes to `origin/feature/semantic-core`
-  - [x] Push to git remote
-
-## Verification Review & Results
-- **Automated Tests:**
-  - `apps/scanner`: 272/272 tests passing across 32 test files.
-  - `apps/widget`: 76/76 acceptance tests passing across all suites (`mission-05-5.test.ts`, `mission-05-4.test.ts`, `mission-04-2-c.test.ts`, `mission-05.test.ts`).
-  - `demo-sites`: Full independent runtime verification passed, Good DOM & Bad DOM server tests passed.
-- **Bundle SHA-256 Consistency:**
-  - `apps/widget/dist/widget.iife.js`: `D477E37ACBB93373AA74EC85D5962C10E242A71B75E914E7BA193C1EC954F2B1`
-  - `demo-sites/good-dom/widget.iife.js`: `D477E37ACBB93373AA74EC85D5962C10E242A71B75E914E7BA193C1EC954F2B1`
-  - `demo-sites/bad-dom/widget.iife.js`: `D477E37ACBB93373AA74EC85D5962C10E242A71B75E914E7BA193C1EC954F2B1`
-- **Screenshots:**
-  - 12 screenshots captured across 320px, 375px, 768px, and 1280px viewports covering Reading Tab, Push-to-Talk Voice Assistant (Arabic and English) saved to `test-results/mission-05-5/`.
+- [x] 1. Investigate Good DOM "Button: Switch language to Arabic":
+  - Inspect `demo-sites/good-dom/index.html` and Good DOM structure: Confirmed native button inside host `<header><nav>`.
+  - Determine if "Switch language to Arabic" is in Good DOM host page or Raawi Shadow DOM: Confirmed in host page DOM, not Raawi Shadow DOM.
+  - Check `buildSemanticPageModel` and `SpeechReader` segmentation: Confirmed Raawi controls are excluded.
+  - Ensure Start Reading begins at the correct host-page content position: Updated `readPage(true)` to start inside `<main>`.
+- [x] 2. Reconcile historical voice test failures:
+  - `apps/widget/test/voice-assistant.test.ts` (1 failure reconciled: welcome utterance updated to include both greeting and Push-to-Talk instructions, status transition updated for Push-to-Talk).
+  - `apps/widget/test/voice-recognition.test.ts` (6 failures reconciled: dormant `speechRecognition` initialized on `open()`, timeouts aligned with 150ms hysteresis, assertions reconciled with Push-to-Talk).
+- [x] 3. Run complete widget test collection (27 files):
+  - Verified 100% passing rate: 417 / 417 tests passed across all 27 files.
+- [x] 4. Run browser-level acceptance tests against Good DOM:
+  - Start Reading & panel closure (Verified).
+  - Down/Up Arrow through host content (paragraphs & cards) (Verified).
+  - Heading and link navigation (H, K) (Verified).
+  - R repeat and Escape exit (Verified).
+  - Push-to-Talk pointer, touch, Space, and screen-reader click (Verified).
+  - Immediate microphone shutdown on release, blur, visibility change (Verified).
+  - Companion Mode non-interference (Verified).
+- [x] 5. Build widget bundle and synchronize hashes:
+  - `pnpm --filter @raawi-x/widget build` completed.
+  - Copied `widget.iife.js` to `demo-sites/good-dom/` and `demo-sites/bad-dom/`.
+  - Verified identical SHA-256 hash: `7F583C9C264EBFF5BFFE41F8F93FC1EAFE76BDF98EC213A4613C4B63DC347838`.
+- [x] 6. Commit changes and produce final forensic report:
+  - Commit to `feature/semantic-core`.
+  - Confirm clean working tree and report SHA.

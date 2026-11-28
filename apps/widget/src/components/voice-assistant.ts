@@ -490,11 +490,16 @@ export class VoiceAssistantComponent {
     const t = this.i18n.t();
     const isAr = this.state.getLocale() === 'ar';
     const welcomeText = isAr
-      ? (t.pushToTalkReadyNotice || 'راوي جاهز للاستماع. اضغط باستمرار وتحدث.')
-      : (t.pushToTalkReadyNotice || 'Ready to listen. Press and hold to speak.');
+      ? (t.voiceAssistantWelcome || 'مرحباً! أنا راوي، مساعدك لإمكانية الوصول.') + ' ' + (t.pushToTalkReadyNotice || 'راوي جاهز للاستماع. اضغط باستمرار وتحدث.')
+      : (t.voiceAssistantWelcome || "Hello! I'm Raawi, your accessibility assistant.") + ' ' + (t.pushToTalkReadyNotice || 'Ready to listen. Press and hold to speak.');
 
     this.lastResponse = welcomeText;
     this.updateResponseDisplay(welcomeText);
+
+    // Initialize dormant SpeechRecognition object with handlers (mic remains strictly OFF until talk started)
+    if (VoiceAssistantComponent.isRecognitionSupported()) {
+      this.initRecognitionInstance();
+    }
 
     // Push-to-Talk Lifecycle: Mic is OFF by default on open()
     this.setSessionState('IDLE');
@@ -742,20 +747,13 @@ export class VoiceAssistantComponent {
   /**
    * Instantiates and starts the continuous Web Speech Recognition instance
    */
-  private startRecognitionInstance(): void {
-    if (this.isRecognitionSuspendedForTTS) {
-      return;
-    }
-
+  private initRecognitionInstance(): void {
     if (!VoiceAssistantComponent.isRecognitionSupported()) {
-      this.setSessionState('ERROR');
-      this.errorMessage = this.i18n.t().micUnsupported || 'Speech recognition is not supported in this browser.';
-      this.updateStatusDisplay();
-      this.announce(this.errorMessage);
       return;
     }
 
     const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRec) return;
 
     try {
       if (this.speechRecognition) {
@@ -929,6 +927,27 @@ export class VoiceAssistantComponent {
           this.stopAudioMeter();
         }
       };
+    } catch (e) {
+      console.warn('[RaawiX VoiceAssistant] Failed to initialize recognition instance:', e);
+    }
+  }
+
+  private startRecognitionInstance(): void {
+    if (this.isRecognitionSuspendedForTTS) {
+      return;
+    }
+
+    if (!VoiceAssistantComponent.isRecognitionSupported()) {
+      this.setSessionState('ERROR');
+      this.errorMessage = this.i18n.t().micUnsupported || 'Speech recognition is not supported in this browser.';
+      this.updateStatusDisplay();
+      this.announce(this.errorMessage);
+      return;
+    }
+
+    try {
+      this.initRecognitionInstance();
+      if (!this.speechRecognition) return;
 
       // Unified audio pipeline: probe if audioTrack is accepted by browser
       const tracks = typeof this.mediaStream?.getAudioTracks === 'function' ? this.mediaStream.getAudioTracks() : [];
