@@ -133,15 +133,29 @@ export async function resolveAndValidateTenant(options: TenantValidationOptions)
             { domain: { contains: incomingHost, mode: 'insensitive' } },
           ],
         },
-        include: { entity: true },
+        include: {
+          property: {
+            include: {
+              entity: true,
+            },
+          },
+        },
       });
 
-      if (matchedSite && matchedSite.entity) {
+      let matchedEntity = matchedSite?.property?.entity || null;
+      if (matchedSite && !matchedEntity && matchedSite.entityId) {
+        matchedEntity = await prisma.entity.findUnique({
+          where: { id: matchedSite.entityId },
+        });
+      }
+
+      if (matchedSite && matchedEntity) {
         return {
           valid: true,
-          entityCode: matchedSite.entity.code,
-          entityId: matchedSite.entity.id,
+          entityCode: matchedEntity.code,
+          entityId: matchedEntity.id,
           siteId: matchedSite.id,
+          propertyId: matchedSite.propertyId || undefined,
           matchedDomain: matchedSite.domain,
         };
       }
@@ -156,11 +170,19 @@ export async function resolveAndValidateTenant(options: TenantValidationOptions)
   }
 
   // 4. Resolve entity from database
-  const entity = await prisma.entity.findUnique({
-    where: { code: rawEntityCode },
+  const entity = await prisma.entity.findFirst({
+    where: {
+      code: {
+        equals: rawEntityCode,
+        mode: 'insensitive',
+      },
+    },
     include: {
-      sites: true,
-      properties: true,
+      properties: {
+        include: {
+          sites: true,
+        },
+      },
     },
   });
 
@@ -184,17 +206,20 @@ export async function resolveAndValidateTenant(options: TenantValidationOptions)
     };
   }
 
+  const allSites: Site[] = (entity.properties || []).flatMap((p: any) => p.sites || []);
+  const primaryProperty = entity.properties?.[0];
+  const primarySite = primaryProperty?.sites?.[0];
+
   // 5. If no incoming host could be extracted
   if (!incomingHost) {
     // If local dev is allowed and request has no origin/referer, permit with entity's primary site
     if (allowLocal) {
-      const primarySite = entity.sites[0];
       return {
         valid: true,
         entityCode: entity.code,
         entityId: entity.id,
-        siteId: primarySite?.id || entity.properties[0]?.id || '00000000-0000-0000-0000-000000000001',
-        matchedDomain: primarySite?.domain || 'localhost',
+        siteId: primarySite?.id || primaryProperty?.id || '00000000-0000-0000-0000-000000000001',
+        matchedDomain: primarySite?.domain || primaryProperty?.domain || 'localhost',
       };
     }
 
@@ -209,18 +234,17 @@ export async function resolveAndValidateTenant(options: TenantValidationOptions)
 
   // 6. Handle Localhost / Local Address in development/staging
   if (isLocalAddress(incomingHost) && allowLocal) {
-    const primarySite = entity.sites[0];
     return {
       valid: true,
       entityCode: entity.code,
       entityId: entity.id,
-      siteId: primarySite?.id || entity.properties[0]?.id || '00000000-0000-0000-0000-000000000001',
+      siteId: primarySite?.id || primaryProperty?.id || '00000000-0000-0000-0000-000000000001',
       matchedDomain: incomingHost,
     };
   }
 
   // 7. Verify incomingHost against registered Sites and Properties for this entity
-  let matchedSite = (entity.sites || []).find((s: Site) => isDomainAuthorized(incomingHost, s.domain));
+  let matchedSite = allSites.find((s: Site) => isDomainAuthorized(incomingHost, s.domain));
   let matchedProperty = (entity.properties || []).find((p: Property) => isDomainAuthorized(incomingHost, p.domain));
 
   if (!matchedSite && !matchedProperty) {

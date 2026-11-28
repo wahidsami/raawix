@@ -306,7 +306,21 @@ export class MapApiClient {
         clearTimeout(timeoutId);
 
         if (response.status === 404) {
-          this.notify('not-scanned', null, 'Page not scanned yet');
+          const errBody = await response.json().catch(() => null);
+          const errMsg = errBody?.error || '';
+          if (/entity not found/i.test(errMsg)) {
+            this.notify('entity-not-found', null, errMsg || 'Entity not recognized');
+          } else if (/property not found|domain not/i.test(errMsg)) {
+            this.notify('unauthorized-domain', null, errMsg || 'Domain unauthorized');
+          } else {
+            this.notify('not-scanned', null, errMsg || 'Page not scanned yet');
+          }
+          return null;
+        }
+
+        if (response.status === 403) {
+          const errBody = await response.json().catch(() => null);
+          this.notify('unauthorized-domain', null, errBody?.error || 'Domain unauthorized');
           return null;
         }
 
@@ -328,6 +342,14 @@ export class MapApiClient {
         const freshness = evaluateFreshness(validated.fingerprint, liveFp);
         this.currentFreshness = freshness;
 
+        // 5. Cache valid payload
+        this.cache.set(cacheKey, validated);
+
+        if (!validated.assistiveMap) {
+          this.notify('map-unavailable', validated, 'AssistiveMap unavailable for this page');
+          return validated;
+        }
+
         if (freshness.status === 'outdated') {
           this.notify('outdated', validated, freshness.reason);
           return validated;
@@ -336,8 +358,6 @@ export class MapApiClient {
           return validated;
         }
 
-        // 5. Cache valid payload
-        this.cache.set(cacheKey, validated);
         this.notify('ready', validated, freshness.reason);
         return validated;
       } catch (err: any) {
@@ -398,6 +418,8 @@ export class MapApiClient {
       this.notify('invalid', null, 'Invalid assistiveMap structure in package');
       return null;
     }
+
+    return payload as PagePackageResponse;
 
     return payload as PagePackageResponse;
   }

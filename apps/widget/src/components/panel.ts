@@ -1642,7 +1642,11 @@ export class PanelComponent {
       case 'unknown':
       case 'outdated':
       case 'mismatch':
+      case 'map-unavailable':
         return 'warning';
+      case 'not-scanned':
+      case 'entity-not-found':
+      case 'unauthorized-domain':
       case 'offline':
       case 'invalid':
       case 'error':
@@ -1660,6 +1664,12 @@ export class PanelComponent {
         return t.mapStatusLoading || 'Loading...';
       case 'not-scanned':
         return t.mapStatusNotScanned || 'Not Scanned';
+      case 'entity-not-found':
+        return t.mapStatusEntityNotFound || 'Entity Not Recognized';
+      case 'unauthorized-domain':
+        return t.mapStatusDomainUnauthorized || 'Domain Unauthorized';
+      case 'map-unavailable':
+        return t.mapStatusMapUnavailable || 'Map Unavailable';
       case 'offline':
         return t.mapStatusOffline || 'Offline';
       case 'outdated':

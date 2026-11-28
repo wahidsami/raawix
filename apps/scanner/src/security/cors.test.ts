@@ -136,6 +136,24 @@ describe('Mission 04.1 — CORS Security & Exact-Match Allowlist', () => {
       expect(body).toEqual({ ok: true });
     });
 
+    it('handles OPTIONS preflight request correctly for approved origin with X-Entity-Code header', async () => {
+      const res = await fetch(`${baseUrl}/api/scan`, {
+        method: 'OPTIONS',
+        headers: {
+          Origin: 'https://demo.raawi.ia',
+          'Access-Control-Request-Method': 'POST',
+          'Access-Control-Request-Headers': 'Content-Type, X-Entity-Code',
+        },
+      });
+
+      expect(res.status).toBe(204);
+      expect(res.headers.get('access-control-allow-origin')).toBe('https://demo.raawi.ia');
+      expect(res.headers.get('access-control-allow-methods')).toContain('POST');
+      const allowHeaders = res.headers.get('access-control-allow-headers') || '';
+      expect(allowHeaders.toLowerCase()).toContain('x-entity-code');
+      expect(res.headers.get('access-control-max-age')).toBe('86400');
+    });
+
     it('handles OPTIONS preflight request correctly for approved origin', async () => {
       const res = await fetch(`${baseUrl}/api/scan`, {
         method: 'OPTIONS',

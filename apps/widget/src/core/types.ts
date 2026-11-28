@@ -109,7 +109,20 @@ export interface PagePackageResponse {
   scanTimestamp?: string | null;
 }
 
-export type MapFetchStatus = 'idle' | 'loading' | 'ready' | 'not-scanned' | 'error' | 'mismatch' | 'offline' | 'outdated' | 'invalid' | 'unknown';
+export type MapFetchStatus =
+  | 'idle'
+  | 'loading'
+  | 'ready'
+  | 'not-scanned'
+  | 'entity-not-found'
+  | 'unauthorized-domain'
+  | 'map-unavailable'
+  | 'error'
+  | 'mismatch'
+  | 'offline'
+  | 'outdated'
+  | 'invalid'
+  | 'unknown';
 
 export type MagnifierScale = 1.5 | 2.0 | 2.5 | 3.0;
 

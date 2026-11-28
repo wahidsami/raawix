@@ -1130,7 +1130,7 @@ app.get('/api/widget/page-package', async (req, res) => {
 
     // Import services
     const { assistiveMapRepository } = await import('./db/assistive-map-repository.js');
-    const { computeCanonicalUrl, getHostname } = await import('./crawler/url-utils.js');
+    const { computeCanonicalUrl, getHostname, stripLanguageParams } = await import('./crawler/url-utils.js');
     const { getPrismaClient } = await import('./db/client.js');
     const prisma = await getPrismaClient();
 
@@ -1141,9 +1141,14 @@ app.get('/api/widget/page-package', async (req, res) => {
 
     // NEW: Resolve by entityCode
     if (entityCode && prisma) {
-      // Find entity by code
-      entity = await prisma.entity.findUnique({
-        where: { code: entityCode },
+      // Find entity by code (case-insensitive and trimmed)
+      entity = await prisma.entity.findFirst({
+        where: {
+          code: {
+            equals: entityCode.trim(),
+            mode: 'insensitive',
+          },
+        },
         include: {
           properties: true,
         },
@@ -1183,12 +1188,29 @@ app.get('/api/widget/page-package', async (req, res) => {
           summaryJson: true,
         },
       });
+
+      // If no scan directly linked to propertyId, check for completed scans on this hostname
+      if (!latestScan) {
+        latestScan = await prisma.scan.findFirst({
+          where: {
+            hostname: requestDomain,
+            status: 'completed',
+          },
+          orderBy: { completedAt: 'desc' },
+          select: {
+            scanId: true,
+            completedAt: true,
+            summaryJson: true,
+          },
+        });
+      }
     } else {
       // Legacy: Use domain or siteId
       requestDomain = domain || getHostname(url);
     }
 
     const canonicalUrl = computeCanonicalUrl(url);
+    const langAgnosticUrl = stripLanguageParams(canonicalUrl);
 
     // Find page version (prefer scan-based lookup if we have latestScan)
     let pageVersionMatch: any = null;
@@ -1203,6 +1225,9 @@ app.get('/api/widget/page-package', async (req, res) => {
                 { url: canonicalUrl },
                 { canonicalUrl: canonicalUrl },
                 { finalUrl: url },
+                { url: langAgnosticUrl },
+                { canonicalUrl: langAgnosticUrl },
+                { finalUrl: langAgnosticUrl },
               ],
             },
             take: 1,

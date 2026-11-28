@@ -23,6 +23,10 @@ export function getExactAllowedOrigins(): Set<string> {
     });
   }
 
+  // Trusted demo lab origins
+  origins.add('https://bad-demo.unifinitylab.com');
+  origins.add('https://good-demo.unifinitylab.com');
+
   // In development and test environments only, allow dedicated local demo ports
   if (process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test') {
     origins.add('http://localhost:4173');
@@ -95,6 +99,8 @@ export function createCorsOptions(allowedOrigins: Set<string> = getExactAllowedO
       'If-Modified-Since',
       'Cache-Control',
       'Range',
+      'X-Entity-Code',
+      'x-entity-code',
     ],
     exposedHeaders: ['Content-Type', 'Content-Range'],
     maxAge: 86400, // 24 hours preflight cache

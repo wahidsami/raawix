@@ -152,3 +152,30 @@ export function computeCanonicalUrl(url: string): string {
   }
 }
 
+/**
+ * Strips language/locale-only query parameters (lang, language, locale, hl)
+ * while preserving all other routing or content query parameters.
+ */
+export function stripLanguageParams(url: string): string {
+  try {
+    const parsed = new URL(url);
+    let modified = false;
+    for (const key of ['lang', 'language', 'locale', 'hl']) {
+      if (parsed.searchParams.has(key)) {
+        parsed.searchParams.delete(key);
+        modified = true;
+      }
+    }
+    if (modified) {
+      if (parsed.pathname !== '/' && parsed.pathname.endsWith('/')) {
+        parsed.pathname = parsed.pathname.slice(0, -1);
+      }
+      return parsed.toString();
+    }
+    return url;
+  } catch {
+    return url;
+  }
+}
+
+

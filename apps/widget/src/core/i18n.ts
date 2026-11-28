@@ -99,6 +99,9 @@ export interface TranslationDictionary {
   pageInsights: string;
   mapStatusReady: string;
   mapStatusNotScanned: string;
+  mapStatusEntityNotFound: string;
+  mapStatusDomainUnauthorized: string;
+  mapStatusMapUnavailable: string;
   mapStatusLoading: string;
   mapStatusOffline: string;
   mapStatusMismatch: string;
@@ -436,6 +439,9 @@ export const translations: Record<Locale, TranslationDictionary> = {
     pageInsights: 'معلومات الصفحة وخريطة الوصول',
     mapStatusReady: 'خريطة الوصول مفعلة',
     mapStatusNotScanned: 'الصفحة غير ممسوحة بعد',
+    mapStatusEntityNotFound: 'الجهة غير مسجلة في النظام',
+    mapStatusDomainUnauthorized: 'النطاق غير مصرح به للجهة',
+    mapStatusMapUnavailable: 'خريطة الوصول غير متوفرة بعد',
     mapStatusLoading: 'جاري تحميل خريطة الوصول...',
     mapStatusOffline: 'الخدمة غير متوفرة حالياً',
     mapStatusMismatch: 'بيانات الخريطة غير مطابقة',
@@ -770,6 +776,9 @@ export const translations: Record<Locale, TranslationDictionary> = {
     pageInsights: 'Page Insights & Assistive Map',
     mapStatusReady: 'Assistive Map Active',
     mapStatusNotScanned: 'Page not scanned yet',
+    mapStatusEntityNotFound: 'Entity not recognized',
+    mapStatusDomainUnauthorized: 'Domain unauthorized',
+    mapStatusMapUnavailable: 'AssistiveMap unavailable',
     mapStatusLoading: 'Loading assistive map...',
     mapStatusOffline: 'Service temporarily unavailable',
     mapStatusMismatch: 'Map data mismatched or stale',

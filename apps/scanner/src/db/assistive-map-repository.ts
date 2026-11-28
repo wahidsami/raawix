@@ -1,6 +1,6 @@
 import { getPrismaClient } from './client.js';
 import { StructuredLogger } from '../utils/logger.js';
-import { getHostname } from '../crawler/url-utils.js';
+import { getHostname, stripLanguageParams } from '../crawler/url-utils.js';
 import type { AssistiveMap, ConfidenceSummary } from '../assistive/assistive-map-generator.js';
 
 /**
@@ -220,6 +220,31 @@ export class AssistiveMapRepository {
           matchedUrl: pageVersion.finalUrl || pageVersion.canonicalUrl,
           matchConfidence: 'high',
         };
+      }
+
+      // Strategy 2b: Language-agnostic canonical match (exact page identity under language toggle)
+      const langAgnosticUrl = stripLanguageParams(canonicalUrl);
+      if (langAgnosticUrl !== canonicalUrl) {
+        pageVersion = await prisma.pageVersion.findFirst({
+          where: {
+            siteId: site.id,
+            OR: [
+              { canonicalUrl: langAgnosticUrl },
+              { finalUrl: langAgnosticUrl },
+            ],
+          },
+          orderBy: {
+            generatedAt: 'desc',
+          },
+        });
+
+        if (pageVersion) {
+          return {
+            pageVersionId: pageVersion.id,
+            matchedUrl: pageVersion.canonicalUrl,
+            matchConfidence: 'high',
+          };
+        }
       }
 
       // Strategy 3: Queryless match
