@@ -683,7 +683,7 @@ export class GuidedFormAssistant {
           <!-- Sensitive read-back explicit consent toggle -->
           <div style="margin-bottom: 16px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px 12px;">
             <label style="display: flex; align-items: center; gap: 8px; font-size: 0.85rem; cursor: pointer;">
-              <input type="checkbox" id="raawi-assistant-consent-chk" ${this.sensitiveConsent ? 'checked' : ''} />
+              <input type="checkbox" id="raawi-assistant-consent-chk" aria-label="${escapeHtml(t.readSensitiveConsent || 'Allow unmasking and spoken read-back of sensitive fields')}" ${this.sensitiveConsent ? 'checked' : ''} />
               <span>${escapeHtml(t.readSensitiveConsent || 'Allow unmasking and spoken read-back of sensitive fields')}</span>
             </label>
           </div>

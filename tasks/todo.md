@@ -1,57 +1,52 @@
-# Tasks - Mission 05.1: AI Cost Governance & Live Provider Acceptance
+# Tasks - Mission 05.4: Widget Self-Voicing, Tab Layout & Accessible Control Naming
 
-- [x] 1. Mandatory Preflight & Gap Assessment
-  - [x] Verify Git baseline: HEAD `2dca98c5aa2c7860120f83b61a5443d84f24fe38` on branch `feature/semantic-core`
-  - [x] Verify clean working tree
-  - [x] Inspect existing conversational service, config, rate limits, and budget models
-  - [x] Document Architecture Gap Assessment
-- [x] 2. Tenant Attribution & Usage Accounting (`apps/scanner/src/api/tenant-usage.ts`)
-  - [x] Define `TenantUsageRecord`: tenantId (`entityCode`), provider, model, timestamp, inputTokens, outputTokens, totalTokens, outcome, estimatedCostUsd
-  - [x] Implement versioned model pricing configuration (`ModelPricing`)
-  - [x] Implement `TenantUsageTracker` to record every request with daily and monthly aggregation
-  - [x] Enforce privacy: zero storage of passwords, form values, raw page text, or complete transcripts
-  - [x] Handle unassigned / anonymous tenant requests without billing arbitrary tenants
-- [x] 3. Usage Limits & Concurrency Budget Enforcement (`apps/scanner/src/api/tenant-budget.ts`)
-  - [x] Configurable tenant limits: max input/output tokens, daily/monthly request limits, daily/monthly spending limits ($USD)
-  - [x] Pre-request budget check with concurrency reservation (reserve estimated slot -> reconcile with actual token usage)
-  - [x] Handle budget exhaustion gracefully: block paid AI calls, return accessible multilingual response, preserve deterministic navigation
-  - [x] Provide documented recommended default limits for Product Owner approval
-- [x] 4. Cost Optimization: Caching & In-Flight Deduplication (`apps/scanner/src/api/conversational-cache.ts`)
-  - [x] Implement tenant-isolated, content-fingerprinted response cache (TTL + LRU)
-  - [x] Implement in-flight request deduplication for concurrent identical queries
-  - [x] Implement client and server context minimization / token budgeting
-- [x] 5. ConversationalService & API Integration (`apps/scanner/src/api/conversational-service.ts`, `apps/scanner/src/index.ts`)
-  - [x] Update `ConversationalRequest` to require/include `entityCode`
-  - [x] Capture live token usage metadata from OpenAI (`completion.usage`) and Gemini (`usageMetadata`)
-  - [x] Wire `ConversationalService` to `TenantBudgetManager`, `TenantUsageTracker`, and `ConversationalCache`
-  - [x] Update `POST /api/widget/converse` to validate `entityCode`, check budget, and return token attribution
-  - [x] Wire widget `ConversationalEngine` to forward `entityCode` from `AccessibilityWidget` / `StateManager`
-- [x] 6. Live AI Provider Acceptance Test (Real Provider Execution)
-  - [x] Execute real provider test using configured `GEMINI_API_KEY` from `apps/scanner/.env`
-  - [x] Capture real provider diagnostic (HTTP 400 `API_KEY_INVALID`: unconfigured/expired credentials in local env)
-  - [x] Per Section 6 instruction: Honestly report live provider acceptance as BLOCKED awaiting active credentials
-- [x] 7. Comprehensive Acceptance Test Suite (`apps/scanner/src/api/__tests__/mission-05-1.test.ts`)
-  - [x] Unit & integration tests for tenant isolation, invalid tenant identity, limits, concurrency reservation, timeout/failure fallback, caching, and deterministic navigation (14/14 tests passing)
-- [x] 8. Full Monorepo Verification & Bundle Sync
-  - [x] Full scanner tests (`pnpm --filter @raawi-x/scanner test -- --run` -> 31 files, 260 tests passed)
-  - [x] Full widget tests (`pnpm tsx --test apps/widget/test/mission-05.test.ts` -> 29/29 tests passed)
-  - [x] Production build (`pnpm --filter @raawi-x/widget build` & scanner build)
-  - [x] Sync demo sites & verify identical SHA-256 hash across all 3 distributions (`ADF0483231ED4C275CFDFBCE50864F4145ED3521BDA247AFBBD970E1BEFDA2E1`)
-  - [x] Demo sites verification (`pnpm test:demo-sites` -> 100% verified)
-- [x] 9. Git Commit, Push & Final Delivery Report
-  - [x] Commit all changes to `feature/semantic-core`
-  - [x] Push to `origin feature/semantic-core`
-  - [x] Deliver comprehensive final report with cost calculations, gap assessment, and acceptance evidence
+- [x] 1. Preflight & Root Cause Analysis
+  - [x] Verify Git baseline: HEAD `13646e542f96b77b4ee7a771b105d4e92f7ed7d7` on branch `feature/semantic-core`
+  - [x] Inspect existing widget self-voicing announcements, tab styles, and toggle naming
+  - [x] Identify root causes of tabpanel dump, tab bar layout collision, and generic toggle announcements
+- [x] 2. Self-Voicing Concise Announcements & Tab Panel Handling (`apps/widget/src/core/widget-self-voicing.ts`)
+  - [x] Implement concise element announcements: Name first, role once, state only when applicable, tab position
+  - [x] Suppress full recursive text dump on `role="tabpanel"` / `.raawi-tab-body` focus (announce `<TabName>, panel.`)
+  - [x] Robust accessible name resolution (aria-label, aria-labelledby, label[for], enclosing label, card title)
+  - [x] Announce updated state once on control activation (change listener)
+  - [x] Deduplicate announcements within 350ms window
+  - [x] Preserve backwards compatibility for legacy instruction tests
+- [x] 3. Tab Bar Visual Stacking Context & Mobile Layout (`apps/widget/src/styles/widget-styles.ts`)
+  - [x] Fix stacking contexts: header `z-index: 15`, tab bar `z-index: 10`, tab body `z-index: 1`
+  - [x] Fix flex layout: `.raawi-panel-header` flex-shrink: 0, `.raawi-tab-bar` flex-shrink: 0, `.raawi-tab-body` `flex: 1 1 auto; min-height: 0;`
+  - [x] Add responsive styling for mobile viewports (320px/375px/768px) ensuring zero clipping or obscuration
+- [x] 4. Accessible Names & ARIA Attributes for Controls (`apps/widget/src/components/panel.ts`, `guided-form-assistant.ts`)
+  - [x] Add `role="switch"` and dynamic `aria-checked` to all setting toggle switches
+  - [x] Ensure explicit accessible `aria-label` on `#raawi-toggle-quick-voice` and `#raawi-toggle-quick-voice-autolisten`
+  - [x] Add `aria-label` to `#raawi-assistant-consent-chk` in `guided-form-assistant.ts`
+- [x] 5. Mission 05.4 Acceptance Test Suite (`apps/widget/test/mission-05-4.test.ts`)
+  - [x] Test concise tab focus announcement (EN: "Assist, tab, selected, 1 of 4." / AR: "المساعدة، تبويب، محدد، 1 من 4.")
+  - [x] Test tabpanel focus announcement without recursive text dump ("Assist, panel.")
+  - [x] Test toggle switch focus and activation announcements
+  - [x] Test checkbox focus and activation announcements
+  - [x] Test button focus announcement
+  - [x] Test CSS stacking and flex properties
+- [x] 6. Viewport Screenshot Verification
+  - [x] Capture widget rendered at 320px, 375px, 768px, and 1280px in AR and EN
+  - [x] Verify tab bar visibility, positioning above active content panel, and non-overlapping bounding rects
+- [x] 7. Regression Testing, Monorepo Build & Bundle Synchronization
+  - [x] Run full scanner tests: 32/32 files, 272/272 tests passing
+  - [x] Run full widget tests: 33/33 tests passing across `mission-04-2-c` and `mission-05-4`, 29/29 passing in `mission-05`
+  - [x] Build widget bundle and sync all 3 distribution paths with identical SHA-256 (`501C0BEFDEE7A288420556131CEE4F989B5402BE52D5AA59CC8EB336ABB03FDA`)
+  - [x] Run demo sites verification: 100% verified across Good DOM, Bad DOM, and runtime independence
+- [x] 8. Git Commit, Push & Delivery Report
+  - [x] Commit all changes to `origin/feature/semantic-core`
+  - [x] Compile comprehensive final report with AR/EN shortcut tables, before/after announcements, and screenshot evidence
 
 ## Review & Verification Summary
-- **Baseline Commit:** `2dca98c5aa2c7860120f83b61a5443d84f24fe38`
+- **Baseline Commit:** `13646e542f96b77b4ee7a771b105d4e92f7ed7d7`
 - **Branch:** `feature/semantic-core`
-- **Mission Status:** Completed. All cost governance, tenant attribution, concurrency reservation, and caching criteria fully implemented and tested.
+- **Mission Status:** Completed. All self-voicing conciseness, tab layout stacking contexts, and accessible control naming criteria fully implemented, tested, and verified.
 - **Automated Tests:**
-  - Mission 05.1 scanner acceptance suite: 14/14 tests passing.
-  - Full scanner test suite: 260/260 tests passing across 31 files.
-  - Mission 05 widget suite: 29/29 tests passing across 13 suites.
-  - Demo sites verification: Good DOM & Bad DOM verified, screenshots generated.
-- **Bundle SHA-256:** `ADF0483231ED4C275CFDFBCE50864F4145ED3521BDA247AFBBD970E1BEFDA2E1` identical in all 3 distribution paths.
-- **Live Provider Status:** BLOCKED (per Section 6 instruction, local environment `GEMINI_API_KEY` returned 400 `API_KEY_INVALID`; awaiting authorized provider credentials from Product Owner).
+  - Mission 05.4 widget acceptance suite: 16/16 tests passing.
+  - Mission 04.2-C widget regression suite: 17/17 tests passing.
+  - Mission 05 widget conversational suite: 29/29 tests passing.
+  - Full scanner test suite: 272/272 tests passing across 32 files.
+  - Demo sites verification: Good DOM & Bad DOM 100% verified.
+- **Bundle SHA-256:** `501C0BEFDEE7A288420556131CEE4F989B5402BE52D5AA59CC8EB336ABB03FDA` identical in all 3 distribution paths.
 - **Deployment Safety:** Production deployment PROHIBITED. Staging/VPS deployment NOT AUTHORIZED. Changes pushed cleanly to git remote.

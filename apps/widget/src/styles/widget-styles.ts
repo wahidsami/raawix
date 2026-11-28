@@ -409,6 +409,9 @@ export const WIDGET_CSS = `
     background: var(--surface);
     border-bottom: 1px solid var(--border);
     gap: 10px;
+    flex-shrink: 0;
+    position: relative;
+    z-index: 15;
   }
 
   .raawi-brand-group {
@@ -540,7 +543,13 @@ export const WIDGET_CSS = `
     padding: 4px 6px 0;
     gap: 4px;
     overflow-x: auto;
+    overflow-y: hidden;
     scrollbar-width: none;
+    flex-shrink: 0;
+    position: relative;
+    z-index: 10;
+    box-sizing: border-box;
+    width: 100%;
   }
 
   .raawi-tab-bar::-webkit-scrollbar {
@@ -598,10 +607,15 @@ export const WIDGET_CSS = `
   .raawi-tab-body {
     padding: 16px;
     overflow-y: auto;
-    flex: 1;
+    overflow-x: hidden;
+    flex: 1 1 auto;
+    min-height: 0;
     display: flex;
     flex-direction: column;
     gap: 16px;
+    position: relative;
+    z-index: 1;
+    -webkit-overflow-scrolling: touch;
   }
 
   /* Control Card */
@@ -2034,6 +2048,22 @@ export const WIDGET_CSS = `
       border-bottom: none !important;
       padding-bottom: env(safe-area-inset-bottom, 12px);
       box-shadow: 0 -8px 30px rgba(15, 23, 42, 0.25) !important;
+    }
+
+    .raawi-tab-bar {
+      padding: 4px 4px 0 !important;
+      gap: 2px !important;
+    }
+
+    .raawi-tab-btn {
+      padding: 8px 4px !important;
+      font-size: 11.5px !important;
+      gap: 4px !important;
+    }
+
+    .raawi-tab-icon {
+      width: 14px !important;
+      height: 14px !important;
     }
 
     :host([dir="rtl"]) .raawi-panel-container,

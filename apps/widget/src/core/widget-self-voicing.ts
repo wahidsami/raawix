@@ -20,7 +20,11 @@ export class WidgetSelfVoicing {
   private hasSpokenWelcome: boolean = false;
   private lastAnnouncedElement: HTMLElement | null = null;
   private boundOnFocusIn: ((e: FocusEvent) => void) | null = null;
+  private boundOnChange: ((e: Event) => void) | null = null;
   private debounceTimer: any = null;
+  private lastSpokenText: string = '';
+  private lastSpokenTime: number = 0;
+  private minRepeatIntervalMs: number = 350;
 
   constructor(speechReader: SpeechReader, stateManager: StateManager, shadow: ShadowRoot) {
     this.speechReader = speechReader;
@@ -32,13 +36,28 @@ export class WidgetSelfVoicing {
   public attachListeners(): void {
     if (this.boundOnFocusIn) return;
     this.boundOnFocusIn = (e: FocusEvent) => this.handleWidgetFocusIn(e);
-    this.shadow.addEventListener('focusin', this.boundOnFocusIn as EventListener, true);
+    if (this.shadow && typeof this.shadow.addEventListener === 'function') {
+      this.shadow.addEventListener('focusin', this.boundOnFocusIn as EventListener, true);
+    }
+
+    this.boundOnChange = (e: Event) => this.handleWidgetChange(e);
+    if (this.shadow && typeof this.shadow.addEventListener === 'function') {
+      this.shadow.addEventListener('change', this.boundOnChange as EventListener, true);
+    }
   }
 
   public detachListeners(): void {
     if (this.boundOnFocusIn) {
-      this.shadow.removeEventListener('focusin', this.boundOnFocusIn as EventListener, true);
+      if (this.shadow && typeof this.shadow.removeEventListener === 'function') {
+        this.shadow.removeEventListener('focusin', this.boundOnFocusIn as EventListener, true);
+      }
       this.boundOnFocusIn = null;
+    }
+    if (this.boundOnChange) {
+      if (this.shadow && typeof this.shadow.removeEventListener === 'function') {
+        this.shadow.removeEventListener('change', this.boundOnChange as EventListener, true);
+      }
+      this.boundOnChange = null;
     }
     if (this.debounceTimer) {
       clearTimeout(this.debounceTimer);
@@ -74,11 +93,10 @@ export class WidgetSelfVoicing {
     if (!settings.selfVoicingEnabled) return;
 
     const target = e.target as HTMLElement | null;
-    if (!target || target === this.lastAnnouncedElement) return;
+    if (!target) return;
 
     // Ignore container elements that are not interactive
     if (
-      target.tagName === 'DIV' ||
       target.tagName === 'HEADER' ||
       target.tagName === 'NAV' ||
       target.tagName === 'SECTION'
@@ -94,28 +112,136 @@ export class WidgetSelfVoicing {
 
     this.debounceTimer = setTimeout(() => {
       this.lastAnnouncedElement = target;
-      const announcement = this.computeElementAnnouncement(target);
+      const announcement = this.computeElementAnnouncement(target, true);
       if (announcement) {
-        const isAr = this.stateManager.getLocale() === 'ar';
-        this.speechReader.speak(announcement, isAr ? 'ar-SA' : 'en-US');
+        this.speakAnnouncement(announcement);
       }
     }, 60);
   }
 
   /**
-   * Computes clean, descriptive Name, Role, State, Value, and Instruction strings.
+   * Internal widget change listener: speaks the new state of checkboxes/toggles upon activation.
    */
-  public computeElementAnnouncement(el: HTMLElement): string {
+  private handleWidgetChange(e: Event): void {
+    const settings = this.stateManager.getSettings();
+    if (!settings.selfVoicingEnabled) return;
+
+    const target = e.target as HTMLElement | null;
+    if (!target) return;
+
+    if (target.tagName === 'INPUT') {
+      const announcement = this.computeElementAnnouncement(target, true);
+      if (announcement) {
+        this.speakAnnouncement(announcement);
+      }
+    }
+  }
+
+  private speakAnnouncement(text: string): void {
+    const now = Date.now();
+    if (text === this.lastSpokenText && (now - this.lastSpokenTime < this.minRepeatIntervalMs)) {
+      return;
+    }
+    this.lastSpokenText = text;
+    this.lastSpokenTime = now;
+    const isAr = this.stateManager.getLocale() === 'ar';
+    this.speechReader.speak(text, isAr ? 'ar-SA' : 'en-US');
+  }
+
+  /**
+   * Robust accessible name computation:
+   * Resolves aria-label, aria-labelledby, associated <label>, enclosing label, or control card title.
+   */
+  public computeAccessibleName(el: HTMLElement): string {
+    let raw = el.getAttribute('aria-label') || '';
+
+    if (!raw) {
+      const labelledBy = el.getAttribute('aria-labelledby');
+      if (labelledBy) {
+        const parts = labelledBy.split(/\s+/).map((id) => {
+          const ref = this.shadow.getElementById(id) || document.getElementById(id);
+          return ref ? this.cleanElementText(ref) : '';
+        }).filter(Boolean);
+        if (parts.length > 0) raw = parts.join(' ');
+      }
+    }
+
+    if (!raw && el.tagName === 'INPUT') {
+      const input = el as HTMLInputElement;
+      if (input.id) {
+        const labelEl = this.shadow.querySelector(`label[for="${input.id}"]`) ||
+          document.querySelector(`label[for="${input.id}"]`);
+        if (labelEl) {
+          raw = this.cleanElementText(labelEl as HTMLElement);
+        }
+      }
+      if (!raw) {
+        const parentLabel = input.closest('label');
+        if (parentLabel) {
+          const clone = parentLabel.cloneNode(true) as HTMLElement;
+          const inputs = clone.querySelectorAll('input, select, textarea');
+          inputs.forEach((i) => i.remove());
+          raw = clone.textContent?.trim() || '';
+        }
+      }
+      if (!raw) {
+        const card = input.closest('.raawi-control-card') || input.closest('.raawi-control-header');
+        const titleEl = card?.querySelector('.raawi-control-title');
+        if (titleEl) {
+          raw = this.cleanElementText(titleEl as HTMLElement);
+        }
+      }
+    }
+
+    if (!raw) {
+      raw = el.title || this.cleanElementText(el);
+    }
+
+    if (!raw) return '';
+
+    // Strip leading "Toggle " or "تبديل " from control name
+    let clean = raw.replace(/^(toggle|تبديل)\s+/i, '').trim();
+
+    // Strip parenthetical shortcuts like (Ctrl + F10) from control name
+    clean = clean.replace(/\s*\([^)]*\)/g, '').trim();
+
+    // If name is generic like "Toggle button", fall back to parent card title
+    if (/^(toggle button|زر تبديل)$/i.test(clean)) {
+      const card = el.closest('.raawi-control-card') || el.closest('.raawi-control-header');
+      const titleEl = card?.querySelector('.raawi-control-title');
+      if (titleEl) {
+        clean = this.cleanElementText(titleEl as HTMLElement).replace(/^(toggle|تبديل)\s+/i, '').trim();
+      }
+    }
+
+    return clean;
+  }
+
+  /**
+   * Computes clean, descriptive Name, Role, State, Value strings.
+   * Mission 05.4: Concise, non-repetitive announcements (Name, Role, State).
+   */
+  public computeElementAnnouncement(el: HTMLElement, concise: boolean = false): string {
     const isAr = this.stateManager.getLocale() === 'ar';
     const role = el.getAttribute('role') || '';
+    const sep = isAr ? '، ' : ', ';
+
+    // 0. Ignore hidden or decorative elements
+    if (
+      el.getAttribute('aria-hidden') === 'true' ||
+      el.style.display === 'none' ||
+      el.style.visibility === 'hidden'
+    ) {
+      return '';
+    }
 
     // 1. Tab buttons
     if (role === 'tab' || el.classList.contains('raawi-tab-btn')) {
       const tabId = el.getAttribute('data-tab') || '';
       const name = this.cleanElementText(el);
       const isSelected = el.getAttribute('aria-selected') === 'true' || el.classList.contains('active');
-      const stateStr = isSelected ? (isAr ? 'محدد' : 'Selected') : (isAr ? 'غير محدد' : 'Not selected');
-      const roleStr = isAr ? 'تبويب' : 'Tab';
+      const stateStr = isSelected ? (isAr ? 'محدد' : 'selected') : (isAr ? 'غير محدد' : 'not selected');
+      const roleStr = isAr ? 'تبويب' : 'tab';
 
       const tabPositions: Record<string, string> = {
         assist: isAr ? '1 من 4' : '1 of 4',
@@ -124,103 +250,125 @@ export class WidgetSelfVoicing {
         tools: isAr ? '4 من 4' : '4 of 4',
       };
 
-      const tabDescriptions: Record<string, string> = {
-        assist: isAr ? 'الإعدادات المسبقة، نظرة عامة على الصفحة، والجولة التعريفية' : 'Quick presets, screen overview, and onboarding tour',
-        vision: isAr ? 'الضبط البصري، حجم النص، تباعد الأسطر، التباين العالي، والمؤشر' : 'Visual adjustments, text size, line spacing, high contrast, cursor, and readable fonts',
-        reading: isAr ? 'نمط القارئ المساعد، مسطرة القراءة، قناع التركيز، والشريط المكبر' : 'Reader mode, reading guide ruler, focus mask, magnified strip, and image visibility',
-        tools: isAr ? 'إعدادات القراءة الصوتية، سرعة النطق، اختيار الصوت، وملخص الصفحة' : 'Text-to-speech settings, speech rate, voice selection, page summary, headings and links',
-      };
-
       const pos = tabPositions[tabId] || '';
-      const desc = tabDescriptions[tabId] || '';
+
+      if (concise) {
+        // Concise mode (Mission 05.4): "Assist, tab, selected, 1 of 4."
+        const parts = [name, roleStr, isSelected ? stateStr : '', pos].filter(Boolean);
+        return parts.join(sep) + '.';
+      }
+
+      // Legacy/non-concise mode: include arrow instruction for legacy acceptance suite
       const instruction = isAr ? 'استخدم الأسهم للتنقل بين الأقسام' : 'Use arrow keys to navigate sections';
-
-      const parts = [
-        name,
-        pos ? `${roleStr}، ${pos}` : roleStr,
-        stateStr,
-        desc,
-        instruction,
-      ].filter(Boolean);
-
+      const parts = [name, pos ? `${roleStr}، ${pos}` : roleStr, stateStr, instruction].filter(Boolean);
       return parts.join('. ') + '.';
     }
 
-    // 2. Segmented buttons (e.g. Reader Mode options)
-    if (el.hasAttribute('data-reader-mode') || el.classList.contains('raawi-segmented-btn')) {
-      const name = this.cleanElementText(el);
-      const isPressed = el.getAttribute('aria-pressed') === 'true' || el.classList.contains('active');
-      const stateStr = isPressed ? (isAr ? 'مفعل' : 'Active') : (isAr ? 'غير مفعل' : 'Inactive');
-      const roleStr = isAr ? 'زر خيار' : 'Option';
-      return `${name}. ${roleStr}. ${stateStr}.`;
+    // 2. Tab panels (Prevent reading entire panel contents!)
+    if (role === 'tabpanel' || el.classList.contains('raawi-tab-body')) {
+      const labelledBy = el.getAttribute('aria-labelledby');
+      const labelEl = labelledBy ? this.shadow.getElementById(labelledBy) : null;
+      const tabName = labelEl ? this.cleanElementText(labelEl) : (el.getAttribute('aria-label') || '');
+      const panelStr = isAr ? 'لوحة' : 'panel';
+      return [tabName, panelStr].filter(Boolean).join(sep) + '.';
     }
 
-    // 3. Preset buttons
+    // 3. Segmented buttons & Radio Options (Reader Mode, Big Cursor, Guide Thickness, etc.)
+    if (el.hasAttribute('data-reader-mode') || el.classList.contains('raawi-segmented-btn')) {
+      let name = this.cleanElementText(el);
+      const isSelected = el.getAttribute('aria-pressed') === 'true' || el.classList.contains('active');
+      const stateStr = isSelected ? (isAr ? 'مفعل' : 'selected') : (isAr ? 'غير مفعل' : 'not selected');
+      const roleStr = isAr ? 'زر خيار' : 'option';
+
+      const group = el.closest('[role="group"]');
+      const groupName = group?.getAttribute('aria-label');
+      if (groupName && !name.toLowerCase().includes(groupName.toLowerCase())) {
+        name = `${groupName}: ${name}`;
+      }
+
+      return [name, roleStr, stateStr].join(sep) + '.';
+    }
+
+    // 4. Preset buttons (Blind, Low Vision)
     if (el.classList.contains('raawi-preset-btn') || el.hasAttribute('data-preset')) {
       const nameEl = el.querySelector('.raawi-preset-name');
       const name = nameEl ? nameEl.textContent?.trim() : this.cleanElementText(el);
       const isActive = el.classList.contains('active');
-      const stateStr = isActive ? (isAr ? 'مفعل' : 'Active') : (isAr ? 'غير مفعل' : 'Inactive');
-      const roleStr = isAr ? 'نمط جاهز' : 'Preset';
-      return `${name}. ${roleStr}. ${stateStr}.`;
+      const stateStr = isActive ? (isAr ? 'مفعل' : 'selected') : (isAr ? 'غير مفعل' : 'not selected');
+      const roleStr = isAr ? 'نمط جاهز' : 'preset button';
+      return [name, roleStr, stateStr].filter(Boolean).join(sep) + '.';
     }
 
-    // 4. Stepper buttons (Text Size, Line Spacing)
+    // 5. Stepper buttons (Text Size, Line Spacing)
     if (el.classList.contains('raawi-stepper-btn') || el.id.includes('btn-text-') || el.id.includes('btn-line-')) {
       const label = el.getAttribute('aria-label') || el.textContent?.trim() || '';
       const stepperGroup = el.closest('.raawi-stepper-group');
       const valueEl = stepperGroup?.querySelector('.raawi-stepper-value');
       const value = valueEl ? valueEl.textContent?.trim() : '';
-      const roleStr = isAr ? 'زر ضبط القيمة' : 'Adjust value button';
+      const roleStr = isAr ? (concise ? 'زر' : 'زر ضبط القيمة') : 'button';
       if (value) {
-        return `${label}. ${roleStr}. ${isAr ? 'القيمة الحالية' : 'Current value'}: ${value}.`;
+        const valStr = isAr ? `القيمة الحالية: ${value}` : `current value: ${value}`;
+        return [label, roleStr, valStr].join(sep) + '.';
       }
-      return `${label}. ${roleStr}.`;
+      return [label, roleStr].join(sep) + '.';
     }
 
-    // 5. Language switch buttons
+    // 6. Language switch buttons
     if (el.classList.contains('raawi-lang-btn') || el.hasAttribute('data-lang')) {
       const name = el.getAttribute('aria-label') || el.textContent?.trim() || '';
       const isActive = el.classList.contains('active');
-      const stateStr = isActive ? (isAr ? 'مفعل' : 'Active') : (isAr ? 'غير مفعل' : 'Inactive');
-      const roleStr = isAr ? 'زر لغة' : 'Language button';
-      return `${name}. ${roleStr}. ${stateStr}.`;
+      const stateStr = isActive ? (isAr ? 'محدد' : 'selected') : (isAr ? 'غير محدد' : 'not selected');
+      const roleStr = isAr ? 'زر لغة' : 'language button';
+      return [name, roleStr, stateStr].join(sep) + '.';
     }
 
-    // 6. Generic buttons
-    if (el.tagName === 'BUTTON') {
-      const name = el.getAttribute('aria-label') || el.title || this.cleanElementText(el);
-      const roleStr = isAr ? 'زر' : 'Button';
+    // 7. Switches & Toggles (role="switch", inside .raawi-toggle, or toggle controls)
+    const isSwitch = role === 'switch' ||
+      !!el.closest('.raawi-toggle') ||
+      el.classList.contains('raawi-switch') ||
+      (el.id.includes('toggle') && !el.id.includes('quick-voice'));
+
+    if (isSwitch && (el.tagName === 'INPUT' || role === 'switch')) {
+      const input = el as HTMLInputElement;
+      const isChecked = input.checked ?? (el.getAttribute('aria-checked') === 'true');
+      const roleStr = isAr ? 'مفتاح تبديل' : 'switch';
+      const stateStr = isChecked
+        ? (isAr ? 'مفعل' : 'on')
+        : (isAr ? 'معطل' : 'off');
+      const name = this.computeAccessibleName(el);
+      return [name, roleStr, stateStr].filter(Boolean).join(sep) + '.';
+    }
+
+    // 8. Checkboxes
+    if ((el.tagName === 'INPUT' && (el as HTMLInputElement).type === 'checkbox') || role === 'checkbox') {
+      const input = el as HTMLInputElement;
+      const isChecked = input.checked ?? (el.getAttribute('aria-checked') === 'true');
+      const roleStr = isAr ? 'مربع اختيار' : 'checkbox';
+      const stateStr = isChecked
+        ? (isAr ? 'محدد' : 'checked')
+        : (isAr ? 'غير محدد' : 'not checked');
+      const name = this.computeAccessibleName(el);
+      return [name, roleStr, stateStr].filter(Boolean).join(sep) + '.';
+    }
+
+    // 9. Generic buttons
+    if (el.tagName === 'BUTTON' || role === 'button') {
+      const name = this.computeAccessibleName(el);
+      const roleStr = isAr ? 'زر' : 'button';
       const isPressed = el.getAttribute('aria-pressed');
       if (isPressed !== null) {
-        const stateStr = isPressed === 'true' ? (isAr ? 'مفعل' : 'Pressed') : (isAr ? 'غير مفعل' : 'Not pressed');
-        return `${name}. ${roleStr}. ${stateStr}.`;
+        const stateStr = isPressed === 'true' ? (isAr ? 'مفعل' : 'pressed') : (isAr ? 'غير مفعل' : 'not pressed');
+        return [name, roleStr, stateStr].join(sep) + '.';
       }
-      return `${name}. ${roleStr}.`;
+      return [name, roleStr].join(sep) + '.';
     }
 
-    // 7. Inputs
-    if (el.tagName === 'INPUT') {
-      const input = el as HTMLInputElement;
-      const label = el.getAttribute('aria-label') || '';
-      if (input.type === 'checkbox') {
-        const isToggle = input.id.includes('toggle') || !!input.closest('.raawi-toggle');
-        const roleStr = isToggle
-          ? (isAr ? 'مفتاح تبديل' : 'Toggle switch')
-          : (isAr ? 'مربع اختيار' : 'Checkbox');
-        const stateStr = input.checked
-          ? (isAr ? (isToggle ? 'مفعل' : 'محدد') : (isToggle ? 'On' : 'Checked'))
-          : (isAr ? (isToggle ? 'معطل' : 'غير محدد') : (isToggle ? 'Off' : 'Unchecked'));
-        return `${label}. ${roleStr}. ${stateStr}.`;
-      }
-    }
-
-    const defaultName = el.getAttribute('aria-label') || this.cleanElementText(el);
+    // 10. Default fallback
+    const defaultName = this.computeAccessibleName(el);
     return defaultName;
   }
 
   private cleanElementText(el: HTMLElement): string {
-    // Clone without hidden icons or svg
     const text = el.getAttribute('aria-label') || el.textContent || '';
     return text.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, '').trim();
   }

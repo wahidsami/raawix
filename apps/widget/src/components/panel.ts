@@ -14,7 +14,8 @@ import type { GuidedFormAssistant } from './guided-form-assistant';
 import type { ReaderModeManager } from '../core/reader-mode';
 
 function escapeHtml(str: string): string {
-  return str.replace(/[&<>"']/g, (m) => ({
+  if (!str) return '';
+  return String(str).replace(/[&<>"']/g, (m) => ({
     '&': '&amp;',
     '<': '&lt;',
     '>': '&gt;',
@@ -339,7 +340,7 @@ export class PanelComponent {
               </div>
             </div>
             <label class="raawi-toggle">
-              <input type="checkbox" id="raawi-toggle-self-voicing" data-testid="raawi-toggle-self-voicing" ${settings.selfVoicingEnabled ? 'checked' : ''} aria-label="${t.toggleSelfVoicing}">
+              <input type="checkbox" role="switch" aria-checked="${settings.selfVoicingEnabled ? 'true' : 'false'}" id="raawi-toggle-self-voicing" data-testid="raawi-toggle-self-voicing" ${settings.selfVoicingEnabled ? 'checked' : ''} aria-label="${t.toggleSelfVoicing}">
               <span class="raawi-toggle-slider"></span>
             </label>
           </div>
@@ -423,7 +424,7 @@ export class PanelComponent {
               </div>
             </div>
             <label class="raawi-toggle">
-              <input type="checkbox" id="raawi-toggle-contrast" ${settings.contrastMode ? 'checked' : ''} aria-label="${t.toggleHighContrast}">
+              <input type="checkbox" role="switch" aria-checked="${settings.contrastMode ? 'true' : 'false'}" id="raawi-toggle-contrast" ${settings.contrastMode ? 'checked' : ''} aria-label="${t.toggleHighContrast}">
               <span class="raawi-toggle-slider"></span>
             </label>
           </div>
@@ -440,7 +441,7 @@ export class PanelComponent {
               </div>
             </div>
             <label class="raawi-toggle">
-              <input type="checkbox" id="raawi-toggle-focus-highlight" data-testid="raawi-tool-focus-highlight" ${settings.focusHighlight ? 'checked' : ''} aria-label="${t.toggleFocusHighlight}">
+              <input type="checkbox" role="switch" aria-checked="${settings.focusHighlight ? 'true' : 'false'}" id="raawi-toggle-focus-highlight" data-testid="raawi-tool-focus-highlight" ${settings.focusHighlight ? 'checked' : ''} aria-label="${t.toggleFocusHighlight}">
               <span class="raawi-toggle-slider"></span>
             </label>
           </div>
@@ -457,7 +458,7 @@ export class PanelComponent {
               </div>
             </div>
             <label class="raawi-toggle">
-              <input type="checkbox" id="raawi-toggle-readable-font" data-testid="raawi-tool-readable-font" ${settings.readableFont ? 'checked' : ''} aria-label="${t.toggleReadableFont}">
+              <input type="checkbox" role="switch" aria-checked="${settings.readableFont ? 'true' : 'false'}" id="raawi-toggle-readable-font" data-testid="raawi-tool-readable-font" ${settings.readableFont ? 'checked' : ''} aria-label="${t.toggleReadableFont}">
               <span class="raawi-toggle-slider"></span>
             </label>
           </div>
@@ -474,7 +475,7 @@ export class PanelComponent {
               </div>
             </div>
             <label class="raawi-toggle">
-              <input type="checkbox" id="raawi-toggle-highlight-links" data-testid="raawi-tool-highlight-links" ${settings.highlightLinks ? 'checked' : ''} aria-label="${t.toggleHighlightLinks}">
+              <input type="checkbox" role="switch" aria-checked="${settings.highlightLinks ? 'true' : 'false'}" id="raawi-toggle-highlight-links" data-testid="raawi-tool-highlight-links" ${settings.highlightLinks ? 'checked' : ''} aria-label="${t.toggleHighlightLinks}">
               <span class="raawi-toggle-slider"></span>
             </label>
           </div>
@@ -491,7 +492,7 @@ export class PanelComponent {
               </div>
             </div>
             <label class="raawi-toggle">
-              <input type="checkbox" id="raawi-toggle-stop-animations" data-testid="raawi-tool-stop-animations" ${settings.stopAnimations ? 'checked' : ''} aria-label="${t.toggleStopAnimations}">
+              <input type="checkbox" role="switch" aria-checked="${settings.stopAnimations ? 'true' : 'false'}" id="raawi-toggle-stop-animations" data-testid="raawi-tool-stop-animations" ${settings.stopAnimations ? 'checked' : ''} aria-label="${t.toggleStopAnimations}">
               <span class="raawi-toggle-slider"></span>
             </label>
           </div>
@@ -571,7 +572,7 @@ export class PanelComponent {
               </div>
             </div>
             <label class="raawi-toggle">
-              <input type="checkbox" id="raawi-toggle-reading-guide" data-testid="raawi-tool-reading-guide" ${settings.readingGuide ? 'checked' : ''} aria-label="${t.toggleReadingGuide}">
+              <input type="checkbox" role="switch" aria-checked="${settings.readingGuide ? 'true' : 'false'}" id="raawi-toggle-reading-guide" data-testid="raawi-tool-reading-guide" ${settings.readingGuide ? 'checked' : ''} aria-label="${t.toggleReadingGuide}">
               <span class="raawi-toggle-slider"></span>
             </label>
           </div>
@@ -596,7 +597,7 @@ export class PanelComponent {
               </div>
             </div>
             <label class="raawi-toggle">
-              <input type="checkbox" id="raawi-toggle-reading-mask" data-testid="raawi-tool-reading-mask" ${settings.readingMask ? 'checked' : ''} aria-label="${t.toggleReadingMask}">
+              <input type="checkbox" role="switch" aria-checked="${settings.readingMask ? 'true' : 'false'}" id="raawi-toggle-reading-mask" data-testid="raawi-tool-reading-mask" ${settings.readingMask ? 'checked' : ''} aria-label="${t.toggleReadingMask}">
               <span class="raawi-toggle-slider"></span>
             </label>
           </div>
@@ -621,7 +622,7 @@ export class PanelComponent {
               </div>
             </div>
             <label class="raawi-toggle">
-              <input type="checkbox" id="raawi-toggle-magnifier-strip" data-testid="raawi-tool-magnifier-strip" ${settings.magnifierStrip ? 'checked' : ''} aria-label="${t.toggleMagnifierStrip}">
+              <input type="checkbox" role="switch" aria-checked="${settings.magnifierStrip ? 'true' : 'false'}" id="raawi-toggle-magnifier-strip" data-testid="raawi-tool-magnifier-strip" ${settings.magnifierStrip ? 'checked' : ''} aria-label="${t.toggleMagnifierStrip}">
               <span class="raawi-toggle-slider"></span>
             </label>
           </div>
@@ -647,7 +648,7 @@ export class PanelComponent {
               </div>
             </div>
             <label class="raawi-toggle">
-              <input type="checkbox" id="raawi-toggle-hide-images" ${settings.hideImages ? 'checked' : ''} aria-label="${t.toggleHideImages}">
+              <input type="checkbox" role="switch" aria-checked="${settings.hideImages ? 'true' : 'false'}" id="raawi-toggle-hide-images" ${settings.hideImages ? 'checked' : ''} aria-label="${t.toggleHideImages}">
               <span class="raawi-toggle-slider"></span>
             </label>
           </div>
@@ -1597,6 +1598,7 @@ export class PanelComponent {
                 type="checkbox"
                 id="raawi-toggle-quick-voice"
                 data-testid="raawi-toggle-quick-voice"
+                aria-label="${t.enableQuickVoice || 'Enable Desktop Shortcut (Ctrl + F10)'}"
                 ${settings.quickVoiceActivation ? 'checked' : ''}
                 style="width: 16px; height: 16px; accent-color: #0d9488; cursor: pointer;"
               />
@@ -1609,6 +1611,7 @@ export class PanelComponent {
                 type="checkbox"
                 id="raawi-toggle-quick-voice-autolisten"
                 data-testid="raawi-toggle-quick-voice-autolisten"
+                aria-label="${t.quickVoiceAutoListen || 'Start listening automatically after opening'}"
                 ${settings.quickVoiceAutoListen ? 'checked' : ''}
                 style="width: 16px; height: 16px; accent-color: #0d9488; cursor: pointer;"
               />
@@ -1692,7 +1695,7 @@ export class PanelComponent {
               </div>
             </div>
             <label class="raawi-toggle" style="margin-top: 2px;">
-              <input type="checkbox" id="raawi-toggle-remediation" data-testid="raawi-tool-remediation" ${settings.remediationEnabled ? 'checked' : ''} ${!isReady ? 'disabled' : ''} aria-label="${t.enableRemediation || 'Enable Remediation'}">
+              <input type="checkbox" role="switch" aria-checked="${settings.remediationEnabled ? 'true' : 'false'}" id="raawi-toggle-remediation" data-testid="raawi-tool-remediation" ${settings.remediationEnabled ? 'checked' : ''} ${!isReady ? 'disabled' : ''} aria-label="${t.enableRemediation || 'Enable Remediation'}">
               <span class="raawi-toggle-slider"></span>
             </label>
           </div>
