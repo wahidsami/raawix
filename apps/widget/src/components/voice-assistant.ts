@@ -23,19 +23,120 @@ import type { GuidedFormAssistant } from './guided-form-assistant';
 import type { PanelComponent } from './panel';
 
 export type VoiceSessionState =
-  | 'CLOSED'
-  | 'REQUESTING_PERMISSION'
-  | 'INITIALIZING'
-  | 'GREETING_AND_LISTENING'
+  | 'IDLE'
   | 'LISTENING'
   | 'SPEECH_DETECTED'
   | 'TRANSCRIBING'
   | 'PROCESSING_COMMAND'
-  | 'SPEAKING_RESPONSE'
+  | 'RAAWI_SPEAKING'
   | 'READING_PAGE'
-  | 'RECOVERING_RECOGNITION'
   | 'PAUSED'
+  | 'CLOSED'
+  | 'INITIALIZING'
   | 'ERROR';
+
+export type AudioInputMode =
+  | 'PROCESSED_TRACK_FULL_DUPLEX'
+  | 'BROWSER_DEFAULT_MIC_FALLBACK'
+  | 'HALF_DUPLEX';
+
+export interface VoiceAssistantDiagnostics {
+  audioInputMode: AudioInputMode;
+  micTrackId: string | null;
+  meterTrackId: string | null;
+  isExplicitTrackAcceptedByRecognition: boolean;
+  effectiveTrackSettings: any;
+  vadStatus: { isSpeech: boolean; energy: number; noiseFloor: number };
+  recentEvents: Array<{ type: string; timestamp: number; details?: any }>;
+}
+
+export interface VADConfig {
+  energyThreshold: number;
+  onsetDurationMs: number;
+  hangoverDurationMs: number;
+}
+
+/**
+ * Lightweight Local Web Audio Voice Activity Detector (Mission 05.4-C)
+ * Operates on the authoritative microphone capture stream to detect speech onset/offset.
+ * Uses adaptive noise floor and hysteresis to reject clicks/pops.
+ * 100% Client-Side / Zero external network or API dependencies.
+ */
+export class VoiceActivityDetector {
+  private analyser: AnalyserNode;
+  private config: VADConfig;
+  private isSpeechActive: boolean = false;
+  private speechStartTimestamp: number = 0;
+  private lastHighEnergyTimestamp: number = 0;
+  private noiseFloor: number = 10;
+  private dataArray: Uint8Array;
+
+  constructor(analyser: AnalyserNode, config?: Partial<VADConfig>) {
+    this.analyser = analyser;
+    this.config = {
+      energyThreshold: 20,
+      onsetDurationMs: 180, // Hysteresis: must sustain energy for 180ms to avoid noise spikes
+      hangoverDurationMs: 400, // Hold state for 400ms after speech ceases
+      ...config,
+    };
+    const binCount = this.analyser?.frequencyBinCount || 32;
+    this.dataArray = new Uint8Array(binCount);
+  }
+
+  public process(): { isSpeech: boolean; energy: number; noiseFloor: number } {
+    if (!this.analyser) {
+      return { isSpeech: false, energy: 0, noiseFloor: 10 };
+    }
+
+    try {
+      this.analyser.getByteFrequencyData(this.dataArray);
+      let sum = 0;
+      for (let i = 0; i < this.dataArray.length; i++) {
+        sum += this.dataArray[i];
+      }
+      const currentEnergy = Math.min(100, Math.round((sum / this.dataArray.length / 255) * 100));
+
+      // Adaptive noise floor tracking
+      if (currentEnergy < this.noiseFloor) {
+        this.noiseFloor = Math.max(5, this.noiseFloor * 0.95 + currentEnergy * 0.05);
+      } else if (currentEnergy < this.noiseFloor * 1.5) {
+        this.noiseFloor = this.noiseFloor * 0.99 + currentEnergy * 0.01;
+      }
+
+      const now = Date.now();
+      const effectiveThreshold = Math.max(this.config.energyThreshold, this.noiseFloor + 10);
+
+      if (currentEnergy >= effectiveThreshold) {
+        this.lastHighEnergyTimestamp = now;
+        if (!this.speechStartTimestamp) {
+          this.speechStartTimestamp = now;
+        }
+        if (now - this.speechStartTimestamp >= this.config.onsetDurationMs) {
+          this.isSpeechActive = true;
+        }
+      } else {
+        if (now - this.lastHighEnergyTimestamp > this.config.hangoverDurationMs) {
+          this.isSpeechActive = false;
+          this.speechStartTimestamp = 0;
+        }
+      }
+
+      return {
+        isSpeech: this.isSpeechActive,
+        energy: currentEnergy,
+        noiseFloor: Math.round(this.noiseFloor),
+      };
+    } catch {
+      return { isSpeech: false, energy: 0, noiseFloor: 10 };
+    }
+  }
+
+  public reset(): void {
+    this.isSpeechActive = false;
+    this.speechStartTimestamp = 0;
+    this.lastHighEnergyTimestamp = 0;
+  }
+}
 
 export type VoiceStatus =
   | 'ready'
@@ -143,6 +244,14 @@ export class VoiceAssistantComponent {
   private lastExecutedCommandId: string = '';
   private lastExecutedCommandTime: number = 0;
 
+  // Phase B & C: Audio Input Mode, Diagnostics & Local VAD (Mission 05.4-C)
+  private audioInputMode: AudioInputMode = 'HALF_DUPLEX';
+  private isExplicitTrackAccepted: boolean = false;
+  private vad: VoiceActivityDetector | null = null;
+  private isRecognitionSuspendedForTTS: boolean = false;
+  private ttsRecoveryTimer: any = null;
+  private diagnosticEvents: Array<{ type: string; timestamp: number; details?: any }> = [];
+
   // Background isolation tracking for host document elements
   private isolatedSiblings: Array<{ el: HTMLElement; inert: boolean; ariaHidden: string | null }> = [];
 
@@ -165,6 +274,19 @@ export class VoiceAssistantComponent {
     this.panel = panel;
 
     this.onDialogKeyDownBound = this.handleDialogKeyDown.bind(this);
+
+    // Subscribe to SpeechReader playback lifecycle to synchronize session states
+    this.speechReader.subscribe((speechState) => {
+      if (!this.isModalOpen || this.sessionState === 'CLOSED' || this.sessionState === 'PAUSED') {
+        return;
+      }
+      if (this.sessionState === 'READING_PAGE' && (speechState === 'idle' || speechState === 'stopped')) {
+        this.setSessionState('LISTENING');
+        if (!this.isRecognitionActive && !this.isRecognitionSuspendedForTTS) {
+          this.startRecognitionInstance();
+        }
+      }
+    });
 
     this.element = document.createElement('div');
     this.element.id = 'raawi-voice-assistant-dialog';
@@ -208,13 +330,11 @@ export class VoiceAssistantComponent {
   public getStatus(): VoiceStatus {
     switch (this.sessionState) {
       case 'CLOSED':
+      case 'IDLE':
         return 'waiting';
-      case 'REQUESTING_PERMISSION':
       case 'INITIALIZING':
-      case 'RECOVERING_RECOGNITION':
         return 'requesting';
-      case 'GREETING_AND_LISTENING':
-      case 'SPEAKING_RESPONSE':
+      case 'RAAWI_SPEAKING':
       case 'READING_PAGE':
         return 'speaking';
       case 'LISTENING':
@@ -235,6 +355,43 @@ export class VoiceAssistantComponent {
 
   public isAecActive(): boolean {
     return this.isHardwareAecActive;
+  }
+
+  public getAudioInputMode(): AudioInputMode {
+    return this.audioInputMode;
+  }
+
+  public isExplicitTrackAcceptedByRecognition(): boolean {
+    return this.isExplicitTrackAccepted;
+  }
+
+  public isRecognitionSuspended(): boolean {
+    return this.isRecognitionSuspendedForTTS;
+  }
+
+  public getVAD(): VoiceActivityDetector | null {
+    return this.vad;
+  }
+
+  public getDiagnostics(): VoiceAssistantDiagnostics {
+    const track = typeof this.mediaStream?.getAudioTracks === 'function' ? this.mediaStream.getAudioTracks()[0] : null;
+    return {
+      audioInputMode: this.audioInputMode,
+      micTrackId: track?.id || null,
+      meterTrackId: track?.id || null,
+      isExplicitTrackAcceptedByRecognition: this.isExplicitTrackAccepted,
+      effectiveTrackSettings: track && typeof track.getSettings === 'function' ? track.getSettings() : {},
+      vadStatus: this.vad ? this.vad.process() : { isSpeech: false, energy: 0, noiseFloor: 10 },
+      recentEvents: this.diagnosticEvents.slice(-25),
+    };
+  }
+
+  public logDiagnostic(type: string, details?: any): void {
+    const event = { type, timestamp: Date.now(), details };
+    this.diagnosticEvents.push(event);
+    if (this.diagnosticEvents.length > 50) {
+      this.diagnosticEvents.shift();
+    }
   }
 
   public getRecentUtterances(): Array<{ text: string; timestamp: number }> {
@@ -336,34 +493,23 @@ export class VoiceAssistantComponent {
     this.lastResponse = welcomeText;
     this.updateResponseDisplay(welcomeText);
 
-    // 1. Hands-Free: Automatically initialize continuous speech recognition and audio meter
+    // 1. Hands-Free: Initialize continuous microphone hardware & recognition
     this.setSessionState('INITIALIZING');
     this.startAudioMeter();
     this.startRecognitionInstance();
 
-    // 2. Play welcome greeting concurrently (with barge-in detection)
-    this.setSessionState('GREETING_AND_LISTENING');
-    this.activeTTSUtterance = normalizeVoiceText(welcomeText);
-    this.recordTTSUtterance(welcomeText);
-    this.isSpeakingTTS = true;
-
-    this.speechReader.speak(welcomeText, this.state.getLocale(), () => {
-      this.isSpeakingTTS = false;
-      this.activeTTSUtterance = '';
-      this.lastTTSFinishedAt = Date.now();
-
-      if (!this.isModalOpen || this.sessionState === 'CLOSED' || this.sessionState === 'PAUSED') {
-        return;
-      }
-
-      // If user did not interrupt during greeting, transition smoothly to LISTENING
-      if (this.sessionState === 'GREETING_AND_LISTENING') {
-        this.setSessionState('LISTENING');
-      }
-    });
+    // 2. Play welcome announcement in safe half-duplex Mode 1
+    // Suspends speech recognition while speaking so Raawi never hears or interrupts itself.
+    // When finished (+ 250ms recovery interval), recognition starts cleanly in LISTENING state.
+    this.speakAnnouncement(welcomeText);
   }
 
   public close(): void {
+    if (this.ttsRecoveryTimer) {
+      clearTimeout(this.ttsRecoveryTimer);
+      this.ttsRecoveryTimer = null;
+    }
+    this.isRecognitionSuspendedForTTS = false;
     this.stopContinuousSession();
     this.clearHighlight();
 
@@ -426,6 +572,11 @@ export class VoiceAssistantComponent {
   }
 
   private pauseContinuousSession(): void {
+    if (this.ttsRecoveryTimer) {
+      clearTimeout(this.ttsRecoveryTimer);
+      this.ttsRecoveryTimer = null;
+    }
+    this.isRecognitionSuspendedForTTS = false;
     this.clearReconnectTimer();
 
     if (this.speechRecognition) {
@@ -434,6 +585,9 @@ export class VoiceAssistantComponent {
         this.speechRecognition.onend = null;
         this.speechRecognition.onerror = null;
         this.speechRecognition.onresult = null;
+        this.speechRecognition.onspeechstart = null;
+        this.speechRecognition.onsoundstart = null;
+        this.speechRecognition.onaudiostart = null;
         this.speechRecognition.abort();
       } catch (e) {}
       this.speechRecognition = null;
@@ -446,6 +600,11 @@ export class VoiceAssistantComponent {
   }
 
   private stopContinuousSession(): void {
+    if (this.ttsRecoveryTimer) {
+      clearTimeout(this.ttsRecoveryTimer);
+      this.ttsRecoveryTimer = null;
+    }
+    this.isRecognitionSuspendedForTTS = false;
     this.clearReconnectTimer();
 
     if (this.speechRecognition) {
@@ -454,6 +613,9 @@ export class VoiceAssistantComponent {
         this.speechRecognition.onend = null;
         this.speechRecognition.onerror = null;
         this.speechRecognition.onresult = null;
+        this.speechRecognition.onspeechstart = null;
+        this.speechRecognition.onsoundstart = null;
+        this.speechRecognition.onaudiostart = null;
         if (typeof this.speechRecognition.abort === 'function') {
           this.speechRecognition.abort();
         } else {
@@ -477,6 +639,10 @@ export class VoiceAssistantComponent {
    * Instantiates and starts the continuous Web Speech Recognition instance
    */
   private startRecognitionInstance(): void {
+    if (this.isRecognitionSuspendedForTTS) {
+      return;
+    }
+
     if (!VoiceAssistantComponent.isRecognitionSupported()) {
       this.setSessionState('ERROR');
       this.errorMessage = this.i18n.t().micUnsupported || 'Speech recognition is not supported in this browser.';
@@ -494,6 +660,9 @@ export class VoiceAssistantComponent {
           this.speechRecognition.onend = null;
           this.speechRecognition.onerror = null;
           this.speechRecognition.onresult = null;
+          this.speechRecognition.onspeechstart = null;
+          this.speechRecognition.onsoundstart = null;
+          this.speechRecognition.onaudiostart = null;
           this.speechRecognition.abort();
         } catch (e) {}
         this.speechRecognition = null;
@@ -528,12 +697,11 @@ export class VoiceAssistantComponent {
       };
 
       this.speechRecognition.onspeechstart = () => {
-        // BARGE-IN: If Raawi is currently speaking or reading, interrupt TTS immediately!
-        if (this.isSpeakingTTS || this.sessionState === 'GREETING_AND_LISTENING' || this.sessionState === 'READING_PAGE') {
-          this.speechReader.stop();
-          this.isSpeakingTTS = false;
+        // Mode 1 & 2 Arbitration (Mission 05.4-C):
+        // onspeechstart must NEVER abort page reading or announcement TTS.
+        if (this.sessionState === 'LISTENING') {
+          this.setSessionState('SPEECH_DETECTED');
         }
-        this.setSessionState('SPEECH_DETECTED');
       };
 
       this.speechRecognition.onresult = (event: any) => {
@@ -550,13 +718,11 @@ export class VoiceAssistantComponent {
         }
 
         if (interimText) {
-          // Live barge-in: If assistant is still speaking, cancel TTS immediately so user has the floor
-          if (this.isSpeakingTTS || this.sessionState === 'READING_PAGE') {
-            this.speechReader.stop();
-            this.isSpeakingTTS = false;
-          }
+          // Mode 2 Arbitration: interimText must NEVER stop page reading!
           this.lastInterimTranscript = interimText;
-          this.setSessionState('TRANSCRIBING');
+          if (this.sessionState === 'LISTENING' || this.sessionState === 'SPEECH_DETECTED') {
+            this.setSessionState('TRANSCRIBING');
+          }
           this.updateTranscriptDisplay(interimText, this.lastTranscript);
         }
 
@@ -564,14 +730,33 @@ export class VoiceAssistantComponent {
           const cleanFinal = finalText.trim();
           this.lastInterimTranscript = '';
 
-          // Filter out acoustic feedback / self-echo from laptop speakers
+          // 1. Multi-Layer Echo Rejection evaluated FIRST (Mission 05.4-C)
           if (this.isSelfEcho(cleanFinal)) {
+            this.logDiagnostic('ECHO_DISCARDED', { transcript: cleanFinal });
             if (this.sessionState === 'TRANSCRIBING' || this.sessionState === 'SPEECH_DETECTED') {
               this.setSessionState('LISTENING');
             }
             return;
           }
 
+          // 2. Mode 2 Barge-In: During page reading, ONLY verified stop commands interrupt reading
+          if (this.sessionState === 'READING_PAGE') {
+            if (this.isStopReadingCommand(cleanFinal)) {
+              this.logDiagnostic('BARGE_IN_STOP_READING', { transcript: cleanFinal });
+              this.speechReader.stop();
+              const confirmMsg = this.i18n.t().voiceCmdStopReadingSuccess ||
+                (this.state.getLocale() === 'ar' ? 'تم إيقاف القراءة.' : 'Reading stopped.');
+              this.lastResponse = confirmMsg;
+              this.updateResponseDisplay(confirmMsg);
+              this.announce(confirmMsg);
+              this.speakAnnouncement(confirmMsg);
+            } else {
+              this.logDiagnostic('READING_SPEECH_IGNORED', { transcript: cleanFinal });
+            }
+            return;
+          }
+
+          // 3. Normal command processing
           this.lastTranscript = cleanFinal;
           this.setSessionState('PROCESSING_COMMAND');
           this.updateTranscriptDisplay('', this.lastTranscript);
@@ -602,13 +787,11 @@ export class VoiceAssistantComponent {
           this.updateStatusDisplay();
           this.announce(this.errorMessage);
         } else if (errType === 'no-speech') {
-          // Bounded no-speech event in continuous mode: simply stay in or return to LISTENING
-          if (this.sessionState !== 'PAUSED' && this.sessionState !== 'CLOSED') {
+          if (this.sessionState !== 'PAUSED' && this.sessionState !== 'CLOSED' && this.sessionState !== 'RAAWI_SPEAKING') {
             this.setSessionState('LISTENING');
           }
         } else {
-          // Network or transient error
-          if (this.sessionState !== 'PAUSED' && this.sessionState !== 'CLOSED') {
+          if (this.sessionState !== 'PAUSED' && this.sessionState !== 'CLOSED' && this.sessionState !== 'RAAWI_SPEAKING') {
             this.setSessionState('RECOVERING_RECOGNITION');
           }
         }
@@ -616,6 +799,10 @@ export class VoiceAssistantComponent {
 
       this.speechRecognition.onend = () => {
         this.isRecognitionActive = false;
+
+        if (this.isRecognitionSuspendedForTTS) {
+          return;
+        }
 
         // Intentional end (closed, paused, or error)
         if (!this.isModalOpen || this.sessionState === 'CLOSED' || this.sessionState === 'PAUSED' || this.sessionState === 'ERROR') {
@@ -629,7 +816,7 @@ export class VoiceAssistantComponent {
           const delay = Math.min(1000, 150 * Math.pow(1.5, this.reconnectAttempts));
           this.setSessionState('RECOVERING_RECOGNITION');
           this.reconnectTimer = setTimeout(() => {
-            if (this.isModalOpen && this.sessionState !== 'CLOSED' && this.sessionState !== 'PAUSED') {
+            if (this.isModalOpen && this.sessionState !== 'CLOSED' && this.sessionState !== 'PAUSED' && !this.isRecognitionSuspendedForTTS) {
               this.startRecognitionInstance();
             }
           }, delay);
@@ -641,20 +828,25 @@ export class VoiceAssistantComponent {
         }
       };
 
-      // Unified audio pipeline: pass audioTrack to start() if supported by browser
+      // Unified audio pipeline: probe if audioTrack is accepted by browser
       const tracks = typeof this.mediaStream?.getAudioTracks === 'function' ? this.mediaStream.getAudioTracks() : [];
       const audioTrack = tracks && tracks.length > 0 ? tracks[0] : null;
 
       try {
         if (audioTrack && (this.speechRecognition as any).start.length > 0) {
           (this.speechRecognition as any).start(audioTrack);
+          this.isExplicitTrackAccepted = true;
+          this.audioInputMode = 'PROCESSED_TRACK_FULL_DUPLEX';
         } else {
           this.speechRecognition.start();
+          this.isExplicitTrackAccepted = false;
+          this.audioInputMode = 'HALF_DUPLEX';
         }
       } catch (err: any) {
-        // Fallback to standard 0-arg start() if passing audioTrack is rejected
         try {
           this.speechRecognition.start();
+          this.isExplicitTrackAccepted = false;
+          this.audioInputMode = 'HALF_DUPLEX';
         } catch (innerErr) {
           throw innerErr;
         }
@@ -779,25 +971,65 @@ export class VoiceAssistantComponent {
   }
 
   /**
-   * Multi-layer software echo rejection:
-   * 1. Priority Bypass: Explicit barge-in control commands are NEVER rejected.
-   * 2. Ring buffer comparison: Checks against active and recent TTS utterances (last 15s).
-   * 3. Normalized word-overlap & substring comparison.
+   * Deterministic matching for stop reading commands during Mode 2 reading (Mission 05.4-C)
+   */
+  public isStopReadingCommand(rawTranscript: string): boolean {
+    if (!rawTranscript) return false;
+    const norm = normalizeVoiceText(rawTranscript);
+    if (!norm) return false;
+
+    const stopPatterns = [
+      'أوقف القراءة',
+      'اوقف القراءه',
+      'توقف عن القراءة',
+      'توقف عن القراءه',
+      'وقف القراءة',
+      'وقف القراءه',
+      'توقف',
+      'اسكت',
+      'صمت',
+      'أوقف',
+      'اوقف',
+      'stop reading',
+      'pause reading',
+      'silence',
+      'be quiet',
+      'quiet',
+      'stop',
+    ];
+
+    for (const pat of stopPatterns) {
+      const normPat = normalizeVoiceText(pat);
+      if (!normPat) continue;
+      if (normPat.split(' ').length === 1) {
+        if (norm === normPat || norm.startsWith(normPat + ' ') || norm.endsWith(' ' + normPat)) {
+          return true;
+        }
+      } else {
+        if (norm === normPat || norm.includes(normPat)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Multi-layer software echo rejection (Mission 05.4-C):
+   * 1. Ring buffer comparison: Checks against active and recent TTS utterances (last 15s).
+   * 2. Normalized word-overlap & substring comparison.
+   * NOTE: Removed the unconditional barge-in bypass so Raawi's spoken help options
+   * are never mistakenly executed as user commands.
    */
   public isSelfEcho(transcript: string): boolean {
     if (!transcript) return true;
     const norm = normalizeVoiceText(transcript);
     if (!norm) return true;
 
-    // 1. Explicit user barge-in control command always takes precedence!
-    if (this.isBargeInControlCommand(norm)) {
-      return false;
-    }
-
     const now = Date.now();
     const transcriptWords = norm.split(' ').filter((w) => w.length >= 2);
 
-    // 2. Active utterance check while TTS is speaking
+    // 1. Active utterance check while TTS is speaking
     if (this.isSpeakingTTS && this.activeTTSUtterance) {
       if (this.activeTTSUtterance.includes(norm) || norm.includes(this.activeTTSUtterance)) {
         return true;
@@ -811,7 +1043,7 @@ export class VoiceAssistantComponent {
       }
     }
 
-    // 3. Ring buffer comparison with recent TTS utterances (within 15 seconds)
+    // 2. Ring buffer comparison with recent TTS utterances (within 15 seconds)
     for (const record of this.recentTTSUtterances) {
       if (now - record.timestamp > 15000) continue;
 
@@ -820,12 +1052,16 @@ export class VoiceAssistantComponent {
         return true;
       }
 
-      // Word-overlap ratio (if 50% or more words in transcript match the TTS utterance)
+      // Word-overlap ratio (if 2 words, both must match; if >=3 words, >=60% must match)
       if (transcriptWords.length >= 2 && record.words.length > 0) {
         const matches = transcriptWords.filter((w) => record.words.includes(w)).length;
-        const overlap = matches / transcriptWords.length;
-        if (overlap >= 0.5) {
-          return true;
+        if (transcriptWords.length === 2) {
+          if (matches === 2) return true;
+        } else {
+          const overlap = matches / transcriptWords.length;
+          if (overlap >= 0.6) {
+            return true;
+          }
         }
       } else if (transcriptWords.length === 1 && record.words.length > 0) {
         // Single word matches recent TTS utterance word while TTS was speaking or within 4 seconds
@@ -836,6 +1072,73 @@ export class VoiceAssistantComponent {
     }
 
     return false;
+  }
+
+  /**
+   * Safe Half-Duplex Announcement (Mode 1 - Mission 05.4-C)
+   * Completely suspends speech recognition during TTS playback so Raawi never hears
+   * or interrupts its own speech. Resumes recognition after onend + 250ms recovery delay.
+   */
+  public speakAnnouncement(text: string, onCompleted?: () => void): void {
+    if (!text) {
+      if (onCompleted) onCompleted();
+      return;
+    }
+
+    this.suspendRecognitionForTTS();
+    this.setSessionState('RAAWI_SPEAKING');
+    this.activeTTSUtterance = normalizeVoiceText(text);
+    this.recordTTSUtterance(text);
+    this.isSpeakingTTS = true;
+
+    this.speechReader.speak(text, this.state.getLocale(), () => {
+      this.isSpeakingTTS = false;
+      this.activeTTSUtterance = '';
+      this.lastTTSFinishedAt = Date.now();
+      this.resumeRecognitionAfterTTS(onCompleted);
+    });
+  }
+
+  public suspendRecognitionForTTS(): void {
+    if (this.ttsRecoveryTimer) {
+      clearTimeout(this.ttsRecoveryTimer);
+      this.ttsRecoveryTimer = null;
+    }
+    this.isRecognitionSuspendedForTTS = true;
+
+    if (this.speechRecognition) {
+      try {
+        if (typeof this.speechRecognition.abort === 'function') {
+          this.speechRecognition.abort();
+        } else if (typeof this.speechRecognition.stop === 'function') {
+          this.speechRecognition.stop();
+        }
+      } catch (e) {}
+    }
+    this.isRecognitionActive = false;
+  }
+
+  public resumeRecognitionAfterTTS(onCompleted?: () => void): void {
+    if (this.ttsRecoveryTimer) {
+      clearTimeout(this.ttsRecoveryTimer);
+      this.ttsRecoveryTimer = null;
+    }
+
+    this.setSessionState('RECOVERING_RECOGNITION');
+
+    // 250ms recovery interval before re-enabling microphone
+    this.ttsRecoveryTimer = setTimeout(() => {
+      this.ttsRecoveryTimer = null;
+      if (!this.isModalOpen || this.sessionState === 'CLOSED' || this.sessionState === 'PAUSED') {
+        return;
+      }
+      this.isRecognitionSuspendedForTTS = false;
+      this.setSessionState('LISTENING');
+      this.startRecognitionInstance();
+      if (onCompleted) {
+        onCompleted();
+      }
+    }, 250);
   }
 
   /**
@@ -944,14 +1247,9 @@ export class VoiceAssistantComponent {
       this.speechReader.stop();
       const confirmMsg = t.voiceCmdStopReadingSuccess || (isAr ? 'تم إيقاف القراءة.' : 'Reading stopped.');
       this.lastResponse = confirmMsg;
-      this.setSessionState('LISTENING');
       this.updateResponseDisplay(confirmMsg);
       this.announce(confirmMsg);
-      this.speakPrompt(confirmMsg, () => {
-        if (this.sessionState !== 'CLOSED' && this.sessionState !== 'PAUSED') {
-          this.setSessionState('LISTENING');
-        }
-      });
+      this.speakAnnouncement(confirmMsg);
       return;
     }
 
@@ -975,13 +1273,13 @@ export class VoiceAssistantComponent {
       if (this.shouldSuppressDuplicate('continue-reading')) return;
       const confirmMsg = t.voiceCmdContinueReadingSuccess || (isAr ? 'استئناف قراءة الصفحة.' : 'Resuming page reading.');
       this.lastResponse = confirmMsg;
-      this.setSessionState('READING_PAGE');
       this.updateResponseDisplay(confirmMsg);
       this.announce(confirmMsg);
 
-      this.speakPrompt(confirmMsg, () => {
+      this.speakAnnouncement(confirmMsg, () => {
         if (!this.isModalOpen || this.sessionState === 'CLOSED' || this.sessionState === 'PAUSED') return;
         this.setSessionState('READING_PAGE');
+        this.startRecognitionInstance();
         try {
           const res = this.speechReader.resume();
           if (!res.success) {
@@ -1054,7 +1352,14 @@ export class VoiceAssistantComponent {
       this.updateResponseDisplay(confirmMsg);
       this.announce(confirmMsg);
 
-      this.speakPrompt(confirmMsg, () => {
+      this.recordTTSUtterance(confirmMsg);
+      this.activeTTSUtterance = normalizeVoiceText(confirmMsg);
+      this.isSpeakingTTS = true;
+
+      this.speechReader.speak(confirmMsg, this.state.getLocale(), () => {
+        this.isSpeakingTTS = false;
+        this.activeTTSUtterance = '';
+        this.lastTTSFinishedAt = Date.now();
         if (!this.isModalOpen || this.sessionState === 'CLOSED' || this.sessionState === 'PAUSED') return;
         this.setSessionState('READING_PAGE');
         try {
@@ -1536,7 +1841,7 @@ export class VoiceAssistantComponent {
       const confirmMsg = isAr ? 'إغلاق مساعد راوي. مع السلامة.' : 'Closing Raawi accessibility assistant. Goodbye.';
       this.lastResponse = confirmMsg;
       this.announce(confirmMsg);
-      this.speakPrompt(confirmMsg, () => {
+      this.speakAnnouncement(confirmMsg, () => {
         this.close();
         this.state.setOpen(false);
       });
@@ -1555,11 +1860,10 @@ export class VoiceAssistantComponent {
   }
 
   /**
-   * Responds to user command via TTS while keeping continuous session listening
+   * Responds to user command via TTS using safe half-duplex announcement (Mode 1)
    */
   private respondAndContinue(responseText: string, action?: () => void): void {
     this.lastResponse = responseText;
-    this.setSessionState('SPEAKING_RESPONSE');
     this.updateResponseDisplay(responseText);
     this.announce(responseText);
 
@@ -1571,26 +1875,11 @@ export class VoiceAssistantComponent {
       }
     }
 
-    this.speakPrompt(responseText, () => {
-      if (this.sessionState !== 'CLOSED' && this.sessionState !== 'PAUSED') {
-        this.setSessionState('LISTENING');
-      }
-    });
+    this.speakAnnouncement(responseText);
   }
 
   private speakPrompt(text: string, onEnd?: () => void): void {
-    this.activeTTSUtterance = normalizeVoiceText(text);
-    this.recordTTSUtterance(text);
-    this.isSpeakingTTS = true;
-
-    this.speechReader.speak(text, this.state.getLocale(), () => {
-      this.isSpeakingTTS = false;
-      this.activeTTSUtterance = '';
-      this.lastTTSFinishedAt = Date.now();
-      if (onEnd) {
-        onEnd();
-      }
-    });
+    this.speakAnnouncement(text, onEnd);
   }
 
   /**
@@ -1675,6 +1964,8 @@ export class VoiceAssistantComponent {
         this.analyser.fftSize = 64;
         source.connect(this.analyser);
 
+        this.vad = new VoiceActivityDetector(this.analyser);
+
         const dataArray = new Uint8Array(this.analyser.frequencyBinCount);
 
         const tick = () => {
@@ -1691,6 +1982,23 @@ export class VoiceAssistantComponent {
           if (fillEl) {
             fillEl.style.width = `${pct}%`;
             fillEl.setAttribute('aria-valuenow', pct.toString());
+          }
+
+          // Local Voice Activity Detection tick (Mission 05.4-C)
+          const vadStatus = this.vad ? this.vad.process() : { isSpeech: false, energy: 0, noiseFloor: 10 };
+          const vadBadge = this.element.querySelector<HTMLElement>('#raawi-vad-badge');
+          if (vadBadge) {
+            if (vadStatus.isSpeech) {
+              vadBadge.textContent = '🗣️ VAD: Speech';
+              vadBadge.className = 'raawi-badge raawi-badge-danger';
+            } else {
+              vadBadge.textContent = '🔇 VAD: Silence';
+              vadBadge.className = 'raawi-badge raawi-badge-neutral';
+            }
+          }
+
+          if (this.sessionState === 'LISTENING' && vadStatus.isSpeech) {
+            this.setSessionState('SPEECH_DETECTED');
           }
 
           this.meterAnimFrame = requestAnimationFrame(tick);
@@ -1739,6 +2047,11 @@ export class VoiceAssistantComponent {
 
     this.analyser = null;
     this.isHardwareAecActive = false;
+
+    if (this.vad) {
+      this.vad.reset();
+      this.vad = null;
+    }
 
     const fillEl = this.element.querySelector<HTMLElement>('#raawi-mic-meter-fill');
     if (fillEl) {
@@ -1895,9 +2208,16 @@ export class VoiceAssistantComponent {
         isPulsing = false;
         break;
       case 'SPEAKING_RESPONSE':
-        badgeText = t.voiceStatusSpeaking || (isAr ? 'يتحدث (الميكروفون نشط)' : 'Speaking (Listening...)');
+      case 'RAAWI_SPEAKING':
+        badgeText = t.voiceStatusSpeaking || (isAr ? 'يتحدث (الميكروفون معلق مؤقتاً)' : 'Speaking (Safe Half-Duplex)');
         badgeClass = 'raawi-badge-info';
         icon = '🔊';
+        isPulsing = false;
+        break;
+      case 'IDLE':
+        badgeText = isAr ? 'خامل' : 'Idle';
+        badgeClass = 'raawi-badge-neutral';
+        icon = '🎙️';
         isPulsing = false;
         break;
       case 'READING_PAGE':
@@ -2053,6 +2373,9 @@ export class VoiceAssistantComponent {
             </h3>
           </div>
           <div style="display: flex; align-items: center; gap: 8px;">
+            <span id="raawi-vad-badge" class="raawi-badge raawi-badge-neutral" style="font-size: 0.75rem; font-weight: 500;">
+              🔇 VAD: Silence
+            </span>
             <span id="raawi-voice-status-badge" class="raawi-badge raawi-badge-danger raawi-mic-pulsing" style="font-size: 0.85rem; font-weight: 600;">
               🔴 ${escapeHtml(t.voiceStatusListening || 'Listening continuously...')}
             </span>
@@ -2146,6 +2469,7 @@ export class VoiceAssistantComponent {
       </div>
     `;
 
+    this.element.setAttribute('data-audio-mode', this.audioInputMode);
     this.bindEvents();
     this.updateStatusDisplay();
   }

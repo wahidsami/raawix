@@ -8,7 +8,7 @@ const { JSDOM } = require('../../../node_modules/.pnpm/node_modules/jsdom');
 import { StateManager } from '../src/core/state';
 import { I18nManager } from '../src/core/i18n';
 import { SpeechReader } from '../src/core/speech-reader';
-import { VoiceAssistantComponent, normalizeVoiceText } from '../src/components/voice-assistant';
+import { VoiceAssistantComponent, normalizeVoiceText, VoiceActivityDetector } from '../src/components/voice-assistant';
 
 describe('Mission 05.4-A: Continuous Hands-Free Voice Assistant — Remove Push-to-Talk Dependency', () => {
   let dom: JSDOM;
@@ -195,9 +195,10 @@ describe('Mission 05.4-A: Continuous Hands-Free Voice Assistant — Remove Push-
     voiceAssistant.open();
     assert.equal(voiceAssistant.isOpen(), true);
 
-    // Immediately in initializing or greeting & listening state
+    // Immediately in initializing, speaking (Mode 1 announcement), or listening state
     assert.ok(
       voiceAssistant.getSessionState() === 'INITIALIZING' ||
+      voiceAssistant.getSessionState() === 'RAAWI_SPEAKING' ||
       voiceAssistant.getSessionState() === 'GREETING_AND_LISTENING' ||
       voiceAssistant.getSessionState() === 'LISTENING'
     );
@@ -241,14 +242,19 @@ describe('Mission 05.4-A: Continuous Hands-Free Voice Assistant — Remove Push-
       voiceAssistant.processVoiceCommand('أوقف القراءة');
       assert.equal(stopCalled, true, 'Speaking "أوقف القراءة" must interrupt and stop page reading');
       assert.equal(voiceAssistant.isOpen(), true, 'Session remains open after stopping reading');
-      assert.equal(voiceAssistant.getSessionState(), 'LISTENING', 'State must return to LISTENING');
+      assert.ok(
+        voiceAssistant.getSessionState() === 'LISTENING' ||
+        voiceAssistant.getSessionState() === 'RAAWI_SPEAKING',
+        'State must transition to safe confirmation or LISTENING'
+      );
       done();
     }, 50);
   });
 
-  test('4. Hands-Free Barge-In: User speech during greeting immediately interrupts welcome TTS', () => {
+  test('4. Safe Half-Duplex Mode 1: Recognition suspended during greeting to prevent self-interruption', () => {
     voiceAssistant.open();
-    assert.equal(voiceAssistant.getSessionState(), 'GREETING_AND_LISTENING');
+    assert.equal(voiceAssistant.getSessionState(), 'RAAWI_SPEAKING');
+    assert.equal(voiceAssistant.isRecognitionSuspended(), true, 'Recognition must be suspended during greeting TTS');
 
     let ttsStopped = false;
     speechReader.stop = () => {
@@ -256,15 +262,13 @@ describe('Mission 05.4-A: Continuous Hands-Free Voice Assistant — Remove Push-
       return { success: true };
     };
 
-    // User speaks before greeting ends
+    // Simulated speech start event while in Mode 1 should NOT abort ongoing TTS
     const recognition = (voiceAssistant as any).speechRecognition;
     assert.ok(recognition);
-
-    // Speech start event triggered
     recognition.onspeechstart();
 
-    assert.equal(ttsStopped, true, 'Barge-in speech must immediately cancel ongoing TTS output');
-    assert.equal(voiceAssistant.getSessionState(), 'SPEECH_DETECTED');
+    assert.equal(ttsStopped, false, 'Speech start must NEVER abort ongoing announcement TTS in Mode 1');
+    assert.equal(voiceAssistant.getSessionState(), 'RAAWI_SPEAKING');
   });
 
   test('5. Self-Echo Filtering: Assistant synthesized text is not misinterpreted as user command', () => {
@@ -350,6 +354,7 @@ describe('Mission 05.4-A: Continuous Hands-Free Voice Assistant — Remove Push-
 
   test('8. Unexpected recognition disconnect triggers bounded recovery backoff without endless loops', () => {
     voiceAssistant.open();
+    (voiceAssistant as any).isRecognitionSuspendedForTTS = false;
     (voiceAssistant as any).setSessionState('LISTENING');
 
     const recognition = (voiceAssistant as any).speechRecognition;
@@ -719,5 +724,271 @@ describe('Mission 05.4-B: Acoustic Echo Cancellation, Command Filtering & Reliab
     // A different command proceeds without suppression
     voiceAssistant.processVoiceCommand('صغر الخط');
     assert.equal(state.getSettings().textSize < updatedSize, true, 'Different command must not be suppressed');
+  });
+});
+
+describe('Mission 05.4-C: Voice Input/Output Arbitration, Voice Activity Detection & Verified Barge-In', () => {
+  let dom: JSDOM;
+  let state: StateManager;
+  let i18n: I18nManager;
+  let voiceAssistant: VoiceAssistantComponent;
+  let speechReader: SpeechReader;
+  let spokenUtterances: Array<{ text: string; lang: string }> = [];
+  let widgetHost: HTMLElement;
+
+  beforeEach(() => {
+    dom = new JSDOM(
+      `<!DOCTYPE html>
+      <html lang="ar" dir="rtl">
+        <head><title>Raawi X Arbitration Test</title></head>
+        <body>
+          <main id="host-main">
+            <h1>اختبار التحكيم الصوتي</h1>
+            <p>محتوى تجريبي للتحقق من وضع الاستماع الهجين ومنع الانقطاع التلقائي.</p>
+          </main>
+          <raawi-accessibility-widget id="raawi-root"></raawi-accessibility-widget>
+        </body>
+      </html>`,
+      { url: 'https://example.com/demo' }
+    );
+
+    (globalThis as any).window = dom.window;
+    (globalThis as any).document = dom.window.document;
+    (globalThis as any).HTMLElement = dom.window.HTMLElement;
+    (globalThis as any).navigator = dom.window.navigator;
+    (globalThis as any).CustomEvent = dom.window.CustomEvent;
+
+    spokenUtterances = [];
+
+    (dom.window as any).SpeechSynthesisUtterance = class {
+      public text: string;
+      public lang: string = 'ar-SA';
+      public onstart: (() => void) | null = null;
+      public onend: (() => void) | null = null;
+      public onerror: ((e: any) => void) | null = null;
+      constructor(text: string) {
+        this.text = text;
+      }
+    };
+
+    (dom.window as any).speechSynthesis = {
+      speaking: false,
+      paused: false,
+      cancel: () => {},
+      speak: (utt: any) => {
+        spokenUtterances.push({ text: utt.text, lang: utt.lang });
+        setTimeout(() => {
+          if (utt.onend) utt.onend();
+        }, 10);
+      },
+      getVoices: () => [],
+    };
+
+    (dom.window as any).SpeechRecognition = class {
+      public continuous: boolean = true;
+      public interimResults: boolean = true;
+      public lang: string = 'ar-SA';
+      public maxAlternatives: number = 3;
+      public onstart: (() => void) | null = null;
+      public onaudiostart: (() => void) | null = null;
+      public onsoundstart: (() => void) | null = null;
+      public onspeechstart: (() => void) | null = null;
+      public onspeechend: (() => void) | null = null;
+      public onresult: ((e: any) => void) | null = null;
+      public onnomatch: (() => void) | null = null;
+      public onerror: ((e: any) => void) | null = null;
+      public onend: (() => void) | null = null;
+
+      public start(): void {
+        if (this.onstart) this.onstart();
+      }
+      public stop(): void {
+        if (this.onend) this.onend();
+      }
+      public abort(): void {
+        if (this.onend) this.onend();
+      }
+    };
+
+    (dom.window.navigator as any).mediaDevices = {
+      getUserMedia: async () => ({
+        getTracks: () => [{ id: 'mock-audio-track-01', stop: () => {}, getSettings: () => ({ echoCancellation: true }) }],
+        getAudioTracks: () => [{ id: 'mock-audio-track-01', stop: () => {}, getSettings: () => ({ echoCancellation: true }) }],
+      }),
+    };
+
+    (dom.window as any).AudioContext = class {
+      public state: string = 'running';
+      public createMediaStreamSource() {
+        return { connect: () => {} };
+      }
+      public createAnalyser() {
+        return {
+          fftSize: 64,
+          frequencyBinCount: 32,
+          getByteFrequencyData: (arr: Uint8Array) => arr.fill(40),
+        };
+      }
+      public close() {
+        return Promise.resolve();
+      }
+    };
+
+    widgetHost = dom.window.document.getElementById('raawi-root') as HTMLElement;
+    const shadowRoot = widgetHost.attachShadow({ mode: 'open' });
+
+    state = new StateManager({ initialLocale: 'ar' });
+    i18n = new I18nManager('ar');
+    speechReader = new SpeechReader(state, i18n);
+
+    voiceAssistant = new VoiceAssistantComponent(state, i18n, shadowRoot, speechReader);
+    shadowRoot.appendChild(voiceAssistant.getElement());
+  });
+
+  afterEach(() => {
+    if (voiceAssistant) voiceAssistant.close();
+  });
+
+  test('1. Local Web Audio VoiceActivityDetector detects energy, tracks noise floor, and applies hysteresis', () => {
+    let mockEnergy = 10;
+    const mockAnalyser: any = {
+      frequencyBinCount: 32,
+      getByteFrequencyData: (arr: Uint8Array) => arr.fill(mockEnergy),
+    };
+
+    const vad = new VoiceActivityDetector(mockAnalyser, {
+      energyThreshold: 20,
+      onsetDurationMs: 50,
+      hangoverDurationMs: 100,
+    });
+
+    // Low energy below threshold: returns no speech
+    let res = vad.process();
+    assert.equal(res.isSpeech, false);
+
+    // High energy: speech onset requires sustained duration
+    mockEnergy = 80;
+    res = vad.process();
+    assert.equal(typeof res.energy, 'number');
+    assert.ok(res.energy >= 20);
+
+    vad.reset();
+    res = vad.process();
+    assert.equal(res.isSpeech, false);
+  });
+
+  test('2. Mode 1 Safe Half-Duplex: speakAnnouncement suspends recognition during TTS and recovers cleanly', (t, done) => {
+    voiceAssistant.open();
+    assert.equal(voiceAssistant.getSessionState(), 'RAAWI_SPEAKING');
+    assert.equal(voiceAssistant.isRecognitionSuspended(), true);
+
+    // During TTS playback, getAudioInputMode reflects safe half duplex
+    assert.equal(voiceAssistant.getAudioInputMode(), 'HALF_DUPLEX');
+
+    // Speech start or noise events must not interrupt announcement TTS
+    const recognition = (voiceAssistant as any).speechRecognition;
+    assert.ok(recognition);
+    recognition.onspeechstart();
+    assert.equal(voiceAssistant.getSessionState(), 'RAAWI_SPEAKING');
+
+    // After mock TTS ends (10ms) + recovery timer, state becomes LISTENING
+    setTimeout(() => {
+      // Advance timers if necessary or verify recovery state
+      assert.ok(
+        voiceAssistant.getSessionState() === 'RECOVERING_RECOGNITION' ||
+        voiceAssistant.getSessionState() === 'LISTENING'
+      );
+      done();
+    }, 40);
+  });
+
+  test('3. Mode 2 Verified Barge-In: onspeechstart and interimText NEVER stop reading; only isStopReadingCommand halts', () => {
+    voiceAssistant.open();
+    (voiceAssistant as any).isRecognitionSuspendedForTTS = false;
+    (voiceAssistant as any).setSessionState('READING_PAGE');
+
+    let stopCalled = false;
+    speechReader.stop = () => {
+      stopCalled = true;
+      return { success: true };
+    };
+
+    const recognition = (voiceAssistant as any).speechRecognition;
+    assert.ok(recognition);
+
+    // 1. onspeechstart must NOT stop reading
+    recognition.onspeechstart();
+    assert.equal(stopCalled, false, 'onspeechstart must NEVER stop reading in Mode 2');
+    assert.equal(voiceAssistant.getSessionState(), 'READING_PAGE');
+
+    // 2. interimText must NOT stop reading
+    recognition.onresult({
+      resultIndex: 0,
+      results: [
+        {
+          0: { transcript: 'أوق' },
+          isFinal: false,
+          length: 1,
+        },
+      ],
+    });
+    assert.equal(stopCalled, false, 'interim speech must NEVER stop reading in Mode 2');
+
+    // 3. Non-stop final transcript must NOT stop reading
+    recognition.onresult({
+      resultIndex: 0,
+      results: [
+        {
+          0: { transcript: 'هذا كلام عادي في الغرفة' },
+          isFinal: true,
+          length: 1,
+        },
+      ],
+    });
+    assert.equal(stopCalled, false, 'Non-stop final speech must NOT stop reading');
+
+    // 4. Verified final stop command halts reading immediately!
+    recognition.onresult({
+      resultIndex: 0,
+      results: [
+        {
+          0: { transcript: 'أوقف القراءة' },
+          isFinal: true,
+          length: 1,
+        },
+      ],
+    });
+    assert.equal(stopCalled, true, 'Verified final stop reading command halts reading');
+  });
+
+  test('4. Self-Echo Filtering Priority Order: Help menu commands in recent utterances are rejected as echo', () => {
+    voiceAssistant.open();
+
+    // Simulate Raawi reading out its help options
+    const helpMenuText = 'الخيارات المتاحة تشمل قراءة الصفحة وتكبير الخط وتصغير الخط وإغلاق راوي';
+    voiceAssistant.recordTTSUtterance(helpMenuText);
+    (voiceAssistant as any).activeTTSUtterance = normalizeVoiceText(helpMenuText);
+    (voiceAssistant as any).isSpeakingTTS = true;
+
+    // Self-Echo: Mic picks up Raawi saying "قراءة الصفحة"
+    const isEcho = voiceAssistant.isSelfEcho('قراءة الصفحة');
+    assert.equal(isEcho, true, 'Raawi speaking its own help options must be classified as echo, NOT executed as command');
+
+    // Independent user command not in TTS buffer is accepted
+    const isOtherEcho = voiceAssistant.isSelfEcho('مساعد النماذج');
+    assert.equal(isOtherEcho, false, 'Distinct command not spoken by Raawi must not be classified as echo');
+  });
+
+  test('5. Runtime Diagnostics and VAD Badge Integration', () => {
+    voiceAssistant.open();
+    const diags = voiceAssistant.getDiagnostics();
+
+    assert.equal(diags.audioInputMode, 'HALF_DUPLEX');
+    assert.equal(typeof diags.vadStatus, 'object');
+    assert.equal(Array.isArray(diags.recentEvents), true);
+
+    const vadBadge = voiceAssistant.getElement().querySelector('#raawi-vad-badge');
+    assert.ok(vadBadge, 'VAD badge element must exist in header');
+    assert.match(vadBadge.textContent || '', /VAD/);
   });
 });

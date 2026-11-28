@@ -1,3 +1,28 @@
+# Tasks - Mission 05.4-C: Voice Input/Output Arbitration, Voice Activity Detection & Verified Barge-In
+
+- [x] 1. Phase A: Forensic Audit & Concrete Code Evidence
+  - [x] Investigate 10 forensic questions regarding SpeechRecognition track input, barge-in trigger bug, and echo bypass
+  - [x] Add runtime diagnostics (`PROCESSED_TRACK_FULL_DUPLEX`, `BROWSER_DEFAULT_MIC_FALLBACK`, `HALF_DUPLEX`)
+- [x] 2. Phase B & C: Authoritative Audio Input & Voice Activity Detection (VAD)
+  - [x] Implement single authoritative capture stream with AEC/noiseSuppression/autoGainControl
+  - [x] Implement local Web Audio VAD with energy/RMS thresholds, hysteresis, and minimum duration
+- [x] 3. Phase D: TTS and Recognition Arbitration (Half-Duplex for Announcements, Safe Full-Duplex for Reading)
+  - [x] Establish 8 explicit audio session states (`IDLE`, `LISTENING`, `SPEECH_DETECTED`, `PROCESSING_COMMAND`, `RAAWI_SPEAKING`, `READING_PAGE`, `PAUSED`, `CLOSED`)
+  - [x] Implement Mode 1: Safe half-duplex arbitration for short announcements (Welcome, Help, Confirmations, Errors)
+  - [x] Implement Mode 2: Barge-in during page reading without false interruptions from `onspeechstart` or interim results
+- [x] 4. Phase E: Repair Self-Echo and Barge-In Priority Ordering
+  - [x] Ensure self-echo evaluation happens BEFORE command execution (no unconditional bypass for barge-in commands)
+  - [x] Reject interim speech results from executing commands
+  - [x] Preserve silent behavior on unmatched speech and duplicate-execution protection
+- [x] 5. Phase F: UI, Microphone Feedback & Diagnostic Transparency
+  - [x] Accurately reflect audio state in status badge and live announcements
+  - [x] Differentiate voice activity detection from audio amplitude meter
+- [x] 6. Phase G & H: Testing, Monorepo Build, Triple Sync & Verification
+  - [x] Unit tests for VAD, arbitration states, half-duplex suspend/resume, and echo priority
+  - [x] Playwright E2E verification on Good DOM and Bad DOM
+  - [x] Vite build and triple sync to `apps/widget/dist/widget.iife.js`, `demo-sites/good-dom/widget.iife.js`, and `demo-sites/bad-dom/widget.iife.js` (matching SHA-256)
+  - [x] Commit and push to `origin feature/semantic-core`
+
 # Tasks - Mission 05.4-B: Acoustic Echo Cancellation, Command Filtering & Reliable Barge-In
 
 - [x] 1. Phase 1 & 2: Real Microphone Echo Cancellation & Single Audio Pipeline
