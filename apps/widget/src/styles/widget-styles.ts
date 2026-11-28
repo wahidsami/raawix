@@ -2197,6 +2197,86 @@ export const WIDGET_CSS = `
     margin-top: 14px;
   }
 
+  /* =========================================================================
+     Reading Focus Visual Indicator Overlay (Mission 05.7)
+     ========================================================================= */
+  .raawi-reading-focus-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none !important;
+    z-index: 2147483630;
+    overflow: hidden;
+    display: none;
+  }
+
+  .raawi-reading-focus-overlay.active {
+    display: block;
+  }
+
+  .raawi-reading-focus-box {
+    position: fixed;
+    pointer-events: none !important;
+    box-sizing: border-box;
+    border-radius: 6px;
+    border: 3px solid #0d9488;
+    background: rgba(13, 148, 136, 0.08);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.9), 0 4px 14px rgba(13, 148, 136, 0.25);
+    transition: top 0.12s ease-out, left 0.12s ease-out, width 0.12s ease-out, height 0.12s ease-out, opacity 0.12s ease;
+  }
+
+  /* High-Contrast Dual Border: stands out on any dark or light background */
+  .raawi-reading-focus-box.high-contrast {
+    border: 3px solid #000000;
+    outline: 2px solid #ffffff;
+    outline-offset: -1px;
+    background: rgba(0, 0, 0, 0.12);
+    box-shadow: 0 0 0 2px #ffffff, 0 4px 16px rgba(0, 0, 0, 0.5);
+  }
+
+  @media (forced-colors: active) {
+    .raawi-reading-focus-box {
+      border: 3px solid Highlight !important;
+      outline: 2px solid ButtonText !important;
+      background: transparent !important;
+    }
+  }
+
+  .raawi-reading-focus-badge {
+    position: absolute;
+    top: -12px;
+    background: #0d9488;
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+    padding: 3px 6px;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+    pointer-events: none !important;
+  }
+
+  :host([dir="rtl"]) .raawi-reading-focus-badge {
+    right: 8px;
+    left: auto;
+  }
+
+  :host([dir="ltr"]) .raawi-reading-focus-badge {
+    left: 8px;
+    right: auto;
+  }
+
+  .raawi-reading-focus-box.high-contrast .raawi-reading-focus-badge {
+    background: #000000;
+    color: #ffffff;
+    border: 1px solid #ffffff;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
       animation-duration: 0.01ms !important;

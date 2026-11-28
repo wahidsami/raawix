@@ -19,6 +19,7 @@ import { LauncherComponent } from '../components/launcher';
 import { PanelComponent } from '../components/panel';
 import { LiveAnnouncerComponent } from '../components/live-announcer';
 import { SpeechReader } from './speech-reader';
+import { ReadingFocusOverlay } from '../components/reading-focus-overlay';
 import { ReadingStripComponent } from '../components/reading-strip';
 import { GuidedFormAssistant } from '../components/guided-form-assistant';
 import { VoiceAssistantComponent } from '../components/voice-assistant';
@@ -54,6 +55,7 @@ export class RaawiAccessibilityWidget extends HTMLElement {
   private readerModeManager: ReaderModeManager;
   private domObserver: SemanticDomObserver;
   private readingStrip: ReadingStripComponent;
+  public readingFocusOverlay: ReadingFocusOverlay;
   private widgetSelfVoicing: WidgetSelfVoicing;
   private guidedOnboarding: GuidedOnboarding;
   private backdrop: HTMLElement;
@@ -110,6 +112,10 @@ export class RaawiAccessibilityWidget extends HTMLElement {
 
     // Initialize standalone speech reader with state manager integration (Mission 05.6)
     this.speechReader = new SpeechReader({ locale: this.state.getLocale(), stateManager: this.state });
+
+    // Initialize Reading Focus Visual Indicator & Guidance Overlay (Mission 05.7)
+    this.readingFocusOverlay = new ReadingFocusOverlay(this.state, this.shadow);
+    this.speechReader.setReadingFocusOverlay(this.readingFocusOverlay);
 
     // Initialize Reader Mode Manager and Semantic DOM Observer (Mission 03)
     this.readerModeManager = new ReaderModeManager(this.speechReader, this.state);
@@ -322,6 +328,9 @@ export class RaawiAccessibilityWidget extends HTMLElement {
     if (this.remediator) {
       this.remediator.destroy();
     }
+    if (this.readingFocusOverlay) {
+      this.readingFocusOverlay.destroy();
+    }
     if (this.apiClient) {
       this.apiClient.destroy();
     }
@@ -442,6 +451,10 @@ export class RaawiAccessibilityWidget extends HTMLElement {
 
   public getConversationalEngine(): ConversationalEngine {
     return this.conversationalEngine;
+  }
+
+  public getReadingFocusOverlay(): ReadingFocusOverlay {
+    return this.readingFocusOverlay;
   }
 
   public getWidgetSelfVoicing(): WidgetSelfVoicing {

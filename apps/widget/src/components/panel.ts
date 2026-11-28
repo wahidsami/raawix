@@ -546,6 +546,47 @@ export class PanelComponent {
           </div>
         </div>
 
+        <!-- Reading Focus Visual Indicator & Guidance Card (Mission 05.7) -->
+        <div class="raawi-control-card" id="raawi-reading-focus-card" data-testid="raawi-reading-focus-card">
+          <div class="raawi-control-header">
+            <div class="raawi-control-header-left">
+              <div class="raawi-control-icon-wrap" aria-hidden="true">🎯</div>
+              <div>
+                <div class="raawi-control-title">${t.readingFocusTitle || (locale === 'ar' ? 'مؤشر موضع القراءة' : 'Reading Focus')}</div>
+                <div class="raawi-control-desc">${t.readingFocusDesc || (locale === 'ar' ? 'إظهار إطار مرئي مميز على العنصر أو الفقرة التي يقرؤها راوي حالياً' : 'Display a visible highlight around the element currently being read')}</div>
+              </div>
+            </div>
+            <label class="raawi-toggle">
+              <input type="checkbox" role="switch" aria-checked="${settings.readingFocusEnabled ? 'true' : 'false'}" id="raawi-toggle-reading-focus" data-testid="raawi-toggle-reading-focus" ${settings.readingFocusEnabled ? 'checked' : ''} aria-label="${t.readingFocusTitle || (locale === 'ar' ? 'مؤشر موضع القراءة' : 'Reading Focus')}">
+              <span class="raawi-toggle-slider"></span>
+            </label>
+          </div>
+          <div class="raawi-focus-suboptions" style="margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px;">
+            <!-- Sub-option: Auto-scroll -->
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <div>
+                <div style="font-size: 0.9rem; font-weight: 600;">${t.readingAutoScrollTitle || (locale === 'ar' ? 'التمرير التلقائي مع القراءة' : 'Automatically follow reading')}</div>
+                <div style="font-size: 0.8rem; color: var(--text-muted);">${t.readingAutoScrollDesc || (locale === 'ar' ? 'تمرير الصفحة تلقائياً بلطف لإبقاء العنصر المقروء في مجال الرؤية' : 'Gently scroll the page automatically to keep reading element visible')}</div>
+              </div>
+              <label class="raawi-toggle">
+                <input type="checkbox" role="switch" aria-checked="${settings.readingAutoScrollEnabled ? 'true' : 'false'}" id="raawi-toggle-reading-auto-scroll" data-testid="raawi-toggle-reading-auto-scroll" ${settings.readingAutoScrollEnabled ? 'checked' : ''} aria-label="${t.readingAutoScrollTitle || (locale === 'ar' ? 'التمرير التلقائي مع القراءة' : 'Automatically follow reading')}">
+                <span class="raawi-toggle-slider"></span>
+              </label>
+            </div>
+            <!-- Sub-option: High-contrast highlight -->
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <div>
+                <div style="font-size: 0.9rem; font-weight: 600;">${t.readingFocusHighContrastTitle || (locale === 'ar' ? 'التمييز عالي التباين' : 'High-contrast highlight')}</div>
+                <div style="font-size: 0.8rem; color: var(--text-muted);">${t.readingFocusHighContrastDesc || (locale === 'ar' ? 'استخدام إطار عالي التباين ومزدوج لملاءمة كافة الخلفيات' : 'Use high-contrast dual-color borders for maximum visibility')}</div>
+              </div>
+              <label class="raawi-toggle">
+                <input type="checkbox" role="switch" aria-checked="${settings.readingFocusHighContrast ? 'true' : 'false'}" id="raawi-toggle-reading-focus-high-contrast" data-testid="raawi-toggle-reading-focus-high-contrast" ${settings.readingFocusHighContrast ? 'checked' : ''} aria-label="${t.readingFocusHighContrastTitle || (locale === 'ar' ? 'التمييز عالي التباين' : 'High-contrast highlight')}">
+                <span class="raawi-toggle-slider"></span>
+              </label>
+            </div>
+          </div>
+        </div>
+
         <!-- Explicit Page Reading Controls Card (Mission 05.5) -->
         <div class="raawi-control-card" id="raawi-page-reading-card" data-testid="raawi-page-reading-card">
           <div class="raawi-control-header">
@@ -1074,6 +1115,25 @@ export class PanelComponent {
     const spokenFeedbackToggle = this.element.querySelector('#raawi-toggle-spoken-feedback') as HTMLInputElement | null;
     spokenFeedbackToggle?.addEventListener('change', () => {
       this.state.updateSetting('spokenFeedbackEnabled', spokenFeedbackToggle.checked);
+      this.render();
+    });
+
+    // Panel Reading Focus switch toggles (Mission 05.7)
+    const readingFocusToggle = this.element.querySelector('#raawi-toggle-reading-focus') as HTMLInputElement | null;
+    readingFocusToggle?.addEventListener('change', () => {
+      this.state.updateSetting('readingFocusEnabled', readingFocusToggle.checked);
+      this.render();
+    });
+
+    const readingAutoScrollToggle = this.element.querySelector('#raawi-toggle-reading-auto-scroll') as HTMLInputElement | null;
+    readingAutoScrollToggle?.addEventListener('change', () => {
+      this.state.updateSetting('readingAutoScrollEnabled', readingAutoScrollToggle.checked);
+      this.render();
+    });
+
+    const readingFocusHighContrastToggle = this.element.querySelector('#raawi-toggle-reading-focus-high-contrast') as HTMLInputElement | null;
+    readingFocusHighContrastToggle?.addEventListener('change', () => {
+      this.state.updateSetting('readingFocusHighContrast', readingFocusHighContrastToggle.checked);
       this.render();
     });
 

@@ -17,6 +17,7 @@
 
 import type { Locale } from './types';
 import type { StateManager } from './state';
+import type { ReadingFocusOverlay } from '../components/reading-focus-overlay';
 import {
   type SemanticPageModel,
   type SemanticReadingSegment,
@@ -92,6 +93,8 @@ export class SpeechReader {
 
   // Active spoken element highlight reference
   private activeHighlightElement: HTMLElement | null = null;
+  private readingFocusOverlay: ReadingFocusOverlay | null = null;
+  private mutedPaceTimer: any = null;
 
   // Independent Spoken Feedback setting (Mission 05.6)
   private stateManager: StateManager | null = null;
@@ -279,13 +282,18 @@ export class SpeechReader {
   // Reading Operations
   // =========================================================================
 
+  public setReadingFocusOverlay(overlay: ReadingFocusOverlay | null): void {
+    this.readingFocusOverlay = overlay;
+  }
+
+  public getReadingFocusOverlay(): ReadingFocusOverlay | null {
+    return this.readingFocusOverlay;
+  }
+
   /**
    * Starts or resumes semantic page reading.
    */
   public readPage(fromBeginning: boolean = false): { success: boolean; message?: string } {
-    if (!this.isSpokenFeedbackEnabled()) {
-      return { success: false, message: 'Spoken feedback is disabled by user setting' };
-    }
     const model = this.getSemanticModel();
     if (!model || model.readingSegments.length === 0) {
       return { success: false, message: 'No readable content found on page' };
@@ -710,16 +718,9 @@ export class SpeechReader {
    * Plays the segment at this.currentSegmentIndex in this.segmentQueue.
    */
   private playCurrentSegment(): { success: boolean; message?: string } {
-    if (!SpeechReader.isSupported()) {
-      this.setState('unsupported');
-      return { success: false, message: 'Speech synthesis is not supported' };
-    }
-
-    if (!this.isSpokenFeedbackEnabled()) {
-      this.isSegmentQueueActive = false;
-      this.clearHighlight();
-      this.setState('idle');
-      return { success: false, message: 'Spoken feedback is disabled by user setting' };
+    if (this.mutedPaceTimer) {
+      clearTimeout(this.mutedPaceTimer);
+      this.mutedPaceTimer = null;
     }
 
     if (this.currentSegmentIndex < 0 || this.currentSegmentIndex >= this.segmentQueue.length) {
@@ -729,21 +730,48 @@ export class SpeechReader {
       return { success: false, message: 'End of reading queue' };
     }
 
+    // Cancel active utterance and clear previous highlight BEFORE highlighting new segment
+    this.stopInternal();
+
     const segment = this.segmentQueue[this.currentSegmentIndex];
+
+    // Update NavigationCoordinator reading cursor
+    this.getCoordinator().setReadingIndex(this.currentSegmentIndex);
+
+    // Apply visual highlight to host DOM element via ReadingFocusOverlay
+    this.highlightSegmentElement(segment.element);
+
+    // Mission 05.7: When spoken feedback is disabled, visual semantic navigation and paced reading must still work!
+    if (!this.isSpokenFeedbackEnabled()) {
+      this.setState('playing');
+      if (this.isSegmentQueueActive) {
+        const paceMs = Math.min(6000, Math.max(3000, (segment.text || '').length * 50));
+        this.mutedPaceTimer = setTimeout(() => {
+          if (this.isSegmentQueueActive && this.state !== 'paused' && this.state !== 'stopped') {
+            if (this.currentSegmentIndex + 1 < this.segmentQueue.length) {
+              this.currentSegmentIndex++;
+              this.playCurrentSegment();
+            } else {
+              this.clearHighlight();
+              this.isSegmentQueueActive = false;
+              this.setState('idle');
+            }
+          }
+        }, paceMs);
+      }
+      return { success: true };
+    }
+
+    if (!SpeechReader.isSupported()) {
+      this.setState('unsupported');
+      return { success: false, message: 'Speech synthesis is not supported' };
+    }
+
     const langRes = resolveContentLanguage(segment.element, this.locale);
     const isAr = langRes.lang.startsWith('ar') || this.locale === 'ar';
     const rawText = isAr ? segment.spokenText.ar : segment.spokenText.en;
     const textToSpeak = isAr ? prepareArabicTextForSpeech(rawText) : rawText;
     this.lastSpokenText = textToSpeak;
-
-    // Update NavigationCoordinator reading cursor
-    this.getCoordinator().setReadingIndex(this.currentSegmentIndex);
-
-    // Apply visual highlight to host DOM element
-    this.highlightSegmentElement(segment.element);
-
-    // Stop active utterance
-    this.stopInternal();
 
     try {
       const UtteranceCtor =
@@ -965,9 +993,11 @@ export class SpeechReader {
       };
 
       utterance.onend = () => {
-        this.clearHighlight();
-        this.currentUtterance = null;
-        this.setState('idle');
+        if (this.currentUtterance === utterance) {
+          this.clearHighlight();
+          this.currentUtterance = null;
+          this.setState('idle');
+        }
         if (onEnd) {
           try {
             onEnd();
@@ -978,13 +1008,15 @@ export class SpeechReader {
       };
 
       utterance.onerror = (e: any) => {
-        if ((e as any).error === 'interrupted' || (e as any).error === 'canceled') {
-          this.setState('idle');
-        } else {
-          this.setState('error');
+        if (this.currentUtterance === utterance) {
+          if ((e as any).error === 'interrupted' || (e as any).error === 'canceled') {
+            this.setState('idle');
+          } else {
+            this.setState('error');
+          }
+          this.clearHighlight();
+          this.currentUtterance = null;
         }
-        this.clearHighlight();
-        this.currentUtterance = null;
       };
 
       this.currentUtterance = utterance;
@@ -1000,7 +1032,21 @@ export class SpeechReader {
    * Pauses active reading session.
    */
   public pause(): { success: boolean } {
-    if (!SpeechReader.isSupported() || this.state !== 'playing') {
+    if (this.mutedPaceTimer) {
+      clearTimeout(this.mutedPaceTimer);
+      this.mutedPaceTimer = null;
+    }
+
+    if (this.state !== 'playing') {
+      return { success: false };
+    }
+
+    if (!this.isSpokenFeedbackEnabled()) {
+      this.setState('paused');
+      return { success: true };
+    }
+
+    if (!SpeechReader.isSupported()) {
       return { success: false };
     }
 
@@ -1017,13 +1063,22 @@ export class SpeechReader {
    * Resumes paused reading session from the exact location.
    */
   public resume(): { success: boolean } {
-    if (!SpeechReader.isSupported() || this.state !== 'paused') {
+    if (this.state !== 'paused') {
       return { success: false };
     }
 
     // If reading segment queue is active, resume playing from the current segment index
     if (this.isSegmentQueueActive && this.currentSegmentIndex >= 0) {
       return this.playCurrentSegment();
+    }
+
+    if (!this.isSpokenFeedbackEnabled()) {
+      this.setState('playing');
+      return { success: true };
+    }
+
+    if (!SpeechReader.isSupported()) {
+      return { success: false };
     }
 
     try {
@@ -1039,10 +1094,6 @@ export class SpeechReader {
    * Stops active speech session, clears highlights and queues.
    */
   public stop(): { success: boolean } {
-    if (!SpeechReader.isSupported()) {
-      return { success: false };
-    }
-
     this.isSegmentQueueActive = false;
     this.stopInternal();
     this.setState('stopped');
@@ -1066,33 +1117,32 @@ export class SpeechReader {
 
     this.activeHighlightElement = el;
     try {
-      el.style.outline = '3px solid #059669';
-      el.style.outlineOffset = '3px';
       el.setAttribute('data-raawi-reading-highlight', 'true');
     } catch {
       // Safe fallback
     }
 
-    // Smoothly scroll into viewport
-    if (typeof el.scrollIntoView === 'function') {
-      try {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      } catch {
-        el.scrollIntoView();
-      }
+    // Delegate visual indicator & gentle auto-scroll to isolated Shadow DOM ReadingFocusOverlay (Mission 05.7)
+    if (this.readingFocusOverlay) {
+      this.readingFocusOverlay.highlight(el);
     }
   }
 
   private clearHighlight(): void {
+    if (this.mutedPaceTimer) {
+      clearTimeout(this.mutedPaceTimer);
+      this.mutedPaceTimer = null;
+    }
     if (this.activeHighlightElement) {
       try {
-        this.activeHighlightElement.style.outline = '';
-        this.activeHighlightElement.style.outlineOffset = '';
         this.activeHighlightElement.removeAttribute('data-raawi-reading-highlight');
       } catch {
         // Safe ignore
       }
       this.activeHighlightElement = null;
+    }
+    if (this.readingFocusOverlay) {
+      this.readingFocusOverlay.clear();
     }
   }
 

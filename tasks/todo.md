@@ -1,45 +1,62 @@
-# Mission 05.6 — Voice Interaction Reliability & Inclusive Speech Output Plan
+# Mission 05.7 — Reading Focus Indicator & Visual Reading Guidance Plan
 
 ## Workstream Overview
 
-- [x] **1. Workstream C — Keyboard Event Conflict Remediation**
-  - [x] Audit `handleKeyDown` in `apps/widget/src/core/reader-mode.ts`
-  - [x] Update event target resolution using candidate array `[composedPath[0], e.target, document.activeElement]` to pierce Shadow DOM retargeting cleanly
-  - [x] Ensure any `INPUT`, `TEXTAREA`, `SELECT`, `OPTION`, `isContentEditable`, or target inside `#raawi-voice-assistant-dialog` / `#raawi-voice-text-form` / `#raawi-accessibility-panel` / `#raawi-form-assistant` is NEVER intercepted for navigation shortcuts (`h`, `k`, `d`, `r`, `n`, `p`, arrows, etc.)
-  - [x] Write targeted unit tests to verify typing 'H', 'K', 'D', Arrows in `#raawi-voice-text-input` does not trigger navigation or prevent default
+- [x] **1. Workstream A — Forensic Architecture Inspection**
+  - [x] Inspect `SemanticPageModel`, `NavigationCoordinator`, `SpeechReader`, `ReaderModeManager`, `ShadowContainer`
+  - [x] Confirm single authoritative source of reading position: `SpeechReader` with `NavigationCoordinator`
+  - [x] Confirm segment mapping to DOM elements: `SemanticReadingSegment.element` directly references host DOM nodes
 
-- [x] **2. Workstream D — Independent Persistent Spoken Feedback Setting**
-  - [x] Add `spokenFeedbackEnabled: boolean` (default: `true`) to `WidgetSettings` and `DEFAULT_SETTINGS` in `apps/widget/src/core/types.ts`
-  - [x] Ensure persistence via `StateManager` in `apps/widget/src/core/state.ts`
-  - [x] Connect `SpeechReader` in `apps/widget/src/core/speech-reader.ts` to `spokenFeedbackEnabled`:
-    - When `false`, `speak()`, `readPage()`, and `playCurrentSegment()` suppress speech synthesis output, immediately invoking `onEnd` callback so UI transitions complete seamlessly
-    - When toggled from `true` to `false`, immediately cancel active speech and clear the queue
-  - [x] Add bilingual translations in `apps/widget/src/core/i18n.ts` for Spoken Feedback
-  - [x] Add speaker icon toggle button to the top bar of widget panel (`apps/widget/src/components/panel.ts`)
-  - [x] Add Spoken Feedback toggle switch in Accessibility Tools panel / Reading tab
-  - [x] Add Spoken Feedback toggle control inside Voice Assistant dialog (`apps/widget/src/components/voice-assistant.ts`)
+- [x] **2. Workstream B & C — Visual Reading Focus Overlay Component**
+  - [x] Create `apps/widget/src/components/reading-focus-overlay.ts`
+  - [x] Host the visual overlay element inside the widget's Shadow DOM for total style isolation
+  - [x] Implement `pointer-events: none` and `aria-hidden="true"`: zero interference with clicks, zero screen-reader noise, no focus stealing
+  - [x] Render visible outline, subtle background tint, border-radius matching or smoothing around target element
+  - [x] Implement high-contrast mode with dual-contrast border (white/black border combination) visible against both light and dark backgrounds
+  - [x] Implement dynamic position tracking on window scroll (capture/passive), resize, zoom, and `requestAnimationFrame`
+  - [x] Implement graceful handling of missing, hidden (`display: none`), or disconnected DOM targets
 
-- [x] **3. Workstream A & B — Push-to-Talk Reliability & Command Routing**
-  - [x] Reset `lastTranscript` and `lastInterimTranscript` in `handleTalkStart()` to avoid stale transcript races
-  - [x] Remove destructive echo cancellation for explicit Push-to-Talk user speech: in PTT, speech is recorded only when the user is holding the button and Raawi is silent (Mode 1 safe half-duplex)
-  - [x] Refine `handleTalkEnd()`: properly wait for `isFinal` recognition result, or fallback to interim result after debounce, transitioning cleanly: `READY -> LISTENING -> TRANSCRIBING -> PROCESSING -> RESPONDING -> READY`
-  - [x] Ensure deterministic commands ("Read the page", "Read headings", "Next heading", "Previous heading", "Increase text", "Decrease text", "Stop reading") execute correctly
-  - [x] Ensure natural language questions cleanly route to `ConversationalEngine.handleQuery()` and the answer is announced and displayed (and spoken via TTS if Spoken Feedback is enabled)
-  - [x] Ensure microphone shuts down immediately upon button release, blur, tab hide, escape, or error
+- [x] **3. Workstream D — Gentle Automatic Scrolling**
+  - [x] Calculate viewport bounds with comfortable padding (80px margin)
+  - [x] If target is already comfortably visible, avoid unnecessary scrolling
+  - [x] If outside comfortable viewport, scroll into view centered (`block: 'center'`)
+  - [x] Check `prefers-reduced-motion`: use `auto` (instant) scroll when reduced motion is preferred, `smooth` when allowed
+  - [x] Gate automatic scrolling behind `readingAutoScrollEnabled` setting
 
-- [x] **4. Workstream E — Voice Assistant Interface Cleanup**
-  - [x] Remove misleading "Continuous Voice Commands" label in favor of clear Push-to-Talk guidance ("Available Voice Commands" / "أوامر المساعد الصوتي المتاحة")
-  - [x] Remove confusing duplicate "Pause Microphone" button in the active UI while maintaining backward compatibility (`raawi-sr-only`)
-  - [x] Ensure Hold-to-Talk walkie-talkie button, Spoken Feedback toggle, text input form, and transcript/response cards are prominently and accessibly presented
+- [x] **4. Workstream E — Accessibility Settings & Persistence**
+  - [x] Add to `WidgetSettings` & `DEFAULT_SETTINGS` in `apps/widget/src/core/types.ts`:
+    - `readingFocusEnabled: boolean` (default: `true`)
+    - `readingAutoScrollEnabled: boolean` (default: `true`)
+    - `readingFocusHighContrast: boolean` (default: `false`)
+  - [x] Add persistence validation in `apps/widget/src/core/state.ts`
+  - [x] Add bilingual translations in `apps/widget/src/core/i18n.ts`:
+    - English: "Reading Focus", "Automatically follow reading", "High-contrast highlight"
+    - Arabic: "مؤشر موضع القراءة", "التمرير التلقائي مع القراءة", "التمييز عالي التباين"
+  - [x] Add accessible toggles in `apps/widget/src/components/panel.ts` (Reading tab):
+    - `#raawi-toggle-reading-focus`
+    - `#raawi-toggle-reading-auto-scroll`
+    - `#raawi-toggle-reading-focus-high-contrast`
 
-- [x] **5. Verification & Regression Testing**
-  - [x] Create dedicated test suite `apps/widget/test/mission-05-6.test.ts`: 11/11 tests pass (100%)
-  - [x] Run full 28 widget test suite to confirm 100% pass rate: 428/428 tests pass (100%)
-  - [x] Build production widget bundle (`pnpm --filter @raawi-x/widget build`): 485.10 kB
+- [x] **5. Workstream F & G — SpeechReader & Lifecycle Integration**
+  - [x] Connect `ReadingFocusOverlay` to `SpeechReader`
+  - [x] Update overlay when reading starts, advances to next segment, previous segment, headings, links, landmarks, or repeats
+  - [x] Preserve active highlight while paused; clear highlight on stop, reading queue exhaustion, or widget unmount
+  - [x] Ensure visual semantic navigation functions when `spokenFeedbackEnabled: false`:
+    - In discrete navigation (arrows, H, K, D, repeat), update highlight and reading index without audio
+    - In continuous reading when muted, pace segment progression visually (3.5s per segment) rather than instant 0ms recursion
+  - [x] Companion Mode safety: do NOT steal browser keyboard focus, do NOT mutate host element `tabindex`/ARIA roles
+
+- [x] **6. Workstream H — Verification, Testing, Builds & Hashing**
+  - [x] Create comprehensive unit tests `apps/widget/test/mission-05-7.test.ts`: 13/13 passing (100%)
+  - [x] Run full 29 test files in widget suite and ensure 100% passing tests (29/29 passing)
+  - [x] Build production widget bundle (`pnpm --filter @raawi-x/widget build`): 498.81 kB
   - [x] Synchronize `widget.iife.js` to `demo-sites/good-dom/` and `demo-sites/bad-dom/`
-  - [x] Verify identical SHA-256 hashes across all bundles: `CBCB5C80E91F9273DE6652BBE0AA04DA1B039481CA2F626B4C9E1A0193D90A3C`
-  - [x] Run browser-level Playwright acceptance tests against Good DOM (`tests/browser-acceptance-05-6.mjs`): 10/10 tests pass (100%)
+  - [x] Verify identical SHA-256 hashes across all bundles: `0BBB93CE2C543A8C69DB5BC6D9B0EDE75DEACBE4E4F08F715F81306C57A3084D`
+  - [x] Create and run Playwright browser-level acceptance tests against Good DOM: 12/12 passing (100%)
+  - [x] Commit and push to `feature/semantic-core`
 
-## Review & Verification Summary
-- All 5 Workstreams fully implemented, verified, and passing across unit tests and end-to-end browser tests.
-- Staging and production constraints strictly preserved: no remote VPS access, no Coolify, no production DB mutations.
+## Verification Summary
+- Full unit test suite: 29 files, 100% passing.
+- Good DOM Playwright browser acceptance: 12/12 passing.
+- Bundle hash sync across dist, good-dom, bad-dom: Verified identical.
+- VPS/Coolify: Zero deployment, zero DB mutations.

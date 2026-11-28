@@ -308,6 +308,16 @@ export interface TranslationDictionary {
   spokenFeedbackDisable: string;
   toggleSpokenFeedback: string;
 
+  // Mission 05.7: Reading Focus & Visual Reading Guidance
+  readingFocusTitle: string;
+  readingFocusDesc: string;
+  readingFocusEnable: string;
+  readingFocusDisable: string;
+  readingAutoScrollTitle: string;
+  readingAutoScrollDesc: string;
+  readingFocusHighContrastTitle: string;
+  readingFocusHighContrastDesc: string;
+
   // Mission 05.5: Semantic Page Browsing & Push-to-Talk Voice Assistant
   startReadingPage: string;
   pauseReading: string;
@@ -620,6 +630,16 @@ export const translations: Record<Locale, TranslationDictionary> = {
     spokenFeedbackDisable: 'كتم التعليق الصوتي',
     toggleSpokenFeedback: 'تبديل التعليق الصوتي',
 
+    // Mission 05.7: Reading Focus & Visual Reading Guidance
+    readingFocusTitle: 'مؤشر موضع القراءة',
+    readingFocusDesc: 'إظهار إطار مرئي مميز على العنصر أو الفقرة التي يقرؤها راوي حالياً',
+    readingFocusEnable: 'تفعيل مؤشر موضع القراءة',
+    readingFocusDisable: 'إيقاف مؤشر موضع القراءة',
+    readingAutoScrollTitle: 'التمرير التلقائي مع القراءة',
+    readingAutoScrollDesc: 'تمرير الصفحة تلقائياً بلطف لإبقاء العنصر المقروء في مجال الرؤية',
+    readingFocusHighContrastTitle: 'التمييز عالي التباين',
+    readingFocusHighContrastDesc: 'استخدام إطار عالي التباين ومزدوج لملاءمة كافة الخلفيات',
+
     // Mission 05.5: Semantic Page Browsing & Push-to-Talk Voice Assistant
     startReadingPage: 'ابدأ قراءة الصفحة',
     pauseReading: 'إيقاف مؤقت',
@@ -929,6 +949,16 @@ export const translations: Record<Locale, TranslationDictionary> = {
     spokenFeedbackEnable: 'Enable Spoken Feedback',
     spokenFeedbackDisable: 'Mute Spoken Feedback',
     toggleSpokenFeedback: 'Toggle Spoken Feedback',
+
+    // Mission 05.7: Reading Focus & Visual Reading Guidance
+    readingFocusTitle: 'Reading Focus',
+    readingFocusDesc: 'Display a visible highlight around the element or section currently being read by Raawi',
+    readingFocusEnable: 'Enable Reading Focus',
+    readingFocusDisable: 'Disable Reading Focus',
+    readingAutoScrollTitle: 'Automatically follow reading',
+    readingAutoScrollDesc: 'Gently scroll the page automatically to keep the active reading element visible',
+    readingFocusHighContrastTitle: 'High-contrast highlight',
+    readingFocusHighContrastDesc: 'Use high-contrast dual-color borders for maximum visibility across all backgrounds',
 
     // Mission 05.5: Semantic Page Browsing & Push-to-Talk Voice Assistant
     startReadingPage: 'Start Reading This Page',

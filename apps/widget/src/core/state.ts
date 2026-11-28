@@ -187,6 +187,15 @@ export class StateManager {
             if (typeof settings.spokenFeedbackEnabled !== 'boolean') {
               settings.spokenFeedbackEnabled = true;
             }
+            if (typeof settings.readingFocusEnabled !== 'boolean') {
+              settings.readingFocusEnabled = true;
+            }
+            if (typeof settings.readingAutoScrollEnabled !== 'boolean') {
+              settings.readingAutoScrollEnabled = true;
+            }
+            if (typeof settings.readingFocusHighContrast !== 'boolean') {
+              settings.readingFocusHighContrast = false;
+            }
             return settings;
           }
         }

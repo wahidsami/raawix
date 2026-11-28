@@ -145,6 +145,9 @@ export interface WidgetSettings {
   onboardingCompleted: boolean; // Whether first-time accessibility onboarding has been completed (default: false)
   readingVerbosity: 'concise' | 'detailed'; // Reading verbosity level (default: 'concise')
   spokenFeedbackEnabled: boolean; // Mission 05.6: Independent persistent Spoken Feedback setting (default: true)
+  readingFocusEnabled: boolean; // Mission 05.7: Visual Reading Focus indicator (default: true)
+  readingAutoScrollEnabled: boolean; // Mission 05.7: Automatic reading scroll tracking (default: true)
+  readingFocusHighContrast: boolean; // Mission 05.7: High-contrast reading focus highlight (default: false)
 }
 
 export const DEFAULT_SETTINGS: WidgetSettings = {
@@ -178,5 +181,8 @@ export const DEFAULT_SETTINGS: WidgetSettings = {
   onboardingCompleted: false,
   readingVerbosity: 'concise',
   spokenFeedbackEnabled: true,
+  readingFocusEnabled: true,
+  readingAutoScrollEnabled: true,
+  readingFocusHighContrast: false,
 };
 
