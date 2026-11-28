@@ -1,0 +1,140 @@
+-- ==============================================================================
+-- RAAWI X — STAGING DATABASE POST-PROVISIONING VERIFICATION SCRIPT
+-- Script: RAAWI_DEMO_LAB_STAGING_VERIFY.sql
+-- Mission: RAAWI-05.10-C1
+-- Mode: READ-ONLY Verification Suite
+-- Target Environment: Staging PostgreSQL (test-api.unifinitylab.com)
+-- ==============================================================================
+
+-- ------------------------------------------------------------------------------
+-- 1. Entity Verification: Verify DEMO-LAB Identity & Status
+-- ------------------------------------------------------------------------------
+SELECT 
+    "id" AS entity_id,
+    "code",
+    "nameEn",
+    "nameAr",
+    "type",
+    "status",
+    (SELECT COUNT(*) FROM "Property" WHERE "entityId" = e."id") AS properties_count,
+    (SELECT COUNT(*) FROM "Site" WHERE "entityId" = e."id") AS sites_count,
+    (SELECT COUNT(*) FROM "Scan" WHERE "entityId" = e."id") AS scans_count
+FROM "Entity" e
+WHERE "code" = 'DEMO-LAB';
+
+-- Expected Output:
+-- | entity_id                            | code     | nameEn                  | nameAr                         | type    | status | properties_count | sites_count | scans_count |
+-- |--------------------------------------|----------|-------------------------|--------------------------------|---------|--------|------------------|-------------|-------------|
+-- | <dynamic-uuid>                       | DEMO-LAB | Accessibility Demo Lab  | مختبر إمكانية الوصول التجريبي   | private | active | 2                | 2           | 1           |
+
+
+-- ------------------------------------------------------------------------------
+-- 2. Property Verification: Verify Both Demo Properties
+-- ------------------------------------------------------------------------------
+SELECT 
+    p."id" AS property_id,
+    p."domain",
+    p."displayNameEn",
+    p."displayNameAr",
+    p."isPrimary",
+    e."code" AS entity_code,
+    (p."entityId" = e."id") AS correctly_linked
+FROM "Property" p
+JOIN "Entity" e ON p."entityId" = e."id"
+WHERE e."code" = 'DEMO-LAB'
+ORDER BY p."isPrimary" DESC;
+
+-- Expected Output:
+-- | property_id    | domain                    | displayNameEn     | displayNameAr          | isPrimary | entity_code | correctly_linked |
+-- |----------------|---------------------------|-------------------|------------------------|-----------|-------------|------------------|
+-- | <bad-prop-uuid>| bad-demo.unifinitylab.com | Bad DOM Demo Lab  | صفحة ب - مختبر العيوب   | true      | DEMO-LAB    | true             |
+-- | <good-prop-uuid>| good-demo.unifinitylab.com| Good DOM Baseline | صفحة أ - الأساس المعياري| false     | DEMO-LAB    | true             |
+
+
+-- ------------------------------------------------------------------------------
+-- 3. Site Verification: Verify Site Ownership & Property Association
+-- ------------------------------------------------------------------------------
+SELECT 
+    s."id" AS site_id,
+    s."domain" AS site_domain,
+    p."domain" AS property_domain,
+    e."code" AS entity_code,
+    (s."propertyId" = p."id") AS property_link_valid,
+    (s."entityId" = e."id") AS entity_link_valid,
+    (SELECT COUNT(*) FROM "PageVersion" WHERE "siteId" = s."id") AS page_versions_count
+FROM "Site" s
+JOIN "Property" p ON s."propertyId" = p."id"
+JOIN "Entity" e ON s."entityId" = e."id"
+WHERE s."domain" IN ('bad-demo.unifinitylab.com', 'good-demo.unifinitylab.com')
+ORDER BY s."domain";
+
+-- Expected Output:
+-- | site_id                              | site_domain               | property_domain           | entity_code | property_link_valid | entity_link_valid | page_versions_count |
+-- |--------------------------------------|---------------------------|---------------------------|-------------|---------------------|-------------------|---------------------|
+-- | ccecd810-2174-4945-9203-8b7853c8a873 | bad-demo.unifinitylab.com  | bad-demo.unifinitylab.com  | DEMO-LAB    | true                | true              | >= 1                |
+-- | <good-site-uuid>                     | good-demo.unifinitylab.com | good-demo.unifinitylab.com | DEMO-LAB    | true                | true              | >= 0                |
+
+
+-- ------------------------------------------------------------------------------
+-- 4. Reference Scan Verification: Verify Association to DEMO-LAB & Bad DOM
+-- ------------------------------------------------------------------------------
+SELECT 
+    sc."scanId",
+    sc."seedUrl",
+    sc."hostname",
+    sc."status",
+    sc."completedAt",
+    p."domain" AS property_domain,
+    p."isPrimary" AS is_primary_property,
+    e."code" AS entity_code,
+    (sc."propertyId" = p."id") AS scan_property_valid,
+    (sc."entityId" = e."id") AS scan_entity_valid
+FROM "Scan" sc
+JOIN "Property" p ON sc."propertyId" = p."id"
+JOIN "Entity" e ON sc."entityId" = e."id"
+WHERE sc."scanId" = 'scan_1795871303051_5etxpmd';
+
+-- Expected Output:
+-- | scanId                      | seedUrl                            | hostname                  | status    | property_domain           | is_primary_property | entity_code | scan_property_valid | scan_entity_valid |
+-- |-----------------------------|------------------------------------|---------------------------|-----------|---------------------------|---------------------|-------------|---------------------|-------------------|
+-- | scan_1795871303051_5etxpmd  | https://bad-demo.unifinitylab.com/ | bad-demo.unifinitylab.com | completed | bad-demo.unifinitylab.com | true                | DEMO-LAB    | true                | true              |
+
+
+-- ------------------------------------------------------------------------------
+-- 5. AssistiveMap Artifact Integrity: Prove Maps and Overrides are Intact
+-- ------------------------------------------------------------------------------
+SELECT 
+    pv."canonicalUrl",
+    pv."scanId",
+    am."json"->'labelOverrides'->'#bad-name-input'->>'label' AS name_input_label,
+    am."json"->'labelOverrides'->'#bad-email-input'->>'label' AS email_input_label,
+    am."json"->'labelOverrides'->'#bad-program-select'->>'label' AS program_select_label,
+    am."json"->'labelOverrides'->'#bad-consent'->>'label' AS consent_label,
+    am."json"->'imageDescriptions'->'#fix-hero-img'->>'alt' IS NOT NULL AS has_hero_image_alt,
+    am."confidenceSummary" AS confidence_summary
+FROM "PageVersion" pv
+JOIN "AssistiveMap" am ON am."pageVersionId" = pv."id"
+WHERE pv."scanId" = 'scan_1795871303051_5etxpmd'
+LIMIT 1;
+
+-- Expected Output:
+-- | canonicalUrl                     | scanId                     | name_input_label | email_input_label | program_select_label   | consent_label                                        | has_hero_image_alt |
+-- |----------------------------------|----------------------------|------------------|-------------------|------------------------|------------------------------------------------------|--------------------|
+-- | https://bad-demo.unifinitylab.com/ | scan_1795871303051_5etxpmd | Full Legal Name  | Email Address     | Select Service Program | I confirm that the information provided is accurate. | true               |
+
+
+-- ------------------------------------------------------------------------------
+-- 6. Negative Anomaly Verification: Verify Zero Duplicate or Conflicting Records
+-- ------------------------------------------------------------------------------
+SELECT 
+    (SELECT COUNT(*) FROM "Entity" WHERE "code" = 'DEMO-LAB') AS demo_entity_count,
+    (SELECT COUNT(*) FROM "Property" WHERE "domain" = 'bad-demo.unifinitylab.com') AS bad_prop_count,
+    (SELECT COUNT(*) FROM "Property" WHERE "domain" = 'good-demo.unifinitylab.com') AS good_prop_count,
+    (SELECT COUNT(*) FROM "Site" WHERE "domain" = 'bad-demo.unifinitylab.com') AS bad_site_count,
+    (SELECT COUNT(*) FROM "Site" WHERE "domain" = 'good-demo.unifinitylab.com') AS good_site_count,
+    (SELECT COUNT(*) FROM "Property" WHERE "domain" IN ('bad-demo.unifinitylab.com', 'good-demo.unifinitylab.com') AND "entityId" NOT IN (SELECT "id" FROM "Entity" WHERE "code" = 'DEMO-LAB')) AS foreign_tenant_conflicts;
+
+-- Expected Output:
+-- | demo_entity_count | bad_prop_count | good_prop_count | bad_site_count | good_site_count | foreign_tenant_conflicts |
+-- |-------------------|----------------|-----------------|----------------|-----------------|--------------------------|
+-- | 1                 | 1              | 1               | 1              | 1               | 0                        |
