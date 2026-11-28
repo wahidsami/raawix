@@ -1,3 +1,35 @@
+# Tasks - Mission 05.4-B: Acoustic Echo Cancellation, Command Filtering & Reliable Barge-In
+
+- [x] 1. Phase 1 & 2: Real Microphone Echo Cancellation & Single Audio Pipeline
+  - [x] Request explicit audio constraints in `getUserMedia()`: `echoCancellation: true`, `noiseSuppression: true`, `autoGainControl: true`
+  - [x] Inspect track settings via `track.getSettings()` to verify AEC status
+  - [x] Unify microphone management: single authoritative MediaStream reused for Web Audio meter and browser AEC
+  - [x] Check if `SpeechRecognition.start(track)` is supported; provide safe fallback and document browser limitations
+  - [x] Single teardown lifecycle: ensure all tracks stop and AudioContext closes on pause/close
+- [x] 2. Phase 3: Robust Multi-Layer Software Echo Rejection
+  - [x] Track active and recent TTS utterances in a sequence buffer (no fragile 1.2s timeout)
+  - [x] Compare recognized transcripts against recent TTS utterances using n-gram / normalized fuzzy substring matching
+  - [x] Reject delayed and repeated self-echo transcripts
+  - [x] Always prioritize explicit user barge-in commands over echo suppression
+  - [x] Never execute interim speech results as commands
+- [x] 3. Phase 4: Deterministic Categorized Command Vocabulary
+  - [x] Organize commands into Categories A through F (Reading, Reading Control, Navigation, Accessibility, Form Assistance, Session Management)
+  - [x] Implement operational navigation handlers: `انتقل للعنوان التالي` / `انتقل للعنوان السابق` (headings navigation), `اقرأ الرابط التالي` (links navigation)
+  - [x] Implement rapid duplicate-execution suppression
+  - [x] Enforce word-boundary and multi-word phrase matching to prevent false triggers from isolated words
+- [x] 4. Phase 5: Stop Responding to Arbitrary Noise (Mandatory)
+  - [x] Completely remove automatic spoken apologies ("عذراً، لم أتعرف على هذا الأمر...") on unrecognized input
+  - [x] Non-command speech and environmental noise are silently ignored, keeping assistant in listening state
+  - [x] Spoken help is only triggered when explicitly requested by user ("ما هي الخيارات المتاحة" / "help")
+- [x] 5. Testing & Verification
+  - [x] Unit tests for AEC constraints, unified stream, software echo rejection, duplicate suppression, and silence-on-noise
+  - [x] Playwright tests on Good DOM & Bad DOM verifying hands-free activation, silence on random speech, and command execution
+- [x] 6. Monorepo Build, Triple Sync & Verification
+  - [x] Vite build widget bundle
+  - [x] Copy to `demo-sites/good-dom/widget.iife.js` and `demo-sites/bad-dom/widget.iife.js`
+  - [x] Verify triple SHA-256 match
+  - [x] Push to `origin feature/semantic-core`
+
 # Tasks - Mission 05.4-A: Continuous Hands-Free Voice Assistant — Remove Push-to-Talk Dependency
 
 - [x] 1. Continuous Listening Session Manager Architecture

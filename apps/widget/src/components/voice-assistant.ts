@@ -120,16 +120,28 @@ export class VoiceAssistantComponent {
   private errorMessage: string | null = null;
   private previouslyFocusedElement: HTMLElement | null = null;
 
-  // Real-time audio meter resources
+  // Real-time audio meter resources & hardware AEC
   private audioContext: any = null;
   private mediaStream: any = null;
   private analyser: any = null;
   private meterAnimFrame: number | null = null;
+  private isHardwareAecActive: boolean = false;
 
   // Echo cancellation & Barge-in tracking
   private isSpeakingTTS: boolean = false;
   private activeTTSUtterance: string = '';
   private lastTTSFinishedAt: number = 0;
+  private recentTTSUtterances: Array<{ text: string; normalizedText: string; words: string[]; timestamp: number }> = [];
+
+  // Command Navigation indices & highlight timers (Category C)
+  private currentHeadingIndex: number = -1;
+  private currentLinkIndex: number = -1;
+  private activeHighlightElement: HTMLElement | null = null;
+  private highlightTimer: any = null;
+
+  // Rapid duplicate execution suppression
+  private lastExecutedCommandId: string = '';
+  private lastExecutedCommandTime: number = 0;
 
   // Background isolation tracking for host document elements
   private isolatedSiblings: Array<{ el: HTMLElement; inert: boolean; ariaHidden: string | null }> = [];
@@ -221,6 +233,14 @@ export class VoiceAssistantComponent {
     }
   }
 
+  public isAecActive(): boolean {
+    return this.isHardwareAecActive;
+  }
+
+  public getRecentUtterances(): Array<{ text: string; timestamp: number }> {
+    return this.recentTTSUtterances.map((u) => ({ text: u.text, timestamp: u.timestamp }));
+  }
+
   public getFocusableElements(): HTMLElement[] {
     const selector = [
       'a[href]',
@@ -278,6 +298,9 @@ export class VoiceAssistantComponent {
     this.lastInterimTranscript = '';
     this.lastResponse = '';
     this.reconnectAttempts = 0;
+    this.currentHeadingIndex = -1;
+    this.currentLinkIndex = -1;
+    this.clearHighlight();
 
     this.previouslyFocusedElement = (this.shadow.activeElement || document.activeElement) as HTMLElement;
 
@@ -321,6 +344,7 @@ export class VoiceAssistantComponent {
     // 2. Play welcome greeting concurrently (with barge-in detection)
     this.setSessionState('GREETING_AND_LISTENING');
     this.activeTTSUtterance = normalizeVoiceText(welcomeText);
+    this.recordTTSUtterance(welcomeText);
     this.isSpeakingTTS = true;
 
     this.speechReader.speak(welcomeText, this.state.getLocale(), () => {
@@ -341,6 +365,7 @@ export class VoiceAssistantComponent {
 
   public close(): void {
     this.stopContinuousSession();
+    this.clearHighlight();
 
     if (this.speechReader) {
       try {
@@ -616,7 +641,24 @@ export class VoiceAssistantComponent {
         }
       };
 
-      this.speechRecognition.start();
+      // Unified audio pipeline: pass audioTrack to start() if supported by browser
+      const tracks = typeof this.mediaStream?.getAudioTracks === 'function' ? this.mediaStream.getAudioTracks() : [];
+      const audioTrack = tracks && tracks.length > 0 ? tracks[0] : null;
+
+      try {
+        if (audioTrack && (this.speechRecognition as any).start.length > 0) {
+          (this.speechRecognition as any).start(audioTrack);
+        } else {
+          this.speechRecognition.start();
+        }
+      } catch (err: any) {
+        // Fallback to standard 0-arg start() if passing audioTrack is rejected
+        try {
+          this.speechRecognition.start();
+        } catch (innerErr) {
+          throw innerErr;
+        }
+      }
     } catch (err: any) {
       console.warn('[RaawiX VoiceAssistant] Failed to start speech recognition:', err);
       this.setSessionState('ERROR');
@@ -628,29 +670,171 @@ export class VoiceAssistantComponent {
   }
 
   /**
-   * Filters out assistant self-speech echoes to prevent recognition loops
+   * Records synthesized TTS utterance in a sequence ring buffer for echo rejection
    */
-  private isSelfEcho(transcript: string): boolean {
+  public recordTTSUtterance(text: string): void {
+    if (!text) return;
+    const norm = normalizeVoiceText(text);
+    if (!norm) return;
+    const words = norm.split(' ').filter((w) => w.length >= 2);
+    const now = Date.now();
+    this.recentTTSUtterances.push({
+      text,
+      normalizedText: norm,
+      words,
+      timestamp: now,
+    });
+    // Keep ring buffer bounded: max 15 entries and prune older than 20 seconds
+    if (this.recentTTSUtterances.length > 15) {
+      this.recentTTSUtterances.shift();
+    }
+    this.recentTTSUtterances = this.recentTTSUtterances.filter((u) => now - u.timestamp < 20000);
+  }
+
+  /**
+   * Identifies explicit barge-in control commands that must bypass echo suppression
+   */
+  public isBargeInControlCommand(norm: string): boolean {
+    if (!norm) return false;
+
+    const controlPatterns = [
+      // Reading control / Stop / Pause
+      'اوقف',
+      'توقف',
+      'وقف',
+      'اسكت',
+      'صمت',
+      'أوقف',
+      'stop',
+      'pause',
+      'silence',
+      'quiet',
+      // Session / Close
+      'اغلق',
+      'أغلق',
+      'إغلاق',
+      'close',
+      'exit',
+      'مع السلامه',
+      'مع السلامة',
+      'goodbye',
+      'bye',
+      // Text size
+      'كبر الخط',
+      'صغر الخط',
+      'تكبير الخط',
+      'تصغير الخط',
+      'increase text',
+      'decrease text',
+      // Navigation
+      'العنوان التالي',
+      'العنوان السابق',
+      'عنوان تالي',
+      'عنوان سابق',
+      'الرابط التالي',
+      'رابط تالي',
+      'next heading',
+      'previous heading',
+      'prev heading',
+      'next link',
+      // Reading actions
+      'اقرا الصفحه',
+      'اقرأ الصفحة',
+      'اقرا العناوين',
+      'اقرأ العناوين',
+      'اقرا الروابط',
+      'اقرأ الروابط',
+      'read page',
+      'read headings',
+      'read links',
+      'اكمل القراءه',
+      'أكمل القراءة',
+      'continue reading',
+      'resume reading',
+      // Form assistance
+      'مساعد النماذج',
+      'السؤال التالي',
+      'السؤال السابق',
+      'اعد السؤال',
+      'أعد السؤال',
+      'next question',
+      'previous question',
+      'repeat question',
+      // Help
+      'الخيارات المتاحه',
+      'الخيارات المتاحة',
+      'options',
+      'help',
+      'مساعده',
+      'مساعدة',
+    ];
+
+    for (const pat of controlPatterns) {
+      const normPat = normalizeVoiceText(pat);
+      if (norm === normPat || norm.includes(normPat)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Multi-layer software echo rejection:
+   * 1. Priority Bypass: Explicit barge-in control commands are NEVER rejected.
+   * 2. Ring buffer comparison: Checks against active and recent TTS utterances (last 15s).
+   * 3. Normalized word-overlap & substring comparison.
+   */
+  public isSelfEcho(transcript: string): boolean {
     if (!transcript) return true;
     const norm = normalizeVoiceText(transcript);
     if (!norm) return true;
 
-    // If assistant was speaking within the last 1.2s and transcript matches active TTS output
-    const isRecentTTS = this.isSpeakingTTS || Date.now() - this.lastTTSFinishedAt < 1200;
-    if (isRecentTTS && this.activeTTSUtterance && this.activeTTSUtterance.includes(norm)) {
-      // Check if it's an intentional command like "أوقف القراءة" / "stop"
-      const isCommand =
-        norm.includes('اوقف') ||
-        norm.includes('توقف') ||
-        norm.includes('stop') ||
-        norm.includes('pause') ||
-        norm.includes('صمت') ||
-        norm.includes('اسكت');
+    // 1. Explicit user barge-in control command always takes precedence!
+    if (this.isBargeInControlCommand(norm)) {
+      return false;
+    }
 
-      if (!isCommand) {
+    const now = Date.now();
+    const transcriptWords = norm.split(' ').filter((w) => w.length >= 2);
+
+    // 2. Active utterance check while TTS is speaking
+    if (this.isSpeakingTTS && this.activeTTSUtterance) {
+      if (this.activeTTSUtterance.includes(norm) || norm.includes(this.activeTTSUtterance)) {
         return true;
       }
+      const activeWords = this.activeTTSUtterance.split(' ').filter((w) => w.length >= 2);
+      if (transcriptWords.length > 0 && activeWords.length > 0) {
+        const matches = transcriptWords.filter((w) => activeWords.includes(w)).length;
+        if (matches / transcriptWords.length >= 0.5) {
+          return true;
+        }
+      }
     }
+
+    // 3. Ring buffer comparison with recent TTS utterances (within 15 seconds)
+    for (const record of this.recentTTSUtterances) {
+      if (now - record.timestamp > 15000) continue;
+
+      // Exact or substring match (if transcript is not just a common single word)
+      if (record.normalizedText.includes(norm) || (norm.length >= 8 && norm.includes(record.normalizedText))) {
+        return true;
+      }
+
+      // Word-overlap ratio (if 50% or more words in transcript match the TTS utterance)
+      if (transcriptWords.length >= 2 && record.words.length > 0) {
+        const matches = transcriptWords.filter((w) => record.words.includes(w)).length;
+        const overlap = matches / transcriptWords.length;
+        if (overlap >= 0.5) {
+          return true;
+        }
+      } else if (transcriptWords.length === 1 && record.words.length > 0) {
+        // Single word matches recent TTS utterance word while TTS was speaking or within 4 seconds
+        if ((this.isSpeakingTTS || now - record.timestamp < 4000) && record.words.includes(transcriptWords[0])) {
+          return true;
+        }
+      }
+    }
+
     return false;
   }
 
@@ -663,7 +847,53 @@ export class VoiceAssistantComponent {
   }
 
   /**
-   * Deterministic allowlisted voice command registry matching
+   * Rapid duplicate-execution suppression (within 800ms)
+   */
+  private shouldSuppressDuplicate(commandId: string): boolean {
+    const now = Date.now();
+    if (this.lastExecutedCommandId === commandId && now - this.lastExecutedCommandTime < 800) {
+      return true;
+    }
+    this.lastExecutedCommandId = commandId;
+    this.lastExecutedCommandTime = now;
+    return false;
+  }
+
+  /**
+   * Visual and focus highlighting for navigated page elements
+   */
+  private highlightElement(el: HTMLElement): void {
+    if (this.activeHighlightElement) {
+      this.clearHighlight();
+    }
+    this.activeHighlightElement = el;
+    const prevOutline = el.style.outline;
+    const prevOutlineOffset = el.style.outlineOffset;
+    el.style.outline = '3px solid #0d9488';
+    el.style.outlineOffset = '4px';
+
+    if (this.highlightTimer) {
+      clearTimeout(this.highlightTimer);
+    }
+    this.highlightTimer = setTimeout(() => {
+      this.clearHighlight(prevOutline, prevOutlineOffset);
+    }, 2500);
+  }
+
+  private clearHighlight(prevOutline = '', prevOutlineOffset = ''): void {
+    if (this.activeHighlightElement) {
+      this.activeHighlightElement.style.outline = prevOutline;
+      this.activeHighlightElement.style.outlineOffset = prevOutlineOffset;
+      this.activeHighlightElement = null;
+    }
+    if (this.highlightTimer) {
+      clearTimeout(this.highlightTimer);
+      this.highlightTimer = null;
+    }
+  }
+
+  /**
+   * Deterministic categorized voice command registry matching (Categories A through F)
    */
   public processVoiceCommand(rawTranscript: string): void {
     const text = normalizeVoiceText(rawTranscript);
@@ -685,7 +915,11 @@ export class VoiceAssistantComponent {
       return false;
     };
 
-    // 1. Stop Reading / Interrupt Page Reading (Evaluated first to support immediate interruption)
+    // =========================================================================
+    // Category B: Reading Control (Evaluated first for immediate stop/interruption)
+    // =========================================================================
+
+    // B1. Stop Reading / Silence / Quiet
     const stopReadingPatterns = [
       'أوقف القراءة',
       'اوقف القراءه',
@@ -706,6 +940,7 @@ export class VoiceAssistantComponent {
     ];
 
     if (matchesAny(stopReadingPatterns)) {
+      if (this.shouldSuppressDuplicate('stop-reading')) return;
       this.speechReader.stop();
       const confirmMsg = t.voiceCmdStopReadingSuccess || (isAr ? 'تم إيقاف القراءة.' : 'Reading stopped.');
       this.lastResponse = confirmMsg;
@@ -720,7 +955,72 @@ export class VoiceAssistantComponent {
       return;
     }
 
-    // 2. Read Page / Start Reading (Hands-Free: session stays alive and listening)
+    // B2. Continue Reading / Resume Reading
+    const continueReadingPatterns = [
+      'أكمل القراءة',
+      'اكمل القراءه',
+      'استئناف القراءة',
+      'استئناف القراءه',
+      'أكمل',
+      'اكمل',
+      'استمر',
+      'تابع القراءة',
+      'continue reading',
+      'resume reading',
+      'continue',
+      'resume',
+    ];
+
+    if (matchesAny(continueReadingPatterns)) {
+      if (this.shouldSuppressDuplicate('continue-reading')) return;
+      const confirmMsg = t.voiceCmdContinueReadingSuccess || (isAr ? 'استئناف قراءة الصفحة.' : 'Resuming page reading.');
+      this.lastResponse = confirmMsg;
+      this.setSessionState('READING_PAGE');
+      this.updateResponseDisplay(confirmMsg);
+      this.announce(confirmMsg);
+
+      this.speakPrompt(confirmMsg, () => {
+        if (!this.isModalOpen || this.sessionState === 'CLOSED' || this.sessionState === 'PAUSED') return;
+        this.setSessionState('READING_PAGE');
+        try {
+          const res = this.speechReader.resume();
+          if (!res.success) {
+            this.speechReader.read();
+          }
+        } catch (err) {
+          console.warn('[RaawiX VoiceAssistant] Failed to resume reading:', err);
+        }
+      });
+      return;
+    }
+
+    // B3. Repeat That / Say Again
+    const repeatPatterns = [
+      'كرر الكلام',
+      'كرر الرد',
+      'أعد الكلام',
+      'اعد الكلام',
+      'أعد',
+      'اعد',
+      'ماذا قلت',
+      'repeat that',
+      'repeat',
+      'say again',
+      'what did you say',
+    ];
+
+    if (matchesAny(repeatPatterns)) {
+      if (this.shouldSuppressDuplicate('repeat')) return;
+      const msg = this.lastResponse || (isAr ? 'لا يوجد رد سابق لإعادته.' : 'No previous response to repeat.');
+      this.respondAndContinue(msg);
+      return;
+    }
+
+    // =========================================================================
+    // Category A: Reading Actions
+    // =========================================================================
+
+    // A1. Read Page
     const readPagePatterns = [
       'اقرأ الصفحة',
       'اقرأ الصفحه',
@@ -747,6 +1047,7 @@ export class VoiceAssistantComponent {
     ];
 
     if (matchesAny(readPagePatterns)) {
+      if (this.shouldSuppressDuplicate('read-page')) return;
       const confirmMsg = t.voiceCmdReadPageSuccess || (isAr ? 'جارٍ قراءة محتوى الصفحة.' : 'Reading page content.');
       this.lastResponse = confirmMsg;
       this.setSessionState('READING_PAGE');
@@ -765,45 +1066,7 @@ export class VoiceAssistantComponent {
       return;
     }
 
-    // 3. Continue Reading / Resume Reading
-    const continueReadingPatterns = [
-      'أكمل القراءة',
-      'اكمل القراءه',
-      'استئناف القراءة',
-      'استئناف القراءه',
-      'أكمل',
-      'اكمل',
-      'استمر',
-      'تابع القراءة',
-      'continue reading',
-      'resume reading',
-      'continue',
-      'resume',
-    ];
-
-    if (matchesAny(continueReadingPatterns)) {
-      const confirmMsg = t.voiceCmdContinueReadingSuccess || (isAr ? 'استئناف قراءة الصفحة.' : 'Resuming page reading.');
-      this.lastResponse = confirmMsg;
-      this.setSessionState('READING_PAGE');
-      this.updateResponseDisplay(confirmMsg);
-      this.announce(confirmMsg);
-
-      this.speakPrompt(confirmMsg, () => {
-        if (!this.isModalOpen || this.sessionState === 'CLOSED' || this.sessionState === 'PAUSED') return;
-        this.setSessionState('READING_PAGE');
-        try {
-          const res = this.speechReader.resume();
-          if (!res.success) {
-            this.speechReader.read();
-          }
-        } catch (err) {
-          console.warn('[RaawiX VoiceAssistant] Failed to resume reading:', err);
-        }
-      });
-      return;
-    }
-
-    // 4. Read Headings
+    // A2. Read Headings
     const readHeadingsPatterns = [
       'اقرأ العناوين',
       'اقرا العناوين',
@@ -817,7 +1080,9 @@ export class VoiceAssistantComponent {
     ];
 
     if (matchesAny(readHeadingsPatterns)) {
-      const headings = Array.from(document.querySelectorAll('h1, h2, h3, h4, h5, h6'))
+      if (this.shouldSuppressDuplicate('read-headings')) return;
+      const headings = Array.from(document.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6'))
+        .filter((el) => !this.shadow.contains(el))
         .map((h) => h.textContent?.trim())
         .filter((txt): txt is string => Boolean(txt && txt.length > 0));
 
@@ -830,7 +1095,7 @@ export class VoiceAssistantComponent {
       return;
     }
 
-    // 5. Read Links
+    // A3. Read Links
     const readLinksPatterns = [
       'اقرأ الروابط',
       'اقرا الروابط',
@@ -844,7 +1109,9 @@ export class VoiceAssistantComponent {
     ];
 
     if (matchesAny(readLinksPatterns)) {
-      const links = Array.from(document.querySelectorAll('a[href]'))
+      if (this.shouldSuppressDuplicate('read-links')) return;
+      const links = Array.from(document.querySelectorAll<HTMLElement>('a[href]'))
+        .filter((el) => !this.shadow.contains(el))
         .map((a) => a.textContent?.trim() || a.getAttribute('aria-label')?.trim())
         .filter((txt): txt is string => Boolean(txt && txt.length > 0));
 
@@ -859,55 +1126,157 @@ export class VoiceAssistantComponent {
       return;
     }
 
-    // 6. Repeat That / Say Again
-    const repeatPatterns = [
-      'كرر الكلام',
-      'كرر الرد',
-      'أعد الكلام',
-      'اعد الكلام',
-      'أعد',
-      'اعد',
-      'ماذا قلت',
-      'repeat that',
-      'repeat',
-      'say again',
-      'what did you say',
+    // =========================================================================
+    // Category C: Navigation (Headings & Links)
+    // =========================================================================
+
+    // C1. Next Heading
+    const nextHeadingPatterns = [
+      'انتقل للعنوان التالي',
+      'انتقل الي العنوان التالي',
+      'انتقل إلى العنوان التالي',
+      'العنوان التالي',
+      'عنوان تالي',
+      'العنوان القادم',
+      'next heading',
+      'go to next heading',
     ];
 
-    if (matchesAny(repeatPatterns)) {
-      const msg = this.lastResponse || (isAr ? 'لا يوجد رد سابق لإعادته.' : 'No previous response to repeat.');
-      this.respondAndContinue(msg);
+    if (matchesAny(nextHeadingPatterns)) {
+      if (this.shouldSuppressDuplicate('next-heading')) return;
+
+      const headings = Array.from(document.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6')).filter(
+        (el) => !this.shadow.contains(el) && (el.textContent || '').trim().length > 0
+      );
+
+      if (headings.length === 0) {
+        const msg = t.voiceCmdNoMoreHeadings || (isAr ? 'لم يتم العثور على عناوين في هذه الصفحة.' : 'No headings found on this page.');
+        this.respondAndContinue(msg);
+        return;
+      }
+
+      this.currentHeadingIndex++;
+      if (this.currentHeadingIndex >= headings.length) {
+        this.currentHeadingIndex = headings.length - 1;
+        const msg = t.voiceCmdNoMoreHeadings || (isAr ? 'وصلت إلى آخر عنوان في الصفحة.' : 'Reached the last heading on this page.');
+        this.respondAndContinue(msg);
+        return;
+      }
+
+      const target = headings[this.currentHeadingIndex];
+      if (typeof target.scrollIntoView === 'function') {
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      this.highlightElement(target);
+
+      const headingText = (target.textContent || '').trim();
+      const level = target.tagName.toLowerCase();
+      const prefix = t.voiceCmdNextHeading || (isAr ? 'الانتقال للعنوان التالي:' : 'Navigated to next heading:');
+      const response = `${prefix} ${level.toUpperCase()} - ${headingText}`;
+      this.respondAndContinue(response);
       return;
     }
 
-    // 7. What Options Are Available / Help
-    const availableOptionsPatterns = [
-      'ما هي الخيارات المتاحة',
-      'ما هي الخيارات',
-      'ما هي الأوامر',
-      'ما هي الاوامر',
-      'خيارات',
-      'أوامر',
-      'اوامر',
-      'تعليمات',
-      'مساعدة',
-      'what options are available',
-      'available options',
-      'available commands',
-      'what can i say',
-      'help',
-      'options',
+    // C2. Previous Heading
+    const prevHeadingPatterns = [
+      'انتقل للعنوان السابق',
+      'انتقل الي العنوان السابق',
+      'انتقل إلى العنوان السابق',
+      'العنوان السابق',
+      'عنوان سابق',
+      'العنوان الماضي',
+      'previous heading',
+      'prev heading',
+      'go to previous heading',
     ];
 
-    if (matchesAny(availableOptionsPatterns)) {
-      const msg = t.voiceCmdAvailableOptions || (isAr
-        ? 'الأوامر المتاحة: اقرأ الصفحة، أوقف القراءة، أكمل القراءة، اقرأ العناوين، اقرأ الروابط، كرر الكلام، كبر الخط، صغر الخط، افتح مساعد النماذج، أغلق راوي.'
-        : 'Available commands: Read page, Stop reading, Continue reading, Read headings, Read links, Repeat that, Increase text, Decrease text, Open form assistant, Close Raawi.');
-      this.respondAndContinue(msg);
+    if (matchesAny(prevHeadingPatterns)) {
+      if (this.shouldSuppressDuplicate('prev-heading')) return;
+
+      const headings = Array.from(document.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6')).filter(
+        (el) => !this.shadow.contains(el) && (el.textContent || '').trim().length > 0
+      );
+
+      if (headings.length === 0) {
+        const msg = t.voiceCmdNoMoreHeadings || (isAr ? 'لم يتم العثور على عناوين في هذه الصفحة.' : 'No headings found on this page.');
+        this.respondAndContinue(msg);
+        return;
+      }
+
+      this.currentHeadingIndex--;
+      if (this.currentHeadingIndex < 0) {
+        this.currentHeadingIndex = 0;
+        const msg = isAr ? 'وصلت إلى أول عنوان في الصفحة.' : 'Reached the first heading on this page.';
+        this.respondAndContinue(msg);
+        return;
+      }
+
+      const target = headings[this.currentHeadingIndex];
+      if (typeof target.scrollIntoView === 'function') {
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      this.highlightElement(target);
+
+      const headingText = (target.textContent || '').trim();
+      const level = target.tagName.toLowerCase();
+      const prefix = t.voiceCmdPrevHeading || (isAr ? 'الانتقال للعنوان السابق:' : 'Navigated to previous heading:');
+      const response = `${prefix} ${level.toUpperCase()} - ${headingText}`;
+      this.respondAndContinue(response);
       return;
     }
 
-    // 8. Increase Text Size
+    // C3. Next Link
+    const nextLinkPatterns = [
+      'اقرأ الرابط التالي',
+      'اقرا الرابط التالي',
+      'انتقل للرابط التالي',
+      'الرابط التالي',
+      'رابط تالي',
+      'الرابط القادم',
+      'next link',
+      'read next link',
+      'go to next link',
+    ];
+
+    if (matchesAny(nextLinkPatterns)) {
+      if (this.shouldSuppressDuplicate('next-link')) return;
+
+      const links = Array.from(document.querySelectorAll<HTMLElement>('a[href]')).filter(
+        (el) => !this.shadow.contains(el) && Boolean((el.textContent || el.getAttribute('aria-label') || '').trim())
+      );
+
+      if (links.length === 0) {
+        const msg = t.voiceCmdNoMoreLinks || (isAr ? 'لم يتم العثور على روابط في هذه الصفحة.' : 'No links found on this page.');
+        this.respondAndContinue(msg);
+        return;
+      }
+
+      this.currentLinkIndex++;
+      if (this.currentLinkIndex >= links.length) {
+        this.currentLinkIndex = links.length - 1;
+        const msg = t.voiceCmdNoMoreLinks || (isAr ? 'وصلت إلى آخر رابط في الصفحة.' : 'Reached the last link on this page.');
+        this.respondAndContinue(msg);
+        return;
+      }
+
+      const target = links[this.currentLinkIndex];
+      if (typeof target.scrollIntoView === 'function') {
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      this.highlightElement(target);
+
+      const linkText = (target.textContent || target.getAttribute('aria-label') || '').trim();
+      const prefix = t.voiceCmdNextLink || (isAr ? 'الانتقال للرابط التالي:' : 'Navigated to next link:');
+      const response = `${prefix} ${linkText}`;
+      this.respondAndContinue(response);
+      return;
+    }
+
+    // =========================================================================
+    // Category D: Accessibility Adjustments
+    // =========================================================================
+
+    // D1. Increase Text Size
     const increaseTextPatterns = [
       'كبر الخط',
       'تكبير الخط',
@@ -925,6 +1294,7 @@ export class VoiceAssistantComponent {
     ];
 
     if (matchesAny(increaseTextPatterns)) {
+      if (this.shouldSuppressDuplicate('increase-text')) return;
       const current = this.state.getSettings().textSize;
       this.state.updateSetting('textSize', Math.min(2.0, Math.round((current + 0.1) * 10) / 10));
       const confirmMsg = t.voiceCmdIncreaseTextSuccess || (isAr ? 'تم تكبير حجم الخط.' : 'Text size increased.');
@@ -932,7 +1302,7 @@ export class VoiceAssistantComponent {
       return;
     }
 
-    // 9. Decrease Text Size
+    // D2. Decrease Text Size
     const decreaseTextPatterns = [
       'صغر الخط',
       'تصغير الخط',
@@ -948,6 +1318,7 @@ export class VoiceAssistantComponent {
     ];
 
     if (matchesAny(decreaseTextPatterns)) {
+      if (this.shouldSuppressDuplicate('decrease-text')) return;
       const current = this.state.getSettings().textSize;
       this.state.updateSetting('textSize', Math.max(0.8, Math.round((current - 0.1) * 10) / 10));
       const confirmMsg = t.voiceCmdDecreaseTextSuccess || (isAr ? 'تم تصغير حجم الخط.' : 'Text size decreased.');
@@ -955,7 +1326,7 @@ export class VoiceAssistantComponent {
       return;
     }
 
-    // 10. Open Reading Tools
+    // D3. Open Reading Tools
     const openToolsPatterns = [
       'افتح ادوات القراءة',
       'افتح أدوات القراءة',
@@ -969,6 +1340,7 @@ export class VoiceAssistantComponent {
     ];
 
     if (matchesAny(openToolsPatterns)) {
+      if (this.shouldSuppressDuplicate('open-tools')) return;
       const confirmMsg = isAr ? 'تم فتح أدوات القراءة.' : 'Reading tools opened.';
       this.respondAndContinue(confirmMsg, () => {
         this.state.setOpen(true);
@@ -977,7 +1349,11 @@ export class VoiceAssistantComponent {
       return;
     }
 
-    // 11. Open Form Assistant
+    // =========================================================================
+    // Category E: Form Assistance
+    // =========================================================================
+
+    // E1. Open Form Assistant
     const openFormPatterns = [
       'افتح مساعد النماذج',
       'مساعد النماذج',
@@ -991,6 +1367,7 @@ export class VoiceAssistantComponent {
     ];
 
     if (matchesAny(openFormPatterns)) {
+      if (this.shouldSuppressDuplicate('open-form')) return;
       const confirmMsg = t.voiceCmdFormAssistantOpened || (isAr ? 'تم فتح مساعد النماذج.' : 'Guided Form Assistant opened.');
       this.respondAndContinue(confirmMsg, () => {
         this.close();
@@ -1001,9 +1378,10 @@ export class VoiceAssistantComponent {
       return;
     }
 
-    // 12. Next Question / Previous Question / Cancel Form
+    // E2. Next Question
     const nextQuestionPatterns = ['السؤال التالي', 'الحقل التالي', 'الخطوة التالية', 'next question', 'next step', 'next'];
     if (matchesAny(nextQuestionPatterns)) {
+      if (this.shouldSuppressDuplicate('next-question')) return;
       if (this.formAssistant && this.formAssistant.isOpen()) {
         const confirmMsg = isAr ? 'الانتقال إلى السؤال التالي.' : 'Moving to next question.';
         this.respondAndContinue(confirmMsg, () => this.formAssistant?.nextStep());
@@ -1013,8 +1391,10 @@ export class VoiceAssistantComponent {
       return;
     }
 
+    // E3. Previous Question
     const prevQuestionPatterns = ['السؤال السابق', 'الحقل السابق', 'الخطوة السابقة', 'previous question', 'previous step', 'back'];
     if (matchesAny(prevQuestionPatterns)) {
+      if (this.shouldSuppressDuplicate('prev-question')) return;
       if (this.formAssistant && this.formAssistant.isOpen()) {
         const confirmMsg = isAr ? 'الرجوع إلى السؤال السابق.' : 'Moving to previous question.';
         this.respondAndContinue(confirmMsg, () => this.formAssistant?.prevStep());
@@ -1024,7 +1404,115 @@ export class VoiceAssistantComponent {
       return;
     }
 
-    // 13. Close Raawi
+    // E4. Repeat Question
+    const repeatQuestionPatterns = [
+      'أعد السؤال',
+      'اعد السؤال',
+      'كرر السؤال',
+      'repeat question',
+    ];
+    if (matchesAny(repeatQuestionPatterns)) {
+      if (this.shouldSuppressDuplicate('repeat-question')) return;
+      if (this.formAssistant && this.formAssistant.isOpen()) {
+        this.formAssistant.repeatQuestion();
+      } else {
+        this.respondAndContinue(isAr ? 'مساعد النماذج غير مفتوح حالياً.' : 'Form assistant is not currently active.');
+      }
+      return;
+    }
+
+    // E5. Cancel Form
+    const cancelFormPatterns = [
+      'إلغاء النموذج',
+      'الغاء النموذج',
+      'إلغاء المساعد',
+      'الغاء المساعد',
+      'إلغاء',
+      'الغاء',
+      'cancel form',
+      'cancel',
+    ];
+    if (matchesAny(cancelFormPatterns)) {
+      if (this.shouldSuppressDuplicate('cancel-form')) return;
+      if (this.formAssistant && this.formAssistant.isOpen()) {
+        const confirmMsg = isAr ? 'تم إلغاء مساعد النماذج.' : 'Form assistant canceled.';
+        this.respondAndContinue(confirmMsg, () => this.formAssistant?.close());
+      } else {
+        if (this.sessionState !== 'CLOSED' && this.sessionState !== 'PAUSED') {
+          this.setSessionState('LISTENING');
+        }
+      }
+      return;
+    }
+
+    // =========================================================================
+    // Category F: Session Management
+    // =========================================================================
+
+    // F1. Available Options / Help (Only spoke when explicitly asked)
+    const availableOptionsPatterns = [
+      'ما هي الخيارات المتاحة',
+      'ما هي الخيارات المتاحه',
+      'ما هي الخيارات',
+      'ما هي الأوامر',
+      'ما هي الاوامر',
+      'خيارات',
+      'أوامر',
+      'اوامر',
+      'تعليمات',
+      'مساعدة',
+      'مساعده',
+      'what options are available',
+      'available options',
+      'available commands',
+      'what can i say',
+      'help',
+      'options',
+    ];
+
+    if (matchesAny(availableOptionsPatterns)) {
+      if (this.shouldSuppressDuplicate('options')) return;
+      const msg = t.voiceCmdAvailableOptions || (isAr
+        ? 'الأوامر المتاحة: اقرأ الصفحة، أوقف القراءة، أكمل القراءة، اقرأ العناوين، العنوان التالي/السابق، اقرأ الروابط، الرابط التالي، كرر الكلام، كبر الخط، صغر الخط، افتح مساعد النماذج، أغلق راوي.'
+        : 'Available commands: Read page, Stop reading, Continue reading, Read headings, Next/Previous heading, Read links, Next link, Repeat that, Increase text, Decrease text, Open form assistant, Close Raawi.');
+      this.respondAndContinue(msg);
+      return;
+    }
+
+    // F2. Pause Microphone
+    const pauseMicPatterns = [
+      'أوقف الميكروفون',
+      'اوقف الميكروفون',
+      'إيقاف الميكروفون',
+      'ايقاف الميكروفون',
+      'pause microphone',
+      'pause mic',
+      'mute microphone',
+      'mute mic',
+    ];
+    if (matchesAny(pauseMicPatterns)) {
+      if (this.shouldSuppressDuplicate('pause-mic')) return;
+      this.pauseContinuousSession();
+      return;
+    }
+
+    // F3. Resume Microphone
+    const resumeMicPatterns = [
+      'استأنف الاستماع',
+      'استأنف الميكروفون',
+      'استئناف الاستماع',
+      'تشغيل الميكروفون',
+      'resume listening',
+      'resume mic',
+      'unmute microphone',
+    ];
+    if (matchesAny(resumeMicPatterns)) {
+      if (this.shouldSuppressDuplicate('resume-mic')) return;
+      this.startListening();
+      return;
+    }
+
+    // F4. Close Raawi
     const closeRaawiPatterns = [
       'إغلاق راوي',
       'اغلاق راوي',
@@ -1034,14 +1522,17 @@ export class VoiceAssistantComponent {
       'إغلاق المساعد',
       'اغلاق المساعد',
       'مع السلامة',
+      'مع السلامه',
       'close raawi',
       'close widget',
       'exit raawi',
       'close assistant',
       'goodbye',
+      'bye',
     ];
 
     if (matchesAny(closeRaawiPatterns)) {
+      if (this.shouldSuppressDuplicate('close-raawi')) return;
       const confirmMsg = isAr ? 'إغلاق مساعد راوي. مع السلامة.' : 'Closing Raawi accessibility assistant. Goodbye.';
       this.lastResponse = confirmMsg;
       this.announce(confirmMsg);
@@ -1052,12 +1543,15 @@ export class VoiceAssistantComponent {
       return;
     }
 
-    // Fallback for Unrecognized Command
-    const fallbackMsg = t.voiceCommandNotRecognized || (isAr
-      ? 'عذراً، لم أتعرف على هذا الأمر. يمكنك قول "اقرأ الصفحة"، أو "أوقف القراءة"، أو "اقرأ العناوين"، أو "كبر الخط".'
-      : 'Sorry, I did not recognize that command. You can say "Read page", "Stop reading", "Read headings", or "Increase text".');
-
-    this.respondAndContinue(fallbackMsg);
+    // =========================================================================
+    // Phase 5: SILENT ON UNMATCHED INPUT (MANDATORY)
+    // Completely remove automatic spoken apologies on unrecognized input.
+    // Non-command speech and environmental noise are silently ignored,
+    // keeping the assistant in the LISTENING state without speaking back.
+    // =========================================================================
+    if (this.sessionState !== 'CLOSED' && this.sessionState !== 'PAUSED') {
+      this.setSessionState('LISTENING');
+    }
   }
 
   /**
@@ -1086,6 +1580,7 @@ export class VoiceAssistantComponent {
 
   private speakPrompt(text: string, onEnd?: () => void): void {
     this.activeTTSUtterance = normalizeVoiceText(text);
+    this.recordTTSUtterance(text);
     this.isSpeakingTTS = true;
 
     this.speechReader.speak(text, this.state.getLocale(), () => {
@@ -1099,30 +1594,82 @@ export class VoiceAssistantComponent {
   }
 
   /**
-   * Real-Time Hardware Audio Level Meter
+   * Acquires a unified MediaStream requesting hardware/browser Acoustic Echo Cancellation,
+   * noise suppression, and auto gain control.
    */
-  private startAudioMeter(): void {
+  public async acquireMicrophoneStream(): Promise<MediaStream | null> {
+    if (this.mediaStream && (this.mediaStream as any).active) {
+      return this.mediaStream;
+    }
+
     if (
       typeof window === 'undefined' ||
       typeof navigator === 'undefined' ||
       !navigator.mediaDevices ||
       !navigator.mediaDevices.getUserMedia
     ) {
-      return;
+      return null;
     }
 
     try {
-      navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {
-        if (!this.isModalOpen || this.sessionState === 'CLOSED' || this.sessionState === 'PAUSED') {
-          stream.getTracks().forEach((t) => t.stop());
-          return;
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: { ideal: true },
+          noiseSuppression: { ideal: true },
+          autoGainControl: { ideal: true },
+        },
+      });
+
+      if (!this.isModalOpen || this.sessionState === 'CLOSED' || this.sessionState === 'PAUSED') {
+        if (stream && typeof stream.getTracks === 'function') {
+          stream.getTracks().forEach((t: any) => t.stop());
         }
+        return null;
+      }
 
-        this.mediaStream = stream;
-        const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-        if (!AudioCtx) return;
+      this.mediaStream = stream;
+      const tracks = typeof stream.getAudioTracks === 'function' ? stream.getAudioTracks() : [];
+      const track = tracks && tracks.length > 0 ? tracks[0] : null;
+      if (track && typeof track.getSettings === 'function') {
+        const settings = track.getSettings();
+        this.isHardwareAecActive = settings.echoCancellation !== false;
+      } else {
+        this.isHardwareAecActive = true;
+      }
 
-        this.audioContext = new AudioCtx();
+      return stream;
+    } catch (err) {
+      console.warn('[RaawiX VoiceAssistant] Failed to acquire mic with AEC:', err);
+      return null;
+    }
+  }
+
+  /**
+   * Real-Time Hardware Audio Level Meter using unified MediaStream
+   */
+  private startAudioMeter(existingStream?: any): void {
+    if (
+      typeof window === 'undefined' ||
+      typeof navigator === 'undefined'
+    ) {
+      return;
+    }
+
+    const initAudioContext = (stream: any) => {
+      if (!this.isModalOpen || this.sessionState === 'CLOSED' || this.sessionState === 'PAUSED') {
+        return;
+      }
+      this.mediaStream = stream;
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      if (!AudioCtx) return;
+
+      try {
+        if (!this.audioContext || this.audioContext.state === 'closed') {
+          this.audioContext = new AudioCtx();
+        }
+        if (this.audioContext.state === 'suspended') {
+          this.audioContext.resume().catch(() => {});
+        }
         const source = this.audioContext.createMediaStreamSource(stream);
         this.analyser = this.audioContext.createAnalyser();
         this.analyser.fftSize = 64;
@@ -1150,10 +1697,22 @@ export class VoiceAssistantComponent {
         };
 
         this.meterAnimFrame = requestAnimationFrame(tick);
-      }).catch(() => {
-        // Safe fallback if audio permission already granted or simulated
+      } catch (e) {
+        // Safe fallback if AudioContext is unavailable
+      }
+    };
+
+    if (existingStream) {
+      initAudioContext(existingStream);
+    } else if (this.mediaStream && (this.mediaStream as any).active) {
+      initAudioContext(this.mediaStream);
+    } else {
+      this.acquireMicrophoneStream().then((stream) => {
+        if (stream) {
+          initAudioContext(stream);
+        }
       });
-    } catch {}
+    }
   }
 
   private stopAudioMeter(): void {
@@ -1164,7 +1723,9 @@ export class VoiceAssistantComponent {
 
     if (this.mediaStream) {
       try {
-        this.mediaStream.getTracks().forEach((track: any) => track.stop());
+        if (typeof this.mediaStream.getTracks === 'function') {
+          this.mediaStream.getTracks().forEach((track: any) => track.stop());
+        }
       } catch (e) {}
       this.mediaStream = null;
     }
@@ -1177,6 +1738,7 @@ export class VoiceAssistantComponent {
     }
 
     this.analyser = null;
+    this.isHardwareAecActive = false;
 
     const fillEl = this.element.querySelector<HTMLElement>('#raawi-mic-meter-fill');
     if (fillEl) {

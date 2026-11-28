@@ -239,11 +239,17 @@ describe('Mission 05.2: Voice Assistance Mode & SpeechReader', () => {
     assert.equal(voiceAssistant.isOpen(), false);
     assert.equal(formAssistant.isOpen(), true);
 
-    // Command: Unknown command triggers fallback
+    // Command: Unknown command is silently ignored (Mission 05.4-B: Phase 5 - Silence on Noise)
     voiceAssistant.open();
+    const countBefore = spokenUtterances.length;
     voiceAssistant.processVoiceCommand('abracadabra magic spell');
+    assert.equal(spokenUtterances.length, countBefore, 'Unknown speech must be silently ignored without spoken apology');
+    assert.equal(voiceAssistant.getSessionState(), 'LISTENING', 'Must remain in LISTENING state');
+
+    // Spoken help is only triggered when explicitly requested
+    voiceAssistant.processVoiceCommand('ما هي الخيارات المتاحة');
     const lastSpoken = spokenUtterances[spokenUtterances.length - 1]?.text || '';
-    assert.match(lastSpoken, /لم أتعرف على هذا الأمر|did not recognize/);
+    assert.match(lastSpoken, /الأوامر المتاحة|Available commands/);
   });
 
   test('5. GuidedFormAssistant repairs: speak question, password safety, and review cancel', () => {

@@ -202,6 +202,11 @@ export interface TranslationDictionary {
   voiceCmdHeadingsList: string;
   voiceCmdLinksCount: string;
   voiceCmdAvailableOptions: string;
+  voiceCmdNextHeading: string;
+  voiceCmdPrevHeading: string;
+  voiceCmdNoMoreHeadings: string;
+  voiceCmdNextLink: string;
+  voiceCmdNoMoreLinks: string;
   startListening: string;
   stopListening: string;
   exitVoiceAssistant: string;
@@ -462,7 +467,12 @@ export const translations: Record<Locale, TranslationDictionary> = {
     voiceCmdRepeatSuccess: 'إعادة آخر رد:',
     voiceCmdHeadingsList: 'عناوين هذه الصفحة هي:',
     voiceCmdLinksCount: 'روابط الصفحة:',
-    voiceCmdAvailableOptions: 'الأوامر المتاحة: اقرأ الصفحة، أوقف القراءة، أكمل القراءة، اقرأ العناوين، اقرأ الروابط، كرر الكلام، كبر الخط، صغر الخط، افتح مساعد النماذج، أغلق راوي.',
+    voiceCmdAvailableOptions: 'الأوامر المتاحة: اقرأ الصفحة، أوقف القراءة، أكمل القراءة، اقرأ العناوين، العنوان التالي/السابق، اقرأ الروابط، الرابط التالي، كرر الكلام، كبر الخط، صغر الخط، افتح مساعد النماذج، أغلق راوي.',
+    voiceCmdNextHeading: 'الانتقال للعنوان التالي:',
+    voiceCmdPrevHeading: 'الانتقال للعنوان السابق:',
+    voiceCmdNoMoreHeadings: 'لا توجد عناوين أخرى في هذه الصفحة.',
+    voiceCmdNextLink: 'الانتقال للرابط التالي:',
+    voiceCmdNoMoreLinks: 'لا توجد روابط أخرى في هذه الصفحة.',
     startListening: 'بدء الاستماع',
     stopListening: 'إيقاف الاستماع',
     exitVoiceAssistant: 'الخروج من المساعد الصوتي',
@@ -721,7 +731,12 @@ export const translations: Record<Locale, TranslationDictionary> = {
     voiceCmdRepeatSuccess: 'Repeating last response:',
     voiceCmdHeadingsList: 'Page headings are:',
     voiceCmdLinksCount: 'Page links:',
-    voiceCmdAvailableOptions: 'Available commands: Read page, Stop reading, Continue reading, Read headings, Read links, Repeat that, Increase text, Decrease text, Open form assistant, Close Raawi.',
+    voiceCmdAvailableOptions: 'Available commands: Read page, Stop reading, Continue reading, Read headings, Next/Previous heading, Read links, Next link, Repeat that, Increase text, Decrease text, Open form assistant, Close Raawi.',
+    voiceCmdNextHeading: 'Navigated to next heading:',
+    voiceCmdPrevHeading: 'Navigated to previous heading:',
+    voiceCmdNoMoreHeadings: 'No more headings found on this page.',
+    voiceCmdNextLink: 'Navigated to next link:',
+    voiceCmdNoMoreLinks: 'No more links found on this page.',
     startListening: 'Start Listening',
     stopListening: 'Stop Listening',
     exitVoiceAssistant: 'Exit Voice Assistant',

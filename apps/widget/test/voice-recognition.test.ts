@@ -418,3 +418,306 @@ describe('Mission 05.4-A: Continuous Hands-Free Voice Assistant — Remove Push-
     assert.strictEqual(lastFocused, firstEl, 'Tab should wrap to first focusable');
   });
 });
+
+describe('Mission 05.4-B: Acoustic Echo Cancellation, Command Filtering & Reliable Barge-In', () => {
+  let dom: JSDOM;
+  let state: StateManager;
+  let i18n: I18nManager;
+  let voiceAssistant: VoiceAssistantComponent;
+  let speechReader: SpeechReader;
+  let spokenUtterances: Array<{ text: string; lang: string }> = [];
+  let requestedAudioConstraints: any = null;
+  let trackStopped: boolean = false;
+
+  beforeEach(() => {
+    dom = new JSDOM(
+      `<!DOCTYPE html>
+      <html lang="ar" dir="rtl">
+        <head><title>Raawi X AEC Test</title></head>
+        <body>
+          <main id="host-main">
+            <h1 id="heading-1">العنوان الأول للمقالة</h1>
+            <p>محتوى الفقرة الأولى التمهيدية.</p>
+            <h2 id="heading-2">القسم الفرعي للخدمات</h2>
+            <p>تفاصيل الخدمات الإلكترونية.</p>
+            <a href="https://example.com/apply" id="link-1">تقديم الطلب الآن</a>
+            <a href="https://example.com/contact" id="link-2">تواصل مع الدعم الفني</a>
+            <h3 id="heading-3">الخاتمة والتوصيات</h3>
+          </main>
+          <raawi-accessibility-widget id="raawi-root"></raawi-accessibility-widget>
+        </body>
+      </html>`,
+      { url: 'https://example.com/demo' }
+    );
+
+    (globalThis as any).window = dom.window;
+    (globalThis as any).document = dom.window.document;
+    (globalThis as any).HTMLElement = dom.window.HTMLElement;
+    (globalThis as any).navigator = dom.window.navigator;
+    (globalThis as any).CustomEvent = dom.window.CustomEvent;
+
+    spokenUtterances = [];
+    requestedAudioConstraints = null;
+    trackStopped = false;
+
+    // Mock Web Speech Synthesis
+    (dom.window as any).SpeechSynthesisUtterance = class {
+      public text: string;
+      public lang: string = 'ar-SA';
+      public rate: number = 1.0;
+      public pitch: number = 1.0;
+      public onstart: (() => void) | null = null;
+      public onend: (() => void) | null = null;
+      public onerror: ((e: any) => void) | null = null;
+      constructor(text: string) {
+        this.text = text;
+      }
+    };
+
+    (dom.window as any).speechSynthesis = {
+      speaking: false,
+      paused: false,
+      cancel: () => {},
+      speak: (utt: any) => {
+        spokenUtterances.push({ text: utt.text, lang: utt.lang });
+        setTimeout(() => {
+          if (utt.onend) utt.onend();
+        }, 10);
+      },
+      getVoices: () => [],
+    };
+
+    // Mock Web Speech Recognition
+    (dom.window as any).SpeechRecognition = class {
+      public continuous: boolean = true;
+      public interimResults: boolean = true;
+      public lang: string = 'ar-SA';
+      public maxAlternatives: number = 3;
+      public onstart: (() => void) | null = null;
+      public onresult: ((e: any) => void) | null = null;
+      public onerror: ((e: any) => void) | null = null;
+      public onend: (() => void) | null = null;
+
+      public start(): void {
+        if (this.onstart) this.onstart();
+      }
+      public stop(): void {
+        if (this.onend) this.onend();
+      }
+      public abort(): void {
+        if (this.onend) this.onend();
+      }
+    };
+
+    // Mock MediaDevices with AEC constraints verification
+    (dom.window.navigator as any).mediaDevices = {
+      getUserMedia: async (constraints: any) => {
+        requestedAudioConstraints = constraints;
+        return {
+          active: true,
+          getAudioTracks: () => [
+            {
+              kind: 'audio',
+              getSettings: () => ({
+                echoCancellation: true,
+                noiseSuppression: true,
+                autoGainControl: true,
+              }),
+              stop: () => {
+                trackStopped = true;
+              },
+            },
+          ],
+          getTracks: () => [
+            {
+              kind: 'audio',
+              stop: () => {
+                trackStopped = true;
+              },
+            },
+          ],
+        };
+      },
+    };
+
+    (dom.window as any).AudioContext = class {
+      public state: string = 'running';
+      public createMediaStreamSource(stream: any) {
+        return { connect: () => {} };
+      }
+      public createAnalyser() {
+        return {
+          fftSize: 64,
+          frequencyBinCount: 32,
+          getByteFrequencyData: (arr: Uint8Array) => arr.fill(50),
+        };
+      }
+      public close() {
+        this.state = 'closed';
+        return Promise.resolve();
+      }
+    };
+
+    const widgetHost = dom.window.document.getElementById('raawi-root') as HTMLElement;
+    const shadowRoot = widgetHost.attachShadow({ mode: 'open' });
+
+    state = new StateManager({ initialLocale: 'ar' });
+    i18n = new I18nManager('ar');
+    speechReader = new SpeechReader(state, i18n);
+
+    voiceAssistant = new VoiceAssistantComponent(
+      state,
+      i18n,
+      shadowRoot,
+      speechReader
+    );
+
+    shadowRoot.appendChild(voiceAssistant.getElement());
+  });
+
+  afterEach(() => {
+    if (voiceAssistant) {
+      voiceAssistant.close();
+    }
+  });
+
+  test('1. Acoustic Echo Cancellation (AEC) constraints are explicitly requested and verified', async () => {
+    voiceAssistant.open();
+    const stream = await voiceAssistant.acquireMicrophoneStream();
+    assert.ok(stream, 'Stream must be acquired successfully');
+    assert.ok(requestedAudioConstraints, 'getUserMedia must be called with constraints');
+    assert.deepEqual(requestedAudioConstraints.audio, {
+      echoCancellation: { ideal: true },
+      noiseSuppression: { ideal: true },
+      autoGainControl: { ideal: true },
+    });
+    assert.equal(voiceAssistant.isAecActive(), true, 'isAecActive() must return true when AEC track setting is enabled');
+  });
+
+  test('2. Single Unified Audio Pipeline: Single MediaStream shared and stopped on session close', async () => {
+    voiceAssistant.open();
+    await voiceAssistant.acquireMicrophoneStream();
+    assert.ok((voiceAssistant as any).mediaStream, 'MediaStream must be assigned to component');
+
+    // Close session
+    voiceAssistant.close();
+    assert.equal(trackStopped, true, 'Microphone tracks must be stopped on close');
+    assert.equal((voiceAssistant as any).mediaStream, null, 'MediaStream must be nulled on close');
+    assert.equal((voiceAssistant as any).audioContext, null, 'AudioContext must be nulled on close');
+    assert.equal(voiceAssistant.isAecActive(), false, 'AEC active state must be false after close');
+  });
+
+  test('3. Multi-layer software echo rejection: Ring buffer catches exact, substring, and word-overlap echoes', () => {
+    voiceAssistant.open();
+
+    // Record an utterance in the ring buffer (e.g. Raawi speaking a message)
+    voiceAssistant.recordTTSUtterance('مرحباً بكم في المساعد الصوتي الذكي راوي');
+
+    // 1. Exact match echo must be rejected
+    assert.equal(voiceAssistant.isSelfEcho('مرحباً بكم في المساعد الصوتي الذكي راوي'), true);
+
+    // 2. Substring echo must be rejected
+    assert.equal(voiceAssistant.isSelfEcho('المساعد الصوتي الذكي'), true);
+
+    // 3. Word overlap ratio >= 50% must be rejected
+    assert.equal(voiceAssistant.isSelfEcho('المساعد الصوتي راوي تجربة'), true);
+
+    // 4. Completely unrelated user speech must NOT be rejected
+    assert.equal(voiceAssistant.isSelfEcho('كم الساعة الآن'), false);
+  });
+
+  test('4. Barge-In Priority: Explicit user control commands bypass echo rejection even during active TTS', () => {
+    voiceAssistant.open();
+
+    // Assistant is actively speaking a long sentence
+    (voiceAssistant as any).activeTTSUtterance = normalizeVoiceText('جارٍ الآن قراءة جميع محتويات الصفحة بالكامل');
+    (voiceAssistant as any).isSpeakingTTS = true;
+    voiceAssistant.recordTTSUtterance('جارٍ الآن قراءة جميع محتويات الصفحة بالكامل');
+
+    // Barge-in commands must NEVER be rejected
+    assert.equal(voiceAssistant.isSelfEcho('أوقف القراءة'), false, 'Stop reading must bypass echo filter');
+    assert.equal(voiceAssistant.isSelfEcho('توقف'), false, 'Stop must bypass echo filter');
+    assert.equal(voiceAssistant.isSelfEcho('اسكت'), false, 'Silence must bypass echo filter');
+    assert.equal(voiceAssistant.isSelfEcho('أغلق راوي'), false, 'Close Raawi must bypass echo filter');
+    assert.equal(voiceAssistant.isSelfEcho('كبر الخط'), false, 'Increase text must bypass echo filter');
+    assert.equal(voiceAssistant.isSelfEcho('انتقل للعنوان التالي'), false, 'Next heading must bypass echo filter');
+  });
+
+  test('5. Phase 5: Silence on Unrecognized Noise (Mandatory) — No apologies spoken on random input', () => {
+    voiceAssistant.open();
+    const countBefore = spokenUtterances.length;
+
+    // Simulate ambient chatter or non-command recognized by browser
+    voiceAssistant.processVoiceCommand('السلام عليكم يا شباب كيف حالكم اليوم');
+
+    // Must NOT speak any apology or message!
+    assert.equal(spokenUtterances.length, countBefore, 'Random non-command speech must be silently ignored');
+    assert.equal(voiceAssistant.getSessionState(), 'LISTENING', 'Assistant must remain silently in LISTENING state');
+
+    // Another random noise test
+    voiceAssistant.processVoiceCommand('خربشة وصوت في الخلفية');
+    assert.equal(spokenUtterances.length, countBefore, 'Ambient noise must not produce spoken apology');
+    assert.equal(voiceAssistant.getSessionState(), 'LISTENING', 'Must stay in LISTENING state');
+
+    // Only explicit user help command triggers spoken response
+    voiceAssistant.processVoiceCommand('ما هي الخيارات المتاحة');
+    assert.equal(spokenUtterances.length, countBefore + 1, 'Explicit help request triggers spoken options');
+    const helpSpoken = spokenUtterances[spokenUtterances.length - 1].text;
+    assert.match(helpSpoken, /الأوامر المتاحة/);
+  });
+
+  test('6. Category C: Operational Navigation Handlers (Headings & Links)', () => {
+    voiceAssistant.open();
+
+    // 1. Next Heading navigation
+    voiceAssistant.processVoiceCommand('انتقل للعنوان التالي');
+    let lastSpoken = spokenUtterances[spokenUtterances.length - 1].text;
+    assert.match(lastSpoken, /H1/);
+    assert.match(lastSpoken, /العنوان الأول للمقالة/);
+
+    // Verify target heading outline highlight was set
+    const h1 = dom.window.document.getElementById('heading-1') as HTMLElement;
+    assert.match(h1.style.outline, /3px solid/);
+
+    // 2. Next Heading again (advance execution timestamp to clear duplicate window)
+    (voiceAssistant as any).lastExecutedCommandTime = 0;
+    voiceAssistant.processVoiceCommand('انتقل للعنوان التالي');
+    lastSpoken = spokenUtterances[spokenUtterances.length - 1].text;
+    assert.match(lastSpoken, /H2/);
+    assert.match(lastSpoken, /القسم الفرعي للخدمات/);
+
+    // 3. Previous Heading
+    (voiceAssistant as any).lastExecutedCommandTime = 0;
+    voiceAssistant.processVoiceCommand('انتقل للعنوان السابق');
+    lastSpoken = spokenUtterances[spokenUtterances.length - 1].text;
+    assert.match(lastSpoken, /H1/);
+    assert.match(lastSpoken, /العنوان الأول للمقالة/);
+
+    // 4. Next Link navigation
+    (voiceAssistant as any).lastExecutedCommandTime = 0;
+    voiceAssistant.processVoiceCommand('اقرأ الرابط التالي');
+    lastSpoken = spokenUtterances[spokenUtterances.length - 1].text;
+    assert.match(lastSpoken, /تقديم الطلب الآن/);
+
+    const link1 = dom.window.document.getElementById('link-1') as HTMLElement;
+    assert.match(link1.style.outline, /3px solid/);
+  });
+
+  test('7. Rapid duplicate-execution suppression ignores consecutive commands within 800ms', () => {
+    voiceAssistant.open();
+    const initialSize = state.getSettings().textSize;
+
+    // First command execution: increases text size
+    voiceAssistant.processVoiceCommand('كبر الخط');
+    const updatedSize = state.getSettings().textSize;
+    assert.equal(updatedSize > initialSize, true, 'First increase must execute');
+
+    // Rapid duplicate within 800ms
+    voiceAssistant.processVoiceCommand('كبر الخط');
+    assert.equal(state.getSettings().textSize, updatedSize, 'Duplicate command within 800ms must be suppressed');
+
+    // A different command proceeds without suppression
+    voiceAssistant.processVoiceCommand('صغر الخط');
+    assert.equal(state.getSettings().textSize < updatedSize, true, 'Different command must not be suppressed');
+  });
+});
