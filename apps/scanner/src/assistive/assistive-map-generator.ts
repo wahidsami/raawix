@@ -755,6 +755,28 @@ export class AssistiveMapGenerator {
           totalUploads: forms.reduce((sum, f) => sum + f.uploads.length, 0),
           totalActions: forms.reduce((sum, f) => sum + f.actions.length, 0),
         });
+
+        // Mission 05.10-B Bridge: Populate labelOverrides from remediation-eligible form fields
+        for (const form of forms) {
+          for (const field of form.fields) {
+            if (field.remediationEligible && field.candidateLabel) {
+              if (!map.labelOverrides[field.selector]) {
+                const conf: 'high' | 'medium' | 'low' = field.labelSource === 'dom' ? 'high' : 'medium';
+                map.labelOverrides[field.selector] = {
+                  selector: field.selector,
+                  label: field.candidateLabel,
+                  confidence: conf,
+                  source: field.labelSource === 'dom' ? 'dom' : (field.labelSource === 'openai' ? 'openai' : (field.labelSource === 'gemini' ? 'gemini' : 'vision')),
+                  safetyNote: 'Bridged from FormAssistPlan for non-destructive DOM auto-remediation',
+                };
+                if (map.providerTelemetry) {
+                  map.providerTelemetry.labelOverridesAttempted++;
+                  map.providerTelemetry.labelOverridesSucceeded++;
+                }
+              }
+            }
+          }
+        }
       }
     } catch (error) {
       this.logger.warn('Form extraction failed', {

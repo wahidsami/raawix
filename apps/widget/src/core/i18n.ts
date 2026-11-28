@@ -108,6 +108,8 @@ export interface TranslationDictionary {
   pageSummary: string;
   enhancementsAvailable: string;
   remediationActiveBadge: string;
+  remediatedImages: string;
+  remediatedControls: string;
   errorOccurred: string;
 
   // Phase 5.5: Freshness & Landmark Navigation
@@ -443,6 +445,8 @@ export const translations: Record<Locale, TranslationDictionary> = {
     pageSummary: 'ملخص الصفحة',
     enhancementsAvailable: 'تحسينات وصول متاحة',
     remediationActiveBadge: 'تم تطبيق التحسينات',
+    remediatedImages: 'صور',
+    remediatedControls: 'عناصر تحكم',
     errorOccurred: 'حدث خطأ في تحميل البيانات',
 
     refresh: 'تحديث',
@@ -775,6 +779,8 @@ export const translations: Record<Locale, TranslationDictionary> = {
     pageSummary: 'Page Summary',
     enhancementsAvailable: 'Accessibility Enhancements Available',
     remediationActiveBadge: 'Enhancements Applied',
+    remediatedImages: 'images',
+    remediatedControls: 'controls',
     errorOccurred: 'An error occurred loading map',
 
     refresh: 'Refresh',

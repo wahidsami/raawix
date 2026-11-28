@@ -648,9 +648,10 @@
       });
 
       // DEFECT D-09 PRESERVATION:
-      // #fix-hero-img MUST NEVER receive an alt attribute in either language!
+      // #fix-hero-img MUST NEVER receive an authored alt attribute in either language.
+      // If Raawi has applied active runtime remediation (data-raawi-remediated-alt), preserve it.
       const heroImg = document.getElementById('fix-hero-img');
-      if (heroImg && heroImg.hasAttribute('alt')) {
+      if (heroImg && heroImg.hasAttribute('alt') && !heroImg.hasAttribute('data-raawi-remediated-alt')) {
         heroImg.removeAttribute('alt');
       }
 

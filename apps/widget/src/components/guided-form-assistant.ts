@@ -170,6 +170,15 @@ export class GuidedFormAssistant {
       } else if (labelOverrides[`#${el.id}`] && labelOverrides[`#${el.id}`].label) {
         label = labelOverrides[`#${el.id}`].label;
         source = 'assistive-map';
+      } else if (latestData?.assistiveMap?.forms && Array.isArray(latestData.assistiveMap.forms)) {
+        for (const f of latestData.assistiveMap.forms) {
+          const match = f.fields?.find((field: any) => field.selector === selector || (el.id && field.selector === `#${el.id}`));
+          if (match && (match.candidateLabel || match.label?.en)) {
+            label = match.candidateLabel || match.label?.en || '';
+            source = 'assistive-map';
+            break;
+          }
+        }
       }
 
       // 2. Check native semantic label association

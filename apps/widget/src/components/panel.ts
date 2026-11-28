@@ -1883,6 +1883,12 @@ export class PanelComponent {
               <div class="raawi-control-desc" style="font-size: 12px; color: var(--raawi-text-muted, #64748b); margin-top: 2px;">
                 ${t.remediationDesc || 'Opt-in accessible labels without overwriting author intent'}
               </div>
+              ${settings.remediationEnabled && activeChanges > 0 && this.remediator ? `
+                <div style="font-size: 11px; color: var(--raawi-text-muted, #64748b); margin-top: 4px; display: flex; gap: 8px;">
+                  ${this.remediator.getRemediatedImagesCount() > 0 ? `<span>🖼️ ${this.remediator.getRemediatedImagesCount()} ${t.remediatedImages || 'images'}</span>` : ''}
+                  ${this.remediator.getRemediatedControlsCount() > 0 ? `<span>🔘 ${this.remediator.getRemediatedControlsCount()} ${t.remediatedControls || 'controls'}</span>` : ''}
+                </div>
+              ` : ''}
             </div>
             <label class="raawi-toggle" style="margin-top: 2px;">
               <input type="checkbox" role="switch" aria-checked="${settings.remediationEnabled ? 'true' : 'false'}" id="raawi-toggle-remediation" data-testid="raawi-tool-remediation" ${settings.remediationEnabled ? 'checked' : ''} ${!isReady ? 'disabled' : ''} aria-label="${t.enableRemediation || 'Enable Remediation'}">

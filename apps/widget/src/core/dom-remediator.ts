@@ -23,6 +23,26 @@ export interface RemediationRecord {
   appliedValue: string;
 }
 
+export type RemediationActionStatus = 'applied' | 'skipped' | 'reverted';
+export type RemediationSkipReason =
+  | 'already_labeled'
+  | 'has_authored_alt'
+  | 'decorative_image'
+  | 'ambiguous_selector'
+  | 'element_not_found'
+  | 'low_confidence'
+  | 'invalid_selector'
+  | 'inside_widget';
+
+export interface DetailedRemediationRecord {
+  selector: string;
+  attribute: 'alt' | 'aria-label';
+  status: RemediationActionStatus;
+  appliedValue?: string;
+  skipReason?: RemediationSkipReason;
+  confidence?: any;
+}
+
 function isSufficientConfidence(confidence: any): boolean {
   if (confidence === undefined || confidence === null) return true;
   if (typeof confidence === 'number') return confidence >= 0.65;
@@ -37,6 +57,7 @@ export class DomRemediator {
   private state: StateManager;
   private currentMap: AssistiveMap | null = null;
   private records: RemediationRecord[] = [];
+  private detailedRecords: DetailedRemediationRecord[] = [];
   private isActive: boolean = false;
 
   constructor(state: StateManager) {
@@ -60,6 +81,18 @@ export class DomRemediator {
 
   public getAppliedRecords(): readonly RemediationRecord[] {
     return this.records;
+  }
+
+  public getDetailedRecords(): readonly DetailedRemediationRecord[] {
+    return this.detailedRecords;
+  }
+
+  public getAppliedCount(): number {
+    return this.records.length;
+  }
+
+  public getSkippedCount(): number {
+    return this.detailedRecords.filter((r) => r.status === 'skipped').length;
   }
 
   public getRemediatedImagesCount(): number {
@@ -88,6 +121,7 @@ export class DomRemediator {
     }
 
     this.isActive = true;
+    this.detailedRecords = [];
 
     if (!this.currentMap) {
       return;
@@ -112,6 +146,30 @@ export class DomRemediator {
         this.remediateControlLabel(override);
       }
     }
+
+    // 3. Fallback: Remediate missing form field labels from forms (if not already remediated)
+    if (this.currentMap.forms && Array.isArray(this.currentMap.forms)) {
+      for (const formPlan of this.currentMap.forms) {
+        if (formPlan.fields && Array.isArray(formPlan.fields)) {
+          for (const field of formPlan.fields) {
+            const selector = field.selector;
+            if (!selector) continue;
+            // Skip if already remediated in this run
+            if (this.records.some((r) => r.element && r.element.matches && r.element.matches(selector))) {
+              continue;
+            }
+            const candidate = field.candidateLabel || field.label?.en;
+            if (candidate && (field.remediationEligible ?? true)) {
+              this.remediateControlLabel({
+                selector,
+                ariaLabel: candidate,
+                confidence: 'high',
+              });
+            }
+          }
+        }
+      }
+    }
   }
 
   /**
@@ -129,6 +187,13 @@ export class DomRemediator {
 
     // Require high or medium confidence; reject low confidence (< 0.65)
     if (!isSufficientConfidence(desc.confidence)) {
+      this.detailedRecords.push({
+        selector: desc.selector,
+        attribute: 'alt',
+        status: 'skipped',
+        skipReason: 'low_confidence',
+        confidence: desc.confidence,
+      });
       return;
     }
 
@@ -142,11 +207,33 @@ export class DomRemediator {
       elements = document.querySelectorAll(desc.selector);
     } catch {
       // Invalid CSS selector in map data
+      this.detailedRecords.push({
+        selector: desc.selector,
+        attribute: 'alt',
+        status: 'skipped',
+        skipReason: 'invalid_selector',
+      });
       return;
     }
 
     // SAFETY RULE: Require unambiguous single target.
-    if (elements.length !== 1) {
+    if (elements.length === 0) {
+      this.detailedRecords.push({
+        selector: desc.selector,
+        attribute: 'alt',
+        status: 'skipped',
+        skipReason: 'element_not_found',
+      });
+      return;
+    }
+
+    if (elements.length > 1) {
+      this.detailedRecords.push({
+        selector: desc.selector,
+        attribute: 'alt',
+        status: 'skipped',
+        skipReason: 'ambiguous_selector',
+      });
       return;
     }
 
@@ -157,6 +244,12 @@ export class DomRemediator {
 
     // Do NOT remediate elements inside the widget itself
     if (img.closest('raawi-accessibility-widget')) {
+      this.detailedRecords.push({
+        selector: desc.selector,
+        attribute: 'alt',
+        status: 'skipped',
+        skipReason: 'inside_widget',
+      });
       return;
     }
 
@@ -164,6 +257,13 @@ export class DomRemediator {
     // 1. If alt attribute is present and empty (alt=""), it is intentionally decorative. PRESERVE IT!
     // 2. If alt attribute is present and non-empty, the author provided text. PRESERVE IT!
     if (img.hasAttribute('alt')) {
+      const currentAlt = img.getAttribute('alt');
+      this.detailedRecords.push({
+        selector: desc.selector,
+        attribute: 'alt',
+        status: 'skipped',
+        skipReason: currentAlt === '' ? 'decorative_image' : 'has_authored_alt',
+      });
       return;
     }
 
@@ -177,6 +277,14 @@ export class DomRemediator {
       attribute: 'alt',
       originalValue,
       appliedValue: cleanAlt,
+    });
+
+    this.detailedRecords.push({
+      selector: desc.selector,
+      attribute: 'alt',
+      status: 'applied',
+      appliedValue: cleanAlt,
+      confidence: desc.confidence,
     });
   }
 
@@ -195,6 +303,13 @@ export class DomRemediator {
 
     // Require high or medium confidence; reject low confidence (< 0.65)
     if (!isSufficientConfidence(override.confidence)) {
+      this.detailedRecords.push({
+        selector: override.selector,
+        attribute: 'aria-label',
+        status: 'skipped',
+        skipReason: 'low_confidence',
+        confidence: override.confidence,
+      });
       return;
     }
 
@@ -208,11 +323,33 @@ export class DomRemediator {
       elements = document.querySelectorAll(override.selector);
     } catch {
       // Invalid CSS selector
+      this.detailedRecords.push({
+        selector: override.selector,
+        attribute: 'aria-label',
+        status: 'skipped',
+        skipReason: 'invalid_selector',
+      });
       return;
     }
 
     // SAFETY RULE: Require unambiguous single target
-    if (elements.length !== 1) {
+    if (elements.length === 0) {
+      this.detailedRecords.push({
+        selector: override.selector,
+        attribute: 'aria-label',
+        status: 'skipped',
+        skipReason: 'element_not_found',
+      });
+      return;
+    }
+
+    if (elements.length > 1) {
+      this.detailedRecords.push({
+        selector: override.selector,
+        attribute: 'aria-label',
+        status: 'skipped',
+        skipReason: 'ambiguous_selector',
+      });
       return;
     }
 
@@ -223,12 +360,24 @@ export class DomRemediator {
 
     // Do NOT remediate elements inside the widget
     if (el.closest('raawi-accessibility-widget')) {
+      this.detailedRecords.push({
+        selector: override.selector,
+        attribute: 'aria-label',
+        status: 'skipped',
+        skipReason: 'inside_widget',
+      });
       return;
     }
 
     // ACCESSIBLE NAME VERIFICATION:
     // Only apply if the control genuinely lacks an accessible name
     if (this.hasAuthoredAccessibleName(el)) {
+      this.detailedRecords.push({
+        selector: override.selector,
+        attribute: 'aria-label',
+        status: 'skipped',
+        skipReason: 'already_labeled',
+      });
       return;
     }
 
@@ -241,6 +390,14 @@ export class DomRemediator {
       attribute: 'aria-label',
       originalValue,
       appliedValue: cleanLabel,
+    });
+
+    this.detailedRecords.push({
+      selector: override.selector,
+      attribute: 'aria-label',
+      status: 'applied',
+      appliedValue: cleanLabel,
+      confidence: override.confidence,
     });
   }
 
@@ -327,6 +484,12 @@ export class DomRemediator {
         // Always clean up our tracking flags
         element.removeAttribute('data-raawi-remediated-alt');
         element.removeAttribute('data-raawi-remediated-label');
+      }
+    }
+
+    for (const rec of this.detailedRecords) {
+      if (rec.status === 'applied') {
+        rec.status = 'reverted';
       }
     }
 

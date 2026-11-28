@@ -7,6 +7,7 @@ import { GeminiVisionProvider } from '../vision/gemini-provider.js';
 import { OpenAIVisionProvider } from '../vision/openai-vision-provider.js';
 import type { IVisionProvider } from '../vision/vision-provider.interface.js';
 import type { PageArtifact } from '@raawi-x/core';
+import { sanitizeAccessibleName } from './label-sanitizer.js';
 
 /**
  * Form Assist Plan - Structured form metadata for widget guidance
@@ -28,8 +29,11 @@ export interface FormField {
   inputType?: string; // text/email/tel/number/password/date/...
   role?: string;
   required: boolean;
+  inferredRequired?: boolean; // Mission 05.10-B: Visual requirement observation without altering DOM required
   disabled?: boolean;
   label: { en?: string; ar?: string }; // best label
+  candidateLabel?: string; // Mission 05.10-B: Clean candidate accessible name
+  remediationEligible?: boolean; // Mission 05.10-B: Flag if safe for auto-remediation
   labelSource: 'dom' | 'aria' | 'vision' | 'gemini' | 'openai' | 'override';
   hint?: { en?: string; ar?: string }; // placeholder/help text summarized
   validation?: {
@@ -104,6 +108,7 @@ export class FormAssistExtractor {
     artifact: PageArtifact
   ): Promise<FormAssistPlan[]> {
     const forms: FormAssistPlan[] = [];
+    const seenFieldSelectors = new Set<string>();
 
     // 1. Detect <form> elements
     const formElements = document.querySelectorAll('form');
@@ -111,10 +116,13 @@ export class FormAssistExtractor {
       const formPlan = await this.extractFormPlan(form, document, visionFindings, artifact);
       if (formPlan) {
         forms.push(formPlan);
+        for (const field of formPlan.fields) {
+          seenFieldSelectors.add(field.selector);
+        }
       }
     }
 
-    // 2. Detect form-like containers (>=3 inputs within semantic container)
+    // 2. Detect form-like containers (>=3 orphan inputs within semantic container)
     const formLikeContainers = this.findFormLikeContainers(document);
     for (const container of formLikeContainers) {
       // Skip if already inside a form
@@ -127,7 +135,14 @@ export class FormAssistExtractor {
         artifact
       );
       if (formPlan) {
-        forms.push(formPlan);
+        // Discard fields that were already captured in native forms
+        formPlan.fields = formPlan.fields.filter(f => !seenFieldSelectors.has(f.selector));
+        if (formPlan.fields.length > 0 || formPlan.uploads.length > 0) {
+          forms.push(formPlan);
+          for (const field of formPlan.fields) {
+            seenFieldSelectors.add(field.selector);
+          }
+        }
       }
     }
 
@@ -213,22 +228,44 @@ export class FormAssistExtractor {
   }
 
   /**
-   * Find form-like containers (>=3 inputs within semantic container)
+   * Find form-like containers (>=3 orphan inputs within semantic container)
+   * Excludes containers enclosing native <form> elements and deduplicates nested containers.
    */
   private findFormLikeContainers(document: Document): HTMLElement[] {
-    const containers: HTMLElement[] = [];
-    const semanticContainers = document.querySelectorAll(
+    const semanticContainers = Array.from(document.querySelectorAll(
       'div, section, article, main, [role="form"], [role="application"]'
-    );
+    )) as HTMLElement[];
 
-    for (const container of Array.from(semanticContainers)) {
-      const inputs = container.querySelectorAll('input, textarea, select');
-      if (inputs.length >= 3 && !container.closest('form')) {
-        containers.push(container as HTMLElement);
+    // Candidate containers must contain >= 3 inputs that are NOT inside a native <form>
+    const candidates: HTMLElement[] = [];
+    for (const container of semanticContainers) {
+      // If container contains any <form>, skip it because native form takes precedence
+      if (container.querySelector('form')) continue;
+      // Skip if container itself is inside a form
+      if (container.closest('form')) continue;
+
+      const orphanInputs = Array.from(container.querySelectorAll('input, textarea, select'))
+        .filter((input) => {
+          const type = (input as HTMLInputElement).type?.toLowerCase();
+          return type !== 'submit' && type !== 'button' && type !== 'hidden' && type !== 'reset';
+        });
+
+      if (orphanInputs.length >= 3) {
+        candidates.push(container);
       }
     }
 
-    return containers;
+    // Deduplicate nested containers: if container A contains container B and both are candidates,
+    // keep only the innermost container B (most specific scope)
+    const deduplicated: HTMLElement[] = [];
+    for (const cand of candidates) {
+      const hasDeeperDescendantCandidate = candidates.some((other) => other !== cand && cand.contains(other));
+      if (!hasDeeperDescendantCandidate) {
+        deduplicated.push(cand);
+      }
+    }
+
+    return deduplicated;
   }
 
   /**
@@ -290,16 +327,20 @@ export class FormAssistExtractor {
 
       const selector = this.generateSelector(input);
 
-      // Determine required
+      // Determine strictly DOM required
       const required = this.isRequired(input);
 
       // Determine disabled
       const disabled = input.hasAttribute('disabled') ||
         input.getAttribute('aria-disabled') === 'true';
 
+      // Check if control already has an authored accessible name
+      const hasAuthored = this.hasAuthoredAccessibleName(input, document);
+
       // Extract label (priority: label[for] > aria-label > aria-labelledby > nearest label > placeholder)
       let label: { en?: string; ar?: string } | undefined;
       let labelSource: 'dom' | 'aria' | 'vision' | 'gemini' | 'openai' | 'override' = 'dom';
+      let rawCandidateForInference = '';
 
       // Priority 1: <label for=...>
       if (input.id) {
@@ -307,6 +348,7 @@ export class FormAssistExtractor {
         if (labelElement && labelElement.textContent) {
           label = { en: labelElement.textContent.trim() };
           labelSource = 'dom';
+          rawCandidateForInference = label.en || '';
         }
       }
 
@@ -316,6 +358,7 @@ export class FormAssistExtractor {
         if (ariaLabel && ariaLabel.trim()) {
           label = { en: ariaLabel.trim() };
           labelSource = 'aria';
+          rawCandidateForInference = label.en || '';
         }
       }
 
@@ -327,6 +370,7 @@ export class FormAssistExtractor {
           if (labelElement && labelElement.textContent) {
             label = { en: labelElement.textContent.trim() };
             labelSource = 'aria';
+            rawCandidateForInference = label.en || '';
           }
         }
       }
@@ -335,14 +379,18 @@ export class FormAssistExtractor {
       if (!label) {
         const nearestLabel = this.findNearestLabel(input);
         if (nearestLabel) {
-          label = { en: nearestLabel };
+          rawCandidateForInference = nearestLabel;
+          const sanitized = sanitizeAccessibleName(nearestLabel);
+          label = { en: sanitized || nearestLabel };
           labelSource = 'dom';
         }
       }
 
       // Priority 5: Placeholder (weak label)
       if (!label && (input as HTMLInputElement).placeholder) {
-        label = { en: (input as HTMLInputElement).placeholder };
+        const ph = (input as HTMLInputElement).placeholder;
+        rawCandidateForInference = ph;
+        label = { en: ph };
         labelSource = 'dom';
       }
 
@@ -350,7 +398,9 @@ export class FormAssistExtractor {
       if ((!label || !label.en || label.en.length < 2) && visionFindings.length > 0) {
         const visionLabel = this.findVisionLabel(input, visionFindings);
         if (visionLabel) {
-          label = { en: visionLabel };
+          rawCandidateForInference = visionLabel;
+          const sanitized = sanitizeAccessibleName(visionLabel);
+          label = { en: sanitized || visionLabel };
           labelSource = 'vision';
         }
       }
@@ -360,7 +410,12 @@ export class FormAssistExtractor {
         try {
           const aiLabel = await this.enrichFieldLabelWithVision(input, artifact);
           if (aiLabel) {
-            label = aiLabel;
+            rawCandidateForInference = aiLabel.en || '';
+            const sanitizedEn = aiLabel.en ? sanitizeAccessibleName(aiLabel.en) : undefined;
+            label = {
+              en: sanitizedEn || aiLabel.en,
+              ar: aiLabel.ar,
+            };
             labelSource = this.visionProvider.providerName === 'openai' ? 'openai' : 'gemini';
           }
         } catch (error) {
@@ -370,6 +425,16 @@ export class FormAssistExtractor {
           });
         }
       }
+
+      // Infer required status from visual cues (asterisks) without altering DOM required
+      const inferredRequired = this.inferRequired(input, rawCandidateForInference);
+
+      // Clean candidate label for remediation
+      const candidateLabel = label?.en ? sanitizeAccessibleName(label.en) : undefined;
+
+      // Safe for auto-remediation if it genuinely lacks an authored accessible name
+      // and has a valid, clean candidate label of >= 2 characters
+      const remediationEligible = !hasAuthored && Boolean(candidateLabel && candidateLabel.length >= 2);
 
       // Extract hint (placeholder or help text)
       let hint: { en?: string; ar?: string } | undefined;
@@ -405,6 +470,9 @@ export class FormAssistExtractor {
         inputType: type || undefined,
         role: input.getAttribute('role') || undefined,
         required,
+        inferredRequired: inferredRequired || undefined,
+        candidateLabel,
+        remediationEligible,
         disabled,
         label: label || { en: 'Unlabeled field' },
         labelSource,
@@ -528,20 +596,57 @@ export class FormAssistExtractor {
   }
 
   /**
-   * Find nearest label-like element
+   * Find nearest label-like element (handling checkboxes, fake-labels, sibling spans)
    */
   private findNearestLabel(element: Element): string | null {
     // Check parent label
     const parentLabel = element.closest('label');
     if (parentLabel && parentLabel.textContent) {
-      return parentLabel.textContent.trim();
+      const text = parentLabel.textContent.trim();
+      if (text) return text;
     }
 
-    // Check preceding sibling
+    const type = (element as HTMLInputElement).type?.toLowerCase() || '';
+
+    // Checkbox and radio buttons typically have their label text in the NEXT sibling
+    if (type === 'checkbox' || type === 'radio') {
+      let next = element.nextElementSibling;
+      while (next) {
+        const nextTag = next.tagName.toLowerCase();
+        if (
+          nextTag === 'label' ||
+          nextTag === 'span' ||
+          nextTag === 'p' ||
+          nextTag === 'div' ||
+          next.hasAttribute('data-i18n') ||
+          next.classList.contains('fake-label') ||
+          next.classList.contains('label')
+        ) {
+          const text = next.textContent?.trim();
+          if (text && text.length > 0) {
+            return text;
+          }
+        }
+        next = next.nextElementSibling;
+      }
+    }
+
+    // For standard inputs/selects/textareas: check preceding siblings
     let sibling = element.previousElementSibling;
     while (sibling) {
-      if (sibling.tagName.toLowerCase() === 'label' && sibling.textContent) {
-        return sibling.textContent.trim();
+      const sibTag = sibling.tagName.toLowerCase();
+      if (
+        sibTag === 'label' ||
+        sibTag === 'span' ||
+        sibTag === 'p' ||
+        sibling.classList.contains('fake-label') ||
+        sibling.classList.contains('label') ||
+        sibling.classList.contains('form-label')
+      ) {
+        const text = sibling.textContent?.trim();
+        if (text && text.length > 0) {
+          return text;
+        }
       }
       sibling = sibling.previousElementSibling;
     }
@@ -551,9 +656,10 @@ export class FormAssistExtractor {
     if (parent) {
       let parentSibling = parent.previousElementSibling;
       while (parentSibling) {
-        const label = parentSibling.querySelector('label');
+        const label = parentSibling.querySelector('label, .fake-label, .form-label, [class*="label"]');
         if (label && label.textContent) {
-          return label.textContent.trim();
+          const text = label.textContent.trim();
+          if (text) return text;
         }
         parentSibling = parentSibling.previousElementSibling;
       }
@@ -703,19 +809,64 @@ Provide only the label text, no explanations. Format: "English label | Arabic la
   }
 
   /**
-   * Check if field is required
+   * Check if field is strictly required in the DOM (HTML required or aria-required="true")
    */
   private isRequired(element: Element): boolean {
-    // required attribute
     if (element.hasAttribute('required')) return true;
-
-    // aria-required
     if (element.getAttribute('aria-required') === 'true') return true;
+    return false;
+  }
 
-    // Label contains * (best effort)
-    const label = element.closest('label') ||
-      element.ownerDocument.querySelector(`label[for="${element.id}"]`);
-    if (label && label.textContent?.includes('*')) {
+  /**
+   * Infer if field is visually marked as required (e.g. asterisks in label or parent)
+   * without mutating the DOM required attribute.
+   */
+  private inferRequired(element: Element, candidateLabel?: string): boolean {
+    if (this.isRequired(element)) return true;
+    if (candidateLabel && candidateLabel.includes('*')) return true;
+    const parent = element.parentElement;
+    if (parent && parent.textContent && parent.textContent.includes('*')) return true;
+    return false;
+  }
+
+  /**
+   * Check if element has an authored accessible name according to DOM/WCAG rules
+   */
+  public hasAuthoredAccessibleName(element: Element, document: Document): boolean {
+    // 1. Explicit <label for="id"> with non-empty text
+    if (element.id) {
+      const label = document.querySelector(`label[for="${element.id}"]`);
+      if (label && label.textContent && label.textContent.trim().length > 0) {
+        return true;
+      }
+    }
+
+    // 2. Enclosing <label> with non-empty text
+    const parentLabel = element.closest('label');
+    if (parentLabel && parentLabel.textContent && parentLabel.textContent.trim().length > 0) {
+      return true;
+    }
+
+    // 3. aria-label present and non-empty
+    const ariaLabel = element.getAttribute('aria-label');
+    if (ariaLabel && ariaLabel.trim().length > 0) {
+      return true;
+    }
+
+    // 4. aria-labelledby pointing to element(s) with text
+    const ariaLabelledBy = element.getAttribute('aria-labelledby');
+    if (ariaLabelledBy) {
+      const ids = ariaLabelledBy.split(/\s+/);
+      const hasReferencedText = ids.some((id) => {
+        const refEl = document.getElementById(id);
+        return refEl && refEl.textContent && refEl.textContent.trim().length > 0;
+      });
+      if (hasReferencedText) return true;
+    }
+
+    // 5. title attribute
+    const title = element.getAttribute('title');
+    if (title && title.trim().length > 0) {
       return true;
     }
 

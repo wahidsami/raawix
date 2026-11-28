@@ -1,93 +1,87 @@
-# Mission 05.9 — Final Widget Keyboard Navigation Audit & Remediation Plan
+# Tasks — Mission 05.10-B: AssistiveMap Runtime Integration & DOM Auto-Remediation
 
-## Overview
-**Mission ID:** `RAAWIX-M059`  
-**Baseline Commit:** `8ff85e66a4dbdfe566c3cd7063b8fe903a6770ce`  
-**Branch:** `feature/semantic-core`  
+**Mission ID:** `RAAWIX-M0510-B`  
 **Repository:** `d:\Waheed\RaawiX`  
-**Goal:** Conduct a comprehensive keyboard navigation and accessibility audit across the entire Raawi X widget. Investigate and fix the reported defect where navigating between the 4 main tabs (`Assist`, `Vision`, `Reading`, `Tools`) with arrow keys fails when attempting to navigate back from the `Tools` tab. Audit the entire widget for other keyboard navigation dead ends, inaccessible controls, focus loss, inactive tab stops, and keyboard traps.
+**Branch:** `feature/semantic-core`  
+**Baseline HEAD:** `fc83496c15e13135b27fc5aa432f5886945915ab`  
+
+## Implementation Checklist
+
+### Phase 1: Preflight & Test Harness Setup
+- [x] Verify Git baseline HEAD (`fc83496c15e13135b27fc5aa432f5886945915ab`) and clean working tree.
+- [x] Review existing scanner form assist tests and widget remediation tests.
+
+### Phase 2: Workstream B — Form Container Deduplication
+- [x] In `apps/scanner/src/assistive/form-assist-extractor.ts`:
+  - [x] Update `findFormLikeContainers()` to exclude containers that contain a `<form>` element.
+  - [x] Implement deduplication so overlapping ancestor containers do not extract duplicate form plans.
+  - [x] Add unit test verifying Bad DOM DOM structure produces exactly 1 form definition containing the 4 inputs.
+
+### Phase 3: Workstream A & C — Candidate Accessible-Name Sanitization & Form Bridge
+- [x] Implement accessible name normalization and sanitization function:
+  - [x] Strip conversational filler ("Appears to show a form field labeled...", "in a citizen assistance request section...", "marked as required...").
+  - [x] Context-aware extraction for name, email, select, and consent checkbox (avoid assigning section description to consent checkbox).
+- [x] In `apps/scanner/src/assistive/assistive-map-generator.ts`:
+  - [x] Bridge high/medium confidence form field candidate labels into `map.labelOverrides`.
+  - [x] Preserve provenance (DOM vs AI, confidence, safetyNote).
+  - [x] Preserve `required: false` in DOM metadata while adding `inferredRequired: true` if visual asterisks exist.
+- [x] Add scanner unit tests for label sanitization, form bridging, and provenance metadata (`label-sanitizer.test.ts`, `bad-dom-assistive-map.test.ts`).
+
+### Phase 4: Workstream D — Demo Site Language Script Conflict Fix
+- [x] In `demo-sites/bad-dom/index.html` (around lines 650-655):
+  - [x] Ensure `#fix-hero-img` initially lacks `alt` attribute.
+  - [x] Ensure language switching does not strip Raawi-remediated `alt` attribute (`data-raawi-remediated-alt`).
+  - [x] Verify reproducible defect on unscanned page and safe coexistence with active remediation.
+
+### Phase 5: Workstream E & F — Widget Runtime Integration & DomRemediator Enhancements
+- [x] In `apps/widget/src/core/dom-remediator.ts`:
+  - [x] Ensure `apply()` processes form labels from `labelOverrides` (and optionally `forms`).
+  - [x] Add detailed remediation results tracking (applied, skipped with reason, restored).
+  - [x] Ensure select controls (`#bad-program-select`) and inputs receive correct `aria-label`.
+- [x] In `apps/widget/src/components/panel.ts`:
+  - [x] Display remediation status summary (active changes count, breakdown, error states).
+  - [x] Ensure toggle disables gracefully when map is missing/offline.
+- [x] In `apps/widget/src/components/guided-form-assistant.ts`:
+  - [x] Ensure clean labels are utilized when `labelOverrides` or `forms` provide them.
+
+### Phase 6: Workstream H — Automated Testing & Browser Acceptance
+- [x] Run full scanner tests (`pnpm --filter @raawi-x/scanner test -- run` — 34/34 test files, 283/283 passed).
+- [x] Run full widget tests (`tsx --test` test collection — 100% passed).
+- [x] Run browser acceptance test against Bad DOM (`tests/demo-sites/verify-mission-05-10-b.mjs`):
+  - [x] Before remediation: 4 unlabeled inputs, missing alt image.
+  - [x] Toggle remediation ON: inputs gain `aria-label`, hero image gains `alt`.
+  - [x] Toggle remediation OFF: attributes cleanly restored.
+  - [x] Language switch test: does not destructively remove Raawi attributes.
+- [x] Run Good DOM regression test.
+
+### Phase 7: Build, Hash Synchronization & Delivery
+- [x] Run production builds for widget and scanner (`pnpm --filter @raawi-x/scanner build`, `pnpm --filter @raawi-x/widget build`).
+- [x] Synchronize `widget.iife.js` and SHA-256 hash across `apps/widget/dist/`, `demo-sites/good-dom/`, and `demo-sites/bad-dom/` (`bf9adf22ad519d7ddd9192a14ad981157cb2dd2730f96c6f2bb8e89e52662fb5`).
+- [x] Author completion report `RAAWI_X_MISSION_05_10B_COMPLETION_REPORT.md`.
+- [ ] Commit and push to `feature/semantic-core`.
 
 ---
 
-## Workstream Breakdown
+## Review & Verification Evidence
 
-- [x] **1. Workstream A — Forensic Inspection & Reproduction**
-  - [x] Verify branch `feature/semantic-core`, clean working tree, baseline commit `8ff85e66a4dbdfe566c3cd7063b8fe903a6770ce`.
-  - [x] Reproduce the reported defect: Navigate to Tools tab via Right Arrow, attempt Left Arrow navigation back to previous tabs.
-  - [x] Inspect `getFocusableElements()` in `apps/widget/src/components/panel.ts` and `ShadowContainer.trapTabKey()`.
-  - [x] Document exact root causes:
-    - Root Cause 1: On switching to Tools, self-voicing speech synthesis started; `speechReader.subscribe()` fired and called `this.render()`, which wiped `this.element.innerHTML` and destroyed the focused `#raawi-tab-tools` button. Focus blurred to `document.body`, leaving the widget dead to arrow keys.
-    - Root Cause 2: Inactive tab buttons had `tabindex="-1"` in DOM but `getFocusableElements()` selected `button:not([disabled])` without checking `:not([tabindex="-1"])`, causing inactive tabs to be treated as tab stops.
-    - Root Cause 3: Dialog openers (Voice Assistant, Guided Form Assistant) attempted to restore focus without verifying `isConnected`, causing potential focus loss if background re-renders occurred.
-
-- [x] **2. Workstream B — Main Tab Navigation Remediation**
-  - [x] Update `getFocusableElements()` in `apps/widget/src/components/panel.ts`:
-    - Add `:not([tabindex="-1"])` to selector and filter out any elements with `tabindex="-1"`.
-    - Ensure only the single active tab button is in the focus cycle when tabbing into/out of `.raawi-tab-bar`.
-  - [x] Update tab keyboard navigation in `apps/widget/src/components/panel.ts`:
-    - Support bidirectional `ArrowRight` and `ArrowLeft` across all tabs (`Assist`, `Vision`, `Reading`, `Tools`).
-    - Resolve visual direction properly for LTR and Arabic RTL (`dir="rtl"`).
-    - Support `Home` (first tab) and `End` (last tab).
-    - Implement wrap-around navigation in both directions.
-    - Synchronize active tab state, `aria-selected`, `tabindex="0"` on active and `tabindex="-1"` on inactive tabs.
-    - Add focus preservation and restoration in `render()` so that when re-renders happen (such as during self-voicing `speechReader.subscribe()`), focus is immediately restored to the active element.
-    - Maintain roving tabindex and prevent double-rendering during tab switching.
-
-- [x] **3. Workstream C — Full Widget Navigation Audit**
-  - [x] Audit **Assist Tab**: Page Insights, Presets, Form Assistant, Voice Assistant buttons, cards (19 focusable controls, all accessible).
-  - [x] Audit **Vision Tab**: Text Size steppers, Line Spacing steppers, High Contrast, Link Highlighter, Big Cursor, Reading Mask/Guide (20 focusable controls).
-  - [x] Audit **Reading Tab**: Start Reading This Page, Pause, Stop, Reading Mode selector, Reading Focus toggle, High Contrast Highlight toggle, Auto-scroll toggle (37 focusable controls).
-  - [x] Audit **Tools Tab**: TTS Play/Pause/Stop, rate segmented controls, voice selector dropdown, headings list refresh & jump buttons (27 focusable controls).
-  - [x] Verify all controls are reachable via keyboard, have visible focus indicators, and have clear return paths.
-
-- [x] **4. Workstream D — Dialogs, Modal Focus & Restoration Audit**
-  - [x] Audit Voice Assistant modal dialog:
-    - Focus trap containment and safe modeless operation.
-    - Safe focus restoration to opener button (`#raawi-header-voice-btn` or card button) with `isConnected` verification and fallback.
-    - Escape key closes voice assistant cleanly.
-    - Tab navigation across Hold to Speak, text input, send message, and Spoken Feedback toggle.
-    - No shortcut interception during typing.
-  - [x] Audit Guided Form Assistant modal dialog:
-    - Safe focus restoration to opener button with fallback.
-    - Focus containment, keyboard navigation, and dismissal via Escape / Cancel.
-
-- [x] **5. Workstream E — Regressions & Safety Verification**
-  - [x] Verify Mission 05.8 Dropdown Navigator (Native `<select>`, ARIA comboboxes, option navigation).
-  - [x] Verify Mission 05.7 Reading Focus overlay & auto-scroll.
-  - [x] Verify Mission 05.6 Push-to-Talk and Spoken Feedback toggle.
-  - [x] Verify Companion Mode safety (no interception of native screen readers).
-
-- [x] **6. Workstream F — Automated Unit Tests (`apps/widget/test/mission-05-9.test.ts`)**
-  - [x] Write dedicated test suite covering all 16 test criteria: 14/14 test cases passing (100%).
-  - [x] Run regression test suites (`phase5-1.test.ts`, `mission-05-8.test.ts`).
-
-- [x] **7. Workstream G — Production Build, Hash Sync & Real-Browser Acceptance**
-  - [x] Build production widget bundle: `pnpm --filter @raawi-x/widget build` (513.97 kB).
-  - [x] Synchronize `widget.iife.js` to `demo-sites/good-dom/` and `demo-sites/bad-dom/`.
-  - [x] Verify identical SHA-256 hashes across all 3 bundle copies:
-    `d10d1d66d2f6332a42e588c08ed879077fa531843f5f7d28f187b176e51abbba`.
-  - [x] Run Playwright browser acceptance test `tests/browser-acceptance-05-9.mjs` against Good DOM: 32/32 tests passing (100%).
-  - [x] Run regression suites: `tests/browser-acceptance-05-8.mjs` (7/7 passing), `tests/browser-acceptance-05-7.mjs` (12/12 passing), `tests/demo-sites/verify-demo-sites.mjs` (100% passing).
-  - [x] Clean up temporary scratch files.
-
-- [x] **8. Workstream H — Git Commit, Push & Final Report Delivery**
-  - [x] Review git diff for minimal impact and elegance.
-  - [x] Commit to `feature/semantic-core` with comprehensive commit message.
-  - [x] Push to `origin/feature/semantic-core`.
-  - [x] Document review results in `tasks/todo.md`.
-  - [x] Provide final completion report for Product Owner acceptance.
-
----
-
-## Review & Verification Summary
-- **Mission 05.9 Dedicated Unit Suite (`mission-05-9.test.ts`):** 14/14 passing (100%).
-- **Mission 05.9 Browser Acceptance Suite (`browser-acceptance-05-9.mjs`):** 32/32 passing (100%).
-- **Mission 05.8 Regression Suite (`browser-acceptance-05-8.mjs`):** 7/7 passing (100%).
-- **Mission 05.7 Regression Suite (`browser-acceptance-05-7.mjs`):** 12/12 passing (100%).
-- **Independent Demo Sites Verification (`verify-demo-sites.mjs`):** 100% passing (Good DOM & Bad DOM).
-- **Bundle SHA-256 Hash Verification:**
-  - `apps/widget/dist/widget.iife.js`: `d10d1d66d2f6332a42e588c08ed879077fa531843f5f7d28f187b176e51abbba`
-  - `demo-sites/good-dom/widget.iife.js`: `d10d1d66d2f6332a42e588c08ed879077fa531843f5f7d28f187b176e51abbba`
-  - `demo-sites/bad-dom/widget.iife.js`: `d10d1d66d2f6332a42e588c08ed879077fa531843f5f7d28f187b176e51abbba`
-  - Status: **Identical**.
-- **Deployment Restrictions:** Strict adherence to zero remote deployments, no Coolify, no VPS, no production database mutations.
+1. **Scanner Unit Tests:**
+   - 34 test files, 283 tests passed (including `label-sanitizer.test.ts` and `bad-dom-assistive-map.test.ts`).
+2. **Widget Tests:**
+   - 81 unit/integration tests passed across `phase5-4.test.ts`, `guided-form-assistant.test.ts`, `image-remediation.test.ts`, `mission-05-8.test.ts`, `mission-05-9.test.ts`, and `mission-05.test.ts`.
+   - 38 additional tests passed in `mission-05-5.test.ts`, `mission-05-6.test.ts`, `mission-05-7.test.ts`.
+3. **Browser Acceptance (`verify-mission-05-10-b.mjs`):**
+   - Verified on Chromium against Bad DOM and Good DOM static servers.
+   - Initial state: `#fix-hero-img` alt=null, form controls aria-label=null.
+   - Remediated state:
+     - `#fix-hero-img`: `alt="Public accessibility empowerment banner"`, `data-raawi-remediated-alt="true"`
+     - `#bad-name-input`: `aria-label="Full Legal Name"`, `data-raawi-remediated-label="true"`
+     - `#bad-email-input`: `aria-label="Email Address"`
+     - `#bad-program-select`: `aria-label="Select Service Program"`
+     - `#bad-consent`: `aria-label="I confirm that the information provided is accurate."`
+   - Language switch: `#fix-hero-img` alt preserved through bilingual toggle (`data-raawi-remediated-alt="true"` safeguard).
+   - Reversion: All attributes cleanly removed, zero residue.
+   - Good DOM: Author markup completely untouched.
+4. **SHA-256 Hash Synchronization:**
+   - `apps/widget/dist/widget.iife.js`: `bf9adf22ad519d7ddd9192a14ad981157cb2dd2730f96c6f2bb8e89e52662fb5`
+   - `demo-sites/good-dom/widget.iife.js`: `bf9adf22ad519d7ddd9192a14ad981157cb2dd2730f96c6f2bb8e89e52662fb5`
+   - `demo-sites/bad-dom/widget.iife.js`: `bf9adf22ad519d7ddd9192a14ad981157cb2dd2730f96c6f2bb8e89e52662fb5`
