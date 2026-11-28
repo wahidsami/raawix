@@ -39,7 +39,7 @@ import { widgetService } from './api/widget-service.js';
 import { normalizeUrl } from './crawler/url-utils.js';
 import { retentionManager } from './utils/retention.js';
 import { scanRepository } from './db/scan-repository.js';
-import { disconnectPrisma } from './db/client.js';
+import { disconnectPrisma, getPrismaClient } from './db/client.js';
 import { dbScanToApiResponse } from './api/db-adapter.js';
 import { GeminiTranslator } from './api/gemini-translator.js';
 import { conversationalService } from './api/conversational-service.js';

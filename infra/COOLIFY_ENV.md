@@ -1,5 +1,9 @@
 # Coolify Environment Contract
 
+All backend environment variables below are runtime-only configuration.
+DO NOT enable "Available at Buildtime" / build arguments in Coolify for any secret or API key.
+BuildKit will emit SecretsUsedInArgOrEnv warnings if secrets are supplied as build arguments, and secrets would be persisted into image layers.
+
 Set these in Coolify for production scanner deployment:
 
 - `NODE_ENV=production`

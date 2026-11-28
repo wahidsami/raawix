@@ -39,6 +39,11 @@ If Coolify shows a warning that `NODE_ENV=production` skips devDependencies at b
 
 The Dockerfiles already set `NODE_ENV=development` for `pnpm install` / build steps; leaving `NODE_ENV` as **runtime-only** avoids the platform injecting `production` too early and keeps builds correct and often faster (full install instead of broken retries).
 
+**Important — Secret & API Key Handling (Runtime Only)**  
+Provider API keys (`OPENAI_API_KEY`, `GEMINI_API_KEY`), database credentials (`DATABASE_URL`), and authentication secrets (`JWT_SECRET`, `API_KEY`) must NEVER be configured as build arguments (`ARG`) or marked as "Available at Buildtime" in Coolify.
+- In Coolify: Ensure all secret variables have **Available at Runtime** CHECKED and **Available at Buildtime** UNCHECKED.
+- Setting them as build arguments causes Docker BuildKit to flag them with security warnings (`SecretsUsedInArgOrEnv`) and risks embedding sensitive credentials in Docker image layers. The scanner build does not require API keys or database access during container compilation.
+
 **Environment variables** (Scanner → Environment Variables):
 
 | Variable | Value | Required |

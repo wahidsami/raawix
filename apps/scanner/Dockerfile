@@ -1,4 +1,6 @@
 # syntax=docker/dockerfile:1
+# NOTE: Secrets and API keys (OPENAI_API_KEY, GEMINI_API_KEY, DATABASE_URL, JWT_SECRET)
+# must NEVER be supplied as build arguments (ARG). They are strictly runtime configuration.
 FROM node:20-bookworm-slim AS build
 
 # Cache apt metadata/packages between builds (BuildKit)

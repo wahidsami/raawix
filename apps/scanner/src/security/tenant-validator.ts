@@ -1,6 +1,7 @@
 import { getPrismaClient } from '../db/client.js';
 import { getHostname } from '../crawler/url-utils.js';
 import { config } from '../config.js';
+import type { Site, Property } from '@prisma/client';
 
 export interface TenantValidationOptions {
   entityCode?: string;
@@ -219,8 +220,8 @@ export async function resolveAndValidateTenant(options: TenantValidationOptions)
   }
 
   // 7. Verify incomingHost against registered Sites and Properties for this entity
-  let matchedSite = entity.sites.find((s) => isDomainAuthorized(incomingHost, s.domain));
-  let matchedProperty = entity.properties.find((p) => isDomainAuthorized(incomingHost, p.domain));
+  let matchedSite = (entity.sites || []).find((s: Site) => isDomainAuthorized(incomingHost, s.domain));
+  let matchedProperty = (entity.properties || []).find((p: Property) => isDomainAuthorized(incomingHost, p.domain));
 
   if (!matchedSite && !matchedProperty) {
     return {
