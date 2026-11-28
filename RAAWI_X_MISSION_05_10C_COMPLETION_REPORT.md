@@ -218,7 +218,10 @@ When approved by Product Owner, redeploy the following staging services:
 
 ---
 
-## 8. Exact Modified Files
+## 8. Exact Modified Files & Final Commit SHA
+
+**Final Commit SHA:** `289e10995b3dd9377b9c36a518993072254d39fc`  
+**Branch:** `feature/semantic-core`
 
 - `apps/scanner/src/crawler/url-utils.ts`
 - `apps/scanner/src/db/assistive-map-repository.ts`
