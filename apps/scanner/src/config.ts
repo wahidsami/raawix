@@ -128,10 +128,15 @@ export const config = {
     maxChars: parseInt(process.env.OPENAI_MAX_CHARS || '4000', 10),
     maxImageBytes: parseInt(process.env.OPENAI_MAX_IMAGE_BYTES || '10485760', 10),
     maxImagesPerScan: parseInt(process.env.OPENAI_MAX_IMAGES_PER_SCAN || '50', 10),
+    maxRequestsPerScan: parseInt(process.env.OPENAI_MAX_REQUESTS_PER_SCAN || '15', 10), // Ceiling on total OpenAI calls per scan
+    maxRequestsPerMinute: parseInt(process.env.OPENAI_MAX_REQUESTS_PER_MINUTE || '60', 10), // Rolling 60s request limit
     requestTimeoutMs: parseInt(process.env.OPENAI_REQUEST_TIMEOUT_MS || '15000', 10),
-    visionElementEnrichment: process.env.OPENAI_VISION_ELEMENT_ENRICHMENT !== undefined
-      ? process.env.OPENAI_VISION_ELEMENT_ENRICHMENT === 'true'
-      : (process.env.AI_PROVIDER || '').trim().toLowerCase() === 'openai',
+    maxRetries: parseInt(process.env.OPENAI_MAX_RETRIES || '2', 10),
+    baseDelayMs: parseInt(process.env.OPENAI_BASE_DELAY_MS || '1000', 10),
+    maxDelayMs: parseInt(process.env.OPENAI_MAX_DELAY_MS || '5000', 10),
+    maxRetryBudgetMs: parseInt(process.env.OPENAI_MAX_RETRY_BUDGET_MS || '10000', 10),
+    // Removed hidden gate: active by default when OpenAI is enabled or selected, unless explicitly set to 'false'
+    visionElementEnrichment: process.env.OPENAI_VISION_ELEMENT_ENRICHMENT !== 'false',
   },
   agentAnalyst: {
     enabled: process.env.AGENT_ANALYST_ENABLED !== 'false', // Default enabled
@@ -144,3 +149,46 @@ export const config = {
     enabled: !!process.env.DATABASE_URL, // Only enabled if DATABASE_URL is set
   },
 };
+
+/**
+ * Validates the configured AI provider at startup.
+ * Throws or returns an error if an invalid or unconfigured provider is selected.
+ */
+export function validateAiProviderConfig(throwOnError = true): { valid: boolean; error?: string } {
+  const provider = config.aiProvider;
+  if (!provider) {
+    return { valid: true };
+  }
+
+  if (provider === 'gemini') {
+    if (!config.gemini.apiKey) {
+      const error = 'AI_PROVIDER is set to "gemini", but GEMINI_API_KEY is not configured';
+      if (throwOnError) throw new Error(error);
+      return { valid: false, error };
+    }
+    if (!config.gemini.enabled) {
+      const error = 'AI_PROVIDER is set to "gemini", but Gemini is disabled in configuration';
+      if (throwOnError) throw new Error(error);
+      return { valid: false, error };
+    }
+    return { valid: true };
+  }
+
+  if (provider === 'openai') {
+    if (!config.openai.apiKey) {
+      const error = 'AI_PROVIDER is set to "openai", but OPENAI_API_KEY is not configured';
+      if (throwOnError) throw new Error(error);
+      return { valid: false, error };
+    }
+    if (!config.openai.enabled) {
+      const error = 'AI_PROVIDER is set to "openai", but OpenAI is disabled in configuration';
+      if (throwOnError) throw new Error(error);
+      return { valid: false, error };
+    }
+    return { valid: true };
+  }
+
+  const error = `Unsupported AI_PROVIDER: "${provider}". Supported providers are "openai" and "gemini".`;
+  if (throwOnError) throw new Error(error);
+  return { valid: false, error };
+}

@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { config } from '../config.js';
 import { StructuredLogger } from '../utils/logger.js';
 import { geminiBudgetTracker } from './gemini-budget.js';
+import type { IVisionProvider, TextExtractionResult, ElementDescriptionResult } from './vision-provider.interface.js';
 
 /**
  * Gemini Vision API provider
@@ -14,7 +15,8 @@ import { geminiBudgetTracker } from './gemini-budget.js';
  * - All outputs tagged as confidence: low/medium, status: needs_review
  * - Raw provider output stored in evidenceJson for auditability
  */
-export class GeminiVisionProvider {
+export class GeminiVisionProvider implements IVisionProvider {
+  public readonly providerName = 'gemini' as const;
   private logger: StructuredLogger;
   private apiKey: string;
   private baseUrl: string = 'https://generativelanguage.googleapis.com/v1/models';
@@ -301,7 +303,7 @@ export class GeminiVisionProvider {
   /**
    * Extract text from image using Gemini Vision API (OCR)
    */
-  async extractText(imagePath: string): Promise<{ text: string | null; rawResponse: any }> {
+  async extractText(imagePath: string): Promise<TextExtractionResult> {
     if (!GeminiVisionProvider.isEnabled()) {
       return { text: null, rawResponse: null };
     }
@@ -371,7 +373,7 @@ export class GeminiVisionProvider {
     imagePath: string,
     elementKind: string,
     context?: string
-  ): Promise<{ description: string | null; rawResponse: any }> {
+  ): Promise<ElementDescriptionResult> {
     if (!GeminiVisionProvider.isEnabled()) {
       return { description: null, rawResponse: null };
     }
@@ -457,6 +459,16 @@ export class GeminiVisionProvider {
         },
       };
     }
+  }
+
+  /**
+   * Get accessible alt text description for an image using Gemini Vision API
+   */
+  async describeImage(
+    imagePath: string,
+    context?: string
+  ): Promise<ElementDescriptionResult> {
+    return this.describeElement(imagePath, 'image', context);
   }
 
   /**

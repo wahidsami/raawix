@@ -7,10 +7,11 @@ import { config } from '../config.js';
 import { StructuredLogger } from '../utils/logger.js';
 import { GeminiVisionProvider } from './gemini-provider.js';
 import { OpenAIVisionProvider } from './openai-vision-provider.js';
+import type { IVisionProvider } from './vision-provider.interface.js';
 import { ImageCandidateSelector } from '../assistive/image-candidate-selector.js';
 import { createProviderDiagnostics, type ProviderName } from './provider-telemetry.js';
 
-export type VisionModelProvider = GeminiVisionProvider | OpenAIVisionProvider;
+export type VisionModelProvider = IVisionProvider;
 
 /**
  * Vision analyzer: Detects potentially inaccessible UI elements using visual analysis
@@ -18,16 +19,16 @@ export type VisionModelProvider = GeminiVisionProvider | OpenAIVisionProvider;
 export class VisionAnalyzer {
   private logger: StructuredLogger;
   private scanId?: string;
-  private geminiProvider?: VisionModelProvider;
+  private geminiProvider?: IVisionProvider;
   private providerName: ProviderName = 'none';
 
-  constructor(scanId?: string, provider?: VisionModelProvider) {
+  constructor(scanId?: string, provider?: IVisionProvider) {
     this.scanId = scanId;
     this.logger = new StructuredLogger(scanId);
 
     if (provider) {
       this.geminiProvider = provider;
-      this.providerName = provider instanceof GeminiVisionProvider ? 'gemini' : (provider instanceof OpenAIVisionProvider ? 'openai' : 'none');
+      this.providerName = provider.providerName || (provider instanceof GeminiVisionProvider ? 'gemini' : (provider instanceof OpenAIVisionProvider ? 'openai' : 'none'));
       return;
     }
 
@@ -43,7 +44,7 @@ export class VisionAnalyzer {
         throw new Error(errorMsg);
       }
       if (config.openai.visionElementEnrichment) {
-        this.geminiProvider = new OpenAIVisionProvider();
+        this.geminiProvider = new OpenAIVisionProvider(undefined, this.scanId);
         this.providerName = 'openai';
         this.logger.info('OpenAI Vision provider enabled via explicit AI_PROVIDER=openai');
       } else {
@@ -72,7 +73,7 @@ export class VisionAnalyzer {
         this.providerName = 'gemini';
         this.logger.info('Gemini Vision provider enabled (legacy fallback)');
       } else if (OpenAIVisionProvider.isEnabled() && config.openai.visionElementEnrichment) {
-        this.geminiProvider = new OpenAIVisionProvider();
+        this.geminiProvider = new OpenAIVisionProvider(undefined, this.scanId);
         this.providerName = 'openai';
         this.logger.info('OpenAI Vision provider enabled (legacy fallback)');
       } else {
@@ -341,10 +342,7 @@ export class VisionAnalyzer {
 
           // AI Vision enhancement (OCR + description)
           if (this.geminiProvider) {
-            const providerName: ProviderName =
-              this.geminiProvider instanceof GeminiVisionProvider
-                ? 'gemini'
-                : (this.geminiProvider instanceof OpenAIVisionProvider ? 'openai' : this.providerName);
+            const providerName: ProviderName = this.geminiProvider.providerName || this.providerName;
             try {
               // Extract text via Vision provider (more accurate OCR)
               if (!finding.detectedText || finding.detectedText.trim().length === 0) {

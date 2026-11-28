@@ -1,27 +1,52 @@
-# Tasks - Mission 05.4-C: Voice Input/Output Arbitration, Voice Activity Detection & Verified Barge-In
+# Tasks - Mission 02: AI Provider Harmonization & OpenAI Vision Activation
 
-- [x] 1. Phase A: Forensic Audit & Concrete Code Evidence
-  - [x] Investigate 10 forensic questions regarding SpeechRecognition track input, barge-in trigger bug, and echo bypass
-  - [x] Add runtime diagnostics (`PROCESSED_TRACK_FULL_DUPLEX`, `BROWSER_DEFAULT_MIC_FALLBACK`, `HALF_DUPLEX`)
-- [x] 2. Phase B & C: Authoritative Audio Input & Voice Activity Detection (VAD)
-  - [x] Implement single authoritative capture stream with AEC/noiseSuppression/autoGainControl
-  - [x] Implement local Web Audio VAD with energy/RMS thresholds, hysteresis, and minimum duration
-- [x] 3. Phase D: TTS and Recognition Arbitration (Half-Duplex for Announcements, Safe Full-Duplex for Reading)
-  - [x] Establish 8 explicit audio session states (`IDLE`, `LISTENING`, `SPEECH_DETECTED`, `PROCESSING_COMMAND`, `RAAWI_SPEAKING`, `READING_PAGE`, `PAUSED`, `CLOSED`)
-  - [x] Implement Mode 1: Safe half-duplex arbitration for short announcements (Welcome, Help, Confirmations, Errors)
-  - [x] Implement Mode 2: Barge-in during page reading without false interruptions from `onspeechstart` or interim results
-- [x] 4. Phase E: Repair Self-Echo and Barge-In Priority Ordering
-  - [x] Ensure self-echo evaluation happens BEFORE command execution (no unconditional bypass for barge-in commands)
-  - [x] Reject interim speech results from executing commands
-  - [x] Preserve silent behavior on unmatched speech and duplicate-execution protection
-- [x] 5. Phase F: UI, Microphone Feedback & Diagnostic Transparency
-  - [x] Accurately reflect audio state in status badge and live announcements
-  - [x] Differentiate voice activity detection from audio amplitude meter
-- [x] 6. Phase G & H: Testing, Monorepo Build, Triple Sync & Verification
-  - [x] Unit tests for VAD, arbitration states, half-duplex suspend/resume, and echo priority
-  - [x] Playwright E2E verification on Good DOM and Bad DOM
-  - [x] Vite build and triple sync to `apps/widget/dist/widget.iife.js`, `demo-sites/good-dom/widget.iife.js`, and `demo-sites/bad-dom/widget.iife.js` (matching SHA-256)
-  - [x] Commit and push to `origin feature/semantic-core`
+- [x] 1. Phase A: Branch & Baseline Verification
+  - [x] Verify current Git branch is `feature/semantic-core`
+  - [x] Verify HEAD commit `c1a2d4c` is preserved as ancestor
+  - [x] Ensure working tree is clean and uncorrupted
+- [x] 2. Phase B: Explicit AI Provider Configuration (`AI_PROVIDER=openai|gemini`)
+  - [x] Implement deterministic provider selection in `apps/scanner/src/config.ts`
+  - [x] Add `validateAiProviderConfig()` to validate on startup without silent fallback
+  - [x] Integrate startup validation in `apps/scanner/src/index.ts`
+  - [x] Remove OpenAI enrichment gate behavior that prevented interactive element analysis
+  - [x] Wire selected provider into `VisionAnalyzer`, `AssistiveMapGenerator`, and `FormAssistExtractor`
+- [x] 3. Phase C: Unified Vision Provider Contract
+  - [x] Create `apps/scanner/src/vision/vision-provider.interface.ts`
+  - [x] Define normalized `TextExtractionResult` and `ElementDescriptionResult` with confidence, uncertain flags, and provider provenance
+  - [x] Implement interface across both `GeminiVisionProvider` and `OpenAIVisionProvider`
+  - [x] Ensure non-destructive preservation of existing AssistiveMap contract (`labelOverrides`, `imageDescriptions`, `actionIntents`, `formAssistPlans`)
+- [x] 4. Phase D & E: OpenAI Vision API Contract Verification, Safety & Budget Controls
+  - [x] Verify and harden `OpenAIVisionProvider` request structure (Responses API + Chat Completions fallback)
+  - [x] Support both `input_image` (Responses API) and `image_url` (Chat Completions) formats cleanly
+  - [x] Implement `OpenAIBudgetTracker` (`openai-budget.ts`) mirroring `GeminiBudgetTracker`:
+    - Per-scan request ceilings (`maxRequestsPerScan`)
+    - Rolling 60s window rate limits (`maxRequestsPerMinute`)
+    - Bounded exponential backoff retries with jitter
+    - Circuit breaker on quota exhaustion (`insufficient_quota`)
+    - Token usage tracking and sanitized error classification
+  - [x] Guarantee zero credential or base64 image leakage in logs
+- [x] 5. Phase F: Automated Integration Verification
+  - [x] Gemini Provider unit tests: explicit selection, interactive elements, budget guards
+  - [x] OpenAI Provider unit tests: explicit selection, API contracts, element descriptions, error handling, budget guards
+  - [x] AssistiveMapGenerator integration tests: merging L1/L2/L3 evidence, provenance retention, persistence
+  - [x] Widget integration tests: `/api/widget/page-package`, `MapApiClient`, `FreshnessEngine`, `DomRemediator`
+- [x] 6. Phase G: Validation, Monorepo Build, Triple Sync & Delivery
+  - [x] Run scanner test suite (`pnpm --filter @raawi-x/scanner test -- --run`)
+  - [x] Run widget test suite (`pnpm tsx --test apps/widget/test/*.test.ts`)
+  - [x] Type check and build scanner and widget
+  - [x] Synchronize widget bundle across demo-sites with matching SHA-256
+  - [x] Commit and push to `origin feature/semantic-core` (Production deployment PROHIBITED)
+
+## Review - Mission 02: AI Provider Harmonization & OpenAI Vision Activation
+- **Architecture Integrity**: Successfully harmonized AI Vision providers across the Three-Layer Architecture without modifying database schema or recreating existing pipelines.
+- **Provider Switching**: Made `AI_PROVIDER=openai|gemini` deterministic and validated at application startup with clear, descriptive errors when API keys or configurations are missing.
+- **Unified Interface**: Defined `IVisionProvider` (`vision-provider.interface.ts`) implemented by both `GeminiVisionProvider` and `OpenAIVisionProvider`.
+- **OpenAI Dual API Contract**: Implemented support for OpenAI Responses API (`client.responses.create`) with robust, seamless fallback to Chat Completions API (`client.chat.completions.create`).
+- **Cost & Rate Limit Parity**: Implemented `OpenAIBudgetTracker` mirroring `GeminiBudgetTracker` with rolling 60s rate limit, per-scan limit, bounded backoff, circuit breaking on 429 quota exhaustion, and token telemetry tracking.
+- **Zero Leakage**: Enforced key/token sanitization (`[REDACTED_API_KEY]`, `[REDACTED_TOKEN]`) in error messages and logs.
+- **Tests**: 28 scanner test files passed (221/221 tests) including 16 new dedicated unit tests. All 42 widget voice tests passed (0 failures).
+- **Bundle Sync**: Widget bundle rebuilt and synchronized across `demo-sites/good-dom` and `demo-sites/bad-dom` with verified SHA-256 (`3bfbf628a71c4163644646f45164bd53ed933a78c4618124c331698bae25de10`).
+
 
 # Tasks - Mission 05.4-B: Acoustic Echo Cancellation, Command Filtering & Reliable Barge-In
 

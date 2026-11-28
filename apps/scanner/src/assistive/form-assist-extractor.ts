@@ -1,8 +1,11 @@
 import { JSDOM } from 'jsdom';
 import { createHash } from 'node:crypto';
 import type { VisionFinding } from '@raawi-x/core';
+import { config } from '../config.js';
 import { StructuredLogger } from '../utils/logger.js';
+import { GeminiVisionProvider } from '../vision/gemini-provider.js';
 import { OpenAIVisionProvider } from '../vision/openai-vision-provider.js';
+import type { IVisionProvider } from '../vision/vision-provider.interface.js';
 import type { PageArtifact } from '@raawi-x/core';
 
 /**
@@ -27,7 +30,7 @@ export interface FormField {
   required: boolean;
   disabled?: boolean;
   label: { en?: string; ar?: string }; // best label
-  labelSource: 'dom' | 'aria' | 'vision' | 'gemini' | 'override';
+  labelSource: 'dom' | 'aria' | 'vision' | 'gemini' | 'openai' | 'override';
   hint?: { en?: string; ar?: string }; // placeholder/help text summarized
   validation?: {
     pattern?: string;
@@ -57,19 +60,38 @@ export interface FormAction {
 
 /**
  * Extract form assist plans from DOM (Layer 1)
- * Optionally enriched with Vision (Layer 2) and Gemini (Layer 3)
+ * Optionally enriched with Vision (Layer 2) and Gemini/OpenAI (Layer 3)
  */
 export class FormAssistExtractor {
   private logger: StructuredLogger;
-  private geminiProvider?: OpenAIVisionProvider;
+  private visionProvider?: IVisionProvider;
   private scanId?: string;
 
-  constructor(scanId?: string) {
+  constructor(scanId?: string, provider?: IVisionProvider) {
     this.logger = new StructuredLogger(scanId);
     this.scanId = scanId;
 
-    if (OpenAIVisionProvider.isEnabled()) {
-      this.geminiProvider = new OpenAIVisionProvider();
+    if (provider) {
+      this.visionProvider = provider;
+      return;
+    }
+
+    const providerSelection = config.aiProvider;
+    if (providerSelection === 'openai') {
+      if (OpenAIVisionProvider.isEnabled()) {
+        this.visionProvider = new OpenAIVisionProvider(undefined, this.scanId);
+      }
+    } else if (providerSelection === 'gemini') {
+      if (GeminiVisionProvider.isEnabled()) {
+        this.visionProvider = new GeminiVisionProvider(this.scanId);
+      }
+    } else {
+      // Legacy fallback
+      if (GeminiVisionProvider.isEnabled()) {
+        this.visionProvider = new GeminiVisionProvider(this.scanId);
+      } else if (OpenAIVisionProvider.isEnabled()) {
+        this.visionProvider = new OpenAIVisionProvider(undefined, this.scanId);
+      }
     }
   }
 
@@ -277,7 +299,7 @@ export class FormAssistExtractor {
 
       // Extract label (priority: label[for] > aria-label > aria-labelledby > nearest label > placeholder)
       let label: { en?: string; ar?: string } | undefined;
-      let labelSource: 'dom' | 'aria' | 'vision' | 'gemini' | 'override' = 'dom';
+      let labelSource: 'dom' | 'aria' | 'vision' | 'gemini' | 'openai' | 'override' = 'dom';
 
       // Priority 1: <label for=...>
       if (input.id) {
@@ -333,16 +355,16 @@ export class FormAssistExtractor {
         }
       }
 
-      // Gemini enrichment (if still missing and Gemini enabled)
-      if ((!label || !label.en || label.en.length < 2) && this.geminiProvider && artifact.screenshotPath) {
+      // AI Vision enrichment (if still missing and Vision Provider enabled)
+      if ((!label || !label.en || label.en.length < 2) && this.visionProvider && artifact.screenshotPath) {
         try {
-          const geminiLabel = await this.enrichFieldLabelWithGemini(input, artifact);
-          if (geminiLabel) {
-            label = geminiLabel;
-            labelSource = 'gemini';
+          const aiLabel = await this.enrichFieldLabelWithVision(input, artifact);
+          if (aiLabel) {
+            label = aiLabel;
+            labelSource = this.visionProvider.providerName === 'openai' ? 'openai' : 'gemini';
           }
         } catch (error) {
-          this.logger.warn('Gemini field label enrichment failed', {
+          this.logger.warn('AI field label enrichment failed', {
             selector,
             error: error instanceof Error ? error.message : 'Unknown error',
           });
@@ -556,13 +578,13 @@ export class FormAssistExtractor {
   }
 
   /**
-   * Enrich field label with Gemini (for unlabeled/ambiguous fields)
+   * Enrich field label with Vision AI (for unlabeled/ambiguous fields)
    */
-  private async enrichFieldLabelWithGemini(
+  private async enrichFieldLabelWithVision(
     element: Element,
     artifact: PageArtifact
   ): Promise<{ en?: string; ar?: string } | null> {
-    if (!this.geminiProvider || !artifact.screenshotPath) {
+    if (!this.visionProvider || !artifact.screenshotPath) {
       return null;
     }
 
@@ -571,14 +593,14 @@ export class FormAssistExtractor {
       const context = this.getFieldContext(element);
       const inputType = (element as HTMLInputElement).type || element.tagName.toLowerCase();
 
-      // Call Gemini with minimal context
+      // Call Vision provider with minimal context
       const prompt = `Analyze this form field and provide a clear, neutral label in English and Arabic.
 Field type: ${inputType}
 Nearby context: ${context}
 Provide only the label text, no explanations. Format: "English label | Arabic label"`;
 
       // For MVP, use full screenshot (in production, crop to field region)
-      const result = await this.geminiProvider.describeElement(
+      const result = await this.visionProvider.describeElement(
         artifact.screenshotPath,
         'form_field',
         context

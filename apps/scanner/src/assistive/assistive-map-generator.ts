@@ -8,6 +8,7 @@ import { config } from '../config.js';
 import { StructuredLogger } from '../utils/logger.js';
 import { GeminiVisionProvider } from '../vision/gemini-provider.js';
 import { OpenAIVisionProvider } from '../vision/openai-vision-provider.js';
+import type { IVisionProvider } from '../vision/vision-provider.interface.js';
 import { createHash } from 'node:crypto';
 import { ImageCandidateSelector } from './image-candidate-selector.js';
 import { imageCache } from './image-cache.js';
@@ -61,24 +62,24 @@ export interface ConfidenceSummary {
 }
 
 /**
- * Generate Third Layer Assistive Map from Layer 1 (DOM) + Layer 2 (Vision + optional Gemini)
+ * Generate Third Layer Assistive Map from Layer 1 (DOM) + Layer 2 (Vision + optional Gemini/OpenAI)
  */
-export type VisionModelProvider = GeminiVisionProvider | OpenAIVisionProvider;
+export type VisionModelProvider = IVisionProvider;
 
 export class AssistiveMapGenerator {
   private logger: StructuredLogger;
-  private geminiProvider?: VisionModelProvider;
+  private geminiProvider?: IVisionProvider;
   private providerName: ProviderName = 'none';
   private scanId?: string;
   private geminiImageCount: number = 0; // Track images processed per scan for rate limiting
 
-  constructor(scanId?: string, provider?: VisionModelProvider) {
+  constructor(scanId?: string, provider?: IVisionProvider) {
     this.logger = new StructuredLogger(scanId);
     this.scanId = scanId;
 
     if (provider) {
       this.geminiProvider = provider;
-      this.providerName = provider instanceof GeminiVisionProvider ? 'gemini' : (provider instanceof OpenAIVisionProvider ? 'openai' : 'none');
+      this.providerName = provider.providerName || (provider instanceof GeminiVisionProvider ? 'gemini' : (provider instanceof OpenAIVisionProvider ? 'openai' : 'none'));
       return;
     }
 
@@ -92,7 +93,7 @@ export class AssistiveMapGenerator {
         this.logger.error(errorMsg);
         throw new Error(errorMsg);
       }
-      this.geminiProvider = new OpenAIVisionProvider();
+      this.geminiProvider = new OpenAIVisionProvider(undefined, this.scanId);
       this.providerName = 'openai';
       this.logger.info('OpenAI Vision provider explicitly selected for AssistiveMapGenerator');
     } else if (providerSelection === 'gemini') {
@@ -116,7 +117,7 @@ export class AssistiveMapGenerator {
         this.geminiProvider = new GeminiVisionProvider(this.scanId);
         this.providerName = 'gemini';
       } else if (OpenAIVisionProvider.isEnabled()) {
-        this.geminiProvider = new OpenAIVisionProvider();
+        this.geminiProvider = new OpenAIVisionProvider(undefined, this.scanId);
         this.providerName = 'openai';
       } else {
         this.providerName = 'none';
@@ -126,9 +127,7 @@ export class AssistiveMapGenerator {
 
   private getEffectiveProviderName(): ProviderName {
     if (!this.geminiProvider) return 'none';
-    if (this.geminiProvider instanceof OpenAIVisionProvider) return 'openai';
-    if (this.geminiProvider instanceof GeminiVisionProvider) return 'gemini';
-    return this.providerName !== 'none' ? this.providerName : 'gemini';
+    return this.geminiProvider.providerName || this.providerName;
   }
 
   /**
@@ -745,7 +744,7 @@ export class AssistiveMapGenerator {
     scanId?: string
   ): Promise<void> {
     try {
-      const extractor = new FormAssistExtractor(scanId);
+      const extractor = new FormAssistExtractor(scanId, this.geminiProvider);
       const forms = await extractor.extractForms(document, visionFindings, artifact);
 
       if (forms.length > 0) {

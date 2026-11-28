@@ -5,6 +5,7 @@ import { VisionAnalyzer } from '../vision/analyzer.js';
 import { config } from '../config.js';
 import { GeminiVisionProvider } from '../vision/gemini-provider.js';
 import { OpenAIVisionProvider } from '../vision/openai-vision-provider.js';
+import { imageCache } from './image-cache.js';
 import type { PageArtifact, VisionFinding } from '@raawi-x/core';
 import dashboardRouter from '../api/dashboard.js';
 import * as dbClient from '../db/client.js';
@@ -402,6 +403,7 @@ describe('Vision AI Provider Selection & Provenance in AssistiveMapGenerator', (
       config.aiProvider = 'openai';
       config.openai.enabled = true;
       config.openai.apiKey = 'sk-mock-key';
+      imageCache.clear();
       config.openai.visionElementEnrichment = true;
       config.gemini.enabled = true;
       config.gemini.apiKey = 'mock-key';
@@ -537,6 +539,81 @@ describe('Vision AI Provider Selection & Provenance in AssistiveMapGenerator', (
     expect(sanitized).toContain('[REDACTED_API_KEY]');
     expect(sanitized).not.toContain('Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.xyz');
     expect(sanitized).toContain('Bearer [REDACTED_TOKEN]');
+  });
+
+  it('AssistiveMapGenerator enforces explicit AI_PROVIDER=openai and validates missing keys', async () => {
+    const origConfig = { ...config.openai };
+    const origAiProvider = config.aiProvider;
+    try {
+      config.aiProvider = 'openai';
+      config.openai.apiKey = '';
+      expect(() => new AssistiveMapGenerator()).toThrowError(/AI_PROVIDER is set to "openai", but OPENAI_API_KEY is not configured/);
+      expect(() => new VisionAnalyzer()).toThrowError(/AI_PROVIDER is set to "openai", but OPENAI_API_KEY is not configured/);
+    } finally {
+      config.openai = { ...origConfig };
+      config.aiProvider = origAiProvider;
+    }
+  });
+
+  it('AssistiveMapGenerator enforces explicit AI_PROVIDER=gemini and validates missing keys', async () => {
+    const origConfig = { ...config.gemini };
+    const origAiProvider = config.aiProvider;
+    try {
+      config.aiProvider = 'gemini';
+      config.gemini.apiKey = '';
+      expect(() => new AssistiveMapGenerator()).toThrowError(/AI_PROVIDER is set to "gemini", but GEMINI_API_KEY is not configured/);
+      expect(() => new VisionAnalyzer()).toThrowError(/AI_PROVIDER is set to "gemini", but GEMINI_API_KEY is not configured/);
+    } finally {
+      config.gemini = { ...origConfig };
+      config.aiProvider = origAiProvider;
+    }
+  });
+
+  it('generates image alt text with OpenAI when AI_PROVIDER=openai', async () => {
+    const origOpenai = { ...config.openai };
+    const origAiProvider = config.aiProvider;
+    try {
+      config.aiProvider = 'openai';
+      config.openai.enabled = true;
+      config.openai.apiKey = 'sk-mock-key';
+      imageCache.clear();
+
+      const mockProvider: any = {
+        providerName: 'openai',
+        describeElement: vi.fn().mockResolvedValue({
+          description: 'A blue delivery truck illustration.',
+          confidence: 'medium',
+          rawResponse: { status: 200 },
+        }),
+      };
+
+      const generator = new AssistiveMapGenerator('scan-openai-map', mockProvider);
+
+      const mockArtifact: PageArtifact = {
+        pageNumber: 1,
+        url: 'https://example.com/shop',
+        htmlPath: '/dummy/shop.html',
+        html: `
+          <html>
+            <body>
+              <img id="delivery-icon" src="/icons/delivery.png">
+            </body>
+          </html>
+        `,
+        screenshotPath: '/dummy/screenshot.png',
+      };
+
+      const { map } = await generator.generateAssistiveMap(mockArtifact, []);
+
+      expect(map.providerTelemetry?.provider).toBe('openai');
+      expect(map.imageDescriptions['#delivery-icon']).toBeDefined();
+      expect(map.imageDescriptions['#delivery-icon'].alt).toBe('A blue delivery truck illustration.');
+      expect(map.imageDescriptions['#delivery-icon'].source).toBe('openai');
+      expect(map.providerTelemetry?.imageDescriptionsSucceeded).toBe(1);
+    } finally {
+      config.openai = { ...origOpenai };
+      config.aiProvider = origAiProvider;
+    }
   });
 });
 

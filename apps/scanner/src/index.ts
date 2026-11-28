@@ -13,7 +13,7 @@ import { readFile } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { existsSync, statSync } from 'node:fs';
-import { config } from './config.js';
+import { config, validateAiProviderConfig } from './config.js';
 import { apiKeyAuth, requireAuth } from './middleware/auth.js';
 import authRouter from './api/auth.js';
 import dashboardRouter from './api/dashboard.js';
@@ -73,6 +73,11 @@ function enforceProductionSecrets(): void {
 }
 
 enforceProductionSecrets();
+
+const aiProviderValidation = validateAiProviderConfig();
+if (!aiProviderValidation.valid) {
+  throw new Error(`AI Provider configuration error: ${aiProviderValidation.error}`);
+}
 
 // Coolify/Nginx runs scanner behind a reverse proxy.
 // Trust first proxy so rate limiting and client IP detection work correctly.
