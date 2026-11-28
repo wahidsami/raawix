@@ -1,4 +1,42 @@
-import { getWCAGRuleTitle } from '@raawi-x/core';
+import { getWCAGRule, getWCAGRuleTitle, getWCAGRuleDescription } from '@raawi-x/core';
+
+export function getLocalizedRemediation(
+  finding: {
+    wcagId?: string;
+    wcagIds?: string[];
+    howToVerify?: string;
+    recommendation?: string;
+  },
+  lang: string
+): string {
+  const currentLang = lang === 'ar' ? 'ar' : 'en';
+  const primaryWcagId = finding.wcagId || (finding.wcagIds && finding.wcagIds[0]);
+  if (primaryWcagId) {
+    const rule = getWCAGRule(primaryWcagId);
+    if (rule?.description?.[currentLang]) {
+      return rule.description[currentLang];
+    }
+  }
+  return finding.recommendation || finding.howToVerify || '';
+}
+
+export function getLocalizedDescription(
+  finding: {
+    wcagId?: string;
+    wcagIds?: string[];
+    description?: string;
+    message?: string;
+  },
+  lang: string
+): string {
+  const currentLang = lang === 'ar' ? 'ar' : 'en';
+  const primaryWcagId = finding.wcagId || (finding.wcagIds && finding.wcagIds[0]);
+  if (primaryWcagId) {
+    const desc = getWCAGRuleDescription(primaryWcagId, currentLang);
+    if (desc) return desc;
+  }
+  return finding.description || finding.message || '';
+}
 
 export function getLocalizedIssueTitle(
   finding: {

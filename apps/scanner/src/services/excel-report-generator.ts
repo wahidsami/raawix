@@ -1161,10 +1161,12 @@ export class ExcelReportGenerator {
         pass: 'نجح',
         fail: 'فشل',
         needs_review: 'يحتاج مراجعة',
+        na: 'غير منطبق',
+        not_applicable: 'غير منطبق',
       };
       return map[status] || status;
     }
-    return status === 'needs_review' ? 'Needs Review' : status.charAt(0).toUpperCase() + status.slice(1);
+    return status === 'needs_review' ? 'Needs Review' : status === 'na' || status === 'not_applicable' ? 'N/A' : status.charAt(0).toUpperCase() + status.slice(1);
   }
 
   /**
@@ -1174,8 +1176,12 @@ export class ExcelReportGenerator {
     if (locale === 'ar') {
       const map: Record<string, string> = {
         critical: 'حرج',
+        high: 'عالي',
         important: 'مهم',
+        medium: 'متوسط',
         minor: 'بسيط',
+        low: 'منخفض',
+        info: 'معلوماتي',
       };
       return map[severity] || severity;
     }
