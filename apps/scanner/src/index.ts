@@ -41,6 +41,7 @@ import { scanRepository } from './db/scan-repository.js';
 import { disconnectPrisma } from './db/client.js';
 import { dbScanToApiResponse } from './api/db-adapter.js';
 import { GeminiTranslator } from './api/gemini-translator.js';
+import { conversationalService } from './api/conversational-service.js';
 import { translationCache } from './api/translation-cache.js';
 import { scanEventEmitter } from './events/scan-events.js';
 import { appendWidgetFeedbackEvent } from './utils/widget-feedback-log.js';
@@ -112,6 +113,15 @@ const translationLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   message: 'Too many translation requests from this IP, please try again later.',
+});
+
+// Conversational intelligence rate limiting (60 requests per 15 minutes)
+const conversationalLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: 'Too many conversational requests from this IP, please try again later.',
 });
 
 // Apply rate limiting to all API routes except auth (auth has its own limiter)
@@ -799,6 +809,32 @@ app.post('/api/widget/translate', translationLimiter, async (req, res) => {
     res.status(500).json({
       error: 'Failed to translate text',
       message: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+// POST /api/widget/converse
+// Grounded conversational website intelligence
+app.post('/api/widget/converse', conversationalLimiter, async (req, res) => {
+  try {
+    const { query, locale, context } = req.body || {};
+    if (!query || typeof query !== 'string' || !query.trim()) {
+      res.status(400).json({ error: 'Query string is required' });
+      return;
+    }
+
+    const response = await conversationalService.converse({
+      query: query.trim(),
+      locale: locale === 'ar' ? 'ar' : 'en',
+      context: context || {},
+    });
+
+    res.json(response);
+  } catch (error: any) {
+    console.error('Error in /api/widget/converse:', error);
+    res.status(500).json({
+      error: 'Conversational service failed',
+      message: error instanceof Error ? error.message : 'Unknown error',
     });
   }
 });

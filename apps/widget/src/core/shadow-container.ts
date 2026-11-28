@@ -27,6 +27,8 @@ import { ReaderModeManager } from './reader-mode';
 import { SemanticDomObserver } from './dom-observer';
 import { WidgetSelfVoicing } from './widget-self-voicing';
 import { GuidedOnboarding } from '../components/guided-onboarding';
+import { ConversationalEngine } from './conversational-engine';
+import { SafeActionDispatcher } from './conversational-actions';
 import { WIDGET_CSS } from '../styles/widget-styles';
 import type { Locale } from './types';
 
@@ -40,6 +42,7 @@ export class RaawiAccessibilityWidget extends HTMLElement {
   private panel: PanelComponent;
   private formAssistant: GuidedFormAssistant;
   private voiceAssistant: VoiceAssistantComponent;
+  private conversationalEngine: ConversationalEngine;
   private shortcutManager: ShortcutManager;
   private announcer: LiveAnnouncerComponent;
   private displayManager: DisplayManager;
@@ -136,6 +139,24 @@ export class RaawiAccessibilityWidget extends HTMLElement {
       this.panel
     );
     this.voiceAssistant.setReaderModeManager(this.readerModeManager);
+
+    // Initialize Conversational Website Intelligence Engine (Mission 05)
+    const coordinator = this.speechReader.getCoordinator();
+    const actionDispatcher = new SafeActionDispatcher({
+      coordinator,
+      speechReader: this.speechReader,
+      readerModeManager: this.readerModeManager,
+    });
+    this.conversationalEngine = new ConversationalEngine({
+      model: this.speechReader.getSemanticModel(),
+      coordinator,
+      speechReader: this.speechReader,
+      actionDispatcher,
+      apiUrl: this.apiClient.getApiUrl(),
+      locale: this.state.getLocale(),
+    });
+    this.voiceAssistant.setConversationalEngine(this.conversationalEngine);
+    this.domObserver.setConversationalEngine(this.conversationalEngine);
 
     // Initialize Widget Self-Voicing and Guided Onboarding (Mission 04.2-C)
     this.widgetSelfVoicing = new WidgetSelfVoicing(this.speechReader, this.state, this.shadow);
@@ -321,6 +342,9 @@ export class RaawiAccessibilityWidget extends HTMLElement {
     if (this.speechReader) {
       this.speechReader.setLocale(locale);
     }
+    if (this.conversationalEngine) {
+      this.conversationalEngine.setLocale(locale);
+    }
   }
 
   public getStateManager(): StateManager {
@@ -389,6 +413,10 @@ export class RaawiAccessibilityWidget extends HTMLElement {
 
   public getVoiceAssistant(): VoiceAssistantComponent {
     return this.voiceAssistant;
+  }
+
+  public getConversationalEngine(): ConversationalEngine {
+    return this.conversationalEngine;
   }
 
   public getWidgetSelfVoicing(): WidgetSelfVoicing {

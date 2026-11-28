@@ -16,11 +16,13 @@
 import { buildSemanticPageModel, isWidgetElement } from './semantic-page-model';
 import type { SpeechReader } from './speech-reader';
 import type { AssistiveMap } from './types';
+import type { ConversationalEngine } from './conversational-engine';
 
 export class SemanticDomObserver {
   private observer: MutationObserver | null = null;
   private speechReader: SpeechReader;
   private assistiveMap?: AssistiveMap | null;
+  private conversationalEngine?: ConversationalEngine | null;
   private debounceTimer: any = null;
   private isObserving: boolean = false;
   private lastObservedAt: number = 0;
@@ -33,6 +35,10 @@ export class SemanticDomObserver {
   public setAssistiveMap(map?: AssistiveMap | null): void {
     this.assistiveMap = map;
     this.scheduleRebuild();
+  }
+
+  public setConversationalEngine(engine?: ConversationalEngine | null): void {
+    this.conversationalEngine = engine;
   }
 
   public start(targetNode: Node = typeof document !== 'undefined' ? document.body : (null as any)): void {
@@ -85,6 +91,9 @@ export class SemanticDomObserver {
     if (typeof document === 'undefined') return;
     const newModel = buildSemanticPageModel(document, this.assistiveMap);
     this.speechReader.setSemanticModel(newModel);
+    if (this.conversationalEngine) {
+      this.conversationalEngine.setSemanticModel(newModel);
+    }
     this.lastObservedAt = Date.now();
   }
 

@@ -21,6 +21,9 @@ import { SpeechReader } from '../core/speech-reader';
 import { detectSpeechCapabilities } from '../core/speech-capability';
 import type { GuidedFormAssistant } from './guided-form-assistant';
 import type { PanelComponent } from './panel';
+import type { ConversationalEngine } from '../core/conversational-engine';
+import { normalizeVoiceText } from '../core/arabic-text-normalizer';
+export { normalizeVoiceText };
 
 export type VoiceSessionState =
   | 'IDLE'
@@ -169,35 +172,7 @@ function escapeHtml(str: string): string {
   }[m] || m));
 }
 
-/**
- * Normalizes speech transcript and command patterns symmetrically
- * Strips diacritics, tatweel, and punctuation, and normalizes Arabic letters.
- */
-export function normalizeVoiceText(text: string): string {
-  if (!text) return '';
-  return text
-    // Remove Arabic diacritics / tashkeel (fatha, damma, kasra, sukun, tanween, dagger alif, tatweel)
-    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
-    // Remove punctuation, quotes and symbols
-    .replace(/[.,\/#!$%\^&\*;:{}=\-_`~()؟?،؛»«"'\u201c\u201d\u2018\u2019\[\]{}]/g, ' ')
-    // Normalize Arabic alef variants (أ, إ, آ, ٱ) to plain alef
-    .replace(/[أإآٱ]/g, 'ا')
-    // Remove isolated hamza
-    .replace(/ء/g, '')
-    // Normalize taa marbuta to haa
-    .replace(/ة/g, 'ه')
-    // Normalize alef maksura and yaa to yaa
-    .replace(/[ىي]/g, 'ي')
-    // Normalize waw with hamza to waw
-    .replace(/ؤ/g, 'و')
-    // Normalize nabrah / yaa with hamza to yaa
-    .replace(/ئ/g, 'ي')
-    // English lowercase
-    .toLowerCase()
-    // Collapse multi-spaces and trim
-    .replace(/\s+/g, ' ')
-    .trim();
-}
+// Removed duplicate definition, imported from ../core/arabic-text-normalizer
 
 export class VoiceAssistantComponent {
   private element: HTMLElement;
@@ -207,6 +182,7 @@ export class VoiceAssistantComponent {
   private formAssistant?: GuidedFormAssistant;
   private panel?: PanelComponent;
   private shadow: ShadowRoot;
+  private conversationalEngine?: ConversationalEngine;
 
   private isModalOpen: boolean = false;
   private isMinimized: boolean = false;
@@ -317,6 +293,14 @@ export class VoiceAssistantComponent {
 
   public setReaderModeManager(mgr: any): void {
     this.readerModeManager = mgr;
+  }
+
+  public setConversationalEngine(engine: ConversationalEngine): void {
+    this.conversationalEngine = engine;
+  }
+
+  public getConversationalEngine(): ConversationalEngine | undefined {
+    return this.conversationalEngine;
   }
 
   public isOpen(): boolean {
@@ -2601,11 +2585,29 @@ export class VoiceAssistantComponent {
     }
 
     // =========================================================================
-    // Phase 5: SILENT ON UNMATCHED INPUT (MANDATORY)
-    // Completely remove automatic spoken apologies on unrecognized input.
-    // Non-command speech and environmental noise are silently ignored,
-    // keeping the assistant in the LISTENING state without speaking back.
+    // Phase 5: Conversational Intelligence Fallback (Mission 05)
+    // If no static command matched, forward query to ConversationalEngine
     // =========================================================================
+    if (this.conversationalEngine) {
+      this.setSessionState('PROCESSING_COMMAND');
+      const searchingMsg = isAr ? 'جاري البحث في الصفحة...' : 'Searching page...';
+      this.updateResponseDisplay(searchingMsg);
+
+      this.conversationalEngine
+        .handleQuery(rawTranscript, { executeAction: true })
+        .then((result) => {
+          this.respondAndContinue(result.answer);
+        })
+        .catch((err) => {
+          console.warn('[RaawiX VoiceAssistant] Conversational engine error:', err);
+          if (this.sessionState !== 'CLOSED' && this.sessionState !== 'PAUSED') {
+            this.setSessionState('LISTENING');
+          }
+        });
+      return;
+    }
+
+    // Completely remove automatic spoken apologies on unrecognized input when conversational engine is absent.
     if (this.sessionState !== 'CLOSED' && this.sessionState !== 'PAUSED') {
       this.setSessionState('LISTENING');
     }
@@ -3140,6 +3142,26 @@ export class VoiceAssistantComponent {
           </div>
         </div>
 
+        <!-- Accessible Text Query Input (Mission 05) -->
+        <form id="raawi-voice-text-form" style="display: flex; gap: 8px; margin-bottom: 16px;">
+          <input
+            type="text"
+            id="raawi-voice-text-input"
+            class="raawi-input"
+            style="flex: 1; padding: 8px 12px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 0.9rem;"
+            placeholder="${isRtl ? 'اسأل راوي عن أي شيء في الموقع...' : 'Ask Raawi about anything on the website...'}"
+            aria-label="${isRtl ? 'كتابة سؤال لراوي' : 'Type a question for Raawi'}"
+          />
+          <button
+            type="submit"
+            id="raawi-voice-text-submit-btn"
+            class="btn raawi-btn-primary"
+            style="padding: 8px 16px; font-size: 0.9rem; font-weight: 600; background: #0d9488; color: #fff; border: none; border-radius: 6px; cursor: pointer;"
+          >
+            ${isRtl ? 'إرسال' : 'Send'}
+          </button>
+        </form>
+
         <!-- Error Feedback Container -->
         <div id="raawi-voice-error-container">
           ${
@@ -3241,5 +3263,22 @@ export class VoiceAssistantComponent {
     this.element.querySelector('#raawi-voice-start-btn')?.addEventListener('click', () => {
       this.toggleMicrophone();
     });
+
+    // Accessible Text Query Form (Mission 05)
+    const textForm = this.element.querySelector('#raawi-voice-text-form') as HTMLFormElement | null;
+    const textInput = this.element.querySelector('#raawi-voice-text-input') as HTMLInputElement | null;
+    if (textForm && textInput) {
+      textForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const query = textInput.value.trim();
+        if (query) {
+          textInput.value = '';
+          this.lastTranscript = query;
+          this.updateTranscriptDisplay('', query);
+          this.announce(query);
+          this.processVoiceCommand(query);
+        }
+      });
+    }
   }
 }

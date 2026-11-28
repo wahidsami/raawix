@@ -120,6 +120,7 @@ describe('Phase 5.2: Accessible Dialog, Focus Containment & Live Announcer', () 
 
   it('3. Initial focus transfers into dialog upon opening', async () => {
     const widget = AccessibilityWidget.init();
+    widget.getStateManager().updateSetting('onboardingCompleted', true);
     const launcher = widget.getLauncherComponent().getElement();
 
     // Focus launcher first

@@ -40,6 +40,8 @@ import {
 import { NavigationCoordinator, type ThreeCursorState } from './core/navigation-coordinator';
 import { ReaderModeManager, type NavigationMode } from './core/reader-mode';
 import { SemanticDomObserver } from './core/dom-observer';
+import { ConversationalEngine, type ConversationalIntent, type ConversationTurnResult } from './core/conversational-engine';
+import { SafeActionDispatcher, type SafeActionType, type SafeActionResult } from './core/conversational-actions';
 import type {
   Locale,
   WidgetSettings,
@@ -83,6 +85,8 @@ export {
   NavigationCoordinator,
   ReaderModeManager,
   SemanticDomObserver,
+  ConversationalEngine,
+  SafeActionDispatcher,
 };
 
 export type {

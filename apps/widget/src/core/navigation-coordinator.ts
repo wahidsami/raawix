@@ -296,6 +296,14 @@ export class NavigationCoordinator {
     return null;
   }
 
+  public getAllSegments(): SemanticReadingSegment[] {
+    return this.model.readingSegments;
+  }
+
+  public navigateToSegment(index: number): SemanticReadingSegment | null {
+    return this.setReadingIndex(index);
+  }
+
   // =========================================================================
   // 3. Browser Keyboard Focus Management
   // =========================================================================

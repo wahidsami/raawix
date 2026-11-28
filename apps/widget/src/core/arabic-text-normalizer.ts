@@ -185,3 +185,33 @@ export function resolveContentLanguage(
   const resolvedFallback = fallbackLocale.toLowerCase().startsWith('en') ? 'en-US' : 'ar-SA';
   return { lang: resolvedFallback, source: 'user_preference' };
 }
+
+/**
+ * Normalizes speech transcript and command patterns symmetrically
+ * Strips diacritics, tatweel, and punctuation, and normalizes Arabic letters.
+ */
+export function normalizeVoiceText(text: string): string {
+  if (!text) return '';
+  return text
+    // Remove Arabic diacritics / tashkeel (fatha, damma, kasra, sukun, tanween, dagger alif, tatweel)
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+    // Remove punctuation, quotes and symbols
+    .replace(/[.,\/#!$%\^&\*;:{}=\-_`~()؟?،؛»«"'\u201c\u201d\u2018\u2019\[\]{}]/g, ' ')
+    // Normalize Arabic alef variants (أ, إ, آ, ٱ) to plain alef
+    .replace(/[أإآٱ]/g, 'ا')
+    // Remove isolated hamza
+    .replace(/ء/g, '')
+    // Normalize taa marbuta to haa
+    .replace(/ة/g, 'ه')
+    // Normalize alef maksura and yaa to yaa
+    .replace(/[ىي]/g, 'ي')
+    // Normalize waw with hamza to waw
+    .replace(/ؤ/g, 'و')
+    // Normalize nabrah / yaa with hamza to yaa
+    .replace(/ئ/g, 'ي')
+    // English lowercase
+    .toLowerCase()
+    // Collapse multi-spaces and trim
+    .replace(/\s+/g, ' ')
+    .trim();
+}
