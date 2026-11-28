@@ -32,6 +32,7 @@ import {
   normalizeVisionFinding,
   type NormalizedIssue,
 } from '../utils/normalized-issue.js';
+import { compareScanFindings } from '../utils/scan-comparator.js';
 import type { AuthScanContext, ManualCheckpoint, ManualCheckpointHistoryEntry } from '@raawi-x/core';
 import {
   loadManualCheckpoint,
@@ -476,6 +477,88 @@ router.get('/:scanId/detail', requireAuth, async (req: Request, res: Response) =
   } catch (error) {
     console.error('[SCAN-DETAIL] Error fetching scan detail:', error);
     res.status(500).json({ error: 'Failed to fetch scan detail' });
+  }
+});
+
+/**
+ * GET /api/scans/:scanId/compare/:targetScanId
+ * Compare findings between base scan and target scan (DGA-02)
+ */
+router.get('/:scanId/compare/:targetScanId', requireAuth, async (req: Request, res: Response) => {
+  try {
+    const prisma = await getPrismaClient();
+    if (!prisma) {
+      return res.status(503).json({ error: 'Database not available' });
+    }
+
+    const { scanId: baseScanId, targetScanId } = req.params;
+
+    const [baseScan, targetScan] = await Promise.all([
+      prisma.scan.findUnique({
+        where: { scanId: baseScanId },
+        include: {
+          pages: {
+            include: {
+              findings: true,
+            },
+          },
+        },
+      }),
+      prisma.scan.findUnique({
+        where: { scanId: targetScanId },
+        include: {
+          pages: {
+            include: {
+              findings: true,
+            },
+          },
+        },
+      }),
+    ]);
+
+    if (!baseScan || !targetScan) {
+      return res.status(404).json({ error: 'One or both scans not found' });
+    }
+
+    const mapFindings = (scan: any) => {
+      const pageUrlMap = new Map<string, string>();
+      for (const p of scan.pages || []) {
+        pageUrlMap.set(p.id, p.url);
+      }
+      return (scan.pages || []).flatMap((page: any) =>
+        (page.findings || []).map((f: any) => ({
+          pageUrl: page.url,
+          wcagId: f.wcagId,
+          ruleId: f.ruleId,
+          selector: f.selector || null,
+          title: f.message || f.ruleId,
+          message: f.message || undefined,
+          status: f.status,
+          severity: f.level || 'medium',
+        }))
+      );
+    };
+
+    const baseFindings = mapFindings(baseScan);
+    const targetFindings = mapFindings(targetScan);
+
+    const result = compareScanFindings(baseFindings, targetFindings, {
+      baseScanId,
+      targetScanId,
+      baseScores: {
+        scoreA: baseScan.scoreA,
+        scoreAA: baseScan.scoreAA,
+      },
+      targetScores: {
+        scoreA: targetScan.scoreA,
+        scoreAA: targetScan.scoreAA,
+      },
+    });
+
+    res.json(result);
+  } catch (error) {
+    console.error('[SCAN-DETAIL] Error comparing scans:', error);
+    res.status(500).json({ error: 'Failed to compare scans' });
   }
 });
 

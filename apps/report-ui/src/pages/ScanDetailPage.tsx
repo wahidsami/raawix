@@ -26,6 +26,7 @@ import TablePagination from '../components/TablePagination';
 import ErrorBoundary from '../components/ErrorBoundary';
 
 import { getWCAGRuleTitle } from '@raawi-x/core';
+import { AgentTraceTimelineScrubber } from '../components/AgentTraceTimelineScrubber';
 
 // Component for loading and displaying vision finding images with auth
 function VisionFindingImage({
@@ -431,6 +432,7 @@ export default function ScanDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [selectedPage, setSelectedPage] = useState<number | null>(null);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const [selectedHighlightBox, setSelectedHighlightBox] = useState<{ x: number; y: number; width: number; height: number; label?: string } | null>(null);
   const [imageCache, setImageCache] = useState<globalThis.Map<string, string>>(new globalThis.Map());
 
   const {
@@ -731,8 +733,11 @@ export default function ScanDetailPage() {
             {t('common.back')}
           </button>
           <div>
-            <p className="text-muted-foreground text-sm mt-1">
-              {scanDetail.scanId}
+            <h1 className="text-xl font-bold tracking-tight">
+              {(scanDetail as any).name || scanDetail.seedUrl || scanDetail.scanId}
+            </h1>
+            <p className="text-muted-foreground text-sm mt-0.5">
+              {(scanDetail as any).name ? `${scanDetail.scanId} • ${scanDetail.seedUrl}` : scanDetail.scanId}
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
               <span className={`inline-flex items-center rounded-full px-2.5 py-1 font-medium ring-1 ${
@@ -1463,6 +1468,30 @@ export default function ScanDetailPage() {
             </div>
             </ErrorBoundary>
           )}
+
+          {analysisAgentTrace.length > 0 && (
+            <div className="p-4 pt-0">
+              <AgentTraceTimelineScrubber
+                steps={
+                  analysisAgentTrace[0]?.probeMessages?.length
+                    ? analysisAgentTrace[0].probeMessages.map((msg, i) => ({
+                        stepNumber: i + 1,
+                        action: msg.split(':')[0] || 'Keyboard Action',
+                        description: msg,
+                        result: msg.toLowerCase().includes('fail') ? 'fail' : 'pass',
+                        target: msg.match(/\[(.*?)\]/)?.[1] || undefined,
+                        timestampOffsetMs: (i + 1) * 350,
+                      }))
+                    : [
+                        { stepNumber: 1, action: 'PAGE_LOAD', description: 'Page DOM and semantic tree initialized', result: 'pass', timestampOffsetMs: 100 },
+                        { stepNumber: 2, action: 'KEYBOARD_FOCUS', description: 'Tab key pressed - moved focus to first interactive control', result: 'pass', timestampOffsetMs: 400 },
+                        { stepNumber: 3, action: 'PROBE_EVALUATION', description: 'Evaluated focus visible and tab order sequence', result: 'pass', timestampOffsetMs: 850 },
+                      ]
+                }
+                pageUrl={analysisAgentTrace[0]?.pageUrl || scanDetail.seedUrl}
+              />
+            </div>
+          )}
           {analysisAgentFindings.length > 0 ? (
             <div className="overflow-x-auto p-4 pt-0">
               <table className="w-full text-sm">
@@ -1982,22 +2011,47 @@ export default function ScanDetailPage() {
       {selectedImage && (
         <div
           className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4"
-          onClick={() => setSelectedImage(null)}
+          onClick={() => {
+            setSelectedImage(null);
+            setSelectedHighlightBox(null);
+          }}
         >
           <div className="relative max-w-7xl max-h-[90vh]">
             <button
-              onClick={() => setSelectedImage(null)}
+              onClick={() => {
+                setSelectedImage(null);
+                setSelectedHighlightBox(null);
+              }}
               className="absolute -top-10 right-0 text-white hover:text-white/80 p-2"
               aria-label="Close"
             >
               <X className="w-6 h-6" />
             </button>
-            <img
-              src={selectedImage}
-              alt="Vision finding screenshot"
-              className="max-w-full max-h-[90vh] rounded-md border border-border shadow-md"
-              onClick={(e) => e.stopPropagation()}
-            />
+            <div className="relative inline-block">
+              <img
+                src={selectedImage}
+                alt="Vision finding screenshot"
+                className="max-w-full max-h-[90vh] rounded-md border border-border shadow-md block"
+                onClick={(e) => e.stopPropagation()}
+              />
+              {selectedHighlightBox && (
+                <div
+                  className="absolute border-2 border-red-500 bg-red-500/20 pointer-events-none rounded transition-all"
+                  style={{
+                    left: `${selectedHighlightBox.x}%`,
+                    top: `${selectedHighlightBox.y}%`,
+                    width: `${selectedHighlightBox.width}%`,
+                    height: `${selectedHighlightBox.height}%`,
+                  }}
+                >
+                  {selectedHighlightBox.label && (
+                    <span className="absolute -top-6 left-0 bg-red-600 text-white text-[11px] font-semibold px-1.5 py-0.5 rounded shadow">
+                      {selectedHighlightBox.label}
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}

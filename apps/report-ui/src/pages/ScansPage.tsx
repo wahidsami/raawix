@@ -280,7 +280,14 @@ export default function ScansPage() {
                     </span>
                   </td>
                   <td className="px-6 py-4">
-                    <code className="text-xs bg-muted px-2 py-1 rounded">{scan.scanId}</code>
+                    <div className="flex flex-col gap-1">
+                      {(scan as any).name && (
+                        <span className="font-semibold text-sm text-foreground truncate max-w-xs">
+                          {(scan as any).name}
+                        </span>
+                      )}
+                      <code className="text-xs bg-muted px-2 py-0.5 rounded w-fit">{scan.scanId}</code>
+                    </div>
                   </td>
                   <td className="px-6 py-4">
                     <a
