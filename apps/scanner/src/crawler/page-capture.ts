@@ -221,6 +221,18 @@ export class PageCapture {
       }
       timings.validationMs = Date.now() - validationStartedAt;
 
+      // SECURITY: Real-time connection-level request & redirect interception
+      await page.route('**/*', async (route) => {
+        const reqUrl = route.request().url();
+        try {
+          await validateUrl(reqUrl, config.allowedPorts);
+          await route.continue();
+        } catch (routeErr) {
+          console.warn(`[SSRF INTERCEPTOR] Blocked unsafe request to ${reqUrl}: ${routeErr instanceof Error ? routeErr.message : routeErr}`);
+          await route.abort('blockedbyclient');
+        }
+      });
+
       // Navigate to page (security checks passed)
       console.log(`[WAIT] Navigation start: ${url}`);
       const navigationStartedAt = Date.now();

@@ -1,3 +1,45 @@
+# Tasks - Mission 04.1: VPS Staging Deployment Preflight & Security Hardening
+
+- [x] 1. Repository & Baseline Verification
+  - [x] Verify current HEAD is `08af64fa340f5eebd1079fb895534e9d3947fc52` and branch is `feature/semantic-core`
+  - [x] Verify clean working tree and ancestry
+- [x] 2. Infrastructure & Deployment Configuration Audit
+  - [x] Audit Docker Compose (`infra/docker-compose.yml`, `infra/docker-compose.test.yml`)
+  - [x] Audit Dockerfiles (`apps/scanner/Dockerfile`, `apps/report-ui/Dockerfile`, demo sites)
+  - [x] Audit Coolify configs (`how-to-coolify.md`, `infra/COOLIFY_ENV.md`, `infra/COOLIFY_SETUP.md`)
+  - [x] Audit scanner startup/build scripts, ports (3001 in Dockerfile vs 3000 default), and db migrations
+- [x] 3. SSRF & Crawler Network Policy Hardening
+  - [x] Expand IPv4 private ranges (169.254.0.0/16 link-local/cloud metadata, 0.0.0.0/8, 100.64.0.0/10 CGNAT, 224.0.0.0/4, 240.0.0.0/4, 255.255.255.255/32)
+  - [x] Implement robust IPv6 CIDR matching (fc00::/7 ULA, fe80::/10 link-local, ::1, ::, ::ffff:0:0/96 mapped IPv4, 64:ff9b::/96 NAT64)
+  - [x] Restrict default ports to standard HTTP/HTTPS (80, 443) unless explicitly allowed in config
+  - [x] Enforce route-level request interception in Playwright crawler before dispatch to prevent redirect SSRF
+  - [x] Write dedicated SSRF regression unit tests (17 passed)
+- [x] 4. CORS Security Hardening
+  - [x] Enforce exact-match trusted-origin allowlist in `apps/scanner/src/index.ts`
+  - [x] Block 'null' string origin and arbitrary origin reflection
+  - [x] Ensure `Vary: Origin` is always present for origin-dependent responses
+  - [x] Validate OPTIONS preflight requests
+  - [x] Align reverse proxy (Nginx / Coolify) CORS headers with backend policy
+  - [x] Write unit tests for approved, unapproved, and null origins (11 passed)
+- [x] 5. Docker & Chromium Container Security
+  - [x] Eliminate `seccomp=unconfined` recommendation; document least-privilege Docker default seccomp compatibility
+  - [x] Specify non-root execution (`USER node`), restricted filesystem, and `--disable-dev-shm-usage` / `/dev/shm` configuration
+  - [x] Verify scanner Chromium launch operates under secured configuration
+- [x] 6. Reconcile Deployment Readiness Document (`docs/VPS_STAGING_DEPLOYMENT_READINESS.md`)
+  - [x] Update baseline commit to `08af64fa340f5eebd1079fb895534e9d3947fc52`
+  - [x] Reconcile database names (`POSTGRES_USER=postgres`, `POSTGRES_DB=raawix`), versions (Postgres 15, Redis 7), container names, and ports (3001)
+  - [x] Detail Coolify proxy/TLS architecture vs standalone Nginx
+  - [x] Provide read-only VPS preflight inspection commands
+  - [x] Include zero-secret placeholder environment variable matrix
+  - [x] Provide 15-step staging deployment sequence and rollback runbook
+- [x] 7. Verification, Build & Git Delivery
+  - [x] Run full scanner tests (`pnpm --filter @raawi-x/scanner test -- --run` -> 30 suites, 246 tests passed)
+  - [x] Run full widget tests (`pnpm tsx --test ...` -> 77 tests passed)
+  - [x] Build scanner (`tsc -b`) and widget (`vite build`)
+  - [x] Verify triple bundle SHA-256 match (`00d9d53c0f99eb121c6c78e89143b904b006774dd2d2fec0efed2de313d87aca`)
+  - [ ] Commit and push to `feature/semantic-core`
+  - [ ] Deliver comprehensive final report with exact status (`STAGING_DEPLOYMENT_READY` or `STAGING_DEPLOYMENT_BLOCKED`)
+
 # Tasks - Mission 04: End-to-End Accessibility Integration & Acceptance Readiness
 
 - [x] 1. Phase A: Baseline & Repository Verification

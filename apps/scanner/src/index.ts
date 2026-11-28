@@ -14,6 +14,7 @@ import { createReadStream } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { existsSync, statSync } from 'node:fs';
 import { config, validateAiProviderConfig } from './config.js';
+import { createCorsOptions } from './security/cors-config.js';
 import { apiKeyAuth, requireAuth } from './middleware/auth.js';
 import authRouter from './api/auth.js';
 import dashboardRouter from './api/dashboard.js';
@@ -86,45 +87,14 @@ app.set('trust proxy', 1);
 // Security middleware
 app.use(helmet());
 
-// CORS - allow the report UI plus optional widget origins.
-// Keep REPORT_UI_ORIGIN in the allow-list even when WIDGET_ORIGINS is configured.
-const allowedOrigins = Array.from(
-  new Set(
-    [
-      config.reportUiOrigin,
-      ...(process.env.WIDGET_ORIGINS ? process.env.WIDGET_ORIGINS.split(',').map((s) => s.trim()) : []),
-      'http://localhost:4173', // test-sites default port
-      'http://localhost:4175', // test-sites alternate port
-      'http://localhost:3000', // common dev port
-    ].filter(Boolean)
-  )
-);
+// Ensure Vary: Origin header is set on all responses to prevent proxy cache poisoning
+app.use((_req, res, next) => {
+  res.header('Vary', 'Origin');
+  next();
+});
 
-app.use(
-  cors({
-    origin: (origin, callback) => {
-      // Allow requests with no origin (mobile apps, Postman, etc.)
-      if (!origin) {
-        callback(null, true);
-        return;
-      }
-      // In development, allow localhost on any port
-      if (process.env.NODE_ENV !== 'production' && origin.startsWith('http://localhost:')) {
-        callback(null, true);
-        return;
-      }
-      if (allowedOrigins.includes(origin)) {
-        callback(null, true);
-      } else {
-        callback(new Error('Not allowed by CORS'));
-      }
-    },
-    credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'X-API-Key', 'Authorization'],
-    exposedHeaders: ['Content-Type'],
-  })
-);
+// CORS - strict exact-match allowlist, rejecting 'null' and arbitrary reflection
+app.use(cors(createCorsOptions()));
 
 // Rate limiting
 const limiter = rateLimit({
@@ -1212,6 +1182,10 @@ function translateToArabic(text: string): string {
 
 // Error handling
 app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  if (err && err.message && (err.message.includes('CORS') || err.message.includes('Not allowed by CORS'))) {
+    res.status(403).json({ error: 'Forbidden by CORS policy', message: err.message });
+    return;
+  }
   console.error('Unhandled error:', err);
   res.status(500).json({ error: 'Internal server error' });
 });

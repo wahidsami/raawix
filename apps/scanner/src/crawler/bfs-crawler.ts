@@ -308,6 +308,16 @@ export class BFSCrawler {
           : await this.pageCapture['browser']!.newPage();
 
         try {
+          await page.route('**/*', async (route) => {
+            const reqUrl = route.request().url();
+            try {
+              await validateUrl(reqUrl, config.allowedPorts);
+              await route.continue();
+            } catch (routeErr) {
+              await route.abort('blockedbyclient');
+            }
+          });
+
           await page.goto(item.url, { waitUntil: 'domcontentloaded', timeout: 10000 });
 
           // Extract links from live DOM
