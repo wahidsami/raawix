@@ -1,5 +1,5 @@
 # RAAWI X — STAGING DEMO-LAB ENTITY & PROPERTY PROVISIONING RUNBOOK
-## Mission: RAAWI-05.10-C1.1 (Staging Provisioning Safety Corrections)
+## Mission: RAAWI-05.10-C1.2 (Final Staging Execution Safety Review)
 
 **Target Environment:** Staging PostgreSQL (`test-api.unifinitylab.com`)  
 **Database:** PostgreSQL 15+ (Prisma schema `public`)  
@@ -18,8 +18,10 @@
 > **STRICT EXECUTION PROTOCOL:**
 > 1. AI agents are strictly prohibited from executing SQL directly against staging or production databases.
 > 2. Execution must be performed exclusively by the authorized Product Owner or DevOps engineer via Coolify Terminal or direct `psql`.
-> 3. Step 0 (Database Backup) is **mandatory** prior to running any provisioning script.
-> 4. `RAAWI_DEMO_LAB_STAGING_PROVISION.sql` executes within an atomic transaction (`BEGIN; ... COMMIT;`). If any invariant assertion fails, the entire transaction rolls back automatically.
+> 3. All SQL commands must be invoked with `-X -v ON_ERROR_STOP=1` to guarantee a clean environment and immediate, nonzero termination on any error.
+> 4. Step 0 (Database Backup) is **mandatory** prior to running any provisioning script.
+> 5. `RAAWI_DEMO_LAB_STAGING_PROVISION.sql` executes within an atomic transaction (`BEGIN; ... COMMIT;`). If any invariant assertion fails, the entire transaction rolls back automatically.
+> 6. **DO NOT EXECUTE GENERIC ROLLBACK SCRIPTS.** Blanket deletion or dissociation scripts cannot know whether an entity, property, or site was pre-existing or created by this run, and will cause catastrophic data loss. Restoration from the Step 0 backup is the only safe recovery path.
 
 ---
 
@@ -40,7 +42,10 @@ pg_dump "${STAGING_PG_URL}" \
   -f "staging_pre_demo_lab_backup_$(date +%Y%m%d_%H%M%S).sql"
 ```
 
-Verify that the backup file is created and non-empty before proceeding.
+Verify that the backup file is created and non-empty before proceeding:
+```bash
+ls -lh staging_pre_demo_lab_backup_*.sql
+```
 
 ---
 
@@ -49,19 +54,20 @@ Verify that the backup file is created and non-empty before proceeding.
 Execute the read-only preflight diagnostic suite to confirm staging database readiness:
 
 ```bash
-psql "${STAGING_PG_URL}" -f RAAWI_DEMO_LAB_STAGING_PREFLIGHT.sql
+psql -X -v ON_ERROR_STOP=1 "${STAGING_PG_URL}" -f RAAWI_DEMO_LAB_STAGING_PREFLIGHT.sql
 ```
 
 ### Preflight Evaluation Checklist
 
-| Query | Expected Value | Action if Deviated |
-|:---|:---|:---|
-| **1. Entity Check** | 0 rows, or 1 row with `preflight_assessment = 'VALID_FOR_REUSE'` | If `CONFIG_MISMATCH_BLOCKING` or `NAME_CONFLICT_WARNING`, STOP. An unrelated entity with conflicting configuration exists. |
-| **2. Property Check** | 0 rows, or rows with `ownership_status = 'VALID_FOR_REUSE'` | If `UNASSIGNED_PROPERTY_BLOCKING` or `FOREIGN_OWNED_BLOCKING`, STOP. Unassigned or foreign properties must not be claimed silently. |
-| **3. Site Check** | 1 row for `bad-demo.unifinitylab.com` with `site_readiness = 'UNASSIGNED_READY_FOR_LINK'` | If `FOREIGN_ENTITY_BLOCKING` or `MISMATCHED_PROPERTY_BLOCKING`, STOP. Site belongs to another tenant. |
-| **4. Scan Check** | Exactly 1 row for `scan_1795871303051_5etxpmd` with `scan_readiness = 'UNASSIGNED_READY_FOR_LINK'` | If 0 rows return, STOP. The reference scan is missing and must be completed by the crawler before provisioning. |
-| **5. AssistiveMap Check** | ≥ 1 row with `has_map_json = true` and `has_label_overrides = true` | If false or 0 rows, assistive artifacts are missing from the scan. |
-| **6. Gate Checklist** | `unassigned_properties_count = 0`, `foreign_properties_count = 0`, `mandatory_reference_scan_found = 1` | All gate conditions must be met before Step 2. |
+| Query | Target / Domain | Expected Value | Action if Deviated |
+|:---|:---|:---|:---|
+| **1. Entity Check** | `DEMO-LAB` | 0 rows, or 1 row with `preflight_assessment = 'VALID_FOR_REUSE'` | If `CONFIG_MISMATCH_BLOCKING` or `NAME_CONFLICT_WARNING`, STOP. An unrelated entity with conflicting configuration exists. |
+| **2. Property Check** | `bad-demo` & `good-demo` | 0 rows, or rows with `ownership_status = 'VALID_FOR_REUSE'` | If `UNASSIGNED_PROPERTY_BLOCKING` or `FOREIGN_OWNED_BLOCKING`, STOP. Unassigned or foreign properties must not be claimed silently. |
+| **3. Site Check (Bad DOM)** | `bad-demo.unifinitylab.com` | Exactly 1 row with `site_readiness` in (`UNASSIGNED_READY_FOR_LINK`, `VALID_FOR_REUSE`) | If `FOREIGN_ENTITY_BLOCKING` or `MISMATCHED_PROPERTY_BLOCKING`, STOP. Site belongs to another tenant. |
+| **3. Site Check (Good DOM)** | `good-demo.unifinitylab.com` | 0 rows, or 1 row with `site_readiness` in (`UNASSIGNED_READY_FOR_LINK`, `VALID_FOR_REUSE`) | If foreign-owned or mismatched, STOP. |
+| **4. Scan Check** | `scan_1795871303051_5etxpmd` | Exactly 1 row with `scan_readiness` in (`UNASSIGNED_READY_FOR_LINK`, `ALREADY_CORRECTLY_LINKED`) | If 0 rows return, STOP. The reference scan is missing and must be completed by the crawler before provisioning. |
+| **5. AssistiveMap Check** | Bad DOM reference scan | ≥ 1 row with `has_map_json = true` and `has_label_overrides = true` | If false or 0 rows, assistive artifacts are missing from the scan. |
+| **6. Gate Checklist** | Full summary | `existing_demo_entities: 0-1`<br>`bad_properties_count: <= 1`<br>`good_properties_count: <= 1`<br>`unassigned_properties_count: 0`<br>`foreign_properties_count: 0`<br>`bad_sites_count: 1`<br>`good_sites_count: 0-1`<br>`foreign_sites_count: 0`<br>`mandatory_reference_scan_found: 1` | All gate conditions must be met before Step 2. |
 
 ---
 
@@ -70,7 +76,7 @@ psql "${STAGING_PG_URL}" -f RAAWI_DEMO_LAB_STAGING_PREFLIGHT.sql
 Once the preflight evaluation passes, execute the transaction-safe provisioning script:
 
 ```bash
-psql "${STAGING_PG_URL}" -f RAAWI_DEMO_LAB_STAGING_PROVISION.sql
+psql -X -v ON_ERROR_STOP=1 "${STAGING_PG_URL}" -f RAAWI_DEMO_LAB_STAGING_PROVISION.sql
 ```
 
 ### Expected Output Logs
@@ -78,7 +84,7 @@ psql "${STAGING_PG_URL}" -f RAAWI_DEMO_LAB_STAGING_PROVISION.sql
 ```text
 ============================================================
 Starting safe provisioning for DEMO-LAB in staging database
-Mission: RAAWI-05.10-C1.1
+Mission: RAAWI-05.10-C1.2
 ============================================================
 NOTICE:  [1/5] Created new Entity DEMO-LAB (id: <uuid>)
 NOTICE:  [2/5] Created new Bad DOM Property (id: <uuid>)
@@ -101,7 +107,7 @@ COMMIT
 Execute the read-only verification suite:
 
 ```bash
-psql "${STAGING_PG_URL}" -f RAAWI_DEMO_LAB_STAGING_VERIFY.sql
+psql -X -v ON_ERROR_STOP=1 "${STAGING_PG_URL}" -f RAAWI_DEMO_LAB_STAGING_VERIFY.sql
 ```
 
 ### Expected Verification Results
@@ -162,7 +168,7 @@ psql "${STAGING_PG_URL}" -f RAAWI_DEMO_LAB_STAGING_VERIFY.sql
 
 Verify that the staging scanner backend correctly resolves the tenant and delivers the page package and telemetry CORS preflights.
 
-### 4a. Page-Package Retrieval Endpoint
+### 4a. Page-Package Retrieval Endpoint (Base URL)
 
 > [!IMPORTANT]
 > **API Contract:** The scanner endpoint is `GET /api/widget/page-package`.
@@ -203,99 +209,88 @@ curl -i "https://test-api.unifinitylab.com/api/widget/page-package?url=https%3A%
 
 ---
 
-### 4b. Telemetry Preflight CORS Check
+### 4b. Arabic Language Regression Test (`?lang=ar`)
+
+Verify that language parameter stripping and URL normalization correctly map the Arabic demo URL to the reference page version:
+
+```bash
+curl -i "https://test-api.unifinitylab.com/api/widget/page-package?url=https%3A%2F%2Fbad-demo.unifinitylab.com%2F%3Flang%3Dar&entityCode=DEMO-LAB" \
+  -H "Origin: https://bad-demo.unifinitylab.com"
+```
+
+**Expected HTTP Response:**
+- Status: `HTTP/1.1 200 OK`
+- Headers:
+  - `Access-Control-Allow-Origin: https://bad-demo.unifinitylab.com`
+  - `Content-Type: application/json; charset=utf-8`
+- Body:
+  - `matchConfidence`: `"high"`
+  - `matchedUrl`: `"https://bad-demo.unifinitylab.com/"`
+  - `assistiveMap`: Contains the exact expected `labelOverrides` and `imageDescriptions`.
+
+---
+
+### 4c. Telemetry Preflight CORS Check (`/api/widget/telemetry`)
+
+> [!IMPORTANT]
+> **Telemetry Route Contract:** The widget dispatches interaction analytics directly to `POST /api/widget/telemetry`.
+> Preflight `OPTIONS` must validate allowed origins and headers (`X-Entity-Code`, `x-entity-code`).
 
 Execute via curl:
 
 ```bash
-curl -i -X OPTIONS "https://test-api.unifinitylab.com/api/v1/telemetry/events" \
+curl -i -X OPTIONS "https://test-api.unifinitylab.com/api/widget/telemetry" \
   -H "Origin: https://bad-demo.unifinitylab.com" \
   -H "Access-Control-Request-Method: POST" \
-  -H "Access-Control-Request-Headers: Content-Type, X-Entity-Code"
+  -H "Access-Control-Request-Headers: Content-Type, x-entity-code"
 ```
 
 **Expected HTTP Response:**
 - Status: `HTTP/1.1 204 No Content`
 - Headers:
   - `Access-Control-Allow-Origin: https://bad-demo.unifinitylab.com`
-  - `Access-Control-Allow-Headers: Content-Type, Authorization, X-Entity-Code, x-entity-code, X-Site-Id, x-site-id`
-  - `Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS, PATCH`
+  - `Access-Control-Allow-Headers: Content-Type, X-API-Key, Authorization, DNT, User-Agent, X-Requested-With, If-Modified-Since, Cache-Control, Range, X-Entity-Code, x-entity-code`
+  - `Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS`
+  - `Access-Control-Max-Age: 86400`
 
 ---
 
-## 7. Safe Compensating Rollback Procedure
+### 4d. Telemetry Event Ingestion Check (`POST /api/widget/telemetry`)
 
-> [!WARNING]
-> **RESTORATION POLICY:**
-> - If any unexpected database conflict occurs, **the safest course of action is restoring from the Step 0 pg_dump backup**.
-> - Do **not** execute indiscriminate `DELETE` statements.
-> - The compensating SQL below selectively disassociates the records while strictly preserving all pre-existing records and data.
+Execute via curl:
 
-```sql
--- ==============================================================================
--- RAAWI X — SAFE COMPENSATING ROLLBACK SCRIPT
--- Mission: RAAWI-05.10-C1.1
--- Mode: Transaction-safe, non-destructive dissociation
--- ==============================================================================
-
-BEGIN;
-
-DO $$
-DECLARE
-    v_entity_id UUID;
-    v_bad_prop_id UUID;
-    v_good_prop_id UUID;
-BEGIN
-    SELECT "id" INTO v_entity_id FROM "Entity" WHERE "code" = 'DEMO-LAB';
-
-    IF v_entity_id IS NULL THEN
-        RAISE NOTICE 'Entity DEMO-LAB does not exist. Nothing to revert.';
-        RETURN;
-    END IF;
-
-    -- 1. Restore Scan: Revert scan associations to NULL (original state)
-    UPDATE "Scan"
-    SET "propertyId" = NULL,
-        "entityId"   = NULL,
-        "updatedAt"  = NOW()
-    WHERE "scanId" = 'scan_1795871303051_5etxpmd'
-      AND "entityId" = v_entity_id;
-    RAISE NOTICE '[1/5] Reverted reference scan associations to NULL';
-
-    -- 2. Restore Bad DOM Site: Revert Site associations to NULL (original unassigned state)
-    UPDATE "Site"
-    SET "propertyId" = NULL,
-        "entityId"   = NULL,
-        "updatedAt"  = NOW()
-    WHERE "domain" = 'bad-demo.unifinitylab.com'
-      AND "entityId" = v_entity_id;
-    RAISE NOTICE '[2/5] Restored Bad DOM Site to unassigned state';
-
-    -- 3. Good DOM Site: Only delete if created by provisioning and has NO page versions
-    DELETE FROM "Site" s
-    WHERE s."domain" = 'good-demo.unifinitylab.com'
-      AND s."entityId" = v_entity_id
-      AND NOT EXISTS (SELECT 1 FROM "PageVersion" pv WHERE pv."siteId" = s."id")
-      AND NOT EXISTS (SELECT 1 FROM "WidgetEvent" we WHERE we."siteId" = s."id");
-    RAISE NOTICE '[3/5] Cleaned Good DOM Site (if newly created with 0 dependent rows)';
-
-    -- 4. Delete Properties created for DEMO-LAB (only if no scans remain attached)
-    DELETE FROM "Property" p
-    WHERE p."entityId" = v_entity_id
-      AND p."domain" IN ('bad-demo.unifinitylab.com', 'good-demo.unifinitylab.com')
-      AND NOT EXISTS (SELECT 1 FROM "Scan" sc WHERE sc."propertyId" = p."id");
-    RAISE NOTICE '[4/5] Deleted demo properties (verified 0 attached scans)';
-
-    -- 5. Delete DEMO-LAB Entity (only if no properties, scans or contacts remain)
-    DELETE FROM "Entity" e
-    WHERE e."id" = v_entity_id
-      AND NOT EXISTS (SELECT 1 FROM "Property" p WHERE p."entityId" = e."id")
-      AND NOT EXISTS (SELECT 1 FROM "Scan" sc WHERE sc."entityId" = e."id")
-      AND NOT EXISTS (SELECT 1 FROM "EntityContact" ec WHERE ec."entityId" = e."id");
-    RAISE NOTICE '[5/5] Deleted DEMO-LAB Entity (verified 0 child references)';
-
-    RAISE NOTICE 'Compensating rollback completed safely.';
-END $$;
-
-COMMIT;
+```bash
+curl -i -X POST "https://test-api.unifinitylab.com/api/widget/telemetry" \
+  -H "Origin: https://bad-demo.unifinitylab.com" \
+  -H "Content-Type: application/json" \
+  -H "x-entity-code: DEMO-LAB" \
+  -d '{"eventType":"page_view","pageUrl":"https://bad-demo.unifinitylab.com/","sessionId":"staging_verify_sess_1","entityCode":"DEMO-LAB"}'
 ```
+
+**Expected HTTP Response:**
+- Status: `HTTP/1.1 202 Accepted`
+- Body:
+  ```json
+  {"accepted":true,"eventType":"page_view","tenantId":"DEMO-LAB"}
+  ```
+
+---
+
+## 7. Primary Database Restoration & Disaster Recovery
+
+> [!CAUTION]
+> **RESTORATION POLICY & WARNING:**
+> - **DO NOT EXECUTE GENERIC ROLLBACK SCRIPTS.** Blanket deletion or dissociation scripts cannot determine whether an entity, property, site, or scan was pre-existing or created during this provisioning run. Running generic scripts risks deleting pre-existing tenants or clearing valid associations.
+> - **The single authorized restoration procedure is restoring the Step 0 database backup.**
+
+### Standard Restoration Procedure
+
+If provisioning fails, assertions trigger an unexpected state, or operational rollback is required:
+
+```bash
+# 1. Terminate active backend pool connections if necessary (via Coolify or psql admin)
+# 2. Restore the pre-execution backup created in Step 0:
+psql -X -v ON_ERROR_STOP=1 "${STAGING_PG_URL}" -f staging_pre_demo_lab_backup_<TIMESTAMP>.sql
+```
+
+This restores `"Entity"`, `"Property"`, `"Site"`, and `"Scan"` tables to their exact pre-provisioning state with 100% data integrity and zero risk of cascading loss.

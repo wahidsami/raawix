@@ -1,7 +1,7 @@
 -- ==============================================================================
 -- RAAWI X — STAGING DATABASE ENTITY & PROPERTY PROVISIONING SCRIPT
 -- Script: RAAWI_DEMO_LAB_STAGING_PROVISION.sql
--- Mission: RAAWI-05.10-C1.1 (Staging Provisioning Safety Corrections)
+-- Mission: RAAWI-05.10-C1.2 (Final Staging Execution Safety Review)
 -- Execution: Transaction-safe, idempotent, strict conflict checks, zero data loss
 -- Target Environment: Staging PostgreSQL (test-api.unifinitylab.com)
 -- ==============================================================================
@@ -45,7 +45,7 @@ DECLARE
 BEGIN
     RAISE NOTICE '============================================================';
     RAISE NOTICE 'Starting safe provisioning for DEMO-LAB in staging database';
-    RAISE NOTICE 'Mission: RAAWI-05.10-C1.1';
+    RAISE NOTICE 'Mission: RAAWI-05.10-C1.2';
     RAISE NOTICE '============================================================';
 
     -- ==========================================================================
@@ -256,7 +256,6 @@ BEGIN
             RAISE NOTICE '[4a/5] Reusing correctly linked Site bad-demo (id: %)', v_bad_site_id;
         END IF;
     ELSE
-        -- Fresh insertion if site record does not yet exist
         INSERT INTO "Site" (
             "id",
             "domain",

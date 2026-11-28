@@ -1,7 +1,7 @@
 -- ==============================================================================
 -- RAAWI X — STAGING DATABASE PREFLIGHT INSPECTION SCRIPT
 -- Script: RAAWI_DEMO_LAB_STAGING_PREFLIGHT.sql
--- Mission: RAAWI-05.10-C1.1
+-- Mission: RAAWI-05.10-C1.2 (Final Staging Execution Safety Review)
 -- Mode: READ-ONLY (Transaction-free inspection queries)
 -- Target Environment: Staging PostgreSQL (test-api.unifinitylab.com)
 -- ==============================================================================
@@ -29,20 +29,20 @@ WHERE "code" ILIKE 'DEMO-LAB'
    OR "nameAr" ILIKE '%مختبر إمكانية الوصول التجريبي%';
 
 -- Expected Outcome:
--- 0 rows on a fresh staging environment.
+-- 0 rows on fresh staging.
 -- If 1 row exists, preflight_assessment MUST be 'VALID_FOR_REUSE'.
--- If 'CONFIG_MISMATCH_BLOCKING' or 'NAME_CONFLICT_WARNING', STOP and resolve before provisioning.
+-- If 'CONFIG_MISMATCH_BLOCKING' or 'NAME_CONFLICT_WARNING', STOP.
 
 
 -- ------------------------------------------------------------------------------
--- 2. Inspect All Property Records for Target Domains (Including NULL Ownership)
+-- 2. Inspect All Property Records for Both Target Domains
 -- ------------------------------------------------------------------------------
 SELECT 
     p."id" AS property_id,
+    p."domain",
     p."entityId",
     e."code" AS entity_code,
     e."nameEn" AS entity_name,
-    p."domain",
     p."displayNameEn",
     p."displayNameAr",
     p."isPrimary",
@@ -55,16 +55,16 @@ SELECT
     END AS ownership_status
 FROM "Property" p
 LEFT JOIN "Entity" e ON p."entityId" = e."id"
-WHERE p."domain" IN ('bad-demo.unifinitylab.com', 'good-demo.unifinitylab.com');
+WHERE p."domain" IN ('bad-demo.unifinitylab.com', 'good-demo.unifinitylab.com')
+ORDER BY p."domain";
 
 -- Expected Outcome:
 -- 0 rows on fresh staging.
 -- If rows exist, ownership_status MUST be 'VALID_FOR_REUSE'.
--- Any 'BLOCKING' status prevents safe provisioning.
 
 
 -- ------------------------------------------------------------------------------
--- 3. Inspect All Site Records for Target Domains (Including Ownership Status)
+-- 3. Dedicated Inspection: Bad DOM & Good DOM Site Records & Consistency
 -- ------------------------------------------------------------------------------
 SELECT 
     s."id" AS site_id,
@@ -85,12 +85,12 @@ SELECT
 FROM "Site" s
 LEFT JOIN "Property" p ON s."propertyId" = p."id"
 LEFT JOIN "Entity" e ON s."entityId" = e."id"
-WHERE s."domain" IN ('bad-demo.unifinitylab.com', 'good-demo.unifinitylab.com');
+WHERE s."domain" IN ('bad-demo.unifinitylab.com', 'good-demo.unifinitylab.com')
+ORDER BY s."domain";
 
 -- Expected Outcome:
--- 1 row for 'bad-demo.unifinitylab.com' with site_readiness = 'UNASSIGNED_READY_FOR_LINK'
--- (id = 'ccecd810-2174-4945-9203-8b7853c8a873', propertyId = NULL, entityId = NULL).
--- 0 or 1 row for 'good-demo.unifinitylab.com'.
+-- Bad DOM: Exactly 1 row ('bad-demo.unifinitylab.com') with site_readiness IN ('UNASSIGNED_READY_FOR_LINK', 'VALID_FOR_REUSE').
+-- Good DOM: 0 or 1 row ('good-demo.unifinitylab.com'). If 1 row exists, site_readiness MUST be 'UNASSIGNED_READY_FOR_LINK' or 'VALID_FOR_REUSE'.
 
 
 -- ------------------------------------------------------------------------------
@@ -122,7 +122,6 @@ WHERE sc."scanId" = 'scan_1795871303051_5etxpmd';
 
 -- Expected Outcome:
 -- Exactly 1 row with scan_readiness IN ('UNASSIGNED_READY_FOR_LINK', 'ALREADY_CORRECTLY_LINKED').
--- If 0 rows return, provisioning CANNOT proceed because scan association is mandatory.
 
 
 -- ------------------------------------------------------------------------------
@@ -148,18 +147,35 @@ WHERE pv."scanId" = 'scan_1795871303051_5etxpmd'
 
 
 -- ------------------------------------------------------------------------------
--- 6. Comprehensive Preflight Gate Checklist
+-- 6. Comprehensive Preflight Gate Checklist (Full Coverage for Bad & Good DOM)
 -- ------------------------------------------------------------------------------
 SELECT 
+    -- Entity Checks
     (SELECT COUNT(*) FROM "Entity" WHERE "code" = 'DEMO-LAB') AS existing_demo_entities,
+    
+    -- Property Checks per Domain
+    (SELECT COUNT(*) FROM "Property" WHERE "domain" = 'bad-demo.unifinitylab.com') AS bad_properties_count,
+    (SELECT COUNT(*) FROM "Property" WHERE "domain" = 'good-demo.unifinitylab.com') AS good_properties_count,
     (SELECT COUNT(*) FROM "Property" WHERE "domain" IN ('bad-demo.unifinitylab.com', 'good-demo.unifinitylab.com') AND "entityId" IS NULL) AS unassigned_properties_count,
     (SELECT COUNT(*) FROM "Property" p JOIN "Entity" e ON p."entityId" = e."id" WHERE p."domain" IN ('bad-demo.unifinitylab.com', 'good-demo.unifinitylab.com') AND e."code" <> 'DEMO-LAB') AS foreign_properties_count,
-    (SELECT COUNT(*) FROM "Site" WHERE "domain" IN ('bad-demo.unifinitylab.com', 'good-demo.unifinitylab.com')) AS demo_sites_count,
+    
+    -- Site Checks per Domain
+    (SELECT COUNT(*) FROM "Site" WHERE "domain" = 'bad-demo.unifinitylab.com') AS bad_sites_count,
+    (SELECT COUNT(*) FROM "Site" WHERE "domain" = 'good-demo.unifinitylab.com') AS good_sites_count,
+    (SELECT COUNT(*) FROM "Site" WHERE "domain" IN ('bad-demo.unifinitylab.com', 'good-demo.unifinitylab.com') AND ("entityId" IS NULL OR "propertyId" IS NULL)) AS unassigned_sites_count,
+    (SELECT COUNT(*) FROM "Site" s LEFT JOIN "Entity" e ON s."entityId" = e."id" WHERE s."domain" IN ('bad-demo.unifinitylab.com', 'good-demo.unifinitylab.com') AND s."entityId" IS NOT NULL AND (e."code" IS NULL OR e."code" <> 'DEMO-LAB')) AS foreign_sites_count,
+    
+    -- Mandatory Scan Check
     (SELECT COUNT(*) FROM "Scan" WHERE "scanId" = 'scan_1795871303051_5etxpmd' AND "status" = 'completed') AS mandatory_reference_scan_found;
 
 -- Gate Conditions for Provisioning Authorization:
 -- - existing_demo_entities: 0 or 1
--- - unassigned_properties_count: 0 (If > 0, manual investigation required)
--- - foreign_properties_count: 0 (MUST be 0; > 0 indicates another tenant owns domain)
--- - demo_sites_count: 1 or 2 (Site record for bad-demo exists)
+-- - bad_properties_count: 0 or 1 (Must be <= 1)
+-- - good_properties_count: 0 or 1 (Must be <= 1)
+-- - unassigned_properties_count: MUST be 0
+-- - foreign_properties_count: MUST be 0
+-- - bad_sites_count: MUST be 1
+-- - good_sites_count: 0 or 1
+-- - unassigned_sites_count: <= 2 (unassigned sites will be safely associated)
+-- - foreign_sites_count: MUST be 0
 -- - mandatory_reference_scan_found: MUST be 1

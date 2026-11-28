@@ -1,7 +1,7 @@
 -- ==============================================================================
 -- RAAWI X — STAGING DATABASE POST-PROVISIONING VERIFICATION SCRIPT
 -- Script: RAAWI_DEMO_LAB_STAGING_VERIFY.sql
--- Mission: RAAWI-05.10-C1.1 (Staging Provisioning Safety Corrections)
+-- Mission: RAAWI-05.10-C1.2 (Final Staging Execution Safety Review)
 -- Mode: READ-ONLY Verification Suite
 -- Target Environment: Staging PostgreSQL (test-api.unifinitylab.com)
 -- ==============================================================================
