@@ -1,62 +1,77 @@
-# Mission 05.7 — Reading Focus Indicator & Visual Reading Guidance Plan
+# Mission 05.8 — Accessible Dropdowns & Interactive Option Navigation Plan
 
-## Workstream Overview
+## Overview
+**Mission ID:** `RAAWIX-M058`  
+**Baseline Commit:** `efbc0dfe76b7e3403633b8642d12229add2a2bd7`  
+**Branch:** `feature/semantic-core`  
+**Goal:** Deliver complete, accessible, natural-language dropdown and option navigation for native HTML `<select>` elements and custom ARIA comboboxes/listboxes, enabling blind and visually impaired users to explore options with keyboard arrows without premature commitment.
 
-- [x] **1. Workstream A — Forensic Architecture Inspection**
-  - [x] Inspect `SemanticPageModel`, `NavigationCoordinator`, `SpeechReader`, `ReaderModeManager`, `ShadowContainer`
-  - [x] Confirm single authoritative source of reading position: `SpeechReader` with `NavigationCoordinator`
-  - [x] Confirm segment mapping to DOM elements: `SemanticReadingSegment.element` directly references host DOM nodes
+---
 
-- [x] **2. Workstream B & C — Visual Reading Focus Overlay Component**
-  - [x] Create `apps/widget/src/components/reading-focus-overlay.ts`
-  - [x] Host the visual overlay element inside the widget's Shadow DOM for total style isolation
-  - [x] Implement `pointer-events: none` and `aria-hidden="true"`: zero interference with clicks, zero screen-reader noise, no focus stealing
-  - [x] Render visible outline, subtle background tint, border-radius matching or smoothing around target element
-  - [x] Implement high-contrast mode with dual-contrast border (white/black border combination) visible against both light and dark backgrounds
-  - [x] Implement dynamic position tracking on window scroll (capture/passive), resize, zoom, and `requestAnimationFrame`
-  - [x] Implement graceful handling of missing, hidden (`display: none`), or disconnected DOM targets
+## Workstream Breakdown
 
-- [x] **3. Workstream D — Gentle Automatic Scrolling**
-  - [x] Calculate viewport bounds with comfortable padding (80px margin)
-  - [x] If target is already comfortably visible, avoid unnecessary scrolling
-  - [x] If outside comfortable viewport, scroll into view centered (`block: 'center'`)
-  - [x] Check `prefers-reduced-motion`: use `auto` (instant) scroll when reduced motion is preferred, `smooth` when allowed
-  - [x] Gate automatic scrolling behind `readingAutoScrollEnabled` setting
+- [x] **1. Workstream A — Forensic Architecture & Root Cause Report**
+  - [x] Verify branch `feature/semantic-core`, clean working tree, baseline commit `efbc0df`.
+  - [x] Audit current `ReaderModeManager` (`apps/widget/src/core/reader-mode.ts`):
+    - Identified why options were only announced on `change` after commitment.
+    - Identified lack of option exploration prompts on focus.
+    - Identified lack of intermediate option announcements on keyboard navigation (`ArrowDown`/`ArrowUp`/`Home`/`End`).
+  - [x] Audit browser behavior and differences between Native `<select>` OS popups vs Custom ARIA comboboxes/listboxes.
 
-- [x] **4. Workstream E — Accessibility Settings & Persistence**
-  - [x] Add to `WidgetSettings` & `DEFAULT_SETTINGS` in `apps/widget/src/core/types.ts`:
-    - `readingFocusEnabled: boolean` (default: `true`)
-    - `readingAutoScrollEnabled: boolean` (default: `true`)
-    - `readingFocusHighContrast: boolean` (default: `false`)
-  - [x] Add persistence validation in `apps/widget/src/core/state.ts`
-  - [x] Add bilingual translations in `apps/widget/src/core/i18n.ts`:
-    - English: "Reading Focus", "Automatically follow reading", "High-contrast highlight"
-    - Arabic: "مؤشر موضع القراءة", "التمرير التلقائي مع القراءة", "التمييز عالي التباين"
-  - [x] Add accessible toggles in `apps/widget/src/components/panel.ts` (Reading tab):
-    - `#raawi-toggle-reading-focus`
-    - `#raawi-toggle-reading-auto-scroll`
-    - `#raawi-toggle-reading-focus-high-contrast`
+- [x] **2. Workstream B & C — Core Dropdown Navigator Architecture**
+  - [x] Create `apps/widget/src/core/dropdown-navigator.ts`:
+    - Manage native `<select>`, `<option>`, `<optgroup>` navigation and announcements.
+    - Manage custom ARIA controls (`role="combobox"`, `role="listbox"`, `role="option"`, `aria-activedescendant`, `aria-selected`, `aria-expanded`).
+    - Focus tracking: announce accessible name, role, currently selected value, required/disabled state, and exploratory instruction:
+      - English: "Use the arrow keys to explore options."
+      - Arabic: "استخدم مفاتيح الأسهم لاستكشاف الخيارات."
+    - Option navigation tracking:
+      - Listen to keyboard navigation (`ArrowDown`, `ArrowUp`, `Home`, `End`, `PageUp`, `PageDown`) on dropdown controls.
+      - Never prevent default browser action (`e.preventDefault()`).
+      - Calculate option position (`X of Y`), label, disabled state, and optgroup label where applicable.
+      - For custom ARIA controls: observe `aria-activedescendant`, `aria-selected`, and DOM focus transitions via `MutationObserver` and event listeners.
+      - Rapid navigation debounce & speech cancellation: cancel outdated utterances so only the latest active option is spoken.
+    - Selection confirmation:
+      - Confirm committed choice on `change` or Enter without duplicating redundant phrasing.
 
-- [x] **5. Workstream F & G — SpeechReader & Lifecycle Integration**
-  - [x] Connect `ReadingFocusOverlay` to `SpeechReader`
-  - [x] Update overlay when reading starts, advances to next segment, previous segment, headings, links, landmarks, or repeats
-  - [x] Preserve active highlight while paused; clear highlight on stop, reading queue exhaustion, or widget unmount
-  - [x] Ensure visual semantic navigation functions when `spokenFeedbackEnabled: false`:
-    - In discrete navigation (arrows, H, K, D, repeat), update highlight and reading index without audio
-    - In continuous reading when muted, pace segment progression visually (3.5s per segment) rather than instant 0ms recursion
-  - [x] Companion Mode safety: do NOT steal browser keyboard focus, do NOT mutate host element `tabindex`/ARIA roles
+- [x] **3. Workstream D, E, F & G — SpeechReader, Companion Mode & Form Control Safety**
+  - [x] Connect `DropdownNavigator` through the shared `SpeechReader` instance:
+    - Respect `spokenFeedbackEnabled` setting (zero speech when disabled).
+    - Respect `readerMode === 'companion'` (zero interference or duplication when external screen reader is active).
+    - Respect `readerMode === 'off'` (silent).
+  - [x] Review and refine other form controls (radios with position `X of Y`, checkboxes with checked state, switches with on/off state).
+  - [x] Ensure Reader Mode shortcuts (H, K, D, arrows) NEVER hijack keys inside form controls.
 
-- [x] **6. Workstream H — Verification, Testing, Builds & Hashing**
-  - [x] Create comprehensive unit tests `apps/widget/test/mission-05-7.test.ts`: 13/13 passing (100%)
-  - [x] Run full 29 test files in widget suite and ensure 100% passing tests (29/29 passing)
-  - [x] Build production widget bundle (`pnpm --filter @raawi-x/widget build`): 498.81 kB
-  - [x] Synchronize `widget.iife.js` to `demo-sites/good-dom/` and `demo-sites/bad-dom/`
-  - [x] Verify identical SHA-256 hashes across all bundles: `0BBB93CE2C543A8C69DB5BC6D9B0EDE75DEACBE4E4F08F715F81306C57A3084D`
-  - [x] Create and run Playwright browser-level acceptance tests against Good DOM: 12/12 passing (100%)
-  - [x] Commit and push to `feature/semantic-core`
+- [x] **4. Workstream H — Bilingual Internationalization**
+  - [x] Add bilingual translation strings to `apps/widget/src/core/i18n.ts`:
+    - Instructions: `dropdownExplorePrompt` ("Use the arrow keys to explore options." / "استخدم مفاتيح الأسهم لاستكشاف الخيارات.")
+    - Option position formatting: `dropdownOptionPosition` ("Option {index} of {total}: {text}" / "الخيار {index} من {total}: {text}")
+    - Disabled state: `dropdownOptionDisabled` ("Disabled." / "معطل.")
+    - Group context: `dropdownOptgroupPrefix` ("Group {group}, " / "مجموعة {group}، ")
+    - Selection confirmation: `dropdownSelectedConfirmation` ("Selected: {text}." / "تم اختيار: {text}.")
+    - Combobox suggestions: `suggestionsAvailable` ("{count} suggestions available." / "{count} اقتراحات متاحة.")
+    - No suggestions: `noSuggestions` ("No suggestions found." / "لا توجد اقتراحات.")
+
+- [x] **5. Workstream I & J — Automated Unit Tests & Playwright Browser Acceptance**
+  - [x] Create dedicated unit tests `apps/widget/test/mission-05-8.test.ts` covering Scenarios 1–10: 10/10 passing (100%).
+  - [x] Run full 30 test files in widget test suite: 30/30 passing (100%).
+  - [x] Build production widget bundle (`pnpm --filter @raawi-x/widget build`): 512.78 kB.
+  - [x] Synchronize `widget.iife.js` to `demo-sites/good-dom/` and `demo-sites/bad-dom/`.
+  - [x] Verify identical SHA-256 hashes across all 3 bundle locations:
+    `1908EE82D110560F837F2A0591063E73E028CFBD485C29E59AD5C68F3253C43A`.
+  - [x] Create and execute Playwright browser-level acceptance test `tests/browser-acceptance-05-8.mjs` against Good DOM: 7/7 passing (100%).
+  - [x] Run regression suites (`browser-acceptance-05-7.mjs` and `verify-demo-sites.mjs`): All passing (100%).
+
+- [x] **6. Workstream K — Final Review, Git Commit & Push**
+  - [x] Review git diff to ensure minimal, elegant impact without unnecessary churn.
+  - [x] Commit to `feature/semantic-core` with clear commit message.
+  - [x] Push to `origin/feature/semantic-core`.
+  - [x] Generate comprehensive Mission 05.8 completion report.
 
 ## Verification Summary
-- Full unit test suite: 29 files, 100% passing.
-- Good DOM Playwright browser acceptance: 12/12 passing.
-- Bundle hash sync across dist, good-dom, bad-dom: Verified identical.
+- Full unit test suite: 30 files, 100% passing.
+- Mission 05.8 unit tests: 10/10 passing.
+- Good DOM Playwright browser acceptance: 7/7 passing.
+- Demo sites regression & Mission 05.7 browser verification: 12/12 passing.
+- Bundle hash sync across dist, good-dom, bad-dom: Verified identical (`1908EE82D110560F837F2A0591063E73E028CFBD485C29E59AD5C68F3253C43A`).
 - VPS/Coolify: Zero deployment, zero DB mutations.

@@ -18,6 +18,7 @@
 import { computeAccessibleName, computeAccessibleDescription } from './accessible-name';
 import { isSensitiveFormField } from './speech-capability';
 import { isWidgetElement } from './semantic-page-model';
+import { DropdownNavigator } from './dropdown-navigator';
 import type { SpeechReader } from './speech-reader';
 import type { StateManager } from './state';
 import type { Locale } from './types';
@@ -27,17 +28,27 @@ export type NavigationMode = 'off' | 'reader' | 'companion';
 export class ReaderModeManager {
   private speechReader: SpeechReader;
   private stateManager: StateManager;
+  private dropdownNavigator: DropdownNavigator;
   private lastAnnouncedElement: HTMLElement | null = null;
   private lastSpokenAnnouncement: string = '';
   private boundOnFocusIn: ((e: FocusEvent) => void) | null = null;
   private boundOnChange: ((e: Event) => void) | null = null;
   private boundOnKeyDown: ((e: KeyboardEvent) => void) | null = null;
+  private boundOnInput: ((e: Event) => void) | null = null;
   private isBrowsingActive: boolean = false;
 
   constructor(speechReader: SpeechReader, stateManager: StateManager) {
     this.speechReader = speechReader;
     this.stateManager = stateManager;
+    this.dropdownNavigator = new DropdownNavigator({
+      speechReader: this.speechReader,
+      stateManager: this.stateManager,
+    });
     this.attachListeners();
+  }
+
+  public getDropdownNavigator(): DropdownNavigator {
+    return this.dropdownNavigator;
   }
 
   public getMode(): NavigationMode {
@@ -82,9 +93,14 @@ export class ReaderModeManager {
       this.handleKeyDown(e);
     };
 
+    this.boundOnInput = (e: Event) => {
+      this.handleInput(e.target as HTMLElement);
+    };
+
     document.addEventListener('focusin', this.boundOnFocusIn, { capture: true });
     document.addEventListener('change', this.boundOnChange, { capture: true });
     document.addEventListener('keydown', this.boundOnKeyDown, { capture: true });
+    document.addEventListener('input', this.boundOnInput, { capture: true });
   }
 
   public resetLastAnnounced(): void {
@@ -105,6 +121,18 @@ export class ReaderModeManager {
       document.removeEventListener('keydown', this.boundOnKeyDown, { capture: true });
       this.boundOnKeyDown = null;
     }
+    if (this.boundOnInput) {
+      document.removeEventListener('input', this.boundOnInput, { capture: true });
+      this.boundOnInput = null;
+    }
+    if (this.dropdownNavigator) {
+      this.dropdownNavigator.detach();
+    }
+  }
+
+  private handleInput(el: HTMLElement | null): void {
+    if (!el || this.getMode() !== 'reader') return;
+    this.dropdownNavigator.handleInput(el);
   }
 
   /**
@@ -129,7 +157,15 @@ export class ReaderModeManager {
       if (!target || !target.tagName) continue;
 
       const tagName = target.tagName.toUpperCase();
-      if (['INPUT', 'TEXTAREA', 'SELECT', 'OPTION'].includes(tagName)) {
+      const role = (target.getAttribute('role') || '').toLowerCase();
+
+      // Mission 05.8: Dropdown & Option Navigation (Preserve native keys, speak explored choices)
+      if (tagName === 'SELECT' || role === 'combobox' || role === 'listbox') {
+        this.dropdownNavigator.handleKeyDown(e);
+        return; // NEVER intercept further inside dropdowns!
+      }
+
+      if (['INPUT', 'TEXTAREA', 'OPTION'].includes(tagName)) {
         return; // NEVER intercept when user is typing in forms!
       }
       if (
@@ -340,6 +376,7 @@ export class ReaderModeManager {
     if (el === this.lastAnnouncedElement) return;
 
     this.lastAnnouncedElement = el;
+    this.dropdownNavigator.handleFocusIn(el);
     const isAr = this.stateManager.getLocale() === 'ar';
     const announcement = this.formatElementAnnouncement(el, isAr);
 
@@ -358,6 +395,24 @@ export class ReaderModeManager {
 
     const isAr = this.stateManager.getLocale() === 'ar';
     const tagName = el.tagName.toUpperCase();
+    const roleAttr = (el.getAttribute('role') || '').toLowerCase();
+
+    // Mission 05.8: Dropdowns and Comboboxes delegation
+    if (tagName === 'SELECT' || roleAttr === 'combobox' || roleAttr === 'listbox') {
+      this.dropdownNavigator.handleChange(el);
+      return;
+    }
+
+    // Switch state change
+    if (roleAttr === 'switch') {
+      const isChecked = el.getAttribute('aria-checked') === 'true' || (el as HTMLInputElement).checked;
+      const name = computeAccessibleName(el).name || (isAr ? 'مفتاح تبديل' : 'Switch');
+      const stateStr = isChecked ? (isAr ? 'مفعّل' : 'On') : (isAr ? 'معطّل' : 'Off');
+      const msg = `${name}. ${stateStr}.`;
+      this.lastSpokenAnnouncement = msg;
+      this.speechReader.speak(msg);
+      return;
+    }
 
     if (tagName === 'INPUT') {
       const inputEl = el as HTMLInputElement;
@@ -375,22 +430,22 @@ export class ReaderModeManager {
       }
 
       if (type === 'radio' && inputEl.checked) {
-        const msg = isAr ? `${name}. محدد.` : `${name}. Selected.`;
+        let posStr = '';
+        if (inputEl.name) {
+          const form = inputEl.form || (typeof document !== 'undefined' ? document : null);
+          if (form) {
+            const group = Array.from(form.querySelectorAll(`input[type="radio"][name="${inputEl.name}"]`));
+            if (group.length > 1) {
+              const pos = group.indexOf(inputEl) + 1;
+              posStr = isAr ? ` الخيار ${pos} من ${group.length}.` : ` Option ${pos} of ${group.length}.`;
+            }
+          }
+        }
+        const msg = isAr ? `${name}. محدد.${posStr}` : `${name}. Selected.${posStr}`;
         this.lastSpokenAnnouncement = msg;
         this.speechReader.speak(msg);
         return;
       }
-    }
-
-    if (tagName === 'SELECT') {
-      const selectEl = el as HTMLSelectElement;
-      const name = computeAccessibleName(el).name || (isAr ? 'قائمة منسدلة' : 'Dropdown');
-      const selectedOptionText = selectEl.selectedOptions[0]?.text || selectEl.value;
-      const msg = isAr
-        ? `${name}. تم اختيار: ${selectedOptionText}.`
-        : `${name}. Selected: ${selectedOptionText}.`;
-      this.lastSpokenAnnouncement = msg;
-      this.speechReader.speak(msg);
     }
   }
 
@@ -403,6 +458,29 @@ export class ReaderModeManager {
     const nameRes = computeAccessibleName(el);
     const descRes = computeAccessibleDescription(el, document, nameRes.source);
     const name = nameRes.name;
+
+    // 0. Switches (role="switch")
+    if (roleAttr === 'switch') {
+      const switchName = name || (isAr ? 'مفتاح تبديل' : 'Switch');
+      const isChecked = el.getAttribute('aria-checked') === 'true' || (el as HTMLInputElement).checked;
+      let out = `${switchName}. `;
+      out += isAr
+        ? `مفتاح تبديل. ${isChecked ? 'مفعّل.' : 'معطّل.'}`
+        : `Switch. ${isChecked ? 'On.' : 'Off.'}`;
+      if (el.hasAttribute('disabled') || el.getAttribute('aria-disabled') === 'true') {
+        out += isAr ? ' معطل.' : ' Disabled.';
+      }
+      return out;
+    }
+
+    // 0.1 Dropdowns & Comboboxes (Mission 05.8)
+    if (tagName === 'SELECT' || roleAttr === 'combobox' || roleAttr === 'listbox') {
+      let out = this.dropdownNavigator.formatDropdownFocusAnnouncement(el, isAr);
+      if (descRes.description) {
+        out += ` ${descRes.description}.`;
+      }
+      return out;
+    }
 
     // 1. Password & Sensitive Field Protection
     const inputType = tagName === 'INPUT' ? ((el as HTMLInputElement).type || 'text').toLowerCase() : '';
@@ -460,10 +538,23 @@ export class ReaderModeManager {
           ? `مربع اختيار. ${checked ? 'محدد.' : 'غير محدد.'} `
           : `Checkbox. ${checked ? 'Checked.' : 'Not checked.'} `;
       } else if (inputType === 'radio') {
-        const checked = (el as HTMLInputElement).checked;
+        const inputEl = el as HTMLInputElement;
+        const checked = inputEl.checked;
         out += isAr
           ? `زر اختيار. ${checked ? 'محدد.' : 'غير محدد.'} `
           : `Radio button. ${checked ? 'Selected.' : 'Not selected.'} `;
+        if (inputEl.name) {
+          const form = inputEl.form || (typeof document !== 'undefined' ? document : null);
+          if (form) {
+            const group = Array.from(form.querySelectorAll(`input[type="radio"][name="${inputEl.name}"]`));
+            if (group.length > 1) {
+              const pos = group.indexOf(inputEl) + 1;
+              out += isAr
+                ? `الخيار ${pos} من ${group.length}. `
+                : `Option ${pos} of ${group.length}. `;
+            }
+          }
+        }
       } else {
         out += isAr ? 'حقل إدخال نصي. ' : 'Text field. ';
         const placeholder = (el as HTMLInputElement).placeholder;

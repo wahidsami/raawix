@@ -318,6 +318,18 @@ export interface TranslationDictionary {
   readingFocusHighContrastTitle: string;
   readingFocusHighContrastDesc: string;
 
+  // Mission 05.8: Accessible Dropdowns & Interactive Option Navigation
+  comboboxRole: string;
+  listboxRole: string;
+  dropdownExplorePrompt: string;
+  dropdownCurrentlySelected: string;
+  dropdownOptionPosition: string;
+  dropdownOptionDisabled: string;
+  dropdownOptgroupPrefix: string;
+  dropdownSelectedConfirmation: string;
+  suggestionsAvailable: string;
+  noSuggestions: string;
+
   // Mission 05.5: Semantic Page Browsing & Push-to-Talk Voice Assistant
   startReadingPage: string;
   pauseReading: string;
@@ -640,6 +652,18 @@ export const translations: Record<Locale, TranslationDictionary> = {
     readingFocusHighContrastTitle: 'التمييز عالي التباين',
     readingFocusHighContrastDesc: 'استخدام إطار عالي التباين ومزدوج لملاءمة كافة الخلفيات',
 
+    // Mission 05.8: Accessible Dropdowns & Interactive Option Navigation
+    comboboxRole: 'قائمة منسدلة',
+    listboxRole: 'قائمة خيارات',
+    dropdownExplorePrompt: 'استخدم مفاتيح الأسهم لاستكشاف الخيارات.',
+    dropdownCurrentlySelected: 'الخيار الحالي: {option}.',
+    dropdownOptionPosition: 'الخيار {index} من {total}: {text}.',
+    dropdownOptionDisabled: 'معطل.',
+    dropdownOptgroupPrefix: 'مجموعة {group}، ',
+    dropdownSelectedConfirmation: 'تم اختيار: {text}.',
+    suggestionsAvailable: '{count} اقتراحات متاحة.',
+    noSuggestions: 'لا توجد اقتراحات.',
+
     // Mission 05.5: Semantic Page Browsing & Push-to-Talk Voice Assistant
     startReadingPage: 'ابدأ قراءة الصفحة',
     pauseReading: 'إيقاف مؤقت',
@@ -959,6 +983,18 @@ export const translations: Record<Locale, TranslationDictionary> = {
     readingAutoScrollDesc: 'Gently scroll the page automatically to keep the active reading element visible',
     readingFocusHighContrastTitle: 'High-contrast highlight',
     readingFocusHighContrastDesc: 'Use high-contrast dual-color borders for maximum visibility across all backgrounds',
+
+    // Mission 05.8: Accessible Dropdowns & Interactive Option Navigation
+    comboboxRole: 'Combo box',
+    listboxRole: 'List box',
+    dropdownExplorePrompt: 'Use the arrow keys to explore options.',
+    dropdownCurrentlySelected: 'Currently selected: {option}.',
+    dropdownOptionPosition: 'Option {index} of {total}: {text}.',
+    dropdownOptionDisabled: 'Disabled.',
+    dropdownOptgroupPrefix: 'Group {group}, ',
+    dropdownSelectedConfirmation: 'Selected: {text}.',
+    suggestionsAvailable: '{count} suggestions available.',
+    noSuggestions: 'No suggestions found.',
 
     // Mission 05.5: Semantic Page Browsing & Push-to-Talk Voice Assistant
     startReadingPage: 'Start Reading This Page',
