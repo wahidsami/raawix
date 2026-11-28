@@ -709,10 +709,11 @@ export class RaawiAccessibilityWidget extends HTMLElement {
     const target = e.target as HTMLElement | null;
     if (target && target !== this && !this.contains(target)) {
       // Starting reading and programmatic cursor traversal must NEVER collapse the panel or jerk focus
+      const isElement = target && typeof (target as any).hasAttribute === 'function';
       if (
         this.speechReader?.isQueueActive() ||
-        target.hasAttribute('data-raawi-temp-focus') ||
-        target.hasAttribute('data-raawi-reading-highlight')
+        (isElement && target.hasAttribute('data-raawi-temp-focus')) ||
+        (isElement && target.hasAttribute('data-raawi-reading-highlight'))
       ) {
         return;
       }

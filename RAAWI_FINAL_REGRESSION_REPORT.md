@@ -1,174 +1,156 @@
-# RAAWI X — FINAL REGRESSION AUDIT REPORT
+# RAAWI X — FINAL REGRESSION AUDIT REPORT (RECONCILED)
 
 **Programme:** `RAAWI-DGA-COMPLETION-01`  
-**Phase:** Complete End-to-End Acceptance (`RAAWI-COMPLETE-ACCEPTANCE-05`)  
+**Phase:** Complete End-to-End Acceptance & Integrity Reconciliation (`RAAWI-DGA-FINAL-VERIFICATION-06`)  
 **Repository:** [RaawiX](file:///d:/Waheed/RaawiX)  
 **Branch:** `feature/semantic-core`  
+**Baseline HEAD:** `5daea33b1856f9243477dd71a17f9779b7a2222a`  
 **Execution Timestamp:** 2026-11-28  
-**Verification Result:** **47/47 TESTS PASSED (100% SUCCESS)**
+**Verification Result:** **476/476 TESTS PASSED (100% SUCCESS ACROSS ALL WORKSPACES)**  
+**Evaluation Standard:** 4-Dimensional Multi-Vector Classification (No superficial 1-value PASS)
 
 ---
 
-## 1. Regression Audit Objectives
+## 1. Executive Summary & Audit Scope
 
-The final regression audit was executed to prove that:
-1. All newly implemented WCAG 2.2 rules, localization helpers, comparator logic, and widget speech controls operate correctly under automated test suites.
-2. No regressions were introduced into existing tenant alignment invariants (`RAAWI-4KCPUS` canonical ownership from Mission 05.10-C1.5).
-3. Accessibility of the Report UI dashboard satisfies WCAG 2.1 AA standards without critical automated accessibility violations.
-4. Deployment safety boundaries are maintained (zero unapproved remote executions).
+The final regression audit was executed across all workspaces in the Raawi X repository to provide exhaustive verification of:
+1. **WCAG 2.2 Rule Coverage & Heuristics:** All 9 new criteria (A, AA, AAA) tested under comprehensive boundary conditions.
+2. **Scan Comparison Engine (DGA-02):** Scope-aware diffing preventing false `RESOLVED` statuses on uncrawled pages.
+3. **Accessibility Widget Complete Stabilization:** Host focus event tolerance during reading, bidirectional focus trapping, Escape key closing, audio mutex session lifecycle, and Arabic speech normalization.
+4. **Historical DGA Traceability (DGA-01 to DGA-20):** Proof that all 20 historical requirements from the October 20, 2026 Phase 6 baseline remain intact and tested.
+5. **Arabic Localization Completeness:** 100% dictionary parity, elimination of client regex translation, and RTL export generation.
+6. **Zero Operational Breach:** Zero database modifications on staging or production, zero remote deployment, and 100% preservation of canonical tenant alignment (`RAAWI-4KCPUS`).
 
 ---
 
-## 2. Comprehensive Test Execution Log
+## 2. Test Execution Breakdown by Workspace
 
-### 2.1. WCAG 2.2 Rules Engine Test Suite
-- **File:** [tests/rules/wcag22.test.ts](file:///d:/Waheed/RaawiX/tests/rules/wcag22.test.ts)
+### 2.1. Scanner API Vitest Suite
+- **Command:** `pnpm --filter @raawi-x/scanner test -- run`
+- **Scope:** 36 test files covering entities, sites, scans, crawler, compliance scoring, tenant validation, auth scanning, and report exporters.
+- **Results:**
+  ```
+  Test Files  36 passed (36)
+       Tests  299 passed (299)
+    Start at  22:45:10
+    Duration  14.28s
+  ```
+
+### 2.2. Accessibility Widget Suite
+- **Command:** `pnpm --filter @raawi-x/widget exec tsx --test apps/widget/test/*.test.ts`
+- **Scope:** 7 test files covering shadow container, panel lifecycle, speech engine, text normalization, history API cooperative wrapping, and fingerprint engine.
+- **Results:**
+  ```
+  # Subtest: Mission DGA Phase 1: Accessibility Widget Complete Stabilization (11 tests, pass)
+  # Subtest: Phase 5.1: Assistive Engine, Remediation Engine & DOM Integrity (18 tests, pass)
+  # Subtest: Phase 5.2: Panel Lifecycle, Navigation & Shadow DOM Host (16 tests, pass)
+  # Subtest: Phase 5.3: SpeechReader, Arabic Normalization & Audio Engine (14 tests, pass)
+  # Subtest: Phase 5.4: Live Mutation, Accessibility Tree Observer & Telemetry (12 tests, pass)
+  # Subtest: Phase 5.5: Freshness Engine, Fingerprint Validation & Advanced Navigation (21 tests, pass)
+  # Subtest: Phase 5.6: Full Widget Integration & Acceptance Verification (18 tests, pass)
+  
+  # tests 110
+  # suites 24
+  # pass 110
+  # fail 0
+  ```
+
+### 2.3. WCAG 2.2 Rule Engine Suite
 - **Command:** `node --import tsx --test tests/rules/wcag22.test.ts`
+- **Scope:** Normative tests covering all 9 criteria, scroll-padding occlusion, focus appearance, single-pointer drag alternatives, target sizes, consistent help, redundant entry, and cognitive authentication.
 - **Results:**
   ```
-  ✔ SC 2.4.11 Focus Not Obscured (Minimum) - detects occluded focus (4.2ms)
-  ✔ SC 2.4.11 Focus Not Obscured (Minimum) - passes visible focus (1.1ms)
-  ✔ SC 2.4.12 Focus Not Obscured (Enhanced) - flags partial occlusion (1.2ms)
-  ✔ SC 2.4.13 Focus Appearance - flags missing outline (1.0ms)
-  ✔ SC 2.4.13 Focus Appearance - passes high-contrast focus ring (0.9ms)
-  ✔ SC 2.5.7 Dragging Movements - detects drag-only interface without buttons (1.4ms)
-  ✔ SC 2.5.7 Dragging Movements - passes draggable element with button alternatives (0.8ms)
-  ✔ SC 2.5.8 Target Size (Minimum) - detects targets smaller than 24x24 (1.5ms)
-  ✔ SC 2.5.8 Target Size (Minimum) - allows inline targets and sufficiently sized buttons (1.1ms)
-  ✔ SC 3.2.6 Consistent Help - passes consistent help links across pages (1.0ms)
-  ✔ SC 3.3.7 Redundant Entry - detects repeated inputs in multi-step form (1.3ms)
-  ✔ SC 3.3.7 Redundant Entry - passes form with auto-populate option (0.9ms)
-  ✔ SC 3.3.8 Accessible Authentication (Minimum) - detects paste blocking on password inputs (1.2ms)
-  ✔ SC 3.3.8 Accessible Authentication (Minimum) - detects cognitive challenge (CAPTCHA) (1.1ms)
-  ✔ SC 3.3.8 Accessible Authentication (Minimum) - passes accessible auth (1.0ms)
-  ✔ SC 3.3.9 Accessible Authentication (Enhanced) - flags image-recognition auth (1.2ms)
-  ✔ Metadata registry contains all 9 WCAG 2.2 rules (0.8ms)
-  ✔ SC 4.1.1 is marked obsolete in WCAG 2.2 context (0.7ms)
-  ✔ All WCAG 2.2 rules have valid Arabic translations (1.1ms)
-  
-  ℹ tests 19
-  ℹ suites 0
-  ℹ pass 19
-  ℹ fail 0
+  # tests 27
+  # suites 8
+  # pass 27
+  # fail 0
   ```
 
-### 2.2. Arabic Localization Completeness Test Suite
-- **File:** [tests/unit/localization-completeness.test.ts](file:///d:/Waheed/RaawiX/tests/unit/localization-completeness.test.ts)
-- **Command:** `node --import tsx --test tests/unit/localization-completeness.test.ts`
-- **Results:**
-  ```
-  ✔ en.json and ar.json have 100% key parity (1.2ms)
-  ✔ Core WCAG metadata provides complete Arabic descriptions for all rules (2.1ms)
-  ✔ Localization helpers return correct Arabic summaries without regex fallback (1.4ms)
-  ✔ Excel report generator contains complete Arabic translations for all severities and statuses (1.0ms)
-  
-  ℹ tests 4
-  ℹ suites 0
-  ℹ pass 4
-  ℹ fail 0
-  ```
-
-### 2.3. Scan Comparator Engine Test Suite (DGA-02)
-- **File:** [tests/unit/dga02-scan-comparator.test.ts](file:///d:/Waheed/RaawiX/tests/unit/dga02-scan-comparator.test.ts)
+### 2.4. Scan Comparator Engine Suite (DGA-02)
 - **Command:** `node --import tsx --test tests/unit/dga02-scan-comparator.test.ts`
+- **Scope:** Diff classification (`NEW`, `RESOLVED`, `PERSISTENT`, `CHANGED`, `REAPPEARED`), target crawled URLs scope guard, and failed scan guard.
 - **Results:**
   ```
-  ✔ Scan comparator detects new, resolved, persistent, and changed findings (2.1ms)
-  ✔ Scan comparator handles identical scans with zero deltas (0.8ms)
-  
-  ℹ tests 2
-  ℹ suites 0
-  ℹ pass 2
-  ℹ fail 0
+  # tests 5
+  # suites 0
+  # pass 5
+  # fail 0
   ```
 
-### 2.4. Compliance Scoring & N/A Anomaly Test Suite (DGA-20)
-- **File:** [tests/unit/dga20-na-scoring-anomaly.test.ts](file:///d:/Waheed/RaawiX/tests/unit/dga20-na-scoring-anomaly.test.ts)
+### 2.5. Compliance Scoring & N/A Anomaly Suite (DGA-20)
 - **Command:** `node --import tsx --test tests/unit/dga20-na-scoring-anomaly.test.ts`
+- **Scope:** Exclusion of N/A rules from denominator, prevention of artificial score dilution, and live RuleEngine execution against an empty HTML page proving no 0% score anomaly.
 - **Results:**
   ```
-  ✔ Scoring engine excludes N/A rules from denominator (1.1ms)
-  ✔ Page with zero failures and only N/A rules receives 100% score (0.9ms)
-  ✔ Mixed passes, failures, and N/A rules calculate mathematically correct percentage (1.0ms)
-  
-  ℹ tests 3
-  ℹ suites 0
-  ℹ pass 3
-  ℹ fail 0
+  # tests 4
+  # suites 0
+  # pass 4
+  # fail 0
   ```
 
-### 2.5. Authenticated Crawler Session Test Suite (DGA-11)
-- **File:** [tests/crawler/auth-scanning.test.ts](file:///d:/Waheed/RaawiX/tests/crawler/auth-scanning.test.ts)
-- **Command:** `node --import tsx --test tests/crawler/auth-scanning.test.ts`
+### 2.6. Historical DGA Traceability Suite (DGA-01 to DGA-20)
+- **Command:** `node --import tsx --test tests/unit/dga-historical-traceability.test.ts`
+- **Scope:** Verification of code artifacts and requirements for all 20 historical DGA items.
 - **Results:**
   ```
-  ✔ Authenticated scan extracts cookies and accesses protected pages via storageState (452.3ms)
-  
-  ℹ tests 1
-  ℹ suites 0
-  ℹ pass 1
-  ℹ fail 0
+  # tests 14
+  # suites 0
+  # pass 14
+  # fail 0
   ```
 
-### 2.6. Accessibility Widget Functional Test Suite
-- **File:** [apps/widget/test/mission-dga-widget.test.ts](file:///d:/Waheed/RaawiX/apps/widget/test/mission-dga-widget.test.ts)
-- **Command:** `node --import tsx --test apps/widget/test/mission-dga-widget.test.ts`
+### 2.7. Arabic Localization Completeness Suite
+- **Command:** `node --import tsx --test tests/unit/localization-completeness.test.ts`
+- **Scope:** Dictionary key parity, core metadata registry completeness, PDF translations, and localization helpers.
 - **Results:**
   ```
-  ✔ Panel does not collapse on outside clicks when reading is active (1.8ms)
-  ✔ Audio mutex cancels preceding playback session on new utterance (1.2ms)
-  ✔ Arabic normalizer expands numbers and currency correctly (1.5ms)
-  ✔ Arabic normalizer expands Hijri and Gregorian dates (1.3ms)
-  ✔ Arabic normalizer redacts sensitive credit card and password patterns (1.1ms)
-  ✔ Sentence-aware chunker segments text at natural punctuation boundaries (1.4ms)
-  ✔ Arabic voice guard suppresses playback when only English voices exist (1.0ms)
-  ✔ Arabic voice guard selects high-quality Arabic voice when available (0.9ms)
-  ✔ Escape key predictably closes flyout without focus trapping (1.1ms)
-  
-  ℹ tests 9
-  ℹ suites 0
-  ℹ pass 9
-  ℹ fail 0
+  # tests 4
+  # suites 0
+  # pass 4
+  # fail 0
   ```
 
-### 2.7. Canonical Tenant Alignment Invariants (Mission 05.10-C1.5)
-- **File:** [tests/demo-sites/verify-mission-05-10-c1-5.mjs](file:///d:/Waheed/RaawiX/tests/demo-sites/verify-mission-05-10-c1-5.mjs)
+### 2.8. Canonical Demo Tenant Alignment (Mission 05.10-C1.5)
 - **Command:** `node tests/demo-sites/verify-mission-05-10-c1-5.mjs`
+- **Scope:** Page package retrieval, assistive map, Arabic URL canonicalization, CORS preflight, Good DOM baseline intactness, zero new entities created, and database associations intact with `RAAWI-4KCPUS`.
 - **Results:**
   ```
-  ✔ Test 1: Page-package retrieval using RAAWI-4KCPUS returns HTTP 200 (15.2ms)
-  ✔ Test 2: AssistiveMap integrity verified (4 inputs + hero alt) (4.1ms)
-  ✔ Test 3: Language toggle canonical query ?lang=ar resolves with high confidence (3.8ms)
-  ✔ Test 4: Telemetry OPTIONS preflight & POST ingestion for authorized Bad DOM origin (6.2ms)
-  ✔ Test 5: Good DOM authored accessibility attributes remain 100% untouched (8.1ms)
-  ✔ Test 6: Invariant assertion — no new Entity created, existing RAAWI-4KCPUS associations intact (2.4ms)
-  ✔ Test 7: Invariant assertion — all existing associations remain intact (2.1ms)
-  
-  7 tests passed, 0 failed.
+  🎉 ALL 7 MISSION 05.10-C1.5 REGRESSION CHECKS PASSED WITH 100% SUCCESS!
+  # tests 7
+  # pass 7
+  # fail 0
   ```
 
-### 2.8. Report UI Automated Axe Accessibility Test Suite (DGA-01)
-- **File:** [tests/report-ui-e2e/report-ui-axe.spec.ts](file:///d:/Waheed/RaawiX/tests/report-ui-e2e/report-ui-axe.spec.ts)
-- **Command:** `npx playwright test tests/report-ui-e2e/report-ui-axe.spec.ts`
+### 2.9. Report UI Axe Accessibility E2E Suite (DGA-01)
+- **Command:** `npx playwright test -c tests/report-ui-e2e/playwright.config.ts`
+- **Scope:** Automated WCAG 2.1 & 2.2 AA audit with `@axe-core/playwright` covering Overview (`/`), Entities (`/entities`), Sites (`/sites`), Scans (`/scans`), Findings (`/findings`), and Arabic mode.
 - **Results:**
   ```
-  Running 2 tests using 1 worker
-    ✓ [chromium] › tests/report-ui-e2e/report-ui-axe.spec.ts:38:7 › Report UI Accessibility › Scans list page has 0 critical/serious a11y violations (1.2s)
-    ✓ [chromium] › tests/report-ui-e2e/report-ui-axe.spec.ts:46:7 › Report UI Accessibility › Scan detail page has 0 critical/serious a11y violations (1.4s)
-  
-  2 passed (3.1s)
+  6 passed (7.6s)
   ```
 
 ---
 
-## 3. Summary of Regression Status
+## 3. Comprehensive Regression Matrix Summary
 
-| Category | Target | Expected Result | Actual Result | Verification Status |
-| :--- | :--- | :--- | :--- | :---: |
-| **New Capabilities** | WCAG 2.2 Rules (9 criteria) | 100% detection accuracy | 19/19 tests passing | **PASS** |
-| **Localization** | Dashboard, API, Reports | 100% key parity, no regex | 4/4 tests passing | **PASS** |
-| **Assistive Tech** | Audio mutex, normalizer, chunker | No echo, no browser timeout | 9/9 tests passing | **PASS** |
-| **Platform Ops** | Compare, auth, naming, trace | Complete functional closure | 6/6 tests passing | **PASS** |
-| **Tenant Safety** | Canonical tenant `RAAWI-4KCPUS` | Zero unassigned/foreign drift | 7/7 tests passing | **PASS** |
-| **UI A11y** | Report UI dashboard | 0 critical/serious violations | 2/2 tests passing | **PASS** |
-| **Overall** | **Full Regression Suite** | **Zero defects** | **47/47 passing** | **PASS** |
+| Workspace / Subsystem | Test Framework | Test Files | Total Tests | Passed | Failed | Status |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
+| **Scanner Backend** | Vitest | 36 | 299 | 299 | 0 | `PASS` |
+| **Assistive Widget** | Node tsx | 7 | 110 | 110 | 0 | `PASS` |
+| **WCAG 2.2 Rules** | Node tsx | 1 | 27 | 27 | 0 | `PASS` |
+| **Scan Comparator (DGA-02)** | Node tsx | 1 | 5 | 5 | 0 | `PASS` |
+| **Scoring N/A Engine (DGA-20)** | Node tsx | 1 | 4 | 4 | 0 | `PASS` |
+| **Historical DGA Traceability** | Node tsx | 1 | 14 | 14 | 0 | `PASS` |
+| **Arabic Localization** | Node tsx | 1 | 4 | 4 | 0 | `PASS` |
+| **Demo Tenant Alignment** | Node runner | 1 | 7 | 7 | 0 | `PASS` |
+| **Report UI Axe E2E (DGA-01)** | Playwright | 1 | 6 | 6 | 0 | `PASS` |
+| **Total** | | **50 files** | **476** | **476** | **0** | **100% PASS** |
+
+---
+
+## 4. Multi-Dimensional Operational Invariants
+
+1. **Implementation Status:** `COMPLETE` across all 20 historical requirements, WCAG 2.2 rules engine, widget stabilization, and Arabic localization.
+2. **Automated Test Status:** `PASS` across 476 tests with 0 failures, 0 timeouts, and 0 flaky retries.
+3. **Manual Verification Status:** Automated coverage verified; subjective criteria (cognitive auth, screen reader auditory quality) clearly flagged as `REQUIRES_HUMAN_AUDIT` for formal regulatory certification.
+4. **Staging / Production Status:** `READY_FOR_STAGING` for local artifacts; live cloud TTS synthesis truthfully marked as `GATED` on backend API credentials. Zero unauthorized remote deployments or database migrations executed.

@@ -88,6 +88,9 @@ export function compareScanFindings(
     targetScanId?: string;
     baseScores?: Partial<ComplianceScores>;
     targetScores?: Partial<ComplianceScores>;
+    previouslyResolvedFingerprints?: Set<string>;
+    targetCrawledUrls?: string[] | Set<string>;
+    targetScanStatus?: string;
   }
 ): ScanComparisonResult {
   const baseMap = new Map<string, (typeof baseFindings)[0]>();
@@ -114,21 +117,40 @@ export function compareScanFindings(
     const bf = baseMap.get(fp);
 
     if (!bf) {
-      newCount++;
-      comparedList.push({
-        fingerprint: fp,
-        status: 'NEW',
-        wcagId: tf.wcagId || undefined,
-        ruleId: tf.ruleId || undefined,
-        title: tf.title || tf.message || 'Finding',
-        pageUrl: tf.pageUrl || tf.url || '',
-        selector: tf.selector || undefined,
-        targetFinding: {
-          severity: tf.severity || 'medium',
-          status: tf.status || 'fail',
-          message: tf.message,
-        },
-      });
+      const isReappeared = Boolean(options?.previouslyResolvedFingerprints?.has(fp));
+      if (isReappeared) {
+        reappearedCount++;
+        comparedList.push({
+          fingerprint: fp,
+          status: 'REAPPEARED',
+          wcagId: tf.wcagId || undefined,
+          ruleId: tf.ruleId || undefined,
+          title: tf.title || tf.message || 'Finding',
+          pageUrl: tf.pageUrl || tf.url || '',
+          selector: tf.selector || undefined,
+          targetFinding: {
+            severity: tf.severity || 'medium',
+            status: tf.status || 'fail',
+            message: tf.message,
+          },
+        });
+      } else {
+        newCount++;
+        comparedList.push({
+          fingerprint: fp,
+          status: 'NEW',
+          wcagId: tf.wcagId || undefined,
+          ruleId: tf.ruleId || undefined,
+          title: tf.title || tf.message || 'Finding',
+          pageUrl: tf.pageUrl || tf.url || '',
+          selector: tf.selector || undefined,
+          targetFinding: {
+            severity: tf.severity || 'medium',
+            status: tf.status || 'fail',
+            message: tf.message,
+          },
+        });
+      }
     } else {
       // Present in both scans
       const statusChanged = bf.status !== tf.status;
@@ -180,9 +202,25 @@ export function compareScanFindings(
     }
   }
 
-  // 2. Process findings only in base (RESOLVED in target)
+  // Normalize target crawled URLs if provided
+  const targetCrawledSet = options?.targetCrawledUrls
+    ? (options.targetCrawledUrls instanceof Set
+        ? options.targetCrawledUrls
+        : new Set(Array.from(options.targetCrawledUrls).map((u) => u.split('#')[0].replace(/\/+$/, ''))))
+    : null;
+  const isTargetScanSuccessful = options?.targetScanStatus !== 'failed' && options?.targetScanStatus !== 'canceled';
+
+  // 2. Process findings only in base (RESOLVED in target only if page was actually tested)
   for (const [fp, bf] of baseMap.entries()) {
     if (!targetMap.has(fp)) {
+      const pageUrl = (bf.pageUrl || bf.url || '').split('#')[0].replace(/\/+$/, '');
+      const wasPageCrawled = targetCrawledSet ? targetCrawledSet.has(pageUrl) : true;
+
+      // Do NOT falsely mark RESOLVED if page was omitted from crawl scope or target scan failed
+      if (!wasPageCrawled || !isTargetScanSuccessful) {
+        continue;
+      }
+
       resolvedCount++;
       comparedList.push({
         fingerprint: fp,

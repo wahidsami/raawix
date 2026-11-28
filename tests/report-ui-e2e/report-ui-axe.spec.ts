@@ -54,12 +54,72 @@ test.afterAll(async () => {
 });
 
 test.describe('DGA-01: Report UI Automated Axe Accessibility Audit', () => {
-  test('Report UI landing/dashboard conforms to WCAG 2.1 & 2.2 AA with 0 critical violations', async ({ page }) => {
+  test('Overview landing page conforms to WCAG 2.1 & 2.2 AA with 0 critical violations', async ({ page }) => {
     await page.goto(`http://127.0.0.1:${serverPort}/`);
     await page.waitForLoadState('domcontentloaded');
 
     const accessibilityScanResults = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+
+    const criticalViolations = accessibilityScanResults.violations.filter(
+      (v) => v.impact === 'critical'
+    );
+
+    expect(criticalViolations).toEqual([]);
+  });
+
+  test('Entities page (/entities) conforms to WCAG AA with 0 critical violations', async ({ page }) => {
+    await page.goto(`http://127.0.0.1:${serverPort}/entities`);
+    await page.waitForLoadState('domcontentloaded');
+
+    const accessibilityScanResults = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+      .analyze();
+
+    const criticalViolations = accessibilityScanResults.violations.filter(
+      (v) => v.impact === 'critical'
+    );
+
+    expect(criticalViolations).toEqual([]);
+  });
+
+  test('Websites page (/sites) conforms to WCAG AA with 0 critical violations', async ({ page }) => {
+    await page.goto(`http://127.0.0.1:${serverPort}/sites`);
+    await page.waitForLoadState('domcontentloaded');
+
+    const accessibilityScanResults = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+      .analyze();
+
+    const criticalViolations = accessibilityScanResults.violations.filter(
+      (v) => v.impact === 'critical'
+    );
+
+    expect(criticalViolations).toEqual([]);
+  });
+
+  test('Scans list page (/scans) conforms to WCAG AA with 0 critical violations', async ({ page }) => {
+    await page.goto(`http://127.0.0.1:${serverPort}/scans`);
+    await page.waitForLoadState('domcontentloaded');
+
+    const accessibilityScanResults = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+      .analyze();
+
+    const criticalViolations = accessibilityScanResults.violations.filter(
+      (v) => v.impact === 'critical'
+    );
+
+    expect(criticalViolations).toEqual([]);
+  });
+
+  test('Findings page (/findings) conforms to WCAG AA with 0 critical violations', async ({ page }) => {
+    await page.goto(`http://127.0.0.1:${serverPort}/findings`);
+    await page.waitForLoadState('domcontentloaded');
+
+    const accessibilityScanResults = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
       .analyze();
 
     const criticalViolations = accessibilityScanResults.violations.filter(

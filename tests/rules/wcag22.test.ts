@@ -61,27 +61,67 @@ describe('WCAG 2.2 Rules Engine Suite', () => {
       assert.equal(result.level, 'AA');
     });
 
-    it('flags needs_review or fail when fixed overlay element obscures interactive components', () => {
+    it('fails when full-viewport overlay completely obscures interactive components without scroll-padding', () => {
       const page = createMockPage(`
         <!DOCTYPE html>
         <html>
           <body>
-            <div style="position: fixed; top: 0; left: 0; width: 100%; height: 80px; z-index: 9999;">
-              Sticky Header
+            <div style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 9999;">
+              Fullscreen blocking modal overlay
             </div>
-            <main style="margin-top: 20px;">
-              <input type="text" id="top-input" style="position: absolute; top: 10px;" />
+            <main>
+              <input type="text" id="blocked-input" />
             </main>
           </body>
         </html>
       `);
       const result = wcag2411Rule.evaluate(page);
-      assert.ok(['fail', 'needs_review'].includes(result.status));
+      assert.equal(result.status, 'fail');
+      assert.equal(result.level, 'AA');
+      assert.ok(result.evidence.length > 0);
+    });
+
+    it('flags needs_review when sticky header partially overlaps content without scroll-padding', () => {
+      const page = createMockPage(`
+        <!DOCTYPE html>
+        <html>
+          <body>
+            <div style="position: fixed; top: 0; left: 0; width: 100%; height: 60px;">
+              Sticky Header
+            </div>
+            <main style="margin-top: 20px;">
+              <input type="text" id="top-input" />
+            </main>
+          </body>
+        </html>
+      `);
+      const result = wcag2411Rule.evaluate(page);
+      assert.equal(result.status, 'needs_review');
+      assert.equal(result.level, 'AA');
+    });
+
+    it('passes when sticky header has scroll-padding mitigation', () => {
+      const page = createMockPage(`
+        <!DOCTYPE html>
+        <html style="scroll-padding-top: 80px;">
+          <body>
+            <div style="position: fixed; top: 0; left: 0; width: 100%; height: 60px;">
+              Sticky Header with scroll padding
+            </div>
+            <main>
+              <input type="text" id="top-input" />
+            </main>
+          </body>
+        </html>
+      `);
+      const result = wcag2411Rule.evaluate(page);
+      assert.equal(result.status, 'pass');
+      assert.equal(result.level, 'AA');
     });
   });
 
   describe('SC 2.4.12: Focus Not Obscured (Enhanced) (AAA)', () => {
-    it('verifies strict non-obscuration level AAA', () => {
+    it('verifies strict non-obscuration level AAA passes when no fixed overlays exist', () => {
       const page = createMockPage(`
         <!DOCTYPE html>
         <html>
@@ -93,6 +133,21 @@ describe('WCAG 2.2 Rules Engine Suite', () => {
       `);
       const result = wcag2412Rule.evaluate(page);
       assert.equal(result.status, 'pass');
+      assert.equal(result.level, 'AAA');
+    });
+
+    it('flags needs_review when any fixed overlay could partially obscure focused elements', () => {
+      const page = createMockPage(`
+        <!DOCTYPE html>
+        <html>
+          <body>
+            <div style="position: fixed; bottom: 0; width: 100%; height: 50px;">Floating Banner</div>
+            <main><button id="btn">Click me</button></main>
+          </body>
+        </html>
+      `);
+      const result = wcag2412Rule.evaluate(page);
+      assert.equal(result.status, 'needs_review');
       assert.equal(result.level, 'AAA');
     });
   });
@@ -116,6 +171,25 @@ describe('WCAG 2.2 Rules Engine Suite', () => {
       assert.equal(result.status, 'fail');
       assert.equal(result.level, 'AAA');
       assert.ok(result.evidence.length > 0);
+    });
+
+    it('does not fail when outline: none is accompanied by high-contrast box-shadow replacement', () => {
+      const page = createMockPage(`
+        <!DOCTYPE html>
+        <html>
+          <head>
+            <style>
+              button:focus { outline: none; box-shadow: 0 0 0 3px #0056b3; }
+            </style>
+          </head>
+          <body>
+            <button id="custom-focus-btn">Custom box-shadow focus</button>
+          </body>
+        </html>
+      `);
+      const result = wcag2413Rule.evaluate(page);
+      assert.notEqual(result.status, 'fail');
+      assert.ok(['pass', 'needs_review'].includes(result.status));
     });
 
     it('passes when focus indicator is preserved or enhanced', () => {
@@ -152,7 +226,7 @@ describe('WCAG 2.2 Rules Engine Suite', () => {
       assert.equal(result.level, 'AA');
     });
 
-    it('passes when draggable element provides single-pointer keyboard/click alternatives', () => {
+    it('passes when draggable element provides single-pointer button alternatives', () => {
       const page = createMockPage(`
         <!DOCTYPE html>
         <html>
@@ -164,7 +238,21 @@ describe('WCAG 2.2 Rules Engine Suite', () => {
         </html>
       `);
       const result = wcag257Rule.evaluate(page);
-      assert.ok(['pass', 'needs_review'].includes(result.status));
+      assert.equal(result.status, 'pass');
+    });
+
+    it('passes when draggable element provides non-button single-pointer controls (stepper / text input)', () => {
+      const page = createMockPage(`
+        <!DOCTYPE html>
+        <html>
+          <body>
+            <div draggable="true" id="drag-slider">Volume Slider</div>
+            <input type="number" min="0" max="100" value="50" aria-label="Volume level" />
+          </body>
+        </html>
+      `);
+      const result = wcag257Rule.evaluate(page);
+      assert.equal(result.status, 'pass');
     });
   });
 
@@ -190,6 +278,45 @@ describe('WCAG 2.2 Rules Engine Suite', () => {
         <html>
           <body>
             <button style="width: 44px; height: 44px;" id="good-btn">Click</button>
+          </body>
+        </html>
+      `);
+      const result = wcag258Rule.evaluate(page);
+      assert.equal(result.status, 'pass');
+    });
+
+    it('passes under the inline link exception in a sentence', () => {
+      const page = createMockPage(`
+        <!DOCTYPE html>
+        <html>
+          <body>
+            <p>For more details, visit our <a href="/terms" style="width: 12px; height: 12px;">Terms of Service</a> page.</p>
+          </body>
+        </html>
+      `);
+      const result = wcag258Rule.evaluate(page);
+      assert.equal(result.status, 'pass');
+    });
+
+    it('passes under the native user-agent control exception (unmodified checkbox)', () => {
+      const page = createMockPage(`
+        <!DOCTYPE html>
+        <html>
+          <body>
+            <label><input type="checkbox" id="agree" /> I agree</label>
+          </body>
+        </html>
+      `);
+      const result = wcag258Rule.evaluate(page);
+      assert.equal(result.status, 'pass');
+    });
+
+    it('passes under the 24px spacing-circle exception with margin offset', () => {
+      const page = createMockPage(`
+        <!DOCTYPE html>
+        <html>
+          <body>
+            <button style="width: 16px; height: 28px; margin-left: 10px; margin-right: 10px;" id="spaced-btn">i</button>
           </body>
         </html>
       `);

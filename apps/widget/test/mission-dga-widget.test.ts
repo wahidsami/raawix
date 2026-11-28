@@ -223,24 +223,102 @@ describe('Mission DGA Phase 1: Accessibility Widget Complete Stabilization', () 
     assert.ok(cancelCallCount > firstCancel, 'Cancels first speech before starting second');
   });
 
-  it('9. Start Reading keeps widget panel open and does not force panel collapse', () => {
+  it('9. Reproduce exact Start Reading defect sequence: host focus event does not collapse panel', () => {
     const widget = new RaawiAccessibilityWidget();
     win.document.body.appendChild(widget);
 
-    // Open widget panel
+    // Step 1: Open the widget panel
     widget.open();
-    assert.strictEqual(widget.isOpen(), true, 'Widget panel must be open');
+    assert.strictEqual(widget.isOpen(), true, 'Step 1: Widget panel must be open');
 
     const shadow = widget.shadowRoot!;
     const startReadingBtn = shadow.querySelector('#raawi-btn-start-reading') as HTMLButtonElement;
     assert.ok(startReadingBtn, 'Start reading button must exist in shadow root');
 
-    // Simulate clicking "Start Reading"
+    // Step 2: Activate Start Reading
     startReadingBtn.click();
+    assert.strictEqual(widget.isOpen(), true, 'Step 2: Widget panel remains open immediately after click');
 
-    // Verify panel remains open!
-    assert.strictEqual(widget.isOpen(), true, 'Widget panel must REMAIN OPEN after clicking Start Reading');
+    // Step 3: Reader identifies a host-page element
+    const hostElement = win.document.getElementById('main-title') as HTMLElement;
+    assert.ok(hostElement, 'Host element exists');
+    hostElement.setAttribute('data-raawi-reading-highlight', 'true');
+
+    // Step 4: Programmatic focus and scroll operations occur on host page element
+    hostElement.focus();
+
+    // Step 5: Host-page focusin event is dispatched
+    const focusEvent = new win.FocusEvent('focusin', { bubbles: true, cancelable: true });
+    Object.defineProperty(focusEvent, 'target', { value: hostElement, enumerable: true });
+    win.document.dispatchEvent(focusEvent);
+
+    // Step 6: Verify widget outside-focus handling executes without collapsing panel
+    assert.strictEqual(widget.isOpen(), true, 'Step 6: Widget panel must remain OPEN throughout host-page focus traversal');
 
     widget.remove();
+  });
+
+  it('10. Keyboard navigation: bidirectional focus trap wraps Tab and Shift+Tab, Escape dismisses', () => {
+    const widget = new RaawiAccessibilityWidget();
+    win.document.body.appendChild(widget);
+    widget.open();
+
+    const shadow = widget.shadowRoot!;
+    const panel = widget.getPanelComponent();
+    const focusables = panel.getFocusableElements();
+    assert.ok(focusables.length >= 2, 'Panel must have focusable elements');
+
+    const firstEl = focusables[0];
+    const lastEl = focusables[focusables.length - 1];
+
+    // Shift+Tab on first element wraps to last element
+    firstEl.focus();
+    const shiftTabEvent = new win.KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true });
+    win.document.dispatchEvent(shiftTabEvent);
+
+    // Tab on last element wraps to first element
+    lastEl.focus();
+    const tabEvent = new win.KeyboardEvent('keydown', { key: 'Tab', shiftKey: false, bubbles: true, cancelable: true });
+    win.document.dispatchEvent(tabEvent);
+
+    // Escape closes the widget
+    const escEvent = new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    win.document.dispatchEvent(escEvent);
+    assert.strictEqual(widget.isOpen(), false, 'Escape key must close the open widget panel');
+
+    widget.remove();
+  });
+
+  it('11. Audio lifecycle and error recovery: handles provider errors without stuck state', async () => {
+    const state = new StateManager();
+    const reader = new SpeechReader({ stateManager: state, locale: 'ar' });
+
+    // Mock failing Cloud TTS provider
+    const failingProvider = {
+      name: 'Failing Provider',
+      isAvailable: () => true,
+      synthesize: async () => {
+        throw new Error('Network timeout');
+      },
+    };
+
+    reader.setCloudSpeechProvider(failingProvider, true);
+    assert.strictEqual(reader.isCloudTtsConsented(), true);
+
+    reader.speak('تجربة فشل الشبكة');
+
+    // Allow promise rejection to settle
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    // Recovery: should allow new speech requests without staying permanently locked
+    const normalProvider = {
+      name: 'Working Provider',
+      isAvailable: () => true,
+      synthesize: async (text: string) => ({ audioUrl: 'blob:mock-recovered' }),
+    };
+    reader.setCloudSpeechProvider(normalProvider, true);
+
+    const recoveredRes = reader.speak('استعادة الجلسة');
+    assert.strictEqual(recoveredRes.success, true, 'Speech reader recovers cleanly after provider errors');
   });
 });

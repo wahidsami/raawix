@@ -217,11 +217,38 @@ export const wcag2411Rule: Rule = {
     // Inspect if scroll-padding or scroll-margin is configured on root/body/main
     const hasScrollPadding = page.html.includes('scroll-padding') || page.html.includes('scroll-margin');
 
+    // Check for fully obscured elements (e.g. 100% width/height fixed modal/overlay that completely hides underlying focus)
+    const fullyObscured = stickyOverlays.filter((el) => {
+      const style = el.getAttribute('style') || '';
+      return (
+        (style.includes('height: 100%') || style.includes('height:100%') || style.includes('bottom: 0')) &&
+        (style.includes('width: 100%') || style.includes('width:100%') || style.includes('right: 0'))
+      );
+    });
+
+    if (fullyObscured.length > 0 && !hasScrollPadding) {
+      return {
+        ruleId: 'wcag-2.4.11',
+        wcagId: '2.4.11',
+        level: 'AA',
+        status: 'fail',
+        confidence: 'high',
+        evidence: fullyObscured.map((el) => ({
+          type: 'element',
+          value: el.outerHTML.substring(0, 300),
+          selector: getElementSelector(el),
+          description: 'Full-viewport overlay completely obscures keyboard focus on underlying interactive components.',
+        })),
+        howToVerify: 'Ensure modal dialogs and fullscreen overlays hide underlying background elements with inert or aria-hidden.',
+        message: `Detected ${fullyObscured.length} fullscreen overlay(s) completely obscuring focused controls (violates SC 2.4.11 Level AA).`,
+      };
+    }
+
     if (!hasScrollPadding) {
       return {
         ruleId: 'wcag-2.4.11',
         wcagId: '2.4.11',
-      level: 'AA',
+        level: 'AA',
         status: 'needs_review',
         confidence: 'medium',
         evidence: stickyOverlays.map((el) => ({
@@ -411,10 +438,12 @@ export const wcag257Rule: Rule = {
 
     const violations: EvidenceItem[] = [];
     draggables.forEach((el) => {
-      // Check if neighboring buttons exist for non-dragging control (e.g. up/down, move buttons)
+      // Check if neighboring controls exist for non-dragging operation (buttons, clickable links, inputs, steppers)
       const parent = el.parentElement;
-      const siblingButtons = parent?.querySelectorAll('button, [role="button"]') || [];
-      if (siblingButtons.length === 0) {
+      const singlePointerAlternatives = parent?.querySelectorAll(
+        'button, [role="button"], a[href], input, select, textarea, [tabindex], [onclick], .step-control, .stepper'
+      ) || [];
+      if (singlePointerAlternatives.length === 0) {
         violations.push({
           type: 'element',
           value: el.outerHTML.substring(0, 300),
