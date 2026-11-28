@@ -223,3 +223,59 @@
 ### Phase 5: Git Commit & Remote Push
 - [x] Commit and push changes to `origin/feature/semantic-core`.
 - [x] Deliver detailed final safety review report.
+
+---
+
+# Tasks — Mission 05.10-C1.4: Staging Foreign Ownership Forensic Investigation
+
+**Mission ID:** `RAAWIX-M05.10-C1.4`  
+**Repository:** `d:\Waheed\RaawiX`  
+**Branch:** `feature/semantic-core`  
+**Baseline HEAD:** `536e2b1442111d4d8ef8cf1d1b023f03b22cf331`  
+
+## Implementation Checklist
+
+### Phase 1: Phase A — Forensic Codebase & Seed Investigation
+- [x] Analyze entity code generation logic (`apps/scanner/src/api/entities.ts`):
+  - Confirm `RAAWI-XXXXXX` format is generated dynamically for private entities.
+- [x] Analyze property creation and site binding logic (`POST /api/entities/:id/properties`):
+  - Confirm registering a property automatically binds/creates Site with `site.propertyId` and `site.entityId`.
+- [x] Analyze scan execution and binding logic (`POST /api/scans/:scanId/init`):
+  - Confirm how scans associate `entityId` and `propertyId`.
+- [x] Check prisma migrations, seed files, and historical scripts for references to `RAAWI-4KCPUS` or `DEMO-LAB`:
+  - Search git log and repository for any references.
+- [x] Reconstruct complete association chains:
+  - `bad-demo.unifinitylab.com` -> Property -> Entity `RAAWI-4KCPUS`
+  - Site (`ccecd810-2174-4945-9203-8b7853c8a873`) -> Property -> Entity `RAAWI-4KCPUS`
+  - Scan `scan_1795871303051_5etxpmd` -> Property -> Entity `RAAWI-4KCPUS`
+  - Second scan -> Property -> Entity `RAAWI-4KCPUS`
+- [x] Establish application dependencies:
+  - Check what models link to Entity (`Contact`, `Journey`, `AuthProfile`, `Scan`, `Property`, `Site`, `AccessibilityMap`, `Finding`).
+
+### Phase 2: Phase B — Author Read-Only Diagnostics SQL Script
+- [x] Create `RAAWI_FOREIGN_OWNERSHIP_DIAGNOSTICS.sql`:
+  - Query 1: Entity inspection for `RAAWI-4KCPUS` (id, code, names, type, status, timestamps, count of properties, scans, contacts).
+  - Query 2: All entities in staging (id, code, nameEn, type, status, createdAt).
+  - Query 3: Property inspection for demo domains (`bad-demo.unifinitylab.com`, `good-demo.unifinitylab.com`) with joined Entity.
+  - Query 4: Site inspection for demo domains with joined Property and Entity.
+  - Query 5: Scan inspection for demo domains (id, scanId, seedUrl, hostname, status, entityId, propertyId, createdAt, completedAt).
+  - Query 6: Complete association chains (Scan -> Site -> Property -> Entity).
+  - Query 7: Dependency check for `RAAWI-4KCPUS` (counts of contacts, journeys, authProfiles, findings, pageVersions, assistiveMaps).
+  - Query 8: AssistiveMap and PageVersion inspection for reference scan.
+- [x] Verify SQL script is strictly read-only (`SELECT` statements only, no locks, transactions, or DDL/DML).
+- [x] Verify diagnostic script executes cleanly against PostgreSQL test instance with zero errors.
+
+### Phase 3: Phase C — Safe Resolution Recommendation & Decision Matrix
+- [x] Evaluate Option 1: Align Widget to Existing Tenant (`RAAWI-4KCPUS`).
+- [x] Evaluate Option 2: Align Tenant Code in Database (`RAAWI-4KCPUS` -> `DEMO-LAB`).
+- [x] Evaluate Option 3: Controlled Tenant Migration (Reassign demo properties/sites to `DEMO-LAB`).
+- [x] Evaluate Option 4: Dedicated Distinct Demo Domains/Tenant.
+- [x] Provide tradeoff analysis, risk assessment, and recommendation.
+
+### Phase 4: Git Commit & Remote Push
+- [x] Commit `RAAWI_FOREIGN_OWNERSHIP_DIAGNOSTICS.sql` and `tasks/todo.md`.
+- [x] Push to `origin/feature/semantic-core`.
+
+### Phase 5: Delivery & Comprehensive Report
+- [x] Author and present detailed Forensic Audit Report to Product Owner.
+
