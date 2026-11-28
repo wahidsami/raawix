@@ -279,3 +279,60 @@
 ### Phase 5: Delivery & Comprehensive Report
 - [x] Author and present detailed Forensic Audit Report to Product Owner.
 
+---
+
+# Tasks — Mission 05.10-C1.5: Canonical Demo Tenant Alignment
+
+**Mission ID:** `RAAWIX-M05.10-C1.5`  
+**Repository:** `d:\Waheed\RaawiX`  
+**Branch:** `feature/semantic-core`  
+**Baseline HEAD:** `be10f9c2d1fa3a0339d1b0d2685fb9308643194a`  
+
+## Implementation Checklist
+
+### Phase 1: Retire DEMO-LAB Provisioning Hook
+- [x] In `apps/scanner/Dockerfile`:
+  - [x] Remove `staging-demo-lab-runner.mjs --pre-check` and `--provision` from `CMD`.
+  - [x] Restore normal migration deploy and startup sequence: `(npx prisma migrate resolve --applied 20250205000000_add_agent_finding_and_page_agent_path || true) && pnpm db:migrate:deploy && node dist/index.js`.
+  - [x] Ensure automatic DEMO-LAB provisioning is completely retired.
+
+### Phase 2: Align Bad DOM with RAAWI-4KCPUS
+- [x] In `demo-sites/bad-dom/index.html`:
+  - [x] Replace `data-raawi-entity-code="DEMO-LAB"` with `data-raawi-entity-code="RAAWI-4KCPUS"`.
+  - [x] Replace `window.RAAWI_ENTITY_CODE = "DEMO-LAB";` with `window.RAAWI_ENTITY_CODE = "RAAWI-4KCPUS";`.
+  - [x] Ensure widget sends `RAAWI-4KCPUS` in page-package and telemetry requests.
+
+### Phase 3: Audit Scanner API Integration Paths
+- [x] Verify `apps/scanner/src/index.ts` (`/api/widget/page-package`):
+  - [x] Resolves entity by code `RAAWI-4KCPUS` (case-insensitive).
+  - [x] Matches `bad-demo.unifinitylab.com` property and latest scan.
+  - [x] Returns 200 with complete AssistiveMap.
+- [x] Verify `apps/scanner/src/security/tenant-validator.ts` (`/api/widget/telemetry`):
+  - [x] Resolves `RAAWI-4KCPUS` and validates `bad-demo.unifinitylab.com` as authorized domain.
+- [x] Verify `apps/scanner/src/security/cors-config.ts`:
+  - [x] `https://bad-demo.unifinitylab.com` allowed.
+  - [x] `x-entity-code` and `X-Entity-Code` headers allowed.
+
+### Phase 4: Good DOM Handling Audit & Documentation
+- [x] Document exact operator workflow to register `good-demo.unifinitylab.com` under `RAAWI-4KCPUS` via `POST /api/entities/:id/properties` or Web UI.
+- [x] Confirm no synthetic or unverified ownership records are created for Good DOM.
+- [x] Preserve Good DOM as accessible baseline.
+
+### Phase 5: Automated Verification Suite
+- [x] Author `tests/demo-sites/verify-mission-05-10-c1-5.mjs`:
+  - [x] Test 1: Page-package retrieval using `RAAWI-4KCPUS` returns HTTP 200.
+  - [x] Test 2: AssistiveMap integrity (4 form labels + hero image description).
+  - [x] Test 3: Language toggle canonical query `?lang=ar` resolves with high confidence.
+  - [x] Test 4: Telemetry OPTIONS preflight & POST ingestion for authorized Bad DOM origin.
+  - [x] Test 5: Good DOM authored accessibility attributes remain 100% untouched.
+  - [x] Test 6: Invariant assertion — no new Entity created, existing `RAAWI-4KCPUS` associations intact.
+  - [x] Test 7: Invariant assertion — all existing associations remain intact.
+- [x] Execute test suite and verify 100% pass rate.
+- [x] Run full scanner tests (`pnpm --filter @raawi-x/scanner test -- run` — 36/36 test files, 299/299 passed).
+
+### Phase 6: Commit, Push & Delivery Report
+- [x] Stage and commit changes.
+- [x] Push to `origin/feature/semantic-core`.
+- [x] Deliver completion report with SHAs, modified files, test outputs, and Coolify redeployment instructions.
+
+
