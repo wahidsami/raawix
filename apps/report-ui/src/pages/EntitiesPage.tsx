@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useClientPagination } from '../hooks/useClientPagination';
 import TablePagination from '../components/TablePagination';
+import { filterAndSortEntities } from '../utils/entity-filtering';
 
 interface Entity {
   id: string;
@@ -108,48 +109,13 @@ export default function EntitiesPage() {
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
 
   const filteredAndSortedEntities = useMemo(() => {
-    let result = [...entities];
-
-    if (searchQuery) {
-      const q = searchQuery.toLowerCase();
-      result = result.filter(
-        (e) =>
-          e.nameEn.toLowerCase().includes(q) ||
-          (e.nameAr && e.nameAr.toLowerCase().includes(q))
-      );
-    }
-
-    if (statusFilter) {
-      result = result.filter((e) => e.status === statusFilter);
-    }
-
-    if (typeFilter) {
-      result = result.filter((e) => e.type === typeFilter);
-    }
-
-    if (sortField) {
-      result.sort((a, b) => {
-        let aVal: any = a[sortField as keyof Entity];
-        let bVal: any = b[sortField as keyof Entity];
-
-        if (sortField === 'propertiesCount') {
-          aVal = a._count.properties;
-          bVal = b._count.properties;
-        } else if (sortField === 'scansCount') {
-          aVal = a._count.scans;
-          bVal = b._count.scans;
-        } else if (sortField === 'nameEn') {
-          aVal = a.nameEn.toLowerCase();
-          bVal = b.nameEn.toLowerCase();
-        }
-
-        if (aVal < bVal) return sortDirection === 'asc' ? -1 : 1;
-        if (aVal > bVal) return sortDirection === 'asc' ? 1 : -1;
-        return 0;
-      });
-    }
-
-    return result;
+    return filterAndSortEntities(entities, {
+      searchQuery,
+      statusFilter,
+      typeFilter,
+      sortField,
+      sortDirection,
+    });
   }, [entities, searchQuery, statusFilter, typeFilter, sortField, sortDirection]);
 
   const handleSort = (field: string) => {

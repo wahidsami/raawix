@@ -6,6 +6,7 @@ import { Globe, AlertTriangle, ExternalLink, Search, ArrowUpDown, ArrowUp, Arrow
 import GlobalEntityScopeBanner from '../components/GlobalEntityScopeBanner';
 import { useClientPagination } from '../hooks/useClientPagination';
 import TablePagination from '../components/TablePagination';
+import { filterAndSortSites } from '../utils/site-filtering';
 
 interface Site {
   id: string;
@@ -55,39 +56,11 @@ export default function SitesPage() {
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
 
   const filteredAndSortedSites = useMemo(() => {
-    let result = [...sites];
-
-    if (searchQuery) {
-      const q = searchQuery.toLowerCase();
-      result = result.filter((s) => s.domain.toLowerCase().includes(q));
-    }
-
-    if (sortField) {
-      result.sort((a, b) => {
-        let aVal: any = a[sortField as keyof Site];
-        let bVal: any = b[sortField as keyof Site];
-
-        if (sortField === 'lastScan') {
-          aVal = a.lastScan ? new Date(a.lastScan.completedAt).getTime() : 0;
-          bVal = b.lastScan ? new Date(b.lastScan.completedAt).getTime() : 0;
-        } else if (sortField === 'issues') {
-          aVal = a.issueSummary.total;
-          bVal = b.issueSummary.total;
-        } else if (sortField === 'domain') {
-          aVal = a.domain.toLowerCase();
-          bVal = b.domain.toLowerCase();
-        } else if (sortField === 'totalScans') {
-          aVal = a.totalScans;
-          bVal = b.totalScans;
-        }
-
-        if (aVal < bVal) return sortDirection === 'asc' ? -1 : 1;
-        if (aVal > bVal) return sortDirection === 'asc' ? 1 : -1;
-        return 0;
-      });
-    }
-
-    return result;
+    return filterAndSortSites(sites, {
+      searchQuery,
+      sortField,
+      sortDirection,
+    });
   }, [sites, searchQuery, sortField, sortDirection]);
 
   const handleSort = (field: string) => {

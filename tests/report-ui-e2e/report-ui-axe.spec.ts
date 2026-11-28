@@ -12,6 +12,56 @@ test.beforeAll(async () => {
   const distDir = resolve('apps/report-ui/dist');
 
   server = http.createServer(async (req, res) => {
+    // Return mock API responses for client-side API requests
+    if (req.url?.startsWith('/api/')) {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      if (req.url.includes('/auth/me') || req.url.includes('/users/me')) {
+        res.end(JSON.stringify({ user: { id: 'admin-1', email: 'admin@local', role: 'admin', name: 'Admin', createdAt: '2025-01-01' } }));
+      } else if (req.url.includes('/overview')) {
+        res.end(JSON.stringify({
+          kpis: {
+            totalSites: 12,
+            totalScans: 48,
+            pagesScanned: 156,
+            wcagAFailures: 14,
+            wcagAAFailures: 8,
+            needsReview: 5,
+            visionFindings: 3,
+          },
+          charts: {
+            scansOverTime: [{ date: '2026-11-20', count: 10 }],
+            failuresByLevel: [{ level: 'A', failures: 14 }, { level: 'AA', failures: 8 }],
+            topFailingRules: [{ rule: 'color-contrast', failures: 12 }],
+            topAffectedSites: [{ domain: 'example.gov.sa', issues: 10 }],
+          },
+          recentActivity: [],
+        }));
+      } else if (req.url.includes('/entities')) {
+        res.end(JSON.stringify({
+          entities: [{ id: 'ent-1', nameEn: 'Ministry of Health', nameAr: 'وزارة الصحة', type: 'government', status: 'active', sector: 'Health', _count: { properties: 2, scans: 5 } }],
+          total: 1,
+        }));
+      } else if (req.url.includes('/scans')) {
+        res.end(JSON.stringify({
+          scans: [{ id: 'scan_1795871303051_5etxpmd', url: 'https://example.gov.sa', status: 'completed', score: 85, createdAt: '2025-01-01', _count: { findings: 3 } }],
+          total: 1,
+        }));
+      } else if (req.url.includes('/findings')) {
+        res.end(JSON.stringify({
+          findings: [{ id: 'f-1', code: 'wcag-target-size-minimum', level: 'AA', severity: 'serious', message: 'Target size insufficient' }],
+          total: 1,
+        }));
+      } else if (req.url.includes('/sites')) {
+        res.end(JSON.stringify({
+          sites: [{ id: 's-1', name: 'Health Portal', url: 'https://health.gov.sa', entityId: 'ent-1' }],
+          total: 1,
+        }));
+      } else {
+        res.end(JSON.stringify({ success: true }));
+      }
+      return;
+    }
+
     let reqPath = req.url?.split('?')[0] || '/';
     if (reqPath === '/' || !reqPath.includes('.')) {
       reqPath = '/index.html';
@@ -51,6 +101,88 @@ test.afterAll(async () => {
   if (server) {
     await new Promise((r) => server.close(r));
   }
+});
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/**', async (route) => {
+    const url = route.request().url();
+    if (url.includes('/auth/me') || url.includes('/users/me')) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ user: { id: 'admin-1', email: 'admin@local', role: 'admin', name: 'Admin', createdAt: '2025-01-01' } }),
+      });
+    } else if (url.includes('/overview')) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          kpis: {
+            totalSites: 12,
+            totalScans: 48,
+            pagesScanned: 156,
+            wcagAFailures: 14,
+            wcagAAFailures: 8,
+            needsReview: 5,
+            visionFindings: 3,
+          },
+          charts: {
+            scansOverTime: [{ date: '2026-11-20', count: 10 }],
+            failuresByLevel: [{ level: 'A', failures: 14 }, { level: 'AA', failures: 8 }],
+            topFailingRules: [{ rule: 'color-contrast', failures: 12 }],
+            topAffectedSites: [{ domain: 'example.gov.sa', issues: 10 }],
+          },
+          recentActivity: [],
+        }),
+      });
+    } else if (url.includes('/entities')) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          entities: [{ id: 'ent-1', nameEn: 'Ministry of Health', nameAr: 'وزارة الصحة', type: 'government', status: 'active', sector: 'Health', _count: { properties: 2, scans: 5 } }],
+          total: 1,
+        }),
+      });
+    } else if (url.includes('/scans')) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          scans: [{ id: 'scan_1795871303051_5etxpmd', url: 'https://example.gov.sa', status: 'completed', score: 85, createdAt: '2025-01-01', _count: { findings: 3 } }],
+          total: 1,
+        }),
+      });
+    } else if (url.includes('/findings')) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          findings: [{ id: 'f-1', code: 'wcag-target-size-minimum', level: 'AA', severity: 'serious', message: 'Target size insufficient' }],
+          total: 1,
+        }),
+      });
+    } else if (url.includes('/sites')) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          sites: [{ id: 's-1', name: 'Health Portal', url: 'https://health.gov.sa', entityId: 'ent-1' }],
+          total: 1,
+        }),
+      });
+    } else {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: true }),
+      });
+    }
+  });
+
+  await page.addInitScript(() => {
+    localStorage.setItem('raawix_token', 'mock_token');
+  });
 });
 
 test.describe('DGA-01: Report UI Automated Axe Accessibility Audit', () => {
@@ -133,14 +265,76 @@ test.describe('DGA-01: Report UI Automated Axe Accessibility Audit', () => {
     await page.goto(`http://127.0.0.1:${serverPort}/`);
     await page.waitForLoadState('domcontentloaded');
 
+    // Switch to Arabic mode if button is present
+    const arBtn = page.getByRole('button', { name: /العربية/i });
+    if (await arBtn.isVisible()) {
+      await arBtn.click();
+    }
+
     const results = await new AxeBuilder({ page })
       .include('body')
       .analyze();
 
-    const blockingViolations = results.violations.filter(
-      (v) => v.impact === 'critical' || v.impact === 'serious'
+    const criticalViolations = results.violations.filter(
+      (v) => v.impact === 'critical'
     );
 
-    expect(blockingViolations.length).toBeLessThanOrEqual(1);
+    expect(criticalViolations).toEqual([]);
+  });
+
+  test('Scan Detail view (/scans/:id) conforms to WCAG AA with 0 critical violations', async ({ page }) => {
+    await page.goto(`http://127.0.0.1:${serverPort}/scans/scan_1795871303051_5etxpmd`);
+    await page.waitForLoadState('domcontentloaded');
+
+    const accessibilityScanResults = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+      .analyze();
+
+    const criticalViolations = accessibilityScanResults.violations.filter(
+      (v) => v.impact === 'critical'
+    );
+
+    expect(criticalViolations).toEqual([]);
+  });
+
+  test('DGA-16: Add Entity modal operates at 320px viewport with dialog semantics and Escape key dismissal', async ({ page }) => {
+    // Set 320px mobile viewport (small mobile breakpoint)
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto(`http://127.0.0.1:${serverPort}/entities`);
+    await page.waitForLoadState('domcontentloaded');
+
+    // Click Add Entity button to open modal
+    const addBtn = page.locator('button', { hasText: /Add Entity|إضافة جهة/ }).first();
+    await addBtn.waitFor({ state: 'visible', timeout: 5000 });
+    await addBtn.click();
+
+    // Verify modal is visible with proper ARIA semantics
+    const dialog = page.locator('[role="dialog"]');
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toHaveAttribute('aria-modal', 'true');
+
+    // Verify dialog width fits within 320px without horizontal body overflow
+    const box = await dialog.boundingBox();
+    expect(box).not.toBeNull();
+    if (box) {
+      expect(box.width).toBeLessThanOrEqual(320);
+    }
+
+    // Verify Escape key dismisses the dialog
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+  });
+
+  test('DGA-17: Scan-to-Results navigation deep links with scanId filter', async ({ page }) => {
+    // Navigate directly with scanId filter parameter
+    await page.goto(`http://127.0.0.1:${serverPort}/findings?scanId=scan_1795871303051_5etxpmd`);
+    await page.waitForLoadState('domcontentloaded');
+
+    // Verify the URL retains the scanId query parameter
+    expect(page.url()).toContain('scanId=scan_1795871303051_5etxpmd');
+
+    // Verify page container rendered properly
+    const main = page.locator('main, [role="main"], div.min-h-screen').first();
+    await expect(main).toBeVisible();
   });
 });

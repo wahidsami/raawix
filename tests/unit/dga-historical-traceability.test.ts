@@ -209,41 +209,34 @@ describe('Authoritative Historical DGA-01 through DGA-20 Traceability & Verifica
   });
 
   // DGA-18: Severity-First Findings Sorting
-  it('DGA-18: Findings default sort orders Critical -> Serious/Important -> Moderate -> Minor -> Passed', () => {
+  it('DGA-18: Findings default sort orders Critical -> Serious/Important -> Moderate -> Minor -> Passed and decouples severity from WCAG level', async () => {
+    const { compareFindingsSeverity } = await import('../../apps/report-ui/src/utils/finding-sorting.js');
+
     const findings = [
-      { id: '1', level: 'Moderate', status: 'fail', wcagId: '1.4.3' },
-      { id: '2', level: 'Critical', status: 'fail', wcagId: '4.1.2' },
-      { id: '3', level: 'Low', status: 'fail', wcagId: '2.4.4' },
-      { id: '4', level: 'Critical', status: 'pass', wcagId: '1.1.1' },
-      { id: '5', level: 'Important', status: 'fail', wcagId: '2.4.7' },
+      { id: '1', severity: 'moderate', level: 'A', status: 'fail', wcagId: '1.4.3' },
+      { id: '2', severity: 'critical', level: 'AAA', status: 'fail', wcagId: '4.1.2' },
+      { id: '3', severity: 'low', level: 'AA', status: 'fail', wcagId: '2.4.4' },
+      { id: '4', severity: 'critical', level: 'A', status: 'pass', wcagId: '1.1.1' }, // Passed item
+      { id: '5', severity: 'important', level: 'A', status: 'fail', wcagId: '2.4.7' },
     ];
 
-    const getSeverityScore = (level?: string) => {
-      if (!level) return 99;
-      const upper = level.toUpperCase();
-      if (upper === 'CRITICAL' || upper === 'A') return 1;
-      if (upper === 'IMPORTANT' || upper === 'HIGH' || upper === 'AA') return 2;
-      if (upper === 'MODERATE' || upper === 'MEDIUM' || upper === 'AAA') return 3;
-      if (upper === 'LOW') return 4;
-      return 99;
-    };
+    findings.sort(compareFindingsSeverity);
 
-    findings.sort((a, b) => {
-      const aIsPass = a.status === 'pass';
-      const bIsPass = b.status === 'pass';
-      if (aIsPass !== bIsPass) return aIsPass ? 1 : -1;
+    assert.equal(findings[0].id, '2', 'Critical (even with level AAA) must precede Important/Moderate/Low');
+    assert.equal(findings[1].id, '5', 'Important/Serious must precede Moderate');
+    assert.equal(findings[2].id, '1', 'Moderate must precede Low');
+    assert.equal(findings[3].id, '3', 'Low must precede Passed');
+    assert.equal(findings[4].id, '4', 'Passed item must sort to the end');
 
-      const aSev = getSeverityScore(a.level);
-      const bSev = getSeverityScore(b.level);
-      if (aSev !== bSev) return aSev - bSev;
-      return a.wcagId.localeCompare(b.wcagId);
-    });
+    // Test that changing WCAG level does NOT change severity sorting priority
+    const item1 = { id: 'x', severity: 'critical', level: 'A', status: 'fail', wcagId: '1.1.1' };
+    const item2 = { id: 'y', severity: 'moderate', level: 'A', status: 'fail', wcagId: '1.1.2' };
+    assert.ok(compareFindingsSeverity(item1, item2) < 0, 'Critical precedes Moderate');
 
-    assert.equal(findings[0].id, '2', 'First must be Critical failure');
-    assert.equal(findings[1].id, '5', 'Second must be Important failure');
-    assert.equal(findings[2].id, '1', 'Third must be Moderate failure');
-    assert.equal(findings[3].id, '3', 'Fourth must be Low failure');
-    assert.equal(findings[4].id, '4', 'Last must be Passed item');
+    // Change item1 to level AAA and item2 to level A
+    item1.level = 'AAA';
+    item2.level = 'A';
+    assert.ok(compareFindingsSeverity(item1, item2) < 0, 'Changing WCAG level from A to AAA does not affect Critical preceding Moderate');
   });
 
   // DGA-19: Trace Failure and Functionality

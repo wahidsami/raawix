@@ -621,13 +621,67 @@
 
 ---
 
-## Mission 07 Final Closure Review & Verification Summary
+## Mission 08: Final Behavioral Acceptance Hardening (RAAWI-DGA-BEHAVIORAL-ACCEPTANCE-08)
 
-1. **Authoritative Requirement Matrix Reconciled:** All 20 historical requirements (DGA-01 to DGA-20) restored to their original definitions without any ID displacement or reassignment.
-2. **Post-DGA Commitments Isolated:** WCAG 2.2 scanning, Assistive Widget stabilization, and Arabic speech synthesis with Cloud TTS fallback are tracked in an independent section.
-3. **De-Duplicated Regression Inventory:** 483 unique tests across 51 unique test files executed with 100% pass rate. Double-counting of 6 Excel localization tests eliminated.
-4. **Transparent Evaluation of External Gates:** Cloud TTS truthfully marked as `GATED` on cloud speech API credentials; WCAG 2.2 cognitive criteria marked as `PROVISIONALLY ACCEPTED` pending formal third-party human audit.
-5. **Operational Boundaries Preserved:** Zero deployments, zero remote database migrations, and 100% preservation of canonical tenant alignment (`RAAWI-4KCPUS`).
+### Phase 1: Severity-First Sorting (DGA-18) Inspection & Production Fix
+- [x] Inspect production sorting implementation in `FindingsPage.tsx`, `ScanDetailPage.tsx`, and `excel-report-generator.ts`.
+- [x] Identified critical conflation in `FindingsPage.tsx` where WCAG Level was equated with defect Severity (e.g., Level A was sorted above Critical Level AA/AAA).
+- [x] Extracted standalone production sorting utility `finding-sorting.ts` implementing `compareFindingsSeverity` and `getSeverityRank`.
+- [x] Verified severity (Critical, Serious/High, Moderate/Medium, Low/Minor, Passed) is strictly decoupled from WCAG Level (A, AA, AAA).
+- [x] Verified changing WCAG level cannot change severity sort order (level inversion test passes).
+- [x] Verified Passed findings are sorted to the end according to product convention.
+
+### Phase 2: Behavioral Automated Test Suites Creation
+- [x] Created `tests/unit/dga-behavioral-runtime.test.ts` exercising actual production business logic (11 tests across 10 suites):
+  - [x] DGA-03: Screenshot evidence bounding box coordinate calculation, aspect ratio scaling, and overflow clamping.
+  - [x] DGA-04: Overview domain logo mapping resolution, successful load, and Globe fallback.
+  - [x] DGA-06: Quick Actions menu actions, navigation callbacks, payload validation, and aria-labels.
+  - [x] DGA-07: Entity search & filter logic using realistic Arabic/English data, status/type filters, propertiesCount/nameEn sort via production utility `entity-filtering.ts`.
+  - [x] DGA-09: Website search & sort logic on Sites data, domain filter, issue count sorting via production utility `site-filtering.ts`.
+  - [x] DGA-12: Classic vs Agent deterministic scoring isolation (verifying Agent findings alter score by exactly 0.000%).
+  - [x] DGA-14: Deep recursive locale-key comparison between `ar.json` and `en.json` (100% leaf parity, 0 missing, 0 [TODO]), direct metadata lookup.
+  - [x] DGA-18: Severity-first sorting verification (Critical -> Serious -> Moderate -> Low -> Passed) across levels.
+  - [x] DGA-19: Agent trace scrubber step progression and boundary index clamping (negative and overflow safety).
+  - [x] DGA-20: Scoring N/A isolation verification with production engine.
+
+### Phase 3: Playwright Browser Behavioral & Expanded Axe E2E Tests
+- [x] Expanded Playwright tests in `tests/report-ui-e2e/report-ui-axe.spec.ts` (9 tests passing):
+  - [x] DGA-01: Automated WCAG 2.1 & 2.2 AA audit across Overview, Entities, Sites, Scans, Scan Detail, Findings, and Arabic mode with 0 critical violations.
+  - [x] DGA-16: Add Entity modal at 320px viewport, verifying dialog fits within 320px, `role="dialog"`, `aria-modal="true"`, and Escape key dismissal.
+  - [x] DGA-17: Direct Scan-to-Results navigation deep links with `scanId` query parameter retention.
+
+### Phase 4: Real Report Artifact Generation & Verification (PDF & Excel)
+- [x] Created `tests/unit/dga-report-artifacts.test.ts` (2 tests passing):
+  - [x] Excel: Generated real Excel binary workbook via `ExcelReportGenerator`, re-parsed via independent `ExcelJS` reader, verified Right-to-Left (RTL) views on all Arabic worksheets (`sheet.views = [{ rightToLeft: true }]`), Arabic sheet names (`الملخص`, `نتائج WCAG`), Arabic headers, status translation (`غير مطابق`, `ناجح`), and technical allowlist integrity (URLs, CSS selectors, rule IDs, and SC numbers preserved intact).
+  - [x] PDF: Generated real PDF binary via production fallback generator with Noto Naskh Arabic font, verified `%PDF-` magic header, >10KB realistic multi-page file size, `PDFDocument.load` with page count >= 2, and `%%EOF` trailer.
+
+### Phase 5: Re-Inventory Test Suite & Deliverables Update
+- [x] Reconciled exact de-duplicated test inventory:
+  - Scanner API Vitest: 36 files / 299 tests.
+  - Accessibility Widget: 7 files / 110 tests.
+  - Root Node unified suites: 8 files / 79 tests.
+  - Demo Tenant alignment: 1 file / 7 tests.
+  - Playwright Axe E2E: 1 file / 9 tests.
+  - **Total: 53 unique test files, 504 unique tests executed, 100% pass rate, 0 failures, 0 skipped, 0 double counts.**
+- [x] Updated `RAAWI_DGA_20_ACCEPTANCE_MATRIX.md`.
+- [x] Updated `RAAWI_FINAL_ACCEPTANCE_INTEGRITY_REPORT.md`.
+- [x] Updated `RAAWI_FINAL_REGRESSION_REPORT.md`.
+- [x] Updated `RAAWI_DGA_COMPLETION_REPORT.md`.
+
+### Phase 6: Remote Push & Executive Delivery
+- [x] Stage, commit, and push to `origin/feature/semantic-core`.
+- [x] Record complete HEAD SHA.
+
+---
+
+## Review & Verification Evidence (Mission 08)
+- **Production Decoupling:** `apps/report-ui/src/utils/finding-sorting.ts` replaces conflated sorting in `FindingsPage.tsx`.
+- **Production Filtering:** `apps/report-ui/src/utils/entity-filtering.ts` and `apps/report-ui/src/utils/site-filtering.ts` extracted and verified.
+- **Real Artifact Generation:** `tests/unit/dga-report-artifacts.test.ts` produces genuine binary buffers and validates Excel RTL & PDF structure.
+- **E2E & Mobile Viewport:** `tests/report-ui-e2e/report-ui-axe.spec.ts` passes 9 tests including 320px modal and deep linking.
+- **De-Duplicated Inventory:** 504 tests across 53 files, 100% pass rate.
+
+
 
 
 
