@@ -65,6 +65,7 @@ export class ConversationalEngine {
   private speechReader?: SpeechReader;
   private actionDispatcher: SafeActionDispatcher;
   private apiUrl: string = '';
+  private entityCode: string = '';
   private locale: 'ar' | 'en' = 'ar';
 
   private context: ConversationContextState = {
@@ -81,6 +82,7 @@ export class ConversationalEngine {
     speechReader?: SpeechReader;
     actionDispatcher?: SafeActionDispatcher;
     apiUrl?: string;
+    entityCode?: string;
     locale?: 'ar' | 'en';
   }) {
     this.model = options?.model ?? null;
@@ -88,6 +90,7 @@ export class ConversationalEngine {
     this.speechReader = options?.speechReader;
     this.actionDispatcher = options?.actionDispatcher || ({} as SafeActionDispatcher);
     this.apiUrl = options?.apiUrl || '';
+    this.entityCode = options?.entityCode || '';
     this.locale = options?.locale || 'ar';
   }
 
@@ -102,6 +105,14 @@ export class ConversationalEngine {
 
   public setApiUrl(url: string): void {
     this.apiUrl = url;
+  }
+
+  public setEntityCode(code: string): void {
+    this.entityCode = code;
+  }
+
+  public getEntityCode(): string {
+    return this.entityCode;
   }
 
   public setDependencies(deps: {

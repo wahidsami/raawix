@@ -814,19 +814,26 @@ app.post('/api/widget/translate', translationLimiter, async (req, res) => {
 });
 
 // POST /api/widget/converse
-// Grounded conversational website intelligence
+// Grounded conversational website intelligence with multi-tenant cost governance (Mission 05.1)
 app.post('/api/widget/converse', conversationalLimiter, async (req, res) => {
   try {
-    const { query, locale, context } = req.body || {};
+    const { query, locale, context, entityCode: bodyEntityCode, bypassCache } = req.body || {};
     if (!query || typeof query !== 'string' || !query.trim()) {
       res.status(400).json({ error: 'Query string is required' });
       return;
     }
 
+    // Resolve authoritative tenant identifier (entityCode) from body, query, or custom header
+    const headerCode = req.headers['x-entity-code'] as string | undefined;
+    const queryCode = req.query.entityCode as string | undefined;
+    const entityCode = (bodyEntityCode || headerCode || queryCode || '').trim();
+
     const response = await conversationalService.converse({
       query: query.trim(),
       locale: locale === 'ar' ? 'ar' : 'en',
       context: context || {},
+      entityCode,
+      bypassCache: Boolean(bypassCache),
     });
 
     res.json(response);

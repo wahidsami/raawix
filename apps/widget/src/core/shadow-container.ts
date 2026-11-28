@@ -153,6 +153,7 @@ export class RaawiAccessibilityWidget extends HTMLElement {
       speechReader: this.speechReader,
       actionDispatcher,
       apiUrl: this.apiClient.getApiUrl(),
+      entityCode: this.apiClient.getEntityCode(),
       locale: this.state.getLocale(),
     });
     this.voiceAssistant.setConversationalEngine(this.conversationalEngine);

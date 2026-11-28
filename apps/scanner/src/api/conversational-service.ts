@@ -1,10 +1,24 @@
 import { config } from '../config.js';
 import OpenAI from 'openai';
 import { z } from 'zod';
+import {
+  TenantUsageTracker,
+  tenantUsageTracker,
+  calculateEstimatedCostUsd,
+} from './tenant-usage.js';
+import {
+  TenantBudgetManager,
+  DEFAULT_TENANT_BUDGET_LIMITS,
+} from './tenant-budget.js';
+import {
+  ConversationalCache,
+  conversationalCache,
+} from './conversational-cache.js';
 
 export interface ConversationalContextPayload {
   pageTitle?: string;
   pageUrl?: string;
+  contentFingerprint?: string;
   relevantHeadings?: Array<{ text: string; level: number }>;
   relevantCards?: Array<{ title: string; description: string; actionText?: string; index: number }>;
   relevantForms?: Array<{
@@ -21,6 +35,9 @@ export interface ConversationalRequest {
   query: string;
   locale?: 'ar' | 'en';
   context: ConversationalContextPayload;
+  entityCode?: string; // Authoritative customer tenant code
+  tenantId?: string; // Alias for entityCode
+  bypassCache?: boolean;
 }
 
 export const ALLOWED_INTENTS = [
@@ -53,6 +70,18 @@ export const ALLOWED_ACTIONS = [
 
 export type SuggestedAction = (typeof ALLOWED_ACTIONS)[number];
 
+export interface ConversationalUsageMetadata {
+  tenantId: string;
+  provider: 'openai' | 'gemini' | 'local';
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+  estimatedCostUsd: number;
+  cached: boolean;
+  durationMs: number;
+}
+
 export interface ConversationalResponse {
   intent: ConversationalIntent;
   answer: string;
@@ -62,6 +91,7 @@ export interface ConversationalResponse {
   confidence: number;
   groundingSources: string[];
   suggestedAction: SuggestedAction;
+  usage?: ConversationalUsageMetadata;
 }
 
 const ResponseSchema = z.object({
@@ -75,13 +105,48 @@ const ResponseSchema = z.object({
   suggestedAction: z.enum(ALLOWED_ACTIONS).default('NONE'),
 });
 
+export interface ProviderCallResult {
+  rawText: string;
+  inputTokens: number;
+  outputTokens: number;
+}
+
 export class ConversationalService {
   private openaiClient?: OpenAI;
+  private usageTracker: TenantUsageTracker;
+  private budgetManager: TenantBudgetManager;
+  private cache: ConversationalCache;
+  private customProviderCall?: (provider: string, systemPrompt: string, userPrompt: string) => Promise<ProviderCallResult>;
 
-  constructor() {
+  constructor(options?: {
+    usageTracker?: TenantUsageTracker;
+    budgetManager?: TenantBudgetManager;
+    cache?: ConversationalCache;
+    customProviderCall?: (provider: string, systemPrompt: string, userPrompt: string) => Promise<ProviderCallResult>;
+  }) {
     if (config.openai.apiKey) {
       this.openaiClient = new OpenAI({ apiKey: config.openai.apiKey });
     }
+    this.usageTracker = options?.usageTracker || tenantUsageTracker;
+    this.budgetManager = options?.budgetManager || new TenantBudgetManager(this.usageTracker);
+    this.cache = options?.cache || conversationalCache;
+    this.customProviderCall = options?.customProviderCall;
+  }
+
+  public getUsageTracker(): TenantUsageTracker {
+    return this.usageTracker;
+  }
+
+  public getBudgetManager(): TenantBudgetManager {
+    return this.budgetManager;
+  }
+
+  public getCache(): ConversationalCache {
+    return this.cache;
+  }
+
+  public setCustomProviderCall(fn?: (provider: string, systemPrompt: string, userPrompt: string) => Promise<ProviderCallResult>): void {
+    this.customProviderCall = fn;
   }
 
   public static isEnabled(): boolean {
@@ -91,29 +156,189 @@ export class ConversationalService {
   }
 
   public async converse(request: ConversationalRequest): Promise<ConversationalResponse> {
+    const startTime = Date.now();
     const locale = request.locale === 'ar' ? 'ar' : 'en';
     const activeProvider = this.resolveProvider();
 
-    if (!activeProvider) {
-      return this.buildProviderUnavailableResponse(request.query, locale);
+    const tenantId = (request.entityCode || request.tenantId || '').trim();
+
+    if (!activeProvider && !this.customProviderCall) {
+      return this.buildProviderUnavailableResponse(request.query, locale, tenantId);
     }
+
+    const providerName: 'openai' | 'gemini' | 'local' = activeProvider || 'local';
+    const activeModel = this.resolveActiveModel(providerName);
 
     const systemPrompt = this.buildSystemPrompt(locale);
     const userPrompt = this.buildUserPrompt(request);
 
-    try {
-      let rawJson = '';
-      if (activeProvider === 'openai') {
-        rawJson = await this.callOpenAI(systemPrompt, userPrompt);
-      } else {
-        rawJson = await this.callGemini(systemPrompt, userPrompt);
-      }
+    // 1. Check & Reserve Budget (Concurrency-Safe)
+    const estimatedInputTokens = Math.ceil((systemPrompt.length + userPrompt.length) / 3.5);
+    const budgetCheck = this.budgetManager.checkAndReserve({
+      tenantId,
+      estimatedInputTokens,
+      model: activeModel,
+      allowUnassigned: true, // Allow unassigned to be handled gracefully without crashing
+    });
 
-      return this.parseAndValidateResponse(rawJson, request.query, locale);
+    if (!budgetCheck.allowed) {
+      // Record budget exhaustion in usage metrics
+      this.usageTracker.recordUsage({
+        tenantId,
+        provider: providerName,
+        model: activeModel,
+        inputTokens: 0,
+        outputTokens: 0,
+        outcome: 'budget_exhausted',
+        durationMs: Date.now() - startTime,
+      });
+
+      return {
+        intent: 'UNSUPPORTED',
+        answer: locale === 'ar'
+          ? (budgetCheck.accessibleMessageAr || 'تم بلوغ حد استخدام الذكاء الاصطناعي لهذا الموقع.')
+          : (budgetCheck.accessibleMessageEn || 'AI conversational usage limit reached for this site.'),
+        requiresClarification: false,
+        confidence: 1.0,
+        groundingSources: [],
+        suggestedAction: 'NONE',
+        usage: {
+          tenantId: tenantId || 'unassigned',
+          provider: providerName,
+          model: activeModel,
+          inputTokens: 0,
+          outputTokens: 0,
+          totalTokens: 0,
+          estimatedCostUsd: 0,
+          cached: false,
+          durationMs: Date.now() - startTime,
+        },
+      };
+    }
+
+    const reservationId = budgetCheck.reservationId;
+
+    // 2. Check Cache
+    const cacheKey = this.cache.computeKey({
+      tenantId: tenantId || 'unassigned',
+      pageUrl: request.context?.pageUrl,
+      contentFingerprint: request.context?.contentFingerprint,
+      locale,
+      model: activeModel,
+      query: request.query,
+    });
+
+    if (!request.bypassCache) {
+      const cachedEntry = this.cache.get(cacheKey);
+      if (cachedEntry) {
+        // Release reservation without billing
+        this.budgetManager.releaseReservation(reservationId);
+
+        // Record cached outcome in metrics
+        this.usageTracker.recordUsage({
+          tenantId,
+          provider: providerName,
+          model: activeModel,
+          inputTokens: 0,
+          outputTokens: 0,
+          outcome: 'cached',
+          durationMs: Date.now() - startTime,
+        });
+
+        return {
+          ...cachedEntry.response,
+          usage: {
+            tenantId: tenantId || 'unassigned',
+            provider: providerName,
+            model: activeModel,
+            inputTokens: cachedEntry.inputTokens,
+            outputTokens: cachedEntry.outputTokens,
+            totalTokens: cachedEntry.inputTokens + cachedEntry.outputTokens,
+            estimatedCostUsd: 0, // Cached calls incur $0 additional API cost
+            cached: true,
+            durationMs: Date.now() - startTime,
+          },
+        };
+      }
+    }
+
+    // 3. Dispatch with In-Flight Coalescing
+    try {
+      const { response: result, wasInFlight } = await this.cache.coalesce(cacheKey, async () => {
+        let callResult: ProviderCallResult;
+
+        if (this.customProviderCall) {
+          callResult = await this.customProviderCall(providerName, systemPrompt, userPrompt);
+        } else if (providerName === 'openai') {
+          callResult = await this.callOpenAI(systemPrompt, userPrompt);
+        } else {
+          callResult = await this.callGemini(systemPrompt, userPrompt);
+        }
+
+        const parsed = this.parseAndValidateResponse(callResult.rawText, request.query, locale);
+
+        const estimatedCost = calculateEstimatedCostUsd(activeModel, callResult.inputTokens, callResult.outputTokens);
+
+        const finalResponse: ConversationalResponse = {
+          ...parsed,
+          usage: {
+            tenantId: tenantId || 'unassigned',
+            provider: providerName,
+            model: activeModel,
+            inputTokens: callResult.inputTokens,
+            outputTokens: callResult.outputTokens,
+            totalTokens: callResult.inputTokens + callResult.outputTokens,
+            estimatedCostUsd: estimatedCost,
+            cached: false,
+            durationMs: Date.now() - startTime,
+          },
+        };
+
+        // Populate cache upon successful response
+        this.cache.set(cacheKey, parsed, {
+          inputTokens: callResult.inputTokens,
+          outputTokens: callResult.outputTokens,
+        });
+
+        return finalResponse;
+      });
+
+      // 4. Reconcile Reservation
+      this.budgetManager.reconcile({
+        reservationId,
+        actualInputTokens: result.usage?.inputTokens || 0,
+        actualOutputTokens: result.usage?.outputTokens || 0,
+        provider: providerName,
+        outcome: wasInFlight ? 'cached' : 'success',
+        durationMs: Date.now() - startTime,
+      });
+
+      return result;
     } catch (error: any) {
       console.error('[RaawiX ConversationalService] Provider error:', error?.message || error);
-      return this.buildFallbackResponse(request.query, locale, error?.message);
+
+      // Release reservation and record failure
+      this.budgetManager.reconcile({
+        reservationId,
+        actualInputTokens: 0,
+        actualOutputTokens: 0,
+        provider: providerName,
+        outcome: 'error',
+        durationMs: Date.now() - startTime,
+      });
+
+      return this.buildFallbackResponse(request.query, locale, tenantId, providerName, activeModel, error?.message);
     }
+  }
+
+  private resolveActiveModel(provider: 'openai' | 'gemini' | 'local'): string {
+    if (provider === 'openai') {
+      return config.openai.model || 'gpt-4o-mini';
+    }
+    if (provider === 'gemini') {
+      return config.gemini.model || 'gemini-2.0-flash';
+    }
+    return 'local-deterministic';
   }
 
   private resolveProvider(): 'openai' | 'gemini' | null {
@@ -183,7 +408,7 @@ Current Page Context:
 ${JSON.stringify(sanitizedContext, null, 2)}`;
   }
 
-  private async callOpenAI(systemPrompt: string, userPrompt: string): Promise<string> {
+  private async callOpenAI(systemPrompt: string, userPrompt: string): Promise<ProviderCallResult> {
     if (!this.openaiClient) {
       throw new Error('OpenAI client not initialized');
     }
@@ -206,14 +431,18 @@ ${JSON.stringify(sanitizedContext, null, 2)}`;
         { signal: controller.signal }
       );
 
-      return completion.choices[0]?.message?.content?.trim() || '';
+      const rawText = completion.choices[0]?.message?.content?.trim() || '';
+      const inputTokens = completion.usage?.prompt_tokens || Math.ceil((systemPrompt.length + userPrompt.length) / 4);
+      const outputTokens = completion.usage?.completion_tokens || Math.ceil(rawText.length / 4);
+
+      return { rawText, inputTokens, outputTokens };
     } finally {
       clearTimeout(timeoutId);
     }
   }
 
-  private async callGemini(systemPrompt: string, userPrompt: string): Promise<string> {
-    const model = config.gemini.model || 'gemini-3.8-flash';
+  private async callGemini(systemPrompt: string, userPrompt: string): Promise<ProviderCallResult> {
+    const model = config.gemini.model || 'gemini-2.0-flash';
     const apiKey = config.gemini.apiKey;
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
     const timeoutMs = Math.max(1000, config.gemini.requestTimeoutMs || 15000);
@@ -254,7 +483,12 @@ ${JSON.stringify(sanitizedContext, null, 2)}`;
       if (!candidateText) {
         throw new Error('No candidate content in Gemini response');
       }
-      return candidateText.trim();
+
+      const rawText = candidateText.trim();
+      const inputTokens = json.usageMetadata?.promptTokenCount || Math.ceil((systemPrompt.length + userPrompt.length) / 4);
+      const outputTokens = json.usageMetadata?.candidatesTokenCount || Math.ceil(rawText.length / 4);
+
+      return { rawText, inputTokens, outputTokens };
     } finally {
       clearTimeout(timeoutId);
     }
@@ -262,7 +496,6 @@ ${JSON.stringify(sanitizedContext, null, 2)}`;
 
   private parseAndValidateResponse(rawText: string, query: string, locale: 'ar' | 'en'): ConversationalResponse {
     let cleaned = rawText.trim();
-    // Strip markdown fences if present
     if (cleaned.startsWith('```')) {
       cleaned = cleaned.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
     }
@@ -294,7 +527,7 @@ ${JSON.stringify(sanitizedContext, null, 2)}`;
     }
   }
 
-  private buildProviderUnavailableResponse(query: string, locale: 'ar' | 'en'): ConversationalResponse {
+  private buildProviderUnavailableResponse(query: string, locale: 'ar' | 'en', tenantId: string): ConversationalResponse {
     const isAr = locale === 'ar';
     return {
       intent: 'UNSUPPORTED',
@@ -305,10 +538,28 @@ ${JSON.stringify(sanitizedContext, null, 2)}`;
       confidence: 0,
       groundingSources: [],
       suggestedAction: 'NONE',
+      usage: {
+        tenantId: tenantId || 'unassigned',
+        provider: 'local',
+        model: 'none',
+        inputTokens: 0,
+        outputTokens: 0,
+        totalTokens: 0,
+        estimatedCostUsd: 0,
+        cached: false,
+        durationMs: 0,
+      },
     };
   }
 
-  private buildFallbackResponse(query: string, locale: 'ar' | 'en', detail?: string): ConversationalResponse {
+  private buildFallbackResponse(
+    query: string,
+    locale: 'ar' | 'en',
+    tenantId: string,
+    provider: 'openai' | 'gemini' | 'local',
+    model: string,
+    detail?: string
+  ): ConversationalResponse {
     const isAr = locale === 'ar';
     return {
       intent: 'ANSWER_QUESTION',
@@ -319,6 +570,17 @@ ${JSON.stringify(sanitizedContext, null, 2)}`;
       confidence: 0.3,
       groundingSources: [],
       suggestedAction: 'NONE',
+      usage: {
+        tenantId: tenantId || 'unassigned',
+        provider,
+        model,
+        inputTokens: 0,
+        outputTokens: 0,
+        totalTokens: 0,
+        estimatedCostUsd: 0,
+        cached: false,
+        durationMs: 0,
+      },
     };
   }
 }

@@ -523,4 +523,34 @@ describe('Mission 05: Conversational Website Intelligence & Semantic Navigation'
       assert.ok(duration < 35, `Summary took ${duration}ms, expected < 35ms`);
     });
   });
+
+  // =========================================================================
+  // Suite L: Cost Governance & Multi-Tenant Attribution (Mission 05.1)
+  // =========================================================================
+  describe('Suite L: Cost Governance & Multi-Tenant Attribution', () => {
+    test('L1: ConversationalEngine tracks and exposes tenant entityCode accurately', () => {
+      engine.setEntityCode('GOV-SA-0042');
+      assert.strictEqual(engine.getEntityCode(), 'GOV-SA-0042');
+    });
+
+    test('L2: Local deterministic operations operate with zero server dependency and zero API cost', async () => {
+      // Offline / serverless configuration
+      engine.setApiUrl('');
+      const result = await engine.handleQuery('أين سياسة الاسترجاع؟', { executeAction: true, documentRef: doc });
+
+      assert.strictEqual(result.intent, 'NAVIGATE_TO');
+      assert.ok(result.target);
+      assert.strictEqual(result.suggestedAction, 'NAVIGATE_TARGET');
+    });
+
+    test('L3: Form requirements intelligence remains fully functional under zero-AI-budget conditions', async () => {
+      engine.setApiUrl('');
+      const result = await engine.handleQuery('ما المعلومات المطلوبة للتقديم؟', { executeAction: true, documentRef: doc });
+
+      assert.strictEqual(result.intent, 'FORM_REQUIREMENTS');
+      assert.ok(result.answer.includes('الاسم الكامل'));
+      assert.ok(result.answer.includes('البريد الإلكتروني'));
+      assert.ok(result.answer.includes('تاريخ الميلاد'));
+    });
+  });
 });
