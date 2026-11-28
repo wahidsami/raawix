@@ -301,6 +301,13 @@ export interface TranslationDictionary {
   onboardingCardDesc: string;
   startOnboardingBtn: string;
 
+  // Mission 05.6: Independent Spoken Feedback
+  spokenFeedbackTitle: string;
+  spokenFeedbackDesc: string;
+  spokenFeedbackEnable: string;
+  spokenFeedbackDisable: string;
+  toggleSpokenFeedback: string;
+
   // Mission 05.5: Semantic Page Browsing & Push-to-Talk Voice Assistant
   startReadingPage: string;
   pauseReading: string;
@@ -606,6 +613,13 @@ export const translations: Record<Locale, TranslationDictionary> = {
     onboardingCardDesc: 'تعرف على إمكانيات راوي إكس وطرق التنقل ولوحة المفاتيح واختيار نمط القراءة المناسب لك',
     startOnboardingBtn: 'بدء الجولة التعريفية',
 
+    // Mission 05.6: Independent Spoken Feedback
+    spokenFeedbackTitle: 'التعليق الصوتي',
+    spokenFeedbackDesc: 'تشغيل أو إيقاف قراءة راوي الصوتية للنصوص والردود والتنبيهات',
+    spokenFeedbackEnable: 'تشغيل التعليق الصوتي',
+    spokenFeedbackDisable: 'كتم التعليق الصوتي',
+    toggleSpokenFeedback: 'تبديل التعليق الصوتي',
+
     // Mission 05.5: Semantic Page Browsing & Push-to-Talk Voice Assistant
     startReadingPage: 'ابدأ قراءة الصفحة',
     pauseReading: 'إيقاف مؤقت',
@@ -908,6 +922,13 @@ export const translations: Record<Locale, TranslationDictionary> = {
     onboardingCardTitle: 'Guided Onboarding Tour',
     onboardingCardDesc: 'Learn Raawi X features, keyboard navigation, voice controls, and choose your reading mode',
     startOnboardingBtn: 'Start Onboarding Tour',
+
+    // Mission 05.6: Independent Spoken Feedback
+    spokenFeedbackTitle: 'Spoken Feedback',
+    spokenFeedbackDesc: 'Enable or disable Raawi text-to-speech output for reading, responses, and announcements',
+    spokenFeedbackEnable: 'Enable Spoken Feedback',
+    spokenFeedbackDisable: 'Mute Spoken Feedback',
+    toggleSpokenFeedback: 'Toggle Spoken Feedback',
 
     // Mission 05.5: Semantic Page Browsing & Push-to-Talk Voice Assistant
     startReadingPage: 'Start Reading This Page',

@@ -282,6 +282,7 @@ export class PanelComponent {
             <button type="button" class="raawi-lang-btn ${locale === 'en' ? 'active' : ''}" data-lang="en" data-testid="raawi-lang-switch" aria-label="English">EN</button>
           </div>
 
+          <button type="button" class="raawi-icon-btn ${settings.spokenFeedbackEnabled ? 'active' : ''}" id="raawi-header-speech-btn" data-testid="raawi-header-speech-toggle" aria-label="${settings.spokenFeedbackEnabled ? (t.spokenFeedbackDisable || 'Mute Spoken Feedback') : (t.spokenFeedbackEnable || 'Enable Spoken Feedback')}" title="${settings.spokenFeedbackEnabled ? (t.spokenFeedbackDisable || 'Mute Spoken Feedback') : (t.spokenFeedbackEnable || 'Enable Spoken Feedback')}" aria-pressed="${settings.spokenFeedbackEnabled ? 'true' : 'false'}">${settings.spokenFeedbackEnabled ? '🔊' : '🔇'}</button>
           <button type="button" class="raawi-icon-btn" id="raawi-header-voice-btn" data-testid="raawi-header-voice" aria-label="${t.startVoiceAssistant || 'Start Raawi Voice Assistance'}" title="${t.startVoiceAssistant || 'Start Raawi Voice Assistance'}">🎙️</button>
           <button type="button" class="raawi-icon-btn" id="raawi-reset-btn" data-testid="raawi-reset-all" aria-label="${t.resetAll}" title="${t.resetAll}">↻</button>
           <button type="button" class="raawi-icon-btn" id="raawi-close-btn" data-testid="raawi-close" aria-label="${t.closeOptions}" title="${t.closeOptions}">✕</button>
@@ -528,6 +529,23 @@ export class PanelComponent {
 
       <!-- Tab Content: Reading -->
       <div id="raawi-tabpanel-reading" class="raawi-tab-body" role="tabpanel" aria-labelledby="raawi-tab-reading" tabindex="0" style="display: ${activeTab === 'reading' ? 'flex' : 'none'};">
+        <!-- Spoken Feedback Setting Card (Mission 05.6) -->
+        <div class="raawi-control-card" id="raawi-spoken-feedback-card" data-testid="raawi-spoken-feedback-card">
+          <div class="raawi-control-header">
+            <div class="raawi-control-header-left">
+              <div class="raawi-control-icon-wrap" aria-hidden="true">${settings.spokenFeedbackEnabled ? '🔊' : '🔇'}</div>
+              <div>
+                <div class="raawi-control-title">${t.spokenFeedbackTitle || (locale === 'ar' ? 'التعليق الصوتي' : 'Spoken Feedback')}</div>
+                <div class="raawi-control-desc">${t.spokenFeedbackDesc || (locale === 'ar' ? 'تشغيل أو إيقاف قراءة راوي الصوتية للنصوص والردود والتنبيهات' : 'Enable or disable Raawi text-to-speech output')}</div>
+              </div>
+            </div>
+            <label class="raawi-toggle">
+              <input type="checkbox" role="switch" aria-checked="${settings.spokenFeedbackEnabled ? 'true' : 'false'}" id="raawi-toggle-spoken-feedback" data-testid="raawi-toggle-spoken-feedback" ${settings.spokenFeedbackEnabled ? 'checked' : ''} aria-label="${t.spokenFeedbackTitle || (locale === 'ar' ? 'التعليق الصوتي' : 'Spoken Feedback')}">
+              <span class="raawi-toggle-slider"></span>
+            </label>
+          </div>
+        </div>
+
         <!-- Explicit Page Reading Controls Card (Mission 05.5) -->
         <div class="raawi-control-card" id="raawi-page-reading-card" data-testid="raawi-page-reading-card">
           <div class="raawi-control-header">
@@ -1041,6 +1059,22 @@ export class PanelComponent {
     headerVoiceBtn?.addEventListener('click', (e) => {
       e.preventDefault();
       this.onOpenVoice?.();
+    });
+
+    // Header Spoken Feedback toggle (Mission 05.6)
+    const headerSpeechBtn = this.element.querySelector('#raawi-header-speech-btn');
+    headerSpeechBtn?.addEventListener('click', (e) => {
+      e.preventDefault();
+      const current = this.state.getSettings().spokenFeedbackEnabled !== false;
+      this.state.updateSetting('spokenFeedbackEnabled', !current);
+      this.render();
+    });
+
+    // Panel Spoken Feedback switch toggle (Mission 05.6)
+    const spokenFeedbackToggle = this.element.querySelector('#raawi-toggle-spoken-feedback') as HTMLInputElement | null;
+    spokenFeedbackToggle?.addEventListener('change', () => {
+      this.state.updateSetting('spokenFeedbackEnabled', spokenFeedbackToggle.checked);
+      this.render();
     });
 
     // Panel voice assistant launcher

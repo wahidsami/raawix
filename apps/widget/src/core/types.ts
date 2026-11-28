@@ -144,6 +144,7 @@ export interface WidgetSettings {
   selfVoicingEnabled: boolean; // Whether widget speaks internal focus transitions (default: true)
   onboardingCompleted: boolean; // Whether first-time accessibility onboarding has been completed (default: false)
   readingVerbosity: 'concise' | 'detailed'; // Reading verbosity level (default: 'concise')
+  spokenFeedbackEnabled: boolean; // Mission 05.6: Independent persistent Spoken Feedback setting (default: true)
 }
 
 export const DEFAULT_SETTINGS: WidgetSettings = {
@@ -176,5 +177,6 @@ export const DEFAULT_SETTINGS: WidgetSettings = {
   selfVoicingEnabled: true,
   onboardingCompleted: false,
   readingVerbosity: 'concise',
+  spokenFeedbackEnabled: true,
 };
 

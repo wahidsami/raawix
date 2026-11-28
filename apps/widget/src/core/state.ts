@@ -184,6 +184,9 @@ export class StateManager {
             if (![1.5, 2.0, 2.5, 3.0].includes(settings.magnifierScale)) {
               settings.magnifierScale = 2.0;
             }
+            if (typeof settings.spokenFeedbackEnabled !== 'boolean') {
+              settings.spokenFeedbackEnabled = true;
+            }
             return settings;
           }
         }

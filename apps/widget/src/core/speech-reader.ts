@@ -16,6 +16,7 @@
  */
 
 import type { Locale } from './types';
+import type { StateManager } from './state';
 import {
   type SemanticPageModel,
   type SemanticReadingSegment,
@@ -55,6 +56,8 @@ export interface SpeechReaderOptions {
   locale?: Locale;
   defaultRate?: number;
   model?: SemanticPageModel;
+  stateManager?: StateManager;
+  spokenFeedbackEnabled?: boolean;
 }
 
 export interface VoiceInfo {
@@ -90,6 +93,11 @@ export class SpeechReader {
   // Active spoken element highlight reference
   private activeHighlightElement: HTMLElement | null = null;
 
+  // Independent Spoken Feedback setting (Mission 05.6)
+  private stateManager: StateManager | null = null;
+  private spokenFeedbackEnabled: boolean = true;
+  private unsubscribeStateManager: (() => void) | null = null;
+
   constructor(options: SpeechReaderOptions | any = {}) {
     if (options && typeof options.getLocale === 'function') {
       this.locale = options.getLocale();
@@ -103,6 +111,21 @@ export class SpeechReader {
     }
     if (options && options.model) {
       this.setSemanticModel(options.model);
+    }
+
+    // Connect Spoken Feedback preference via StateManager or explicit option
+    if (options && options.stateManager) {
+      this.stateManager = options.stateManager;
+      this.spokenFeedbackEnabled = this.stateManager.getSettings().spokenFeedbackEnabled !== false;
+      this.unsubscribeStateManager = this.stateManager.subscribe(() => {
+        const enabled = this.stateManager?.getSettings().spokenFeedbackEnabled !== false;
+        if (this.spokenFeedbackEnabled && !enabled) {
+          this.stop();
+        }
+        this.spokenFeedbackEnabled = enabled;
+      });
+    } else if (options && typeof options.spokenFeedbackEnabled === 'boolean') {
+      this.spokenFeedbackEnabled = options.spokenFeedbackEnabled;
     }
 
     if (!SpeechReader.isSupported()) {
@@ -235,6 +258,23 @@ export class SpeechReader {
     this.getCoordinator().resetReadingCursor();
   }
 
+  public isSpokenFeedbackEnabled(): boolean {
+    if (this.stateManager) {
+      return this.stateManager.getSettings().spokenFeedbackEnabled !== false;
+    }
+    return this.spokenFeedbackEnabled;
+  }
+
+  public setSpokenFeedbackEnabled(enabled: boolean): void {
+    this.spokenFeedbackEnabled = enabled;
+    if (!enabled) {
+      this.stop();
+    }
+    if (this.stateManager) {
+      this.stateManager.updateSetting('spokenFeedbackEnabled', enabled);
+    }
+  }
+
   // =========================================================================
   // Reading Operations
   // =========================================================================
@@ -243,6 +283,9 @@ export class SpeechReader {
    * Starts or resumes semantic page reading.
    */
   public readPage(fromBeginning: boolean = false): { success: boolean; message?: string } {
+    if (!this.isSpokenFeedbackEnabled()) {
+      return { success: false, message: 'Spoken feedback is disabled by user setting' };
+    }
     const model = this.getSemanticModel();
     if (!model || model.readingSegments.length === 0) {
       return { success: false, message: 'No readable content found on page' };
@@ -672,6 +715,13 @@ export class SpeechReader {
       return { success: false, message: 'Speech synthesis is not supported' };
     }
 
+    if (!this.isSpokenFeedbackEnabled()) {
+      this.isSegmentQueueActive = false;
+      this.clearHighlight();
+      this.setState('idle');
+      return { success: false, message: 'Spoken feedback is disabled by user setting' };
+    }
+
     if (this.currentSegmentIndex < 0 || this.currentSegmentIndex >= this.segmentQueue.length) {
       this.isSegmentQueueActive = false;
       this.clearHighlight();
@@ -806,7 +856,7 @@ export class SpeechReader {
     }
 
     // 3. Otherwise initiate or resume canonical semantic page reading
-    return this.readPage(false);
+    return this.readPage(true);
   }
 
   /**
@@ -848,6 +898,21 @@ export class SpeechReader {
     this.lastSpokenText = textToSpeak;
     this.currentText = textToSpeak;
     this.currentSource = 'page';
+
+    // If spoken feedback is disabled, cleanly suppress speech synthesis audio
+    if (!this.isSpokenFeedbackEnabled()) {
+      this.clearHighlight();
+      this.currentUtterance = null;
+      this.setState('idle');
+      if (onEnd) {
+        try {
+          setTimeout(() => {
+            if (onEnd) onEnd();
+          }, 0);
+        } catch {}
+      }
+      return { success: true, message: 'Spoken feedback is disabled by user setting' };
+    }
 
     try {
       const UtteranceCtor =
@@ -1063,6 +1128,10 @@ export class SpeechReader {
   }
 
   public destroy(): void {
+    if (this.unsubscribeStateManager) {
+      this.unsubscribeStateManager();
+      this.unsubscribeStateManager = null;
+    }
     this.isSegmentQueueActive = false;
     this.stopInternal();
     this.clearHighlight();

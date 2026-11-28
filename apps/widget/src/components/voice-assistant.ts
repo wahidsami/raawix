@@ -574,6 +574,8 @@ export class VoiceAssistantComponent {
 
     this.lastTalkInteractionTime = Date.now();
     this.isHoldingTalk = true;
+    this.lastTranscript = '';
+    this.lastInterimTranscript = '';
 
     // Interrupt any active speech/announcement
     if (this.speechReader) {
@@ -832,8 +834,9 @@ export class VoiceAssistantComponent {
           const cleanFinal = finalText.trim();
           this.lastInterimTranscript = '';
 
-          // 1. Multi-Layer Echo Rejection evaluated FIRST (Mission 05.4-C)
-          if (this.isSelfEcho(cleanFinal)) {
+          // 1. Multi-Layer Echo Rejection evaluated ONLY for acoustic echo while TTS is speaking (Mission 05.6)
+          // In Push-to-Talk, the user explicitly held the Talk button while Raawi was silent (Mode 1 safe half-duplex).
+          if (!this.isHoldingTalk && (Date.now() - this.lastTalkInteractionTime > 3000) && this.isSpeakingTTS && this.isSelfEcho(cleanFinal)) {
             this.logDiagnostic('ECHO_DISCARDED', { transcript: cleanFinal });
             if (this.sessionState === 'TRANSCRIBING' || this.sessionState === 'SPEECH_DETECTED') {
               this.setSessionState('LISTENING');
@@ -2734,9 +2737,8 @@ export class VoiceAssistantComponent {
         })
         .catch((err) => {
           console.warn('[RaawiX VoiceAssistant] Conversational engine error:', err);
-          if (this.sessionState !== 'CLOSED' && this.sessionState !== 'PAUSED') {
-            this.setSessionState('LISTENING');
-          }
+          const errMsg = isAr ? 'عذراً، حدث خطأ أثناء معالجة السؤال.' : 'Sorry, an error occurred while processing your question.';
+          this.respondAndContinue(errMsg);
         });
       return;
     }
@@ -3255,6 +3257,17 @@ export class VoiceAssistantComponent {
             <span id="raawi-voice-status-badge" class="raawi-badge raawi-badge-neutral" style="font-size: 0.85rem; font-weight: 600;">
               🟢 ${escapeHtml(t.voiceStatusReady || (isRtl ? 'جاهز للاستماع' : 'Ready'))}
             </span>
+            <button
+              type="button"
+              id="raawi-voice-top-speaker-btn"
+              data-testid="raawi-voice-top-speaker-toggle"
+              style="background: none; border: none; font-size: 1.15rem; cursor: pointer; padding: 0 4px;"
+              aria-label="${this.state.getSettings().spokenFeedbackEnabled ? (isRtl ? 'كتم التعليق الصوتي' : 'Mute Spoken Feedback') : (isRtl ? 'تشغيل التعليق الصوتي' : 'Enable Spoken Feedback')}"
+              title="${this.state.getSettings().spokenFeedbackEnabled ? (isRtl ? 'كتم التعليق الصوتي' : 'Mute Spoken Feedback') : (isRtl ? 'تشغيل التعليق الصوتي' : 'Enable Spoken Feedback')}"
+              aria-pressed="${this.state.getSettings().spokenFeedbackEnabled ? 'true' : 'false'}"
+            >
+              ${this.state.getSettings().spokenFeedbackEnabled ? '🔊' : '🔇'}
+            </button>
             <button type="button" id="raawi-voice-minimize-btn" style="background: none; border: none; font-size: 1.2rem; color: #64748b; cursor: pointer; padding: 0 4px;" aria-label="${escapeHtml(isRtl ? 'تصغير لوحة المساعد الصوتي' : 'Minimize Voice Assistant')}" title="${escapeHtml(isRtl ? 'تصغير' : 'Minimize')}">
               🗕
             </button>
@@ -3368,27 +3381,37 @@ export class VoiceAssistantComponent {
         <!-- Voice Commands Cheatsheet -->
         <div style="margin-bottom: 16px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px;">
           <div style="font-size: 0.85rem; font-weight: 600; color: #334155; margin-bottom: 6px;">
-            💡 ${isRtl ? 'الأوامر الصوتية المستمرة:' : 'Continuous Voice Commands:'}
+            💡 ${isRtl ? 'أوامر المساعد الصوتي المتاحة:' : 'Available Voice Commands:'}
           </div>
           <div style="font-size: 0.8rem; color: #475569; line-height: 1.6;">
             ${escapeHtml(t.voiceCmdAvailableOptions || 'Available commands: Read page, Stop reading, Continue reading, Read headings, Read links, Repeat that, Increase text, Decrease text, Open form assistant, Close Raawi.')}
           </div>
         </div>
 
-        <!-- Secondary Controls Area (Eliminated duplicate stop buttons) -->
+        <!-- Secondary Controls Area (Inclusive Accessibility Controls) -->
         <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #e2e8f0; padding-top: 14px; gap: 8px; flex-wrap: wrap;">
-          <div>
+          <div style="display: flex; gap: 8px; align-items: center;">
+            <button
+              type="button"
+              id="raawi-voice-feedback-toggle"
+              data-testid="raawi-voice-feedback-toggle"
+              class="btn raawi-btn-secondary"
+              style="padding: 8px 14px; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 6px;"
+              aria-pressed="${this.state.getSettings().spokenFeedbackEnabled ? 'true' : 'false'}"
+            >
+              <span>${this.state.getSettings().spokenFeedbackEnabled ? '🔊' : '🔇'}</span>
+              <span>${this.state.getSettings().spokenFeedbackEnabled
+                ? (isRtl ? 'التعليق الصوتي: مفعّل' : 'Spoken Feedback: ON')
+                : (isRtl ? 'التعليق الصوتي: معطّل' : 'Spoken Feedback: OFF')}</span>
+            </button>
             <button
               type="button"
               id="raawi-voice-start-btn"
               data-testid="raawi-voice-mic-toggle"
-              class="btn raawi-btn-secondary"
-              style="padding: 8px 16px; font-size: 0.9rem;"
-              aria-pressed="true"
-            >
-              ⏸️ ${escapeHtml(t.pauseMicrophone || (isRtl ? 'إيقاف الميكروفون مؤقتاً' : 'Pause Microphone'))}
-            </button>
-            <div id="raawi-voice-paused-notice"></div>
+              style="position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0; opacity: 0; pointer-events: none;"
+              tabindex="0"
+            ></button>
+            <div id="raawi-voice-paused-notice" style="display: none;"></div>
           </div>
           <button
             type="button"
@@ -3517,10 +3540,20 @@ export class VoiceAssistantComponent {
       });
     }
 
-    // Secondary microphone Pause/Resume toggle
+    // Secondary microphone Pause/Resume toggle (hidden backwards-compatible control)
     this.element.querySelector('#raawi-voice-start-btn')?.addEventListener('click', () => {
       this.toggleMicrophone();
     });
+
+    // Spoken Feedback toggles (Mission 05.6)
+    const toggleSpokenFeedback = (e: Event) => {
+      e.preventDefault();
+      const current = this.state.getSettings().spokenFeedbackEnabled !== false;
+      this.state.updateSetting('spokenFeedbackEnabled', !current);
+      this.render();
+    };
+    this.element.querySelector('#raawi-voice-top-speaker-btn')?.addEventListener('click', toggleSpokenFeedback);
+    this.element.querySelector('#raawi-voice-feedback-toggle')?.addEventListener('click', toggleSpokenFeedback);
 
     // Accessible Text Query Form (Mission 05)
     const textForm = this.element.querySelector('#raawi-voice-text-form') as HTMLFormElement | null;

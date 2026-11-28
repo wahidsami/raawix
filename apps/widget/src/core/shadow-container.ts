@@ -108,8 +108,8 @@ export class RaawiAccessibilityWidget extends HTMLElement {
     launcherWrapper.appendChild(this.launcher.getVoiceElement());
     launcherWrapper.appendChild(this.launcher.getElement());
 
-    // Initialize standalone speech reader
-    this.speechReader = new SpeechReader({ locale: this.state.getLocale() });
+    // Initialize standalone speech reader with state manager integration (Mission 05.6)
+    this.speechReader = new SpeechReader({ locale: this.state.getLocale(), stateManager: this.state });
 
     // Initialize Reader Mode Manager and Semantic DOM Observer (Mission 03)
     this.readerModeManager = new ReaderModeManager(this.speechReader, this.state);

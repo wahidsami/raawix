@@ -108,17 +108,28 @@ export class ReaderModeManager {
   }
 
   /**
-   * Scoped Keyboard Navigation for Semantic Browse Mode (Mission 04.2-D)
-   * Strictly avoids hijacking keys when focus is inside forms or inputs.
+   * Scoped Keyboard Navigation for Semantic Browse Mode (Mission 04.2-D & Mission 05.6)
+   * Strictly avoids hijacking keys when focus is inside forms, inputs, contenteditable,
+   * or any active widget dialog (Voice Assistant, Panel, Guided Form Assistant).
    */
   private handleKeyDown(e: KeyboardEvent): void {
     if (this.getMode() !== 'reader') return;
 
-    // Strict Safeguard 1: Form & Input Isolation
-    const target = (e.target || document.activeElement) as HTMLElement | null;
-    if (target) {
-      const tagName = target.tagName ? target.tagName.toUpperCase() : '';
-      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tagName)) {
+    // Strict Safeguard 1: Form, Input & Widget Dialog Isolation (Mission 05.6)
+    // Check pathTarget (piercing shadow boundaries), directTarget, and document.activeElement
+    const path = typeof e.composedPath === 'function' ? e.composedPath() : [];
+    const pathTarget = (path.length > 0 ? path[0] : null) as Node | null;
+    const directTarget = (e.target || null) as Node | null;
+    const activeTarget = (typeof document !== 'undefined' ? document.activeElement : null) as Node | null;
+
+    const candidates = [pathTarget, directTarget, activeTarget];
+    for (const raw of candidates) {
+      if (!raw) continue;
+      const target = (raw.nodeType === 3 ? raw.parentElement : raw) as HTMLElement | null;
+      if (!target || !target.tagName) continue;
+
+      const tagName = target.tagName.toUpperCase();
+      if (['INPUT', 'TEXTAREA', 'SELECT', 'OPTION'].includes(tagName)) {
         return; // NEVER intercept when user is typing in forms!
       }
       if (
@@ -128,11 +139,51 @@ export class ReaderModeManager {
       ) {
         return; // NEVER intercept in contenteditable!
       }
+
+      // Check if target is inside any widget dialog or input control
+      if (typeof target.closest === 'function') {
+        if (target.closest('input, textarea, select, [contenteditable="true"]')) {
+          return;
+        }
+        if (
+          target.closest('#raawi-voice-assistant') ||
+          target.closest('#raawi-voice-text-form') ||
+          target.closest('#raawi-form-assistant')
+        ) {
+          return; // Let Voice Assistant and Form Assistant handle all their own keyboard interactions
+        }
+        const panel = target.closest('#raawi-accessibility-panel');
+        if (panel && panel.classList.contains('open')) {
+          return;
+        }
+      }
+
       if (isWidgetElement(target)) {
         // If target is inside an open widget panel dialog, let widget panel handle its own tabs/controls
         const panel = typeof target.closest === 'function' ? target.closest('#raawi-accessibility-panel') : null;
         if (panel && panel.classList.contains('open')) {
           return;
+        }
+      }
+    }
+
+    // Additional safeguard: check shadowRoot.activeElement if document.activeElement is widget host
+    if (typeof document !== 'undefined' && document.activeElement) {
+      const activeEl = document.activeElement as HTMLElement;
+      const shadowActive = (activeEl as any)?.shadowRoot?.activeElement as HTMLElement | null;
+      if (shadowActive) {
+        const shadowTagName = shadowActive.tagName ? shadowActive.tagName.toUpperCase() : '';
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(shadowTagName) || shadowActive.isContentEditable) {
+          return;
+        }
+        if (typeof shadowActive.closest === 'function') {
+          if (
+            shadowActive.closest('#raawi-voice-assistant') ||
+            shadowActive.closest('#raawi-voice-text-form') ||
+            shadowActive.closest('#raawi-form-assistant')
+          ) {
+            return;
+          }
         }
       }
     }
