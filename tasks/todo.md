@@ -1,3 +1,33 @@
+# Tasks - Mission 05.4-A: Continuous Hands-Free Voice Assistant — Remove Push-to-Talk Dependency
+
+- [x] 1. Continuous Listening Session Manager Architecture
+  - [x] Implement explicit session states: `CLOSED`, `REQUESTING_PERMISSION`, `INITIALIZING`, `GREETING_AND_LISTENING`, `LISTENING`, `SPEECH_DETECTED`, `TRANSCRIBING`, `PROCESSING_COMMAND`, `SPEAKING_RESPONSE`, `READING_PAGE`, `RECOVERING_RECOGNITION`, `PAUSED`, `ERROR`
+  - [x] Make `SpeechRecognition` continuous (`continuous = true`, `interimResults = true`)
+  - [x] Automatic microphone initialization on activation (no "Start Listening" click required)
+  - [x] Unexpected disconnection recovery with bounded backoff (restart if still in active session)
+- [x] 2. Barge-in & Echo Protection
+  - [x] Detect user speech during greeting or assistant speech/page reading
+  - [x] Immediately cancel/interrupt TTS on barge-in speech
+  - [x] Filter out assistant self-speech echoes to prevent recognition loops
+  - [x] Only execute commands on validated final transcripts (`isFinal = true`)
+- [x] 3. Continuous Page Reading & Extended Commands
+  - [x] Keep voice session active and listening during page reading (`speechReader.read()`)
+  - [x] Allow "أوقف القراءة" / "Stop reading" interrupt while reading is in progress
+  - [x] Support extended commands: "أكمل القراءة", "اقرأ العناوين", "اقرأ الروابط", "كرر الكلام", "ما هي الخيارات المتاحة"
+- [x] 4. UI Streamlining & Control Elimination
+  - [x] Remove primary "Start Listening" button dependency
+  - [x] Replace duplicate stop controls with single Pause / Resume Microphone toggle
+  - [x] Add accessible explanation of paused microphone state
+  - [x] Update status badges and live aria announcements
+- [x] 5. Testing & Verification
+  - [x] Comprehensive unit tests for continuous session lifecycle, auto-init, barge-in, echo protection, and page reading
+  - [x] Playwright test suite for hands-free Ctrl + F10 activation and continuous listening on Good DOM & Bad DOM
+- [x] 6. Monorepo Build, Triple Sync & Verification
+  - [x] Build widget bundle
+  - [x] Copy to `demo-sites/good-dom/widget.iife.js` and `demo-sites/bad-dom/widget.iife.js`
+  - [x] Verify triple SHA-256 match
+  - [x] Commit and push to `feature/semantic-core`
+
 # Tasks - Mission 05.4: Voice Recognition Reliability, Live Microphone Feedback & Modal Focus Remediation
 
 - [x] 1. Update i18n Translations (`apps/widget/src/core/i18n.ts`)

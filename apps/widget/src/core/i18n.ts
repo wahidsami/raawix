@@ -192,6 +192,16 @@ export interface TranslationDictionary {
   voiceHeardPrefix: string;
   voiceInterimPrefix: string;
   micLevelLabel: string;
+  voiceStatusInitializing: string;
+  voiceStatusReadingPage: string;
+  pauseMicrophone: string;
+  resumeMicrophone: string;
+  micPausedNotice: string;
+  voiceCmdContinueReadingSuccess: string;
+  voiceCmdRepeatSuccess: string;
+  voiceCmdHeadingsList: string;
+  voiceCmdLinksCount: string;
+  voiceCmdAvailableOptions: string;
   startListening: string;
   stopListening: string;
   exitVoiceAssistant: string;
@@ -443,6 +453,16 @@ export const translations: Record<Locale, TranslationDictionary> = {
     voiceHeardPrefix: 'أنت قلت:',
     voiceInterimPrefix: 'جارٍ الاستماع:',
     micLevelLabel: 'مستوى صوت الميكروفون',
+    voiceStatusInitializing: 'تهيئة الميكروفون...',
+    voiceStatusReadingPage: 'قراءة الصفحة (الميكروفون نشط)',
+    pauseMicrophone: 'إيقاف الميكروفون مؤقتاً',
+    resumeMicrophone: 'استئناف الاستماع',
+    micPausedNotice: 'الميكروفون متوقف مؤقتاً لحماية خصوصيتك. اضغط استئناف الاستماع للتحدث.',
+    voiceCmdContinueReadingSuccess: 'استئناف قراءة الصفحة.',
+    voiceCmdRepeatSuccess: 'إعادة آخر رد:',
+    voiceCmdHeadingsList: 'عناوين هذه الصفحة هي:',
+    voiceCmdLinksCount: 'روابط الصفحة:',
+    voiceCmdAvailableOptions: 'الأوامر المتاحة: اقرأ الصفحة، أوقف القراءة، أكمل القراءة، اقرأ العناوين، اقرأ الروابط، كرر الكلام، كبر الخط، صغر الخط، افتح مساعد النماذج، أغلق راوي.',
     startListening: 'بدء الاستماع',
     stopListening: 'إيقاف الاستماع',
     exitVoiceAssistant: 'الخروج من المساعد الصوتي',
@@ -692,6 +712,16 @@ export const translations: Record<Locale, TranslationDictionary> = {
     voiceHeardPrefix: 'You said:',
     voiceInterimPrefix: 'Listening:',
     micLevelLabel: 'Microphone Input Level',
+    voiceStatusInitializing: 'Initializing Microphone...',
+    voiceStatusReadingPage: 'Reading Page (Listening...)',
+    pauseMicrophone: 'Pause Microphone',
+    resumeMicrophone: 'Resume Listening',
+    micPausedNotice: 'Microphone is paused. Click Resume Listening or press Space to speak.',
+    voiceCmdContinueReadingSuccess: 'Resuming page reading.',
+    voiceCmdRepeatSuccess: 'Repeating last response:',
+    voiceCmdHeadingsList: 'Page headings are:',
+    voiceCmdLinksCount: 'Page links:',
+    voiceCmdAvailableOptions: 'Available commands: Read page, Stop reading, Continue reading, Read headings, Read links, Repeat that, Increase text, Decrease text, Open form assistant, Close Raawi.',
     startListening: 'Start Listening',
     stopListening: 'Stop Listening',
     exitVoiceAssistant: 'Exit Voice Assistant',
