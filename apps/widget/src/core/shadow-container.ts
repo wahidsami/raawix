@@ -29,6 +29,7 @@ import { WidgetSelfVoicing } from './widget-self-voicing';
 import { GuidedOnboarding } from '../components/guided-onboarding';
 import { ConversationalEngine } from './conversational-engine';
 import { SafeActionDispatcher } from './conversational-actions';
+import { TelemetryDispatcher } from './telemetry';
 import { WIDGET_CSS } from '../styles/widget-styles';
 import type { Locale } from './types';
 
@@ -56,6 +57,7 @@ export class RaawiAccessibilityWidget extends HTMLElement {
   private widgetSelfVoicing: WidgetSelfVoicing;
   private guidedOnboarding: GuidedOnboarding;
   private backdrop: HTMLElement;
+  private telemetry: TelemetryDispatcher;
 
   private onDocumentKeyDown: (e: KeyboardEvent) => void;
   private onDocumentFocusIn: (e: FocusEvent) => void;
@@ -73,6 +75,10 @@ export class RaawiAccessibilityWidget extends HTMLElement {
 
     // Initialize MapApiClient and DomRemediator
     this.apiClient = new MapApiClient();
+    this.telemetry = new TelemetryDispatcher({
+      apiUrl: this.apiClient.getApiUrl(),
+      entityCode: this.apiClient.getEntityCode(),
+    });
     this.remediator = new DomRemediator(this.state);
 
     // 2. Attach open Shadow Root for complete CSS and DOM isolation
@@ -213,6 +219,9 @@ export class RaawiAccessibilityWidget extends HTMLElement {
     this.pageTracker = new PageTracker({
       apiClient: this.apiClient,
       domRemediator: this.remediator,
+      onUrlChange: (newUrl) => {
+        this.telemetry.dispatch('page_view', undefined, newUrl);
+      },
       onStaleDetected: () => {
         this.announcer.announcePolite(this.i18n.t().statusStale || 'Page content changed since last scan');
       },
@@ -220,11 +229,20 @@ export class RaawiAccessibilityWidget extends HTMLElement {
 
     // 9. Subscribe to state and i18n changes
     let wasRemediationEnabled = this.state.getSettings().remediationEnabled;
+    let prevSettings = { ...this.state.getSettings() };
     this.state.subscribe(() => {
       if (this.isConnected) {
         this.updateHostDirection();
       }
-      const isRemediationEnabled = this.state.getSettings().remediationEnabled;
+      const currentSettings = this.state.getSettings();
+      for (const key of Object.keys(currentSettings) as Array<keyof WidgetSettings>) {
+        if (currentSettings[key] !== prevSettings[key]) {
+          this.telemetry.dispatch(`command_${String(key)}`, { value: currentSettings[key] });
+        }
+      }
+      prevSettings = { ...currentSettings };
+
+      const isRemediationEnabled = currentSettings.remediationEnabled;
       if (isRemediationEnabled !== wasRemediationEnabled) {
         wasRemediationEnabled = isRemediationEnabled;
         if (isRemediationEnabled) {
@@ -279,6 +297,8 @@ export class RaawiAccessibilityWidget extends HTMLElement {
     if (this.readerModeManager) {
       this.readerModeManager.attachListeners();
     }
+    this.telemetry.dispatch('session_start');
+    this.telemetry.dispatch('page_view');
     this.apiClient.fetchPagePackage().catch(() => {
       // Graceful error fallback
     });
@@ -396,6 +416,10 @@ export class RaawiAccessibilityWidget extends HTMLElement {
     return this.readingStrip;
   }
 
+  public getTelemetry(): TelemetryDispatcher {
+    return this.telemetry;
+  }
+
   public getShadowRoot(): ShadowRoot {
     return this.shadow;
   }
@@ -433,6 +457,7 @@ export class RaawiAccessibilityWidget extends HTMLElement {
   }
 
   public openVoiceAssistant(autoListen?: boolean): void {
+    this.telemetry.dispatch('voice_enabled');
     this.voiceAssistant.open(autoListen);
   }
 
@@ -468,6 +493,7 @@ export class RaawiAccessibilityWidget extends HTMLElement {
       ? autoListen
       : this.state.getSettings().quickVoiceAutoListen;
 
+    this.telemetry.dispatch('voice_enabled');
     this.voiceAssistant.open(shouldAutoListen);
   }
 
@@ -521,6 +547,7 @@ export class RaawiAccessibilityWidget extends HTMLElement {
 
       if (!this.wasOpen) {
         this.wasOpen = true;
+        this.telemetry.dispatch('widget_open');
         this.announcer.announceOpen();
 
         const settings = this.state.getSettings();

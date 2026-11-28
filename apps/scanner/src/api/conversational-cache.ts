@@ -26,6 +26,10 @@ export interface CacheKeyParams {
   locale: 'ar' | 'en';
   model: string;
   query: string;
+  activeTarget?: string;
+  targetRole?: string;
+  targetName?: string;
+  recentIntent?: string;
 }
 
 export class ConversationalCache {
@@ -62,7 +66,19 @@ export class ConversationalCache {
     const normQuery = params.query.trim().toLowerCase();
     const queryHash = crypto.createHash('sha256').update(normQuery).digest('hex').substring(0, 16);
 
-    return `ccache:${tenant}:${locale}:${model}:${encodeURIComponent(url)}:${fp}:${queryHash}`;
+    // Contextual target fingerprint (sanitized and hashed to avoid sensitive data in keys)
+    const contextParts: string[] = [];
+    if (params.activeTarget) contextParts.push(`t:${params.activeTarget.trim().toLowerCase()}`);
+    if (params.targetRole) contextParts.push(`r:${params.targetRole.trim().toLowerCase()}`);
+    if (params.targetName) contextParts.push(`n:${params.targetName.trim().toLowerCase()}`);
+    if (params.recentIntent) contextParts.push(`i:${params.recentIntent.trim().toLowerCase()}`);
+
+    const contextStr = contextParts.join('|');
+    const contextHash = contextStr.length > 0
+      ? crypto.createHash('sha256').update(contextStr).digest('hex').substring(0, 12)
+      : 'none';
+
+    return `ccache:${tenant}:${locale}:${model}:${encodeURIComponent(url)}:${fp}:${contextHash}:${queryHash}`;
   }
 
   /**

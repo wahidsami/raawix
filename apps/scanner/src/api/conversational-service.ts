@@ -226,6 +226,8 @@ export class ConversationalService {
       locale,
       model: activeModel,
       query: request.query,
+      activeTarget: request.context?.activeTarget,
+      recentIntent: request.context?.recentIntent,
     });
 
     if (!request.bypassCache) {

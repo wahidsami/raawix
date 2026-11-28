@@ -42,6 +42,7 @@ import { ReaderModeManager, type NavigationMode } from './core/reader-mode';
 import { SemanticDomObserver } from './core/dom-observer';
 import { ConversationalEngine, type ConversationalIntent, type ConversationTurnResult } from './core/conversational-engine';
 import { SafeActionDispatcher, type SafeActionType, type SafeActionResult } from './core/conversational-actions';
+import { TelemetryDispatcher, type TelemetryPayload, type TelemetryDispatcherOptions } from './core/telemetry';
 import type {
   Locale,
   WidgetSettings,
@@ -87,9 +88,12 @@ export {
   SemanticDomObserver,
   ConversationalEngine,
   SafeActionDispatcher,
+  TelemetryDispatcher,
 };
 
 export type {
+  TelemetryPayload,
+  TelemetryDispatcherOptions,
   Locale,
   WidgetSettings,
   WidgetContext,

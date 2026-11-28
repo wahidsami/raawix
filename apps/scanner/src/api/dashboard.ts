@@ -555,7 +555,7 @@ router.get('/overview', requireAuth, async (req: Request, res: Response) => {
 
 /**
  * GET /api/analytics/widget
- * Get widget usage analytics
+ * Get widget usage analytics with strict tenant/site scope isolation (Mission 05.3)
  */
 router.get('/analytics/widget', requireAuth, async (req: Request, res: Response) => {
   try {
@@ -564,8 +564,65 @@ router.get('/analytics/widget', requireAuth, async (req: Request, res: Response)
       return res.status(503).json({ error: 'Database not available' });
     }
 
-    // Check if WidgetEvent table exists and has data
-    let uniqueSessions: any[] = [];
+    const {
+      entityId,
+      entityCode,
+      siteId,
+      dateFrom,
+      dateTo,
+    } = req.query;
+
+    // 1. Resolve authorized tenant & site scope
+    let allowedSiteIds: string[] = [];
+    let targetEntityId = entityId as string | undefined;
+
+    if (!targetEntityId && entityCode) {
+      const ent = await prisma.entity.findUnique({
+        where: { code: (entityCode as string).trim() },
+        select: { id: true },
+      });
+      if (ent) targetEntityId = ent.id;
+    }
+
+    if (targetEntityId) {
+      const entitySites = await prisma.site.findMany({
+        where: { entityId: targetEntityId },
+        select: { id: true },
+      });
+      allowedSiteIds = entitySites.map((s: any) => s.id);
+    }
+
+    // 2. Build tenant-isolated query filters
+    const eventWhere: any = {};
+    const aggregateWhere: any = {};
+
+    if (allowedSiteIds.length > 0) {
+      if (siteId) {
+        if (!allowedSiteIds.includes(siteId as string)) {
+          // Requested site does not belong to requested entity
+          return res.status(403).json({ error: 'Site does not belong to authorized entity' });
+        }
+        eventWhere.siteId = siteId as string;
+        aggregateWhere.siteId = siteId as string;
+      } else {
+        eventWhere.siteId = { in: allowedSiteIds };
+        aggregateWhere.siteId = { in: allowedSiteIds };
+      }
+    } else if (siteId) {
+      eventWhere.siteId = siteId as string;
+      aggregateWhere.siteId = siteId as string;
+    }
+
+    // 3. Date range filters
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    const dateGte = dateFrom ? new Date(dateFrom as string) : thirtyDaysAgo;
+    const dateLte = dateTo ? new Date(dateTo as string) : new Date();
+
+    eventWhere.createdAt = { gte: dateGte, lte: dateLte };
+    aggregateWhere.date = { gte: dateGte, lte: dateLte };
+
+    let uniqueSessionsCount = 0;
     let widgetOpens = 0;
     let voiceEvents = 0;
     let topPages: any[] = [];
@@ -573,60 +630,50 @@ router.get('/analytics/widget', requireAuth, async (req: Request, res: Response)
     let commandUsage: any[] = [];
 
     try {
-      // Get unique sessions from daily aggregates (sum of uniqueSessions)
-      const thirtyDaysAgo = new Date();
-      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-
-      const dailyAggregates = await prisma.widgetDailyAggregate.findMany({
-        where: {
-          date: {
-            gte: thirtyDaysAgo,
-          },
-        },
-      });
-
-      // Sum unique sessions from aggregates (approximate)
-      const totalUniqueSessions = dailyAggregates.reduce((sum: any, agg: any) => sum + agg.uniqueSessions, 0);
-
-      // For display, we'll use the count of distinct pageUrl + date combinations as a proxy
-      const pageViewEvents = await prisma.widgetEvent.findMany({
-        where: {
-          eventType: 'page_view',
-        },
+      // 4. Retrieve events to compute accurate distinct sessions
+      const eventsForSessions = await prisma.widgetEvent.findMany({
+        where: eventWhere,
         select: {
+          eventType: true,
+          metadata: true,
           pageUrl: true,
           createdAt: true,
         },
       });
 
-      // Group by pageUrl and date to approximate unique sessions
       const sessionSet = new Set<string>();
-      pageViewEvents.forEach((event: any) => {
-        const date = event.createdAt.toISOString().split('T')[0];
-        const key = `${event.pageUrl}_${date}`;
-        sessionSet.add(key);
+      eventsForSessions.forEach((event: any) => {
+        const meta = event.metadata as Record<string, unknown> | null;
+        if (meta && typeof meta.sessionId === 'string' && meta.sessionId) {
+          sessionSet.add(meta.sessionId);
+        } else if (event.eventType === 'session_start' || event.eventType === 'page_view') {
+          const dateStr = event.createdAt.toISOString().split('T')[0];
+          sessionSet.add(`${event.pageUrl}_${dateStr}`);
+        }
       });
+      uniqueSessionsCount = sessionSet.size;
 
-      uniqueSessions = Array.from(sessionSet).map((key) => ({ sessionId: key }));
-
-      // Get widget opens
+      // 5. Get widget opens
       widgetOpens = await prisma.widgetEvent.count({
         where: {
+          ...eventWhere,
           eventType: 'widget_open',
         },
       });
 
-      // Get voice usage
+      // 6. Get voice usage
       voiceEvents = await prisma.widgetEvent.count({
         where: {
+          ...eventWhere,
           eventType: 'voice_enabled',
         },
       });
 
-      // Get top pages
+      // 7. Get top pages
       topPages = await prisma.widgetEvent.groupBy({
         by: ['pageUrl'],
         where: {
+          ...eventWhere,
           eventType: 'page_view',
         },
         _count: {
@@ -640,17 +687,51 @@ router.get('/analytics/widget', requireAuth, async (req: Request, res: Response)
         take: 10,
       });
 
-      // dailyUsage already populated from dailyAggregates above
-      dailyUsage = dailyAggregates.map((agg: any) => ({
-        date: agg.date.toISOString().split('T')[0],
-        sessions: agg.uniqueSessions,
-        opens: agg.widgetOpens,
-      }));
+      // 8. Daily usage: Try dailyAggregates first; fall back to event breakdown for immediate staging display
+      const dailyAggregates = await prisma.widgetDailyAggregate.findMany({
+        where: aggregateWhere,
+        orderBy: { date: 'asc' },
+      });
 
-      // Get command usage distribution
+      if (dailyAggregates.length > 0) {
+        dailyUsage = dailyAggregates.map((agg: any) => ({
+          date: agg.date.toISOString().split('T')[0],
+          sessions: agg.uniqueSessions,
+          opens: agg.widgetOpens,
+        }));
+      } else {
+        const dailyMap = new Map<string, { sessions: Set<string>; opens: number }>();
+        eventsForSessions.forEach((event: any) => {
+          const dateStr = event.createdAt.toISOString().split('T')[0];
+          if (!dailyMap.has(dateStr)) {
+            dailyMap.set(dateStr, { sessions: new Set(), opens: 0 });
+          }
+          const entry = dailyMap.get(dateStr)!;
+          const meta = event.metadata as Record<string, unknown> | null;
+          if (meta?.sessionId) {
+            entry.sessions.add(String(meta.sessionId));
+          } else {
+            entry.sessions.add(`${event.pageUrl}_${dateStr}`);
+          }
+          if (event.eventType === 'widget_open') {
+            entry.opens++;
+          }
+        });
+
+        dailyUsage = Array.from(dailyMap.entries())
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([date, val]) => ({
+            date,
+            sessions: val.sessions.size,
+            opens: val.opens,
+          }));
+      }
+
+      // 9. Command usage distribution
       commandUsage = await prisma.widgetEvent.groupBy({
         by: ['eventType'],
         where: {
+          ...eventWhere,
           eventType: {
             startsWith: 'command_',
           },
@@ -665,16 +746,15 @@ router.get('/analytics/widget', requireAuth, async (req: Request, res: Response)
         },
       });
     } catch (dbError) {
-      // If tables don't exist or are empty, return empty data
       console.warn('[DASHBOARD] Widget analytics tables may be empty or not exist:', dbError);
     }
 
-    const voiceUsage = uniqueSessions.length > 0
-      ? Math.round((voiceEvents / uniqueSessions.length) * 100)
+    const voiceUsage = uniqueSessionsCount > 0
+      ? Math.round((voiceEvents / uniqueSessionsCount) * 100)
       : 0;
 
     res.json({
-      uniqueSessions: uniqueSessions.length,
+      uniqueSessions: uniqueSessionsCount,
       widgetOpens,
       voiceUsage,
       topPages: topPages.map((p) => ({

@@ -16,6 +16,7 @@ import { existsSync, statSync } from 'node:fs';
 import { config, validateAiProviderConfig } from './config.js';
 import { createCorsOptions } from './security/cors-config.js';
 import { apiKeyAuth, requireAuth } from './middleware/auth.js';
+import { resolveAndValidateTenant } from './security/tenant-validator.js';
 import authRouter from './api/auth.js';
 import dashboardRouter from './api/dashboard.js';
 import entitiesRouter from './api/entities.js';
@@ -122,6 +123,15 @@ const conversationalLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   message: 'Too many conversational requests from this IP, please try again later.',
+});
+
+// Telemetry event rate limiting (120 requests per minute per IP)
+const telemetryLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many telemetry events, please try again later.' },
 });
 
 // Apply rate limiting to all API routes except auth (auth has its own limiter)
@@ -814,7 +824,7 @@ app.post('/api/widget/translate', translationLimiter, async (req, res) => {
 });
 
 // POST /api/widget/converse
-// Grounded conversational website intelligence with multi-tenant cost governance (Mission 05.1)
+// Grounded conversational website intelligence with multi-tenant cost governance (Mission 05.1 & 05.3)
 app.post('/api/widget/converse', conversationalLimiter, async (req, res) => {
   try {
     const { query, locale, context, entityCode: bodyEntityCode, bypassCache } = req.body || {};
@@ -826,13 +836,28 @@ app.post('/api/widget/converse', conversationalLimiter, async (req, res) => {
     // Resolve authoritative tenant identifier (entityCode) from body, query, or custom header
     const headerCode = req.headers['x-entity-code'] as string | undefined;
     const queryCode = req.query.entityCode as string | undefined;
-    const entityCode = (bodyEntityCode || headerCode || queryCode || '').trim();
+    const requestedEntityCode = (bodyEntityCode || headerCode || queryCode || '').trim();
+
+    // Mission 05.3: Enforce authoritative tenant domain verification
+    const validation = await resolveAndValidateTenant({
+      entityCode: requestedEntityCode,
+      origin: req.headers.origin || (req.headers.referer as string | undefined),
+      referer: req.headers.referer as string | undefined,
+      pageUrl: context?.pageUrl,
+    });
+
+    if (!validation.valid) {
+      res.status(validation.statusCode || 403).json({
+        error: validation.error || 'Tenant domain authorization failed',
+      });
+      return;
+    }
 
     const response = await conversationalService.converse({
       query: query.trim(),
       locale: locale === 'ar' ? 'ar' : 'en',
       context: context || {},
-      entityCode,
+      entityCode: validation.entityCode,
       bypassCache: Boolean(bypassCache),
     });
 
@@ -841,6 +866,138 @@ app.post('/api/widget/converse', conversationalLimiter, async (req, res) => {
     console.error('Error in /api/widget/converse:', error);
     res.status(500).json({
       error: 'Conversational service failed',
+      message: error instanceof Error ? error.message : 'Unknown error',
+    });
+  }
+});
+
+const widgetTelemetrySchema = z.object({
+  eventType: z.string().min(1).max(64),
+  pageUrl: z.string().min(1).max(2048),
+  sessionId: z.string().min(1).max(128).optional(),
+  entityCode: z.string().min(1).max(64).optional(),
+  metadata: z.record(z.unknown()).optional(),
+});
+
+const ALLOWED_TELEMETRY_EVENTS = new Set([
+  'session_start',
+  'widget_open',
+  'page_view',
+  'voice_enabled',
+]);
+
+function isAllowedTelemetryEvent(type: string): boolean {
+  if (ALLOWED_TELEMETRY_EVENTS.has(type)) return true;
+  if (type.startsWith('command_')) return true;
+  return false;
+}
+
+// POST /api/widget/telemetry
+// Privacy-safe widget analytics event ingestion (Mission 05.3)
+app.post('/api/widget/telemetry', telemetryLimiter, async (req, res) => {
+  try {
+    const parseResult = widgetTelemetrySchema.safeParse(req.body);
+    if (!parseResult.success) {
+      res.status(400).json({ error: 'Invalid telemetry payload', details: parseResult.error.errors });
+      return;
+    }
+
+    const { eventType, pageUrl, sessionId, entityCode: bodyEntityCode, metadata } = parseResult.data;
+
+    if (!isAllowedTelemetryEvent(eventType)) {
+      res.status(400).json({ error: `Disallowed telemetry eventType: ${eventType}` });
+      return;
+    }
+
+    // Resolve tenant & domain
+    const headerCode = req.headers['x-entity-code'] as string | undefined;
+    const queryCode = req.query.entityCode as string | undefined;
+    const entityCode = (bodyEntityCode || headerCode || queryCode || '').trim();
+
+    const validation = await resolveAndValidateTenant({
+      entityCode,
+      origin: req.headers.origin || (req.headers.referer as string | undefined),
+      referer: req.headers.referer as string | undefined,
+      pageUrl,
+    });
+
+    if (!validation.valid) {
+      res.status(validation.statusCode || 403).json({
+        error: validation.error || 'Tenant domain authorization failed',
+      });
+      return;
+    }
+
+    // Clean pageUrl: Strip query strings and hash fragments for strict privacy
+    const cleanUrl = pageUrl.split('?')[0].split('#')[0];
+
+    // Sanitize metadata: No passwords, OTPs, form inputs, or raw prompts
+    const sanitizedMeta: Record<string, unknown> = {};
+    if (metadata && typeof metadata === 'object') {
+      for (const [key, val] of Object.entries(metadata)) {
+        if (/pass|secret|token|auth|key|credit|cvv|otp|pin|transcript|userinput|formdata/i.test(key)) {
+          continue; // Strip sensitive keys
+        }
+        if (typeof val === 'string' || typeof val === 'number' || typeof val === 'boolean') {
+          sanitizedMeta[key] = val;
+        }
+      }
+    }
+    if (sessionId) {
+      sanitizedMeta.sessionId = sessionId;
+    }
+
+    const prisma = await getPrismaClient();
+    if (prisma && validation.siteId) {
+      // 1. Insert WidgetEvent
+      await prisma.widgetEvent.create({
+        data: {
+          siteId: validation.siteId,
+          eventType,
+          pageUrl: cleanUrl,
+          metadata: Object.keys(sanitizedMeta).length > 0 ? (sanitizedMeta as any) : undefined,
+          createdAt: new Date(),
+        },
+      });
+
+      // 2. Safe daily aggregate update for staging
+      const today = new Date();
+      today.setUTCHours(0, 0, 0, 0);
+
+      const isSession = eventType === 'session_start' ? 1 : 0;
+      const isWidgetOpen = eventType === 'widget_open' ? 1 : 0;
+      const isVoiceEnabled = eventType === 'voice_enabled' ? 1 : 0;
+      const isCommand = eventType.startsWith('command_') ? 1 : 0;
+
+      await prisma.widgetDailyAggregate.upsert({
+        where: {
+          siteId_date: {
+            siteId: validation.siteId,
+            date: today,
+          },
+        },
+        create: {
+          siteId: validation.siteId,
+          date: today,
+          uniqueSessions: isSession,
+          widgetOpens: isWidgetOpen,
+          voiceEnabled: isVoiceEnabled,
+          commandUsed: isCommand,
+        },
+        update: {
+          uniqueSessions: isSession ? { increment: 1 } : undefined,
+          widgetOpens: isWidgetOpen ? { increment: 1 } : undefined,
+          voiceEnabled: isVoiceEnabled ? { increment: 1 } : undefined,
+          commandUsed: isCommand ? { increment: 1 } : undefined,
+        },
+      });
+    }
+
+    res.status(202).json({ accepted: true, eventType, tenantId: validation.entityCode });
+  } catch (error: any) {
+    console.error('Error in /api/widget/telemetry:', error);
+    res.status(500).json({
+      error: 'Telemetry ingestion failed',
       message: error instanceof Error ? error.message : 'Unknown error',
     });
   }
