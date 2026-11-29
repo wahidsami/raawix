@@ -15,10 +15,10 @@ import {
 describe('Workstream 4: Shared Localization and Excel Exporter', () => {
   describe('Shared Localization Module Unit Tests', () => {
     it('localizes recognized WCAG and agent finding messages in Arabic with interpolation', () => {
-      // 1. Form control missing name
+      // 1. Form control missing name (natural Arabic phrasing without clumsy parenthetical plural)
       expect(
         getLocalizedFindingMessage('Found 1 form control(s) without accessible names', 'ar')
-      ).toBe('تم العثور على 1 عنصر (عناصر) تحكم نموذج بدون أسماء يمكن الوصول إليها');
+      ).toBe('تم العثور على عنصر تحكم نموذج واحد بدون اسم يمكن الوصول إليه');
 
       // 2. Focus indicator
       expect(
@@ -28,7 +28,7 @@ describe('Workstream 4: Shared Localization and Excel Exporter', () => {
       // 3. Contrast violations
       expect(
         getLocalizedFindingMessage('Found 3 text element(s) with insufficient contrast', 'ar')
-      ).toBe('تم العثور على 3 عنصر (عناصر) نصية ذات تباين غير كافٍ');
+      ).toBe('تم العثور على 3 عناصر نصية ذات تباين غير كافٍ');
 
       // 4. Contrast detail with ratio and colors preserved
       expect(
@@ -43,7 +43,7 @@ describe('Workstream 4: Shared Localization and Excel Exporter', () => {
       // 5. Agent unnamed task control
       expect(
         getLocalizedFindingMessage('1 form field(s) appear to lack an accessible name during the form task.', 'ar')
-      ).toBe('يبدو أن 1 حقل (حقول) نموذج يفتقر إلى اسم يمكن الوصول إليه أثناء مهمة النموذج.');
+      ).toBe('يبدو أن حقل نموذج واحداً يفتقر إلى اسم يمكن الوصول إليه أثناء مهمة النموذج.');
     });
 
     it('preserves unknown free-form messages, code snippets, selectors, and URLs without corruption', () => {
@@ -60,13 +60,13 @@ describe('Workstream 4: Shared Localization and Excel Exporter', () => {
         'لم يتم تسجيل أي تتبّع للوحة المفاتيح'
       );
       expect(getLocalizedTraceSummary('0 steps, 0 probes attempted (incomplete)', 'ar')).toBe(
-        '0 خطوات، 0 اختبارات مطلوبة (غير مكتمل)'
+        '0 خطوات، 0 اختبارات مجراة (غير مكتمل)'
       );
       expect(
         getLocalizedTraceSummary('0 steps, 0 probes attempted (static assessment: 1 issue)', 'ar')
-      ).toBe('0 خطوات، 0 اختبارات مطلوبة (تقييم ثابت: 1 مشكلة)');
+      ).toBe('0 خطوات، 0 اختبارات مجراة (تقييم ثابت: مشكلة واحدة)');
       expect(getLocalizedTraceSummary('12 steps, 2 probes attempted, 1 issue', 'ar')).toBe(
-        '12 خطوة، 2 اختبار مطلوب، 1 مشكلة'
+        '12 خطوة، اختباران مجريان، مشكلة واحدة'
       );
     });
 
@@ -188,7 +188,7 @@ describe('Workstream 4: Shared Localization and Excel Exporter', () => {
       expect(f1Row.getCell(4).value).toBe('حرج'); // Severity translated to Arabic
       const f1Desc = String(f1Row.getCell(5).value);
       // Description must contain translated message
-      expect(f1Desc).toContain('تم العثور على 1 عنصر (عناصر) تحكم نموذج بدون أسماء يمكن الوصول إليها');
+      expect(f1Desc).toContain('تم العثور على عنصر تحكم نموذج واحد بدون اسم يمكن الوصول إليه');
       // Selector and recommendation
       expect(f1Row.getCell(7).value).toBe('input#test-input'); // Selector preserved
       expect(f1Row.getCell(8).value).toBe('أضف أسماء يمكن الوصول إليها لجميع عناصر التحكم في النماذج باستخدام label أو aria-label أو aria-labelledby');
@@ -211,7 +211,7 @@ describe('Workstream 4: Shared Localization and Excel Exporter', () => {
       expect(agentSheet!.getRow(1).getCell(2).value).toBe('النوع');
       const afRow = agentSheet!.getRow(2);
       expect(afRow.getCell(2).value).toBe('عنصر تحكم للمهمة بدون اسم'); // Localized kind
-      expect(afRow.getCell(5).value).toBe('يبدو أن 1 حقل (حقول) نموذج يفتقر إلى اسم يمكن الوصول إليه أثناء مهمة النموذج.'); // Localized message
+      expect(afRow.getCell(5).value).toBe('يبدو أن حقل نموذج واحداً يفتقر إلى اسم يمكن الوصول إليه أثناء مهمة النموذج.'); // Localized message
       expect(afRow.getCell(6).value).toBe('تنقل في النموذج باستخدام قارئ الشاشة وتأكد من أن كل حقل يعلن عن تسمية وتعليمات واضحة.'); // Localized recommendation
 
       await rm(testDir, { recursive: true, force: true });

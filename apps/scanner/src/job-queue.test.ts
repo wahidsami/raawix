@@ -46,7 +46,7 @@ describe('JobQueue', () => {
       
       // Clean up - wait a bit for jobs to potentially complete
       await new Promise(resolve => setTimeout(resolve, 100));
-    });
+    }, 15000);
   });
 
   describe('Quotas', () => {

@@ -681,6 +681,87 @@
 - **E2E & Mobile Viewport:** `tests/report-ui-e2e/report-ui-axe.spec.ts` passes 9 tests including 320px modal and deep linking.
 - **De-Duplicated Inventory:** 504 tests across 53 files, 100% pass rate.
 
+---
+
+## Mission 09: Arabic Report Localization Remediation (RAAWI-ARABIC-REPORT-LOCALIZATION-09)
+
+**Mission ID:** `RAAWI-ARABIC-REPORT-LOCALIZATION-09`  
+**Branch:** `feature/semantic-core`  
+**Reference Scan:** Bad DOM — Arabic report, November 29, 2026  
+**Scope:** Report UI localization and scoped shared core localization utilities.
+
+### Phase 1: Source Audit & Baseline Verification
+- [x] Verify Git baseline and clean working tree on `feature/semantic-core`.
+- [x] Audit report-rendering components: `ScanDetailPage.tsx`, `AgentTraceTimelineScrubber.tsx`, `FindingsDetail.tsx`, `PageTable.tsx`, `SummaryCards.tsx`.
+- [x] Audit shared localization in `packages/core/src/localization.ts` and `apps/report-ui/src/utils/localization-helpers.ts`.
+- [x] Identify hardcoded English strings, missing `t()` hooks, awkward plural constructions, and fallback gaps.
+
+### Phase 2: Core Localization & Natural Arabic Plurals
+- [x] In `packages/core/src/localization.ts`:
+  - [x] Implement natural Arabic plural formatting helper (`formatArabicCount` avoiding clumsy parenthetical plurals like `صورة (صور)`).
+  - [x] Update finding message templates to eliminate awkward parenthetical plurals (`1 صورة (صور)` -> `صورة واحدة` / `صورتين` / `3-10 صور` / `11+ صورة`).
+  - [x] Ensure all interaction issue explanations, task intent labels, and how-to-verify instructions from Bad DOM report have matching localized strings.
+  - [x] Rebuild `@raawi-x/core` (`pnpm --filter @raawi-x/core build`).
+
+### Phase 3: Translation Dictionaries Expansion (`ar.json` & `en.json`)
+- [x] In `apps/report-ui/src/i18n/locales/ar.json` and `en.json`:
+  - [x] Add keys for scan headers: `normalDomWcagScan`, `raawiAgent`, `supportingLayer1Wcag`, `layer1Wcag`, `supportingLayer2Vision`, `layer2Vision`, `supportingLayer3Assistive`, `layer3Assistive`.
+  - [x] Add keys for summary metrics: passed/failed/needs review rules, pages with trace, issues count, checkpoints description.
+  - [x] Add keys for page profile cues: headings, skip link, forms/fields/images, auth cues, live regions, task intents.
+  - [x] Add keys for agent trace timeline playback: controls (play, pause, reset, step back, step forward), step counter (`stepOf`), target indicator.
+  - [x] Add keys for findings detail modal: rule results, evidence count, view snippet, how to verify, confidence.
+  - [x] Add keys for table headers: Page, URL, Pass, Fail, Review, N/A, Actions, View Details, DOM findings, Vision findings, WCAG findings.
+
+### Phase 4: Localization Helpers Wiring
+- [x] In `apps/report-ui/src/utils/localization-helpers.ts`:
+  - [x] Wire `getLocalizedRecommendation` into `getLocalizedRemediation` as fallback before English.
+  - [x] Wire `getLocalizedFindingMessage` into `getLocalizedDescription` as fallback.
+  - [x] Add localized helpers for trace summary (`getLocalizedTraceSummary`), page status, and task assessment.
+  - [x] Add localized helpers for page profile metrics and badges.
+
+### Phase 5: Component Remediations
+- [x] In `apps/report-ui/src/pages/ScanDetailPage.tsx`:
+  - [x] Replace all hardcoded English strings in main scan view and nested Page Detail Panel with `t()` calls and localization helpers.
+  - [x] Localize technical evidence details table, page status badges, and trace sections.
+- [x] In `apps/report-ui/src/components/AgentTraceTimelineScrubber.tsx`:
+  - [x] Add `useTranslation()`, localize playback controls, step counters, and status badges (`PASS`/`FAIL`).
+- [x] In `apps/report-ui/src/components/FindingsDetail.tsx`:
+  - [x] Add `useTranslation()`, localize modal headers, labels, messages, and recommendations.
+- [x] In `apps/report-ui/src/components/PageTable.tsx` & `SummaryCards.tsx`:
+  - [x] Add `useTranslation()` and replace hardcoded table headers and summary card labels.
+
+### Phase 6: Technical Evidence Protection
+- [x] Verify WCAG criterion numbers (`2.5.8`), Levels (`A`/`AA`/`AAA`), finding IDs (`WC-001-001`, `RA-001-022`), URLs, scan IDs, timestamps, CSS selectors (`button#submit`), HTML snippets, and captured website titles remain 100% intact and uncorrupted.
+
+### Phase 7: Automated Regression Testing
+- [x] Author `tests/unit/dga-arabic-report-localization.test.ts` testing actual rendered strings/helpers across all 9 target areas (10/10 tests passed).
+- [x] Run full test suites: Scanner Vitest (299/299 passed), Accessibility Widget (all passed), Root Node suites (61/61 passed), Playwright Axe tests (9/9 passed).
+- [x] Verify 0 regressions and 100% pass rate.
+
+### Phase 8: Verification & Delivery Report
+- [x] Verify production build (`pnpm --filter @raawi-x/core build` & `pnpm --filter @raawi-x/report-ui build`).
+- [ ] Commit and push to `feature/semantic-core`.
+- [ ] Deliver comprehensive Mission 09 completion report.
+
+---
+
+## Review & Verification Evidence (Mission 09)
+- **Natural Arabic Grammatical Plurals:** Implemented `formatArabicCount` eliminating clumsy parenthetical templates (e.g. `1 صورة (صور)` -> `صورة واحدة`, `صورتين`, `3-10 صور`, `11+ صورة`) across all rule findings, profile counters, and trace summaries.
+- **Bad DOM Reference Scan Remediations:** Localized all 6 interaction findings (Target Size 2.5.8, Focus Obscured 2.4.11/2.4.12, Dragging Movements 2.5.7, Redundant Entry 3.3.7, Accessible Authentication 3.3.8/3.3.9, Focus Appearance 2.4.13) and negative checks into authentic Arabic.
+- **Trace Playback Scrubber:** Fully localized `AgentTraceTimelineScrubber.tsx` with dedicated `tracePlayback` dictionary (step navigation, jump to step, playback states, target indicators).
+- **Report Views & Modals:** Localized headers, metrics, profile badges, and diagnostic panels across `ScanDetailPage.tsx`, `FindingsDetail.tsx`, `PageTable.tsx`, `SummaryCards.tsx`, `ScansPage.tsx`, and `FindingsPage.tsx`.
+- **100% Dictionary Key Parity:** Guaranteed zero missing keys between `ar.json` and `en.json` verified via automated recursive tree traversal (`tests/unit/localization-completeness.test.ts`).
+- **Technical Evidence Whitelist:** URLs, scan IDs, timestamps, criterion numbers (`2.5.8`), Levels (`A`/`AA`), finding IDs, CSS selectors, and HTML snippets remain 100% uncorrupted and intact.
+- **Test Suite Pass Rate:**
+  - `tests/unit/dga-arabic-report-localization.test.ts`: 10/10 tests passed (100%).
+  - Root Node unified test suites: 7 files / 61 tests passed (100%).
+  - Scanner API Vitest suite: 36 files / 299 tests passed (100%).
+  - Accessibility Widget tests: 100% passed.
+  - Demo Tenant alignment: 7/7 tests passed (100%).
+  - Playwright Axe Accessibility E2E: 9/9 tests passed (100%).
+
+
+
 
 
 

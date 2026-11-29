@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { PageRuleResults, RuleResult, PageArtifact } from '@raawi-x/core';
+import { getLocalizedDescription, getLocalizedRemediation } from '../utils/localization-helpers';
 
 interface FindingsDetailProps {
   pageResults: PageRuleResults;
@@ -18,6 +20,9 @@ export default function FindingsDetail({
   scanId,
   onClose,
 }: FindingsDetailProps) {
+  const { t, i18n } = useTranslation();
+  const currentLang = i18n.language === 'ar' ? 'ar' : 'en';
+
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'pass':
@@ -109,7 +114,12 @@ export default function FindingsDetail({
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
           <div>
-            <h2 style={{ margin: 0, color: '#2c3e50' }}>Page {pageResults.pageNumber} - Findings</h2>
+            <h2 style={{ margin: 0, color: '#2c3e50' }}>
+              {t('findings.pageFindingsTitle', {
+                number: pageResults.pageNumber,
+                defaultValue: `Page ${pageResults.pageNumber} - Findings`,
+              })}
+            </h2>
             <p style={{ margin: '5px 0 0 0', color: '#7f8c8d' }}>
               <a href={pageResults.url} target="_blank" rel="noopener noreferrer" style={{ color: '#3498db' }}>
                 {pageResults.url}
@@ -128,7 +138,7 @@ export default function FindingsDetail({
               fontSize: '1em',
             }}
           >
-            Close
+            {t('common.close', 'Close')}
           </button>
         </div>
 
@@ -152,7 +162,12 @@ export default function FindingsDetail({
         )}
 
         <div style={{ marginBottom: '20px' }}>
-          <h3 style={{ color: '#2c3e50', marginBottom: '15px' }}>Rule Results ({pageResults.ruleResults.length})</h3>
+          <h3 style={{ color: '#2c3e50', marginBottom: '15px' }}>
+            {t('findings.ruleResultsCount', {
+              count: pageResults.ruleResults.length,
+              defaultValue: `Rule Results (${pageResults.ruleResults.length})`,
+            })}
+          </h3>
           <div style={{ display: 'grid', gap: '15px' }}>
             {pageResults.ruleResults.map((result: RuleResult, index: number) => (
               <div
@@ -177,7 +192,7 @@ export default function FindingsDetail({
                           color: 'white',
                         }}
                       >
-                        {result.status.toUpperCase()}
+                        {t(`findings.status${result.status.charAt(0).toUpperCase() + result.status.slice(1)}`, result.status.toUpperCase())}
                       </span>
                       <span
                         style={{
@@ -188,26 +203,34 @@ export default function FindingsDetail({
                           color: 'white',
                         }}
                       >
-                        {result.confidence} confidence
+                        {t('findings.confidenceLabel', {
+                          confidence: t(`findings.${result.confidence}`, result.confidence),
+                          defaultValue: `${result.confidence} confidence`,
+                        })}
                       </span>
                       {result.wcagId && (
                         <span style={{ fontWeight: 'bold', color: '#2c3e50' }}>WCAG {result.wcagId}</span>
                       )}
                     </div>
                     <div style={{ fontSize: '0.9em', color: '#7f8c8d', marginTop: '5px' }}>
-                      Rule ID: {result.ruleId}
+                      {t('findings.ruleId', { id: result.ruleId, defaultValue: `Rule ID: ${result.ruleId}` })}
                     </div>
                   </div>
                 </div>
 
                 {result.message && (
-                  <div style={{ marginBottom: '10px', color: '#2c3e50' }}>{result.message}</div>
+                  <div style={{ marginBottom: '10px', color: '#2c3e50' }}>
+                    {getLocalizedDescription({ wcagId: result.wcagId, message: result.message }, currentLang)}
+                  </div>
                 )}
 
                 {result.evidence && result.evidence.length > 0 && (
                   <div style={{ marginTop: '15px' }}>
                     <div style={{ fontWeight: 'bold', marginBottom: '10px', color: '#2c3e50' }}>
-                      Evidence ({result.evidence.length}):
+                      {t('findings.evidenceCount', {
+                        count: result.evidence.length,
+                        defaultValue: `Evidence (${result.evidence.length}):`,
+                      })}
                     </div>
                     {result.evidence.map((evidence, evIndex) => (
                       <div
@@ -222,18 +245,22 @@ export default function FindingsDetail({
                       >
                         {evidence.selector && (
                           <div style={{ marginBottom: '5px' }}>
-                            <strong>Selector:</strong>{' '}
+                            <strong>{t('findings.selector', 'Selector')}:</strong>{' '}
                             <code style={{ background: '#e9ecef', padding: '2px 6px', borderRadius: '3px' }}>
                               {evidence.selector}
                             </code>
                           </div>
                         )}
                         {evidence.description && (
-                          <div style={{ marginBottom: '5px', color: '#495057' }}>{evidence.description}</div>
+                          <div style={{ marginBottom: '5px', color: '#495057' }}>
+                            {getLocalizedDescription({ description: evidence.description }, currentLang)}
+                          </div>
                         )}
                         {evidence.value && (
                           <details style={{ marginTop: '5px' }}>
-                            <summary style={{ cursor: 'pointer', color: '#3498db' }}>View snippet</summary>
+                            <summary style={{ cursor: 'pointer', color: '#3498db' }}>
+                              {t('findings.viewSnippet', 'View snippet')}
+                            </summary>
                             <pre
                               style={{
                                 marginTop: '5px',
@@ -257,7 +284,8 @@ export default function FindingsDetail({
 
                 {result.howToVerify && (
                   <div style={{ marginTop: '15px', padding: '10px', background: '#fff3cd', borderRadius: '4px', fontSize: '0.9em' }}>
-                    <strong>How to verify:</strong> {result.howToVerify}
+                    <strong>{t('findings.howToVerifyLabel', 'How to verify:')}</strong>{' '}
+                    {getLocalizedRemediation({ wcagId: result.wcagId, howToVerify: result.howToVerify }, currentLang)}
                   </div>
                 )}
               </div>

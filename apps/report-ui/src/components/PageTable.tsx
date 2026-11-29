@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import type { PageRuleResults } from '@raawi-x/core';
 
 interface PageTableProps {
@@ -6,6 +7,8 @@ interface PageTableProps {
 }
 
 export default function PageTable({ results, onPageSelect }: PageTableProps) {
+  const { t } = useTranslation();
+
   const getStatusCounts = (ruleResults: PageRuleResults['ruleResults']) => {
     return {
       pass: ruleResults.filter((r) => r.status === 'pass').length,
@@ -20,13 +23,13 @@ export default function PageTable({ results, onPageSelect }: PageTableProps) {
       <table style={{ width: '100%', borderCollapse: 'collapse' }}>
         <thead>
           <tr style={{ background: '#f8f9fa', borderBottom: '2px solid #dee2e6' }}>
-            <th style={{ padding: '12px', textAlign: 'left', fontWeight: 'bold' }}>Page #</th>
-            <th style={{ padding: '12px', textAlign: 'left', fontWeight: 'bold' }}>URL</th>
-            <th style={{ padding: '12px', textAlign: 'center', fontWeight: 'bold' }}>Pass</th>
-            <th style={{ padding: '12px', textAlign: 'center', fontWeight: 'bold' }}>Fail</th>
-            <th style={{ padding: '12px', textAlign: 'center', fontWeight: 'bold' }}>Review</th>
-            <th style={{ padding: '12px', textAlign: 'center', fontWeight: 'bold' }}>N/A</th>
-            <th style={{ padding: '12px', textAlign: 'center', fontWeight: 'bold' }}>Actions</th>
+            <th style={{ padding: '12px', textAlign: 'left', fontWeight: 'bold' }}>{t('scans.pageNumberHeader', 'Page #')}</th>
+            <th style={{ padding: '12px', textAlign: 'left', fontWeight: 'bold' }}>{t('scans.urlHeader', 'URL')}</th>
+            <th style={{ padding: '12px', textAlign: 'center', fontWeight: 'bold' }}>{t('scans.passHeader', 'Pass')}</th>
+            <th style={{ padding: '12px', textAlign: 'center', fontWeight: 'bold' }}>{t('scans.failHeader', 'Fail')}</th>
+            <th style={{ padding: '12px', textAlign: 'center', fontWeight: 'bold' }}>{t('scans.reviewHeader', 'Review')}</th>
+            <th style={{ padding: '12px', textAlign: 'center', fontWeight: 'bold' }}>{t('scans.naHeader', 'N/A')}</th>
+            <th style={{ padding: '12px', textAlign: 'center', fontWeight: 'bold' }}>{t('scans.actions', 'Actions')}</th>
           </tr>
         </thead>
         <tbody>
@@ -69,7 +72,7 @@ export default function PageTable({ results, onPageSelect }: PageTableProps) {
                       fontSize: '0.9em',
                     }}
                   >
-                    View Details
+                    {t('scans.viewDetails', 'View Details')}
                   </button>
                 </td>
               </tr>

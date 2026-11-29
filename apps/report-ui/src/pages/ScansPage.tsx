@@ -203,8 +203,10 @@ export default function ScansPage() {
       <div className="bg-card border border-border rounded-lg p-4">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <div>
-            <label className="block text-sm font-medium mb-1">{t('scans.status')}</label>
+            <label htmlFor="scans-filter-status" className="block text-sm font-medium mb-1">{t('scans.status')}</label>
             <select
+              id="scans-filter-status"
+              aria-label={t('scans.status')}
               value={filters.status}
               onChange={(e) => setFilters({ ...filters, status: e.target.value })}
               className="w-full px-3 py-2 border border-input rounded-md bg-background"
@@ -217,8 +219,10 @@ export default function ScansPage() {
             </select>
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1">{t('sites.domain')}</label>
+            <label htmlFor="scans-filter-domain" className="block text-sm font-medium mb-1">{t('sites.domain')}</label>
             <input
+              id="scans-filter-domain"
+              aria-label={t('sites.domain')}
               type="text"
               value={filters.domain}
               onChange={(e) => setFilters({ ...filters, domain: e.target.value })}
@@ -227,8 +231,10 @@ export default function ScansPage() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1">{t('common.date')} {t('common.from')}</label>
+            <label htmlFor="scans-filter-date-from" className="block text-sm font-medium mb-1">{t('common.date')} {t('common.from')}</label>
             <input
+              id="scans-filter-date-from"
+              aria-label={`${t('common.date')} ${t('common.from')}`}
               type="date"
               value={filters.dateFrom}
               onChange={(e) => setFilters({ ...filters, dateFrom: e.target.value })}
@@ -236,8 +242,10 @@ export default function ScansPage() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1">{t('common.date')} {t('common.to')}</label>
+            <label htmlFor="scans-filter-date-to" className="block text-sm font-medium mb-1">{t('common.date')} {t('common.to')}</label>
             <input
+              id="scans-filter-date-to"
+              aria-label={`${t('common.date')} ${t('common.to')}`}
               type="date"
               value={filters.dateTo}
               onChange={(e) => setFilters({ ...filters, dateTo: e.target.value })}

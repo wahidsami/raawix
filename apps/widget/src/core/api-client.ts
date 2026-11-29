@@ -345,16 +345,16 @@ export class MapApiClient {
         // 5. Cache valid payload
         this.cache.set(cacheKey, validated);
 
+        if (validated.assistiveMap === null) {
+          this.notify('map-unavailable', validated, 'AssistiveMap unavailable for this page');
+          return validated;
+        }
+
         if (freshness.status === 'outdated') {
           this.notify('outdated', validated, freshness.reason);
           return validated;
         } else if (freshness.status === 'unknown') {
           this.notify('unknown', validated, freshness.reason);
-          return validated;
-        }
-
-        if (validated.assistiveMap === null) {
-          this.notify('map-unavailable', validated, 'AssistiveMap unavailable for this page');
           return validated;
         }
 

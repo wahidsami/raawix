@@ -1,41 +1,86 @@
-import { getWCAGRule, getWCAGRuleTitle, getWCAGRuleDescription } from '@raawi-x/core';
+import {
+  getWCAGRule,
+  getWCAGRuleTitle,
+  getWCAGRuleDescription,
+  getLocalizedFindingMessage,
+  getLocalizedRecommendation,
+  getLocalizedTraceSummary,
+  getLocalizedStatus,
+  getLocalizedSeverity,
+  getLocalizedAgentKind,
+  formatArabicCount,
+} from '@raawi-x/core';
+
+export {
+  getLocalizedFindingMessage,
+  getLocalizedRecommendation,
+  getLocalizedTraceSummary,
+  getLocalizedStatus,
+  getLocalizedSeverity,
+  getLocalizedAgentKind,
+  formatArabicCount,
+};
 
 export function getLocalizedRemediation(
   finding: {
     wcagId?: string;
     wcagIds?: string[];
+    ruleId?: string;
+    id?: string;
     howToVerify?: string;
     recommendation?: string;
   },
   lang: string
 ): string {
   const currentLang = lang === 'ar' ? 'ar' : 'en';
-  const primaryWcagId = finding.wcagId || (finding.wcagIds && finding.wcagIds[0]);
+  let primaryWcagId = finding.wcagId || (finding.wcagIds && finding.wcagIds[0]) || finding.ruleId || finding.id || '';
+  if (primaryWcagId && !getWCAGRule(primaryWcagId)) {
+    const scMatch = primaryWcagId.match(/(\d)(\d)(\d+)/);
+    if (scMatch) {
+      primaryWcagId = `${scMatch[1]}.${scMatch[2]}.${scMatch[3]}`;
+    }
+  }
   if (primaryWcagId) {
     const rule = getWCAGRule(primaryWcagId);
     if (rule?.description?.[currentLang]) {
       return rule.description[currentLang];
     }
   }
-  return finding.recommendation || finding.howToVerify || '';
+  const raw = finding.recommendation || finding.howToVerify || '';
+  if (typeof getLocalizedRecommendation === 'function') {
+    return getLocalizedRecommendation(raw, currentLang);
+  }
+  return raw;
 }
 
 export function getLocalizedDescription(
   finding: {
     wcagId?: string;
     wcagIds?: string[];
+    ruleId?: string;
+    id?: string;
     description?: string;
     message?: string;
   },
   lang: string
 ): string {
   const currentLang = lang === 'ar' ? 'ar' : 'en';
-  const primaryWcagId = finding.wcagId || (finding.wcagIds && finding.wcagIds[0]);
+  let primaryWcagId = finding.wcagId || (finding.wcagIds && finding.wcagIds[0]) || finding.ruleId || finding.id || '';
+  if (primaryWcagId && !getWCAGRule(primaryWcagId)) {
+    const scMatch = primaryWcagId.match(/(\d)(\d)(\d+)/);
+    if (scMatch) {
+      primaryWcagId = `${scMatch[1]}.${scMatch[2]}.${scMatch[3]}`;
+    }
+  }
   if (primaryWcagId) {
     const desc = getWCAGRuleDescription(primaryWcagId, currentLang);
     if (desc) return desc;
   }
-  return finding.description || finding.message || '';
+  const raw = finding.description || finding.message || '';
+  if (typeof getLocalizedFindingMessage === 'function') {
+    return getLocalizedFindingMessage(raw, currentLang);
+  }
+  return raw;
 }
 
 export function getLocalizedIssueTitle(

@@ -7,6 +7,46 @@
 export type SupportedLocale = 'en' | 'ar';
 
 /**
+ * Helper to format Arabic counting phrases naturally without clumsy parenthetical plurals.
+ * Accepts either a forms object or positional arguments.
+ */
+export function formatArabicCount(
+  count: number | string,
+  formsOrOne:
+    | {
+        one: string;
+        two: string;
+        few: string;
+        many: string;
+        zero?: string;
+      }
+    | string,
+  twoArg?: string,
+  fewArg?: string,
+  manyArg?: string,
+  zeroArg?: string
+): string {
+  const forms =
+    typeof formsOrOne === 'object'
+      ? formsOrOne
+      : {
+          one: formsOrOne,
+          two: twoArg ?? formsOrOne,
+          few: fewArg ?? formsOrOne,
+          many: manyArg ?? formsOrOne,
+          zero: zeroArg,
+        };
+
+  const n = typeof count === 'string' ? parseInt(count, 10) : count;
+  if (isNaN(n)) return `${count} ${forms.many}`;
+  if (n === 0) return forms.zero ?? `0 ${forms.few}`;
+  if (n === 1) return forms.one;
+  if (n === 2) return forms.two;
+  if (n >= 3 && n <= 10) return `${n} ${forms.few}`;
+  return `${n} ${forms.many}`;
+}
+
+/**
  * Localize dynamic WCAG and agent finding messages.
  * Preserves numbers, colors, ratios, and unknown free-form messages.
  */
@@ -20,13 +60,21 @@ export function getLocalizedFindingMessage(
   // 1. Agent form field heuristic
   let match = message.match(/^(\d+) form field\(s\) appear to lack an accessible name during the form task\.$/);
   if (match) {
-    return `يبدو أن ${match[1]} حقل (حقول) نموذج يفتقر إلى اسم يمكن الوصول إليه أثناء مهمة النموذج.`;
+    const n = parseInt(match[1], 10);
+    if (n === 1) return 'يبدو أن حقل نموذج واحداً يفتقر إلى اسم يمكن الوصول إليه أثناء مهمة النموذج.';
+    if (n === 2) return 'يبدو أن حقلي نموذج يفتقران إلى اسم يمكن الوصول إليه أثناء مهمة النموذج.';
+    if (n >= 3 && n <= 10) return `يبدو أن ${n} حقول نموذج تفتقر إلى أسماء يمكن الوصول إليها أثناء مهمة النموذج.`;
+    return `يبدو أن ${n} حقل نموذج يفتقر إلى اسم يمكن الوصول إليه أثناء مهمة النموذج.`;
   }
 
   // 2. Focusable elements count
   match = message.match(/^Only (\d+) focusable element\(s\) found - may need review$/);
   if (match) {
-    return `تم العثور على ${match[1]} عنصر (عناصر) قابلة للتركيز فقط - قد تحتاج إلى مراجعة`;
+    const n = parseInt(match[1], 10);
+    if (n === 1) return 'تم العثور على عنصر واحد فقط قابل للتركيز - قد يحتاج إلى مراجعة';
+    if (n === 2) return 'تم العثور على عنصرين فقط قابلين للتركيز - قد يحتاجان إلى مراجعة';
+    if (n >= 3 && n <= 10) return `تم العثور على ${n} عناصر قابلة للتركيز فقط - قد تحتاج إلى مراجعة`;
+    return `تم العثور على ${n} عنصراً قابلاً للتركيز فقط - قد تحتاج إلى مراجعة`;
   }
   if (message === 'No focusable elements found') {
     return 'لم يتم العثور على عناصر قابلة للتركيز';
@@ -54,7 +102,11 @@ export function getLocalizedFindingMessage(
   }
   match = message.match(/^(\d+) sampled element\(s\) require computed focus indicator review in browser$/);
   if (match) {
-    return `يتطلب ${match[1]} عنصر (عناصر) تم فحصها مراجعة مؤشر التركيز في المتصفح`;
+    const n = parseInt(match[1], 10);
+    if (n === 1) return 'يتطلب عنصر واحد تم فحصه مراجعة مؤشر التركيز في المتصفح';
+    if (n === 2) return 'يتطلب عنصران تم فحصهما مراجعة مؤشر التركيز في المتصفح';
+    if (n >= 3 && n <= 10) return `يتطلب ${n} عناصر تم فحصها مراجعة مؤشر التركيز في المتصفح`;
+    return `يتطلب ${n} عنصراً تم فحصها مراجعة مؤشر التركيز في المتصفح`;
   }
 
   // 4. Undetermined colors from inline styles
@@ -69,19 +121,31 @@ export function getLocalizedFindingMessage(
   // 5. Contrast violations count
   match = message.match(/^Found (\d+) text element\(s\) with insufficient contrast$/);
   if (match) {
-    return `تم العثور على ${match[1]} عنصر (عناصر) نصية ذات تباين غير كافٍ`;
+    const n = parseInt(match[1], 10);
+    if (n === 1) return 'تم العثور على عنصر نصي واحد ذي تباين غير كافٍ';
+    if (n === 2) return 'تم العثور على عنصري نص ذوي تباين غير كافٍ';
+    if (n >= 3 && n <= 10) return `تم العثور على ${n} عناصر نصية ذات تباين غير كافٍ`;
+    return `تم العثور على ${n} عنصراً نصياً ذا تباين غير كافٍ`;
   }
 
   // 6. Contrast manual review count
   match = message.match(/^(\d+) element\(s\) need manual contrast review$/);
   if (match) {
-    return `${match[1]} عنصر (عناصر) بحاجة إلى مراجعة تباين يدوية`;
+    const n = parseInt(match[1], 10);
+    if (n === 1) return 'عنصر واحد بحاجة إلى مراجعة تباين يدوية';
+    if (n === 2) return 'عنصران بحاجة إلى مراجعة تباين يدوية';
+    if (n >= 3 && n <= 10) return `${n} عناصر بحاجة إلى مراجعة تباين يدوية`;
+    return `${n} عنصراً بحاجة إلى مراجعة تباين يدوية`;
   }
 
   // 7. Checked all pass contrast
   match = message.match(/^Checked (\d+) text element\(s\) - all meet contrast requirements$/);
   if (match) {
-    return `تم فحص ${match[1]} عنصر (عناصر) نصية - جميعها تفي بمتطلبات التباين`;
+    const n = parseInt(match[1], 10);
+    if (n === 1) return 'تم فحص عنصر نصي واحد - يفي بمتطلبات التباين';
+    if (n === 2) return 'تم فحص عنصري نص - يفيان بمتطلبات التباين';
+    if (n >= 3 && n <= 10) return `تم فحص ${n} عناصر نصية - جميعها تفي بمتطلبات التباين`;
+    return `تم فحص ${n} عنصراً نصياً - جميعها تفي بمتطلبات التباين`;
   }
 
   // 8. Detailed contrast ratio diagnostic with large text
@@ -102,60 +166,209 @@ export function getLocalizedFindingMessage(
     return `العنصر لديه تباين لوني غير كافٍ بنسبة ${match[1]}:1 (لون المقدمة: ${match[2].trim()}، لون الخلفية: ${match[3].trim()}، حجم الخط: ${match[4].trim()}، وزن الخط: ${match[5].trim()}). نسبة التباين المتوقعة هي ${match[6]}:1`;
   }
 
-  // 11. Image missing alt
-  match = message.match(/^Found (\d+) image\(s\) with alt text issues$/);
+  // 11. Image missing alt / issues
+  match = message.match(/^Found (\d+) image(?:\(s\)|s)? with alt text issues$/i) ||
+          message.match(/^Found (\d+) image(?:\(s\)|s)? without alt(?: attribute)?$/i);
   if (match) {
-    return `تم العثور على ${match[1]} صورة (صور) بها مشكلات في النص البديل`;
+    const n = parseInt(match[1], 10);
+    if (/without alt/i.test(message)) {
+      if (n === 1) return 'تم العثور على صورة واحدة بدون سمة نص بديل (alt)';
+      if (n === 2) return 'تم العثور على صورتين بدون سمة نص بديل (alt)';
+      if (n >= 3 && n <= 10) return `تم العثور على ${n} صور بدون سمة نص بديل (alt)`;
+      return `تم العثور على ${n} صورة بدون سمة نص بديل (alt)`;
+    }
+    if (n === 1) return 'تم العثور على صورة واحدة بها مشكلات في النص البديل';
+    if (n === 2) return 'تم العثور على صورتين بهما مشكلات في النص البديل';
+    if (n >= 3 && n <= 10) return `تم العثور على ${n} صور بها مشكلات في النص البديل`;
+    return `تم العثور على ${n} صورة بها مشكلات في النص البديل`;
   }
 
   // 12. Form control without accessible name
-  match = message.match(/^Found (\d+) form control\(s\) without accessible names$/);
+  match = message.match(/^Found (\d+) form control(?:\(s\)|s)? without accessible names?$/i);
   if (match) {
-    return `تم العثور على ${match[1]} عنصر (عناصر) تحكم نموذج بدون أسماء يمكن الوصول إليها`;
+    const n = parseInt(match[1], 10);
+    if (n === 1) return 'تم العثور على عنصر تحكم نموذج واحد بدون اسم يمكن الوصول إليه';
+    if (n === 2) return 'تم العثور على عنصري تحكم نموذج بدون أسماء يمكن الوصول إليها';
+    if (n >= 3 && n <= 10) return `تم العثور على ${n} عناصر تحكم نموذج بدون أسماء يمكن الوصول إليها`;
+    return `تم العثور على ${n} عنصر تحكم نموذج بدون أسماء يمكن الوصول إليها`;
   }
 
   // 13. Generic link text
   match = message.match(/^Found (\d+) link\(s\) with potentially generic text that may need review$/);
   if (match) {
-    return `تم العثور على ${match[1]} رابط (روابط) بنص عام قد يحتاج إلى مراجعة`;
+    const n = parseInt(match[1], 10);
+    if (n === 1) return 'تم العثور على رابط واحد بنص عام قد يحتاج إلى مراجعة';
+    if (n === 2) return 'تم العثور على رابطين بنص عام قد يحتاجان إلى مراجعة';
+    if (n >= 3 && n <= 10) return `تم العثور على ${n} روابط بنص عام قد تحتاج إلى مراجعة`;
+    return `تم العثور على ${n} رابط بنص عام قد يحتاج إلى مراجعة`;
   }
 
   // 14. Potential keyboard traps
   match = message.match(/^Found (\d+) potential keyboard trap\(s\) that need review$/);
   if (match) {
-    return `تم العثور على ${match[1]} فخ (فخاخ) لوحة مفاتيح محتملة تحتاج إلى مراجعة`;
+    const n = parseInt(match[1], 10);
+    if (n === 1) return 'تم العثور على فخ لوحة مفاتيح محتمل واحد يحتاج إلى مراجعة';
+    if (n === 2) return 'تم العثور على فخي لوحة مفاتيح محتملين يحتاجان إلى مراجعة';
+    if (n >= 3 && n <= 10) return `تم العثور على ${n} فخاخ لوحة مفاتيح محتملة تحتاج إلى مراجعة`;
+    return `تم العثور على ${n} فخ لوحة مفاتيح محتمل يحتاج إلى مراجعة`;
   }
 
   // 15. Reflow issues
   match = message.match(/^Found (\d+) potential reflow issue\(s\) - manual testing required$/);
   if (match) {
-    return `تم العثور على ${match[1]} مشكلة (مشكلات) إعادة تدفق محتملة - يلزم إجراء اختبار يدوي`;
+    const n = parseInt(match[1], 10);
+    if (n === 1) return 'تم العثور على مشكلة إعادة تدفق محتملة واحدة - يلزم إجراء اختبار يدوي';
+    if (n === 2) return 'تم العثور على مشكلتي إعادة تدفق محتملتين - يلزم إجراء اختبار يدوي';
+    if (n >= 3 && n <= 10) return `تم العثور على ${n} مشكلات إعادة تدفق محتملة - يلزم إجراء اختبار يدوي`;
+    return `تم العثور على ${n} مشكلة إعادة تدفق محتملة - يلزم إجراء اختبار يدوي`;
   }
 
   // 16. Dynamic keyboard interaction messages
   match = message.match(/^Keyboard focus appears trapped: same focus target repeated (\d+) times within (\d+) steps\.$/);
   if (match) {
-    return `يبدو أن تركيز لوحة المفاتيح محاصر: تكرر نفس هدف التركيز ${match[1]} مرات خلال ${match[2]} خطوات.`;
+    const tTimes = parseInt(match[1], 10);
+    const sSteps = parseInt(match[2], 10);
+    const timesStr = formatArabicCount(tTimes, { one: 'مرة واحدة', two: 'مرتين', few: 'مرات', many: 'مرة' });
+    const stepsStr = formatArabicCount(sSteps, { one: 'خطوة واحدة', two: 'خطوتين', few: 'خطوات', many: 'خطوة' });
+    return `يبدو أن تركيز لوحة المفاتيح محاصر: تكرر نفس هدف التركيز ${timesStr} خلال ${stepsStr}.`;
   }
 
   match = message.match(/^Found (\d+) interactive control\(s\) without an accessible name\.$/);
   if (match) {
-    return `تم العثور على ${match[1]} عنصر (عناصر) تحكم تفاعلي بدون اسم يمكن الوصول إليه.`;
+    const n = parseInt(match[1], 10);
+    if (n === 1) return 'تم العثور على عنصر تحكم تفاعلي واحد بدون اسم يمكن الوصول إليه.';
+    if (n === 2) return 'تم العثور على عنصري تحكم تفاعليين بدون اسم يمكن الوصول إليه.';
+    if (n >= 3 && n <= 10) return `تم العثور على ${n} عناصر تحكم تفاعلية بدون اسم يمكن الوصول إليه.`;
+    return `تم العثور على ${n} عنصر تحكم تفاعلي بدون اسم يمكن الوصول إليه.`;
   }
 
   match = message.match(/^(\d+) control name\(s\) repeated ≥(\d+) times; may confuse users\.$/);
   if (match) {
-    return `تكرر ${match[1]} اسم عنصر تحكم ≥${match[2]} مرات؛ قد يربك المستخدمين.`;
+    const n1 = parseInt(match[1], 10);
+    const n2 = match[2];
+    if (n1 === 1) return `تكرر اسم عنصر تحكم واحد ≥${n2} مرات؛ قد يربك المستخدمين.`;
+    if (n1 === 2) return `تكرر اسما عنصري تحكم ≥${n2} مرات؛ قد يربكان المستخدمين.`;
+    if (n1 >= 3 && n1 <= 10) return `تكررت ${n1} أسماء عناصر تحكم ≥${n2} مرات؛ قد تربك المستخدمين.`;
+    return `تكرر ${n1} اسم عنصر تحكم ≥${n2} مرات؛ قد يربك المستخدمين.`;
   }
 
   match = message.match(/^Focus indicator not visible for (\d+) of (\d+) focus steps\.$/);
   if (match) {
-    return `مؤشر التركيز غير مرئي لـ ${match[1]} من أصل ${match[2]} خطوات تركيز.`;
+    const s1 = parseInt(match[1], 10);
+    const s2 = parseInt(match[2], 10);
+    const steps1 = formatArabicCount(s1, { one: 'خطوة تركيز واحدة', two: 'خطوتي تركيز', few: 'خطوات تركيز', many: 'خطوة تركيز' });
+    const steps2 = formatArabicCount(s2, { one: 'خطوة تركيز واحدة', two: 'خطوتي تركيز', few: 'خطوات تركيز', many: 'خطوة تركيز' });
+    return `مؤشر التركيز غير مرئي لـ ${steps1} من أصل ${steps2}.`;
   }
 
   match = message.match(/^Focus indicator not visible on (\d+) interactive element\(s\)\.$/);
   if (match) {
-    return `مؤشر التركيز غير مرئي على ${match[1]} عنصر (عناصر) تفاعلي.`;
+    const n = parseInt(match[1], 10);
+    if (n === 1) return 'مؤشر التركيز غير مرئي على عنصر تفاعلي واحد.';
+    if (n === 2) return 'مؤشر التركيز غير مرئي على عنصرين تفاعليين.';
+    if (n >= 3 && n <= 10) return `مؤشر التركيز غير مرئي على ${n} عناصر تفاعلية.`;
+    return `مؤشر التركيز غير مرئي على ${n} عنصراً تفاعلياً.`;
+  }
+
+  // 17. WCAG 2.2 rule messages
+  match = message.match(/^Found (\d+) interactive target\(s\) below the 24x24px minimum size threshold without adequate spacing\.$/);
+  if (match) {
+    const n = parseInt(match[1], 10);
+    if (n === 1) return 'تم العثور على هدف تفاعلي واحد أقل من الحد الأدنى للحجم 24x24 بكسل بدون مسافة كافية.';
+    if (n === 2) return 'تم العثور على هدفين تفاعليين أقل من الحد الأدنى للحجم 24x24 بكسل بدون مسافة كافية.';
+    if (n >= 3 && n <= 10) return `تم العثور على ${n} أهداف تفاعلية أقل من الحد الأدنى للحجم 24x24 بكسل بدون مسافة كافية.`;
+    return `تم العثور على ${n} هدفاً تفاعلياً أقل من الحد الأدنى للحجم 24x24 بكسل بدون مسافة كافية.`;
+  }
+
+  if (message === 'Found outline suppression without alternative focus indicator (violates 2.4.13).') {
+    return 'تم العثور على إخفاء لإطار التركيز بدون مؤشر تركيز بديل (يخالف 2.4.13).';
+  }
+
+  if (message === 'Interactive target is smaller than the minimum 24x24 CSS pixels without sufficient spacing') {
+    return 'عنصر واجهة المستخدم أصغر من الحجم الأدنى المطلوب 24×24 بكسل دون وجود مسافة كافية حوله';
+  }
+  if (message === 'Keyboard focus indicator is entirely obscured by other page content') {
+    return 'مؤشر تركيز لوحة المفاتيح مخفي بالكامل بواسطة محتوى آخر في الصفحة';
+  }
+  if (message === 'Keyboard focus indicator is partially obscured by other page content') {
+    return 'مؤشر تركيز لوحة المفاتيح مخفي جزئياً بواسطة محتوى آخر في الصفحة';
+  }
+  if (message === 'Functionality relies on dragging movement without providing a single-pointer alternative') {
+    return 'الوظيفة تعتمد على حركة السحب دون توفير بديل بنقرة واحدة';
+  }
+  if (message === 'User is required to re-enter information previously entered in the same session') {
+    return 'تمت مطالبة المستخدم بإعادة إدخال معلومات سبق إدخالها في نفس الجلسة';
+  }
+  if (message === 'Authentication process relies on a cognitive test without an accessible alternative or password manager support') {
+    return 'عملية المصادقة تعتمد على اختبار معرفي دون توفير بديل يمكن الوصول إليه أو دعم لمديري كلمات المرور';
+  }
+  if (message === 'Focus indicator does not meet minimum contrast or area requirements') {
+    return 'مؤشر التركيز لا يستوفي متطلبات التباين أو المساحة المرئية الكافية';
+  }
+
+  match = message.match(/^Found (\d+) draggable element\(s\) with accessible single-pointer alternatives\.$/);
+  if (match) {
+    const n = parseInt(match[1], 10);
+    if (n === 1) return 'تم العثور على عنصر قابل للسحب واحد يوفر بدائل المؤشر الفردي التي يمكن الوصول إليها.';
+    if (n === 2) return 'تم العثور على عنصرين قابلين للسحب يوفران بدائل المؤشر الفردي التي يمكن الوصول إليها.';
+    if (n >= 3 && n <= 10) return `تم العثور على ${n} عناصر قابلة للسحب توفر بدائل المؤشر الفردي التي يمكن الوصول إليها.`;
+    return `تم العثور على ${n} عنصراً قابلاً للسحب يوفر بدائل المؤشر الفردي التي يمكن الوصول إليها.`;
+  }
+
+  match = message.match(/^Found (\d+) draggable element\(s\) that may lack single-pointer alternatives\.$/);
+  if (match) {
+    const n = parseInt(match[1], 10);
+    if (n === 1) return 'تم العثور على عنصر قابل للسحب واحد قد يفتقر إلى بدائل المؤشر الفردي.';
+    if (n === 2) return 'تم العثور على عنصرين قابلين للسحب قد يفتقران إلى بدائل المؤشر الفردي.';
+    if (n >= 3 && n <= 10) return `تم العثور على ${n} عناصر قابلة للسحب قد تفتقر إلى بدائل المؤشر الفردي.`;
+    return `تم العثور على ${n} عنصراً قابلاً للسحب قد يفتقر إلى بدائل المؤشر الفردي.`;
+  }
+
+  match = message.match(/^Found (\d+) multi-step form process\(es\) with potential redundant entry requirements\.$/);
+  if (match) {
+    const n = parseInt(match[1], 10);
+    if (n === 1) return 'تم العثور على عملية نموذج متعددة الخطوات واحدة ذات متطلبات إدخال مكررة محتملة.';
+    if (n === 2) return 'تم العثور على عمليتي نموذج متعددتي الخطوات ذات متطلبات إدخال مكررة محتملة.';
+    if (n >= 3 && n <= 10) return `تم العثور على ${n} عمليات نماذج متعددة الخطوات ذات متطلبات إدخال مكررة محتملة.`;
+    return `تم العثور على ${n} عملية نموذج متعددة الخطوات ذات متطلبات إدخال مكررة محتملة.`;
+  }
+
+  match = message.match(/^Found (\d+) accessible authentication issue\(s\) \(paste blocked or cognitive challenge present\)\.$/);
+  if (match) {
+    const n = parseInt(match[1], 10);
+    if (n === 1) return 'تم العثور على مشكلة مصادقة سهلة الوصول واحدة (تم حظر اللصق أو وجود اختبار إدراكي).';
+    if (n === 2) return 'تم العثور على مشكلتي مصادقة سهلة الوصول (تم حظر اللصق أو وجود اختبار إدراكي).';
+    if (n >= 3 && n <= 10) return `تم العثور على ${n} مشكلات مصادقة سهلة الوصول (تم حظر اللصق أو وجود اختبار إدراكي).`;
+    return `تم العثور على ${n} مشكلة مصادقة سهلة الوصول (تم حظر اللصق أو وجود اختبار إدراكي).`;
+  }
+
+  match = message.match(/^Found (\d+) element\(s\) with tabindex="-1"$/);
+  if (match) {
+    const n = parseInt(match[1], 10);
+    if (n === 1) return 'تم العثور على عنصر واحد يحتوي على tabindex="-1"';
+    if (n === 2) return 'تم العثور على عنصرين يحتويان على tabindex="-1"';
+    if (n >= 3 && n <= 10) return `تم العثور على ${n} عناصر تحتوي على tabindex="-1"`;
+    return `تم العثور على ${n} عنصراً يحتوي على tabindex="-1"`;
+  }
+
+  match = message.match(/^Found (\d+) focusable element\(s\)$/);
+  if (match) {
+    const n = parseInt(match[1], 10);
+    if (n === 1) return 'تم العثور على عنصر واحد قابل للتركيز';
+    if (n === 2) return 'تم العثور على عنصرين قابلين للتركيز';
+    if (n >= 3 && n <= 10) return `تم العثور على ${n} عناصر قابلة للتركيز`;
+    return `تم العثور على ${n} عنصراً قابلاً للتركيز`;
+  }
+
+  // Common negative/empty findings
+  if (message === 'No images found on page') return 'لم يتم العثور على صور في الصفحة';
+  if (message === 'No form controls found on page') return 'لم يتم العثور على عناصر تحكم بالنماذج في الصفحة';
+  if (message === 'No links found on page') return 'لم يتم العثور على روابط في الصفحة';
+  if (message === 'No focusable elements found on page') return 'لم يتم العثور على عناصر قابلة للتركيز في الصفحة';
+  if (message === 'No pointer-interactive targets found on page') return 'لم يتم العثور على أهداف تفاعلية للمؤشر في الصفحة';
+  if (message === 'Rule evaluation failed - manual review required') return 'فشل تقييم القاعدة - يلزم إجراء مراجعة يدوية';
+  if (message === 'HTML content not available for this page' || message === 'HTML content not available') {
+    return 'محتوى HTML غير متاح لهذه الصفحة';
   }
 
   if (message === 'Modal opened but focus did not move inside the dialog.') {
@@ -246,6 +459,88 @@ export function getLocalizedRecommendation(
       'انتقل إلى الوسائط باستخدام لوحة المفاتيح فقط وتأكد من إمكانية الوصول إلى عناصر التحكم الأساسية في التشغيل والإيقاف المؤقت والإعلان عنها.',
     'Load the page and confirm whether media starts automatically; if it does, verify that a keyboard-accessible pause or stop control is available immediately.':
       'قم بتحميل الصفحة وتأكد مما إذا كانت الوسائط تبدأ تلقائيًا؛ إذا كان الأمر كذلك، فتحقق من توفر عنصر تحكم في الإيقاف المؤقت أو الإيقاف يمكن الوصول إليه عبر لوحة المفاتيح على الفور.',
+    'Add a <title> element in the <head> with descriptive text':
+      'أضف عنصر <title> في <head> بنص وصفي',
+    'Verify the title element contains meaningful, descriptive text':
+      'تحقق من أن عنصر العنوان يحتوي على نص ذي معنى ووصفي',
+    'Add lang attribute to <html> element (e.g., <html lang="en">)':
+      'أضف السمة lang إلى عنصر <html> (مثال: <html lang="ar">)',
+    'Verify the lang attribute value matches the primary language of the page content':
+      'تحقق من أن قيمة السمة lang تطابق اللغة الأساسية لمحتوى الصفحة',
+    'Verify all form controls have associated labels or aria-labels':
+      'تأكد من أن جميع عناصر التحكم في النماذج تحتوي على تسميات مقترنة أو سمات aria-label',
+    'Add <label> elements, aria-label attributes, or aria-labelledby attributes to all form controls':
+      'أضف عناصر <label> أو سمات aria-label أو aria-labelledby لجميع عناصر التحكم في النماذج',
+    'Verify all links have descriptive text that indicates their purpose':
+      'تحقق من أن جميع الروابط تحتوي على نص وصفي يوضح الغرض منها',
+    'Review links with generic text. Ensure they have sufficient context or use more descriptive link text.':
+      'راجع الروابط ذات النص العام. تأكد من أن لديها سياقاً كافياً أو استخدم نص رابط أكثر وصفاً.',
+    'Review focusable elements and ensure they have visible focus indicators':
+      'راجع العناصر القابلة للتركيز وتأكد من أن لها مؤشرات تركيز مرئية',
+    'Verify all interactive elements are keyboard accessible. Test Tab navigation manually.':
+      'تحقق من إمكانية الوصول إلى جميع العناصر التفاعلية عبر لوحة المفاتيح. اختبر التنقل بمفتاح Tab يدويًا.',
+    'Review elements with tabindex="-1" and ensure they are not required for keyboard navigation':
+      'راجع العناصر التي تحتوي على tabindex="-1" وتأكد من أنها غير مطلوبة للتنقل عبر لوحة المفاتيح',
+    'Test keyboard navigation manually, especially in modals and complex regions':
+      'اختبر التنقل عبر لوحة المفاتيح يدويًا، خاصة في النوافذ المنبثقة والمناطق المعقدة',
+    'Manually test keyboard navigation in modals and regions. Ensure Escape key or close button works.':
+      'اختبر يدويًا التنقل عبر لوحة المفاتيح في النوافذ المنبثقة والمناطق. تأكد من عمل مفتاح Escape أو زر الإغلاق.',
+    'Test page at 320px viewport width manually or use browser DevTools':
+      'اختبر الصفحة بعرض إطار عرض 320 بكسل يدويًا أو استخدم أدوات مطوري المتصفح',
+    'Test page at 320px viewport width. Check for horizontal scrolling. Use responsive design mode in browser.':
+      'اختبر الصفحة بعرض إطار عرض 320 بكسل. تحقق من وجود تمرير أفقي. استخدم وضع التصميم المتجاوب في المتصفح.',
+    'Verify that all interactive pointer targets meet minimum 24x24 CSS pixel dimensions or have 24px spacing circles.':
+      'تحقق من أن جميع أهداف المؤشر التفاعلية تستوفي الحد الأدنى لأبعاد بكسل CSS البالغة 24x24 أو تحتوي على دوائر تباعد 24 بكسل.',
+    'Increase interactive target size to at least 24x24 CSS pixels, or provide at least 24px spacing from adjacent targets.':
+      'قم بزيادة حجم الهدف التفاعلي إلى 24x24 بكسل CSS على الأقل، أو وفر تباعداً لا يقل عن 24 بكسل عن الأهداف المجاورة.',
+    'Check whether focused elements can scroll underneath sticky headers or fixed dialogs.':
+      'تحقق مما إذا كانت العناصر التي تم التركيز عليها يمكن أن تتمرر أسفل الترويسات الثابتة أو مربعات الحوار الثابتة.',
+    'Ensure modal dialogs and fullscreen overlays hide underlying background elements with inert or aria-hidden.':
+      'تأكد من أن مربعات الحوار المنبثقة والتراكبات بملء الشاشة تخفي عناصر الخلفية الأساسية باستخدام inert أو aria-hidden.',
+    'Tab through the page and verify that focused elements are not completely hidden behind sticky headers or fixed footers.':
+      'تنقل عبر الصفحة بمفتاح Tab وتحقق من أن العناصر المركزة ليست مخفية تمامًا خلف الترويسات الثابتة أو التذييلات الثابتة.',
+    'Verify that scroll-padding properly offsets focusable elements from sticky overlays.':
+      'تحقق من أن scroll-padding يزيح العناصر القابلة للتركيز بشكل صحيح عن التراكبات الثابتة.',
+    'Verify no part of any focused element is obscured by overlapping content.':
+      'تحقق من عدم حجب أي جزء من أي عنصر تم التركيز عليه بواسطة محتوى متداخل.',
+    'Tab through all interactive controls and verify 100% of the focused element outline is visible.':
+      'تنقل عبر جميع عناصر التحكم التفاعلية وتحقق من أن 100% من إطار العنصر المركز مرئي.',
+    'Restore visible focus outline with at least 2px thickness and 3:1 contrast ratio.':
+      'استعد إطار التركيز المرئي بسمك 2 بكسل على الأقل ونسبة تباين 3:1.',
+    'Measure the contrast and area of focus indicators across all states using browser DevTools.':
+      'قم بقياس تباين ومساحة مؤشرات التركيز عبر جميع الحالات باستخدام أدوات مطوري المتصفح.',
+    'Verify that draggable sliders, reorder lists, and canvas tools provide clickable button alternatives.':
+      'تحقق من أن أشرطة التمرير القابلة للسحب وقوائم إعادة الترتيب وأدوات لوحة الرسم توفر بدائل أزرار قابلة للنقر.',
+    'Verify that clickable alternatives achieve the same outcome as dragging.':
+      'تحقق من أن البدائل القابلة للنقر تحقق نفس نتيجة السحب.',
+    'Provide single-pointer click alternatives (e.g. move up/down buttons) for all dragging interactions.':
+      'وفر بدائل نقر بمؤشر فردي (مثل أزرار التحريك لأعلى/لأسفل) لجميع تفاعلات السحب.',
+    'Criterion is satisfied if no help mechanisms exist or if help mechanisms appear consistently across pages.':
+      'يتحقق المعيار في حالة عدم وجود آليات مساعدة أو إذا ظهرت آليات المساعدة باتساق عبر الصفحات.',
+    'Ensure help links remain in the same relative order (e.g. Header nav vs Footer) across all crawled pages.':
+      'تأكد من بقاء روابط المساعدة بنفس الترتيب النسبي (مثل شريط تنقل الترويسة مقابل التذييل) عبر جميع الصفحات التي تم فحصها.',
+    'Verify multi-step checkout/registration forms auto-populate previously entered data.':
+      'تحقق من أن نماذج الدفع/التسجيل متعددة الخطوات تملأ البيانات المدخلة مسبقًا تلقائيًا.',
+    'Verify forms auto-populate or provide selectable choices for previously provided user data.':
+      'تحقق من أن النماذج تملأ تلقائيًا أو توفر خيارات قابلة للتحديد لبيانات المستخدم المقدمة مسبقًا.',
+    'Provide an option to reuse previously entered information (e.g. checkbox for "same as shipping address").':
+      'وفر خيارًا لإعادة استخدام المعلومات المدخلة مسبقًا (مثل خانة اختيار "نفس عنوان الشحن").',
+    'Criterion applies to authentication flows with password or cognitive challenges.':
+      'ينطبق المعيار على مسارات المصادقة التي تتضمن كلمات مرور أو تحديات إدراكية.',
+    'Verify users can paste passwords from password managers and that no cognitive tests block login.':
+      'تحقق من إمكانية قيام المستخدمين بلصق كلمات المرور من مديري كلمات المرور وعدم وجود اختبارات إدراكية تمنع تسجيل الدخول.',
+    'Remove paste restrictions from password fields and provide non-cognitive authentication alternatives.':
+      'قم بإزالة قيود اللصق من حقول كلمات المرور وتوفير بدائل مصادقة غير إدراكية.',
+    'Verify authentication process does not rely on cognitive tests.':
+      'تحقق من أن عملية المصادقة لا تعتمد على اختبارات إدراكية.',
+    'Provide passwordless passkey, email magic link, or biometric authentication with zero cognitive challenge.':
+      'وفر مفتاح مرور بدون كلمة مرور، أو رابط بريد إلكتروني سحري، أو مصادقة بيومترية بدون أي تحدٍ إدراكي.',
+    'Rule evaluation failed - manual review required':
+      'فشل تقييم القاعدة - يلزم إجراء مراجعة يدوية',
+    'HTML content not available for this page':
+      'محتوى HTML غير متاح لهذه الصفحة',
+    'HTML content not available':
+      'محتوى HTML غير متاح لهذه الصفحة',
   };
 
   return recommendationsMap[rec] || rec;
@@ -303,22 +598,22 @@ export function getLocalizedTraceSummary(
     return 'لم يتم تسجيل أي تتبّع للوحة المفاتيح';
   }
   if (summary === '0 steps, 0 probes attempted (incomplete)') {
-    return '0 خطوات، 0 اختبارات مطلوبة (غير مكتمل)';
+    return '0 خطوات، 0 اختبارات مجراة (غير مكتمل)';
   }
 
   let match = summary.match(/^0 steps, 0 probes attempted \(static assessment: (\d+) issues?(?:\(s\))?\)$/);
   if (match) {
-    return `0 خطوات، 0 اختبارات مطلوبة (تقييم ثابت: ${match[1]} مشكلة)`;
+    const issuesStr = formatArabicCount(match[1], { one: 'مشكلة واحدة', two: 'مشكلتان', few: 'مشكلات', many: 'مشكلة', zero: '0 مشكلات' });
+    return `0 خطوات، 0 اختبارات مجراة (تقييم ثابت: ${issuesStr})`;
   }
 
-  match = summary.match(/^(\d+) step\(s\), (\d+) probe\(s\) attempted, (\d+) issue\(s\)$/);
+  match = summary.match(/^(\d+) step\(s\), (\d+) probe\(s\) attempted, (\d+) issue\(s\)$/i) ||
+          summary.match(/^(\d+) steps?, (\d+) probes? attempted, (\d+) issues?$/i);
   if (match) {
-    return `${match[1]} خطوة، ${match[2]} اختبار مطلوب، ${match[3]} مشكلة`;
-  }
-
-  match = summary.match(/^(\d+) steps?, (\d+) probes? attempted, (\d+) issues?$/);
-  if (match) {
-    return `${match[1]} خطوة، ${match[2]} اختبار مطلوب، ${match[3]} مشكلة`;
+    const stepsStr = formatArabicCount(match[1], { one: 'خطوة واحدة', two: 'خطوتان', few: 'خطوات', many: 'خطوة', zero: '0 خطوات' });
+    const probesStr = formatArabicCount(match[2], { one: 'اختبار مجرى واحد', two: 'اختباران مجريان', few: 'اختبارات مجراة', many: 'اختبار مجرى', zero: '0 اختبارات مجراة' });
+    const issuesStr = formatArabicCount(match[3], { one: 'مشكلة واحدة', two: 'مشكلتان', few: 'مشكلات', many: 'مشكلة', zero: '0 مشكلات' });
+    return `${stepsStr}، ${probesStr}، ${issuesStr}`;
   }
 
   return summary;

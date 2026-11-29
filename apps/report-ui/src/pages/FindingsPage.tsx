@@ -190,6 +190,7 @@ export default function FindingsPage() {
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
               <input
                 type="text"
+                aria-label={t('common.search')}
                 value={filters.search}
                 onChange={(e) => setFilters({ ...filters, search: e.target.value })}
                 placeholder={t('common.search')}
@@ -199,6 +200,7 @@ export default function FindingsPage() {
           </div>
           <div>
             <select
+              aria-label={t('findings.filterByScan')}
               value={filters.scan}
               onChange={(e) => setFilters({ ...filters, scan: e.target.value })}
               className="px-3 py-2 border border-input rounded-md bg-background min-w-[200px] max-w-[280px]"
@@ -214,6 +216,7 @@ export default function FindingsPage() {
           </div>
           <div>
             <select
+              aria-label={t('findings.site')}
               value={filters.site}
               onChange={(e) => setFilters({ ...filters, site: e.target.value })}
               className="px-3 py-2 border border-input rounded-md bg-background"
@@ -224,6 +227,7 @@ export default function FindingsPage() {
           </div>
           <div>
             <select
+              aria-label={t('findings.status')}
               value={filters.status}
               onChange={(e) => setFilters({ ...filters, status: e.target.value })}
               className="px-3 py-2 border border-input rounded-md bg-background"
@@ -236,6 +240,7 @@ export default function FindingsPage() {
           </div>
           <div>
             <select
+              aria-label={t('findings.confidence')}
               value={filters.confidence}
               onChange={(e) => setFilters({ ...filters, confidence: e.target.value })}
               className="px-3 py-2 border border-input rounded-md bg-background"
@@ -249,6 +254,7 @@ export default function FindingsPage() {
           <div>
             <input
               type="text"
+              aria-label={t('findings.wcagIdPlaceholder')}
               value={filters.wcagId}
               onChange={(e) => setFilters({ ...filters, wcagId: e.target.value })}
               placeholder={t('findings.wcagIdPlaceholder')}

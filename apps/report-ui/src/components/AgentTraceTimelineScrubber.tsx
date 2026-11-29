@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Play, Pause, SkipBack, SkipForward, RotateCcw, Activity, CheckCircle2, XCircle, AlertCircle } from 'lucide-react';
 
 export interface AgentTraceStep {
@@ -21,6 +22,7 @@ export const AgentTraceTimelineScrubber: React.FC<AgentTraceTimelineScrubberProp
   pageUrl,
   onStepSelect,
 }) => {
+  const { t } = useTranslation();
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const timerRef = useRef<number | null>(null);
@@ -62,7 +64,7 @@ export const AgentTraceTimelineScrubber: React.FC<AgentTraceTimelineScrubberProp
   if (!steps || steps.length === 0) {
     return (
       <div className="p-4 rounded-md border border-border bg-muted/20 text-xs text-muted-foreground text-center">
-        No interactive trace steps recorded for this page.
+        {t('tracePlayback.noInteractiveTrace', 'No interactive trace steps recorded for this page.')}
       </div>
     );
   }
@@ -83,7 +85,9 @@ export const AgentTraceTimelineScrubber: React.FC<AgentTraceTimelineScrubberProp
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-2">
           <Activity className="w-4 h-4 text-primary" />
-          <span className="font-semibold text-sm">Agent Trace Timeline Playback</span>
+          <span className="font-semibold text-sm">
+            {t('tracePlayback.title', 'Agent Trace Timeline Playback')}
+          </span>
           {pageUrl && (
             <span className="text-xs text-muted-foreground truncate max-w-xs">({pageUrl})</span>
           )}
@@ -93,8 +97,8 @@ export const AgentTraceTimelineScrubber: React.FC<AgentTraceTimelineScrubberProp
             type="button"
             onClick={() => handleStepChange(0)}
             className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground"
-            aria-label="Reset to start"
-            title="Reset"
+            aria-label={t('tracePlayback.resetToStart', 'Reset to start')}
+            title={t('tracePlayback.resetToStart', 'Reset')}
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
@@ -103,7 +107,7 @@ export const AgentTraceTimelineScrubber: React.FC<AgentTraceTimelineScrubberProp
             onClick={() => handleStepChange(currentStepIndex - 1)}
             disabled={currentStepIndex === 0}
             className="p-1.5 rounded hover:bg-muted disabled:opacity-30 disabled:cursor-not-allowed"
-            aria-label="Previous step"
+            aria-label={t('tracePlayback.previousStep', 'Previous step')}
           >
             <SkipBack className="w-3.5 h-3.5" />
           </button>
@@ -111,17 +115,17 @@ export const AgentTraceTimelineScrubber: React.FC<AgentTraceTimelineScrubberProp
             type="button"
             onClick={() => setIsPlaying(!isPlaying)}
             className="px-2.5 py-1 rounded bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-1.5 text-xs font-medium"
-            aria-label={isPlaying ? 'Pause trace' : 'Play trace'}
+            aria-label={isPlaying ? t('tracePlayback.pause', 'Pause') : t('tracePlayback.play', 'Play')}
           >
             {isPlaying ? (
               <>
                 <Pause className="w-3 h-3" />
-                <span>Pause</span>
+                <span>{t('tracePlayback.pause', 'Pause')}</span>
               </>
             ) : (
               <>
                 <Play className="w-3 h-3" />
-                <span>Play</span>
+                <span>{t('tracePlayback.play', 'Play')}</span>
               </>
             )}
           </button>
@@ -130,7 +134,7 @@ export const AgentTraceTimelineScrubber: React.FC<AgentTraceTimelineScrubberProp
             onClick={() => handleStepChange(currentStepIndex + 1)}
             disabled={currentStepIndex >= steps.length - 1}
             className="p-1.5 rounded hover:bg-muted disabled:opacity-30 disabled:cursor-not-allowed"
-            aria-label="Next step"
+            aria-label={t('tracePlayback.nextStep', 'Next step')}
           >
             <SkipForward className="w-3.5 h-3.5" />
           </button>
@@ -140,7 +144,13 @@ export const AgentTraceTimelineScrubber: React.FC<AgentTraceTimelineScrubberProp
       {/* Scrub bar */}
       <div className="space-y-1">
         <div className="flex justify-between text-xs text-muted-foreground font-mono">
-          <span>Step {currentStepIndex + 1} of {steps.length}</span>
+          <span>
+            {t('tracePlayback.stepOf', {
+              current: currentStepIndex + 1,
+              total: steps.length,
+              defaultValue: `Step ${currentStepIndex + 1} of ${steps.length}`,
+            })}
+          </span>
           <span>{activeStep?.timestampOffsetMs ? `+${activeStep.timestampOffsetMs}ms` : ''}</span>
         </div>
         <input
@@ -169,7 +179,10 @@ export const AgentTraceTimelineScrubber: React.FC<AgentTraceTimelineScrubberProp
                   : 'bg-muted-foreground/40'
               }`}
               title={`Step ${idx + 1}: ${st.action}`}
-              aria-label={`Jump to step ${idx + 1}`}
+              aria-label={t('tracePlayback.jumpToStep', {
+                step: idx + 1,
+                defaultValue: `Jump to step ${idx + 1}`,
+              })}
             />
           ))}
         </div>
@@ -184,12 +197,17 @@ export const AgentTraceTimelineScrubber: React.FC<AgentTraceTimelineScrubberProp
               <span>Step {activeStep.stepNumber || currentStepIndex + 1}: {activeStep.action}</span>
             </span>
             <span className="font-mono text-[11px] bg-background px-2 py-0.5 rounded border border-border">
-              {activeStep.result?.toUpperCase() || 'OBSERVED'}
+              {activeStep.result === 'pass'
+                ? t('tracePlayback.pass', 'PASS')
+                : activeStep.result === 'fail'
+                ? t('tracePlayback.fail', 'FAIL')
+                : activeStep.result?.toUpperCase() || 'OBSERVED'}
             </span>
           </div>
           {activeStep.target && (
             <div className="text-muted-foreground font-mono bg-background/50 p-1.5 rounded break-all border border-border/50">
-              Target: <span className="text-foreground">{activeStep.target}</span>
+              {t('tracePlayback.target', 'Target:')}{' '}
+              <span className="text-foreground">{activeStep.target}</span>
             </div>
           )}
           {activeStep.description && (

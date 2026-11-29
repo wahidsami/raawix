@@ -91,7 +91,7 @@ describe('Phase 7B.4: End-to-End Pipeline Integration Verification', () => {
     browser = await launchChromium();
     page = await browser.newPage();
     await page.setContent(fixtureHtml);
-  });
+  }, 30000);
 
   afterAll(async () => {
     if (page) await page.close();

@@ -20,7 +20,14 @@ import {
   Bot,
 } from 'lucide-react';
 import { DropdownMenu, DropdownMenuItem, DropdownMenuSeparator } from '../components/ui/dropdown-menu';
-import { getLocalizedIssueTitle, getLocalizedIssueMessage } from '../utils/localization-helpers';
+import {
+  getLocalizedIssueTitle,
+  getLocalizedIssueMessage,
+  getLocalizedTraceSummary,
+  getLocalizedStatus,
+  getLocalizedDescription,
+  getLocalizedRemediation,
+} from '../utils/localization-helpers';
 import { useClientPagination } from '../hooks/useClientPagination';
 import TablePagination from '../components/TablePagination';
 import ErrorBoundary from '../components/ErrorBoundary';
@@ -954,17 +961,26 @@ export default function ScanDetailPage() {
           </div>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <div className="rounded-lg border border-border bg-muted/30 p-4">
-                <div className="text-sm text-muted-foreground mb-2">Normal DOM / WCAG scan</div>
+                <div className="text-sm text-muted-foreground mb-2">{t('scans.normalDomWcagScan', 'Normal DOM / WCAG scan')}</div>
                 <div className="text-3xl font-bold">{scanDetail.summary.totalFindings}</div>
                 <div className="text-sm text-muted-foreground mt-1">
-                  {scanDetail.summary.scores.passedRules} passed · {scanDetail.summary.scores.failedRules} failed · {scanDetail.summary.scores.needsReviewRules} need review
+                  {t('scans.ruleScoresSummary', {
+                    passed: scanDetail.summary.scores.passedRules,
+                    failed: scanDetail.summary.scores.failedRules,
+                    needsReview: scanDetail.summary.scores.needsReviewRules,
+                    defaultValue: `${scanDetail.summary.scores.passedRules} passed · ${scanDetail.summary.scores.failedRules} failed · ${scanDetail.summary.scores.needsReviewRules} need review`,
+                  })}
                 </div>
               </div>
               <div className="rounded-lg border border-border bg-muted/30 p-4">
-                <div className="text-sm text-muted-foreground mb-2">Raawi agent</div>
+                <div className="text-sm text-muted-foreground mb-2">{t('scans.raawiAgent', 'Raawi agent')}</div>
                 <div className="text-3xl font-bold">{raawiPagesWithTrace}</div>
                 <div className="text-sm text-muted-foreground mt-1">
-                  pages with trace · {raawiIssueCount} issue(s)
+                  {t('scans.pagesWithTraceCount', {
+                    pages: raawiPagesWithTrace,
+                    issues: raawiIssueCount,
+                    defaultValue: `${raawiPagesWithTrace} pages with trace · ${raawiIssueCount} issue(s)`,
+                  })}
                 </div>
               </div>
             </div>
@@ -977,7 +993,7 @@ export default function ScanDetailPage() {
           <div className="p-4 border-b border-border">
             <h2 className="text-xl font-bold">{t('scanMonitor.manualContinuationTimeline')}</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              This records when Raawi paused at a verification checkpoint and what happened when the scan resumed.
+              {t('scans.checkpointsDescription', 'This records when Raawi paused at a verification checkpoint and what happened when the scan resumed.')}
             </p>
           </div>
 
@@ -985,10 +1001,10 @@ export default function ScanDetailPage() {
             <div className="border-b border-border bg-amber-500/5 px-4 py-3">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex rounded px-2 py-1 text-xs font-medium bg-amber-500/15 text-amber-700 ring-1 ring-amber-500/20">
-                  Awaiting manual verification
+                  {t('scans.awaitingManualVerification', 'Awaiting manual verification')}
                 </span>
                 <span className="text-sm text-muted-foreground">
-                  Page {manualCheckpoint.pageNumber}
+                  {t('scans.pageNumber', { number: manualCheckpoint.pageNumber, defaultValue: `Page ${manualCheckpoint.pageNumber}` })}
                 </span>
                 <span className="text-sm text-primary break-all">{manualCheckpoint.pageUrl}</span>
               </div>
@@ -1027,20 +1043,22 @@ export default function ScanDetailPage() {
                       </span>
                     </td>
                     <td className="px-4 py-3 min-w-[220px]">
-                      <div className="text-xs text-muted-foreground">Page {entry.pageNumber}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {t('scans.pageNumber', { number: entry.pageNumber, defaultValue: `Page ${entry.pageNumber}` })}
+                      </div>
                       <div className="break-all text-xs text-primary">{entry.pageUrl}</div>
                     </td>
                     <td className="px-4 py-3 min-w-[280px] text-xs text-muted-foreground">
                       <div>{entry.message}</div>
                       {(entry.formPurpose || entry.otpLikeFields || entry.checkpointHeading || entry.verificationCodeLength) && (
                         <div className="mt-1">
-                          {entry.formPurpose ? `Form: ${entry.formPurpose}` : null}
+                          {entry.formPurpose ? `${t('scans.formPurpose', 'Form')}: ${entry.formPurpose}` : null}
                           {entry.formPurpose && entry.otpLikeFields ? ' • ' : null}
-                          {entry.otpLikeFields ? `${entry.otpLikeFields} OTP-like field(s)` : null}
+                          {entry.otpLikeFields ? `${entry.otpLikeFields} ${t('scans.otpLikeFieldsCount', 'OTP-like field(s)')}` : null}
                           {(entry.formPurpose || entry.otpLikeFields) && entry.checkpointHeading ? ' • ' : null}
                           {entry.checkpointHeading ? entry.checkpointHeading : null}
                           {(entry.formPurpose || entry.otpLikeFields || entry.checkpointHeading) && entry.verificationCodeLength ? ' • ' : null}
-                          {entry.verificationCodeLength ? `Code length: ${entry.verificationCodeLength}` : null}
+                          {entry.verificationCodeLength ? `${t('scans.codeLength', 'Code length')}: ${entry.verificationCodeLength}` : null}
                         </div>
                       )}
                     </td>
@@ -1130,7 +1148,9 @@ export default function ScanDetailPage() {
         <div>
           <h3 className="font-semibold mb-3 flex items-center gap-2">
             <Layers className="w-4 h-4" />
-            {isRaawiAgentReport ? 'Supporting Layer 1: WCAG Findings' : 'Layer 1: WCAG Findings'} ({allLayer1Findings.length})
+            {isRaawiAgentReport
+              ? t('scans.supportingLayer1Wcag', 'Supporting Layer 1: WCAG Findings')
+              : t('scans.layer1Wcag', 'Layer 1: WCAG Findings')} ({allLayer1Findings.length})
           </h3>
           {allLayer1Findings.length > 0 ? (
             <div className="overflow-x-auto">
@@ -1162,7 +1182,7 @@ export default function ScanDetailPage() {
                           {finding.status === 'pass' && <CheckCircle className="w-4 h-4 text-green-600" />}
                           {finding.status === 'fail' && <XCircle className="w-4 h-4 text-destructive" />}
                           {finding.status === 'needs_review' && <AlertCircle className="w-4 h-4 text-yellow-600" />}
-                          <span>{finding.status}</span>
+                          <span>{getLocalizedStatus(finding.status, i18n.language === 'ar' ? 'ar' : 'en')}</span>
                         </div>
                       </td>
                       <td className="px-4 py-2 text-muted-foreground max-w-[48rem]">
@@ -1182,14 +1202,16 @@ export default function ScanDetailPage() {
               </table>
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground">No WCAG findings recorded for this scan.</p>
+            <p className="text-sm text-muted-foreground">{t('scanMonitor.noWcagFindings', 'No WCAG findings recorded for this scan.')}</p>
           )}
         </div>
 
         <div>
           <h3 className="font-semibold mb-3 flex items-center gap-2">
             <Eye className="w-4 h-4" />
-            {isRaawiAgentReport ? 'Supporting Layer 2: Vision Findings' : 'Layer 2: Vision Findings'} ({allLayer2Findings.length})
+            {isRaawiAgentReport
+              ? t('scans.supportingLayer2Vision', 'Supporting Layer 2: Vision Findings')
+              : t('scans.layer2Vision', 'Layer 2: Vision Findings')} ({allLayer2Findings.length})
           </h3>
           {allLayer2Findings.length > 0 ? (
             <div className="overflow-x-auto">
@@ -1315,12 +1337,12 @@ export default function ScanDetailPage() {
           <div className="p-4 border-b border-border flex items-center gap-2">
             <Bot className="w-5 h-5 text-primary" />
             <h2 className="text-xl font-bold">
-              {isRaawiAgentReport ? 'Raawi agent results' : (t('scans.analysisAgentSectionTitle') || 'Analysis AI agent findings')}
+              {isRaawiAgentReport ? t('scans.raawiAgentResults', 'Raawi agent results') : (t('scans.analysisAgentSectionTitle') || 'Analysis AI agent findings')}
             </h2>
           </div>
           <p className="px-4 pt-3 text-sm text-muted-foreground">
             {isRaawiAgentReport
-              ? 'Per-page interaction trace, keyboard exploration, and Raawi findings for this scan. Technical DOM/WCAG tables are supporting evidence below.'
+              ? t('scans.raawiAgentIntro', 'Per-page interaction trace, keyboard exploration, and Raawi findings for this scan. Technical DOM/WCAG tables are supporting evidence below.')
               : (t('scans.analysisAgentSectionIntro') ||
                 'Keyboard simulation and optional AI enrichment. Complements WCAG rule results above.')}
           </p>
@@ -1328,7 +1350,7 @@ export default function ScanDetailPage() {
             <ErrorBoundary fallback={<div className="p-4 text-destructive border border-destructive/20 rounded bg-destructive/10">Trace Data Unavailable/Corrupted</div>}>
               <div className="overflow-x-auto p-4 pt-2">
               <div className="mb-3 text-sm font-semibold">
-                {isRaawiAgentReport ? 'Raawi per-page trace' : 'Per-page AI trace'}
+                {isRaawiAgentReport ? t('scans.raawiPerPageTrace', 'Raawi per-page trace') : t('scans.perPageAiTrace', 'Per-page AI trace')}
               </div>
               <table className="w-full text-sm">
                 <thead className="bg-muted">
@@ -1341,7 +1363,7 @@ export default function ScanDetailPage() {
                     <th className="px-3 py-2 text-left font-medium">{t('scanMonitor.steps')}</th>
                     <th className="px-3 py-2 text-left font-medium">{t('scanMonitor.probes')}</th>
                     <th className="px-3 py-2 text-left font-medium">{t('scanMonitor.raawiIssues')}</th>
-                    <th className="px-3 py-2 text-left font-medium">Summary</th>
+                    <th className="px-3 py-2 text-left font-medium">{t('scans.mapSummary', 'Summary')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -1356,7 +1378,7 @@ export default function ScanDetailPage() {
                           <div>
                             <div className="font-medium capitalize">{trace.pageProfile.pageType.replace(/_/g, ' ')}</div>
                             <div className="text-xs text-muted-foreground">
-                              {trace.pageProfile.mainHeading || 'No primary heading captured'}
+                              {trace.pageProfile.mainHeading || t('scans.noPrimaryHeadingCaptured', 'No primary heading captured')}
                             </div>
                             <div className="mt-1 text-[11px] text-muted-foreground">
                               {trace.pageProfile.counts.forms} forms • {trace.pageProfile.counts.fields} fields • {trace.pageProfile.counts.images} images
@@ -1365,7 +1387,7 @@ export default function ScanDetailPage() {
                               <div className="mt-1 text-[11px] text-muted-foreground">
                                 {trace.pageProfile.counts.skipLinks > 0
                                   ? `${trace.pageProfile.counts.skipLinks} skip link(s) captured`
-                                  : 'No skip link captured'}
+                                  : t('scans.noSkipLinkCaptured', 'No skip link captured')}
                               </div>
                             )}
                             {(trace.pageProfile.counts.passwordFields > 0 || trace.pageProfile.counts.otpLikeFields > 0) && (
@@ -1385,7 +1407,7 @@ export default function ScanDetailPage() {
                             )}
                           </div>
                         ) : (
-                          <span className="text-xs text-muted-foreground">No profile</span>
+                          <span className="text-xs text-muted-foreground">{t('scans.noProfile', 'No profile')}</span>
                         )}
                       </td>
                       <td className="px-3 py-2 min-w-[240px]">
@@ -1426,7 +1448,7 @@ export default function ScanDetailPage() {
                             ))}
                           </div>
                         ) : (
-                          <span className="text-xs text-muted-foreground">No task intent</span>
+                          <span className="text-xs text-muted-foreground">{t('scans.noTaskIntent', 'No task intent')}</span>
                         )}
                       </td>
                       <td className="px-3 py-2 whitespace-nowrap">
@@ -1436,11 +1458,11 @@ export default function ScanDetailPage() {
                       </td>
                       <td className="px-3 py-2 whitespace-nowrap">{trace.stepCount}</td>
                       <td className="px-3 py-2 whitespace-nowrap">
-                        {trace.probeAttemptCount} attempted / {trace.probeSuccessCount} passed
+                        {trace.probeAttemptCount} {t('scans.probesAttempted', 'attempted')} / {trace.probeSuccessCount} {t('scans.probesPassed', 'passed')}
                       </td>
                       <td className="px-3 py-2 whitespace-nowrap">{trace.issueCount}</td>
                       <td className="px-3 py-2 text-xs text-muted-foreground">
-                        <div>{trace.traceSummary}</div>
+                        <div>{getLocalizedTraceSummary(trace.traceSummary, i18n.language === 'ar' ? 'ar' : 'en')}</div>
                         {trace.journeyRuns?.length ? (
                           <div className="mt-1 space-y-1">
                             {trace.journeyRuns.slice(0, 2).map((journey) => (
@@ -1561,15 +1583,15 @@ export default function ScanDetailPage() {
       {isRaawiAgentReport && (
         <details className="bg-card border border-border rounded-lg overflow-hidden">
           <summary className="cursor-pointer px-5 py-4 text-lg font-semibold">
-            Supporting technical evidence
+            {t('scans.supportingTechnicalEvidence', 'Supporting technical evidence')}
           </summary>
           <div className="border-t border-border p-5 space-y-6">
             <p className="text-sm text-muted-foreground">
-              DOM/WCAG, vision, and assistive-map results are retained here for evidence and remediation context. They are not the primary Raawi agent result.
+              {t('scans.technicalEvidenceIntro', 'DOM/WCAG, vision, and assistive-map results are retained here for evidence and remediation context. They are not the primary Raawi agent result.')}
             </p>
             <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-sm">
               <div className="rounded border border-border bg-background p-3">
-                <div className="text-muted-foreground">DOM findings</div>
+                <div className="text-muted-foreground">{t('scans.domFindings', 'DOM findings')}</div>
                 <div className="text-xl font-semibold">{scanDetail.summary.totalFindings}</div>
               </div>
               <div className="rounded border border-border bg-background p-3">
@@ -1585,24 +1607,24 @@ export default function ScanDetailPage() {
                 </div>
               </div>
               <div className="rounded border border-border bg-background p-3">
-                <div className="text-muted-foreground">Vision findings</div>
+                <div className="text-muted-foreground">{t('scans.visionFindings', 'Vision findings')}</div>
                 <div className="text-xl font-semibold">{allLayer2Findings.length}</div>
               </div>
             </div>
             <div>
               <h3 className="font-semibold mb-3 flex items-center gap-2">
                 <Layers className="w-4 h-4" />
-                WCAG findings ({allLayer1Findings.length})
+                {t('scans.wcagFindings', 'WCAG findings')} ({allLayer1Findings.length})
               </h3>
               {allLayer1Findings.length > 0 ? (
                 <div className="overflow-x-auto max-h-80 rounded border border-border">
                   <table className="w-full text-sm">
                     <thead className="bg-muted sticky top-0">
                       <tr>
-                        <th className="px-4 py-2 text-left font-medium">Page</th>
-                        <th className="px-4 py-2 text-left font-medium">WCAG ID</th>
-                        <th className="px-4 py-2 text-left font-medium">Status</th>
-                        <th className="px-4 py-2 text-left font-medium">Message</th>
+                        <th className="px-4 py-2 text-left font-medium">{t('scans.pageTitle', 'Page')}</th>
+                        <th className="px-4 py-2 text-left font-medium">{t('findings.wcagIdLabel', 'WCAG ID')}</th>
+                        <th className="px-4 py-2 text-left font-medium">{t('findings.status', 'Status')}</th>
+                        <th className="px-4 py-2 text-left font-medium">{t('findings.message', 'Message')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
@@ -1617,7 +1639,9 @@ export default function ScanDetailPage() {
                               </div>
                             )}
                           </td>
-                          <td className="px-4 py-2 whitespace-nowrap">{finding.status}</td>
+                          <td className="px-4 py-2 whitespace-nowrap">
+                            {getLocalizedStatus(finding.status, i18n.language === 'ar' ? 'ar' : 'en')}
+                          </td>
                           <td className="px-4 py-2 text-muted-foreground break-words">{getLocalizedIssueMessage(finding.message, t)}</td>
                         </tr>
                       ))}
@@ -1625,7 +1649,7 @@ export default function ScanDetailPage() {
                   </table>
                 </div>
               ) : (
-                <p className="text-sm text-muted-foreground">No WCAG findings recorded for this scan.</p>
+                <p className="text-sm text-muted-foreground">{t('scanMonitor.noWcagFindings', 'No WCAG findings recorded for this scan.')}</p>
               )}
             </div>
           </div>
@@ -1645,26 +1669,26 @@ export default function ScanDetailPage() {
               {isRaawiAgentReport && (
                 <th className="px-6 py-3 text-left text-sm font-medium">
                   <Bot className="w-4 h-4 inline mr-2" />
-                  Raawi Agent
+                  {t('scans.raawiAgent', 'Raawi Agent')}
                 </th>
               )}
               <th className="px-6 py-3 text-left text-sm font-medium">
                 <Layers className="w-4 h-4 inline mr-2" />
-                Layer 1 (WCAG)
+                {t('scans.layer1Wcag', 'Layer 1 (WCAG)')}
               </th>
               <th className="px-6 py-3 text-left text-sm font-medium">
                 <Eye className="w-4 h-4 inline mr-2" />
-                Layer 2 (Vision)
+                {t('scans.layer2Vision', 'Layer 2 (Vision)')}
               </th>
               {!isRaawiAgentReport && (
                 <th className="px-6 py-3 text-left text-sm font-medium">
                   <Bot className="w-4 h-4 inline mr-2" />
-                  Interaction Trace
+                  {t('scans.interactionTraceFindings', 'Interaction Trace')}
                 </th>
               )}
               <th className="px-6 py-3 text-left text-sm font-medium">
                 <Map className="w-4 h-4 inline mr-2" />
-                Layer 3 (Assistive Map)
+                {t('scans.layer3Assistive', 'Layer 3 (Assistive Map)')}
               </th>
               <th className="px-6 py-3 text-left text-sm font-medium">{t('common.actions')}</th>
             </tr>
@@ -1699,10 +1723,10 @@ export default function ScanDetailPage() {
                 </td>
                 <td className="px-6 py-4">
                   <div className="text-sm">
-                    {page.layer2.count} findings
+                    {page.layer2.count} {t('findings.title', 'findings')}
                     {page.layer2.highConfidenceCount > 0 && (
                       <span className="text-green-600 ml-2">
-                        {page.layer2.highConfidenceCount} high
+                        {page.layer2.highConfidenceCount} {t('findings.high', 'high')}
                       </span>
                     )}
                   </div>
@@ -1712,7 +1736,7 @@ export default function ScanDetailPage() {
                   {page.layer3.hasAssistiveMap ? (
                     <CheckCircle className="w-4 h-4 text-green-600" />
                   ) : (
-                    <span className="text-muted-foreground text-sm">No</span>
+                    <span className="text-muted-foreground text-sm">{t('common.no', 'No')}</span>
                   )}
                 </td>
                 <td className="px-6 py-4">
@@ -1757,7 +1781,9 @@ export default function ScanDetailPage() {
               <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/10 p-4">
                 <h3 className="font-semibold mb-2 flex items-center gap-2">
                   <Bot className="w-4 h-4" />
-                  Raawi agent page result
+                  {isRaawiAgentReport
+                    ? t('scans.raawiAgentPageResult', 'Raawi agent page result')
+                    : t('scans.analysisAgentPageResult', 'Analysis AI agent page result')}
                 </h3>
                 {selectedPageData.layerAgent?.trace ? (
                   <ErrorBoundary fallback={<div className="p-4 text-destructive border border-destructive/20 rounded bg-destructive/10">Trace Data Unavailable/Corrupted</div>}>
@@ -1766,29 +1792,31 @@ export default function ScanDetailPage() {
                       <span className={`inline-flex items-center px-2 py-1 rounded text-xs font-medium ${getAnalysisAgentStatusClass(selectedPageData.layerAgent.trace.status)}`}>
                         {selectedPageData.layerAgent.trace.statusLabel || getAnalysisAgentStatusLabel(selectedPageData.layerAgent.trace.status)}
                       </span>
-                      <span className="text-sm text-muted-foreground">{selectedPageData.layerAgent.trace.traceSummary}</span>
+                      <span className="text-sm text-muted-foreground">
+                        {getLocalizedTraceSummary(selectedPageData.layerAgent.trace.traceSummary, i18n.language === 'ar' ? 'ar' : 'en')}
+                      </span>
                     </div>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm">
                       <div className="rounded border border-border bg-background p-2">
-                        <div className="text-xs text-muted-foreground">Steps</div>
+                        <div className="text-xs text-muted-foreground">{t('scans.steps', 'Steps')}</div>
                         <div className="font-semibold">{selectedPageData.layerAgent.trace.stepCount}</div>
                       </div>
                       <div className="rounded border border-border bg-background p-2">
-                        <div className="text-xs text-muted-foreground">Probes attempted</div>
+                        <div className="text-xs text-muted-foreground">{t('scans.probesAttempted', 'Probes attempted')}</div>
                         <div className="font-semibold">{selectedPageData.layerAgent.trace.probeAttemptCount}</div>
                       </div>
                       <div className="rounded border border-border bg-background p-2">
-                        <div className="text-xs text-muted-foreground">Probes passed</div>
+                        <div className="text-xs text-muted-foreground">{t('scans.probesPassed', 'Probes passed')}</div>
                         <div className="font-semibold">{selectedPageData.layerAgent.trace.probeSuccessCount}</div>
                       </div>
                       <div className="rounded border border-border bg-background p-2">
-                        <div className="text-xs text-muted-foreground">Raawi issues</div>
+                        <div className="text-xs text-muted-foreground">{t('scans.raawiIssues', 'Raawi issues')}</div>
                         <div className="font-semibold">{selectedPageData.layerAgent.trace.issueCount}</div>
                       </div>
                     </div>
                     {selectedPageData.layerAgent.trace.journeyRuns?.length ? (
                       <div className="space-y-2">
-                        <div className="text-sm font-medium">Journey outcomes</div>
+                        <div className="text-sm font-medium">{t('scans.journeyOutcomes', 'Journey outcomes')}</div>
                         <div className="grid gap-2 sm:grid-cols-2">
                           {selectedPageData.layerAgent.trace.journeyRuns.slice(0, 4).map((journey) => (
                             <div key={journey.taskId} className="rounded border border-border bg-background p-3">
@@ -1801,7 +1829,7 @@ export default function ScanDetailPage() {
                               <div className="mt-1 text-xs text-muted-foreground">{journey.summary}</div>
                               {journey.relatedProbeNames.length > 0 && (
                                 <div className="mt-2 text-[11px] text-muted-foreground">
-                                  Probes: {journey.relatedProbeNames.join(', ')}
+                                  {t('scans.probesLabel', 'Probes:')} {journey.relatedProbeNames.join(', ')}
                                 </div>
                               )}
                             </div>
@@ -1810,7 +1838,7 @@ export default function ScanDetailPage() {
                       </div>
                     ) : null}
                     {(selectedPageData.layerAgent?.findings ?? []).length === 0 ? (
-                      <p className="text-sm text-muted-foreground">Raawi did not record interaction findings for this page.</p>
+                      <p className="text-sm text-muted-foreground">{t('scans.noInteractionFindings', 'Raawi did not record interaction findings for this page.')}</p>
                     ) : (
                       <p className="text-sm text-muted-foreground mt-4">
                         {(selectedPageData.layerAgent?.findings ?? []).length} Raawi finding(s) recorded below in the interaction findings section.
@@ -1819,14 +1847,16 @@ export default function ScanDetailPage() {
                   </div>
                 </ErrorBoundary>
                 ) : (
-                  <p className="text-sm text-muted-foreground">No Raawi interaction trace was recorded for this page.</p>
+                  <p className="text-sm text-muted-foreground">{t('scans.noAgentTraceForPage', 'No Raawi interaction trace was recorded for this page.')}</p>
                 )}
               </div>
             )}
             <div>
               <h3 className="font-semibold mb-2 flex items-center gap-2">
                 <FileText className="w-4 h-4" />
-                {isRaawiAgentReport ? 'Supporting Layer 1: WCAG Findings' : 'Layer 1: WCAG Findings'} ({selectedPageData.layer1.count})
+                {isRaawiAgentReport
+                  ? t('scans.supportingLayer1Wcag', 'Supporting Layer 1: WCAG Findings')
+                  : t('scans.layer1Wcag', 'Layer 1: WCAG Findings')} ({selectedPageData.layer1.count})
               </h3>
               <div className="space-y-2">
                 {selectedPageData.layer1.findings.map((finding, idx) => (
@@ -1849,7 +1879,9 @@ export default function ScanDetailPage() {
             <div>
               <h3 className="font-semibold mb-2 flex items-center gap-2">
                 <Eye className="w-4 h-4" />
-                {isRaawiAgentReport ? 'Supporting Layer 2: Vision Findings' : 'Layer 2: Vision Findings'} ({selectedPageData.layer2.count})
+                {isRaawiAgentReport
+                  ? t('scans.supportingLayer2Vision', 'Supporting Layer 2: Vision Findings')
+                  : t('scans.layer2Vision', 'Layer 2: Vision Findings')} ({selectedPageData.layer2.count})
               </h3>
               <div className="space-y-3">
                 {selectedPageData.layer2.findings.map((finding, idx) => {
@@ -1869,20 +1901,22 @@ export default function ScanDetailPage() {
                   return (
                     <div key={idx} className="border border-border rounded p-3">
                       <div className="flex items-center gap-2 mb-2">
-                        <span className="font-medium">{finding.kind}</span>
+                        <span className="font-medium">{String(t(`agentFindings.${finding.kind}`, finding.kind))}</span>
                         <span className={`text-xs px-2 py-1 rounded ${finding.confidence === 'high' ? 'bg-emerald-500/15 text-emerald-200 ring-1 ring-emerald-500/20' :
                           finding.confidence === 'medium' ? 'bg-amber-500/15 text-amber-200 ring-1 ring-amber-500/20' :
                             'bg-muted text-muted-foreground'
                           }`}>
-                          {finding.confidence}
+                          {String(t(`findings.${finding.confidence}`, finding.confidence))}
                         </span>
                       </div>
                       {finding.description && (
-                        <p className="text-sm text-muted-foreground mb-2">{finding.description}</p>
+                        <p className="text-sm text-muted-foreground mb-2">
+                          {getLocalizedDescription({ description: finding.description }, i18n.language === 'ar' ? 'ar' : 'en')}
+                        </p>
                       )}
                       {finding.detectedText && (
                         <p className="text-xs text-muted-foreground mb-2">
-                          <span className="font-medium">Detected text:</span> {finding.detectedText}
+                          <span className="font-medium">{t('scans.detectedText', 'Detected text:')}</span> {finding.detectedText}
                         </p>
                       )}
                       {screenshotUrl && (
@@ -1896,7 +1930,7 @@ export default function ScanDetailPage() {
                       {!screenshotUrl && (
                         <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
                           <ImageIcon className="w-4 h-4" />
-                          <span>No screenshot available</span>
+                          <span>{t('scans.noScreenshotAvailable', 'No screenshot available')}</span>
                         </div>
                       )}
                     </div>
@@ -1908,7 +1942,9 @@ export default function ScanDetailPage() {
             <div>
               <h3 className="font-semibold mb-2 flex items-center gap-2">
                 <Bot className="w-4 h-4" />
-                {isRaawiAgentReport ? 'Raawi interaction findings' : 'Interaction Trace Findings'} ({(selectedPageData.layerAgent?.findings?.length ?? 0)})
+                {isRaawiAgentReport
+                  ? t('scans.raawiInteractionFindings', 'Raawi interaction findings')
+                  : t('scans.interactionTraceFindings', 'Interaction Trace Findings')} ({(selectedPageData.layerAgent?.findings?.length ?? 0)})
               </h3>
               <div className="space-y-3">
                 {selectedPageData.layerAgent?.trace ? (
@@ -1919,36 +1955,36 @@ export default function ScanDetailPage() {
                           {selectedPageData.layerAgent.trace.statusLabel || getAnalysisAgentStatusLabel(selectedPageData.layerAgent.trace.status)}
                         </span>
                         <span className="text-xs text-muted-foreground">
-                          {selectedPageData.layerAgent.trace.traceSummary}
+                          {getLocalizedTraceSummary(selectedPageData.layerAgent.trace.traceSummary, i18n.language === 'ar' ? 'ar' : 'en')}
                         </span>
                       </div>
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm">
                         <div className="rounded border border-border bg-background p-2">
-                          <div className="text-xs text-muted-foreground">Steps</div>
+                          <div className="text-xs text-muted-foreground">{t('scans.steps', 'Steps')}</div>
                           <div className="font-semibold">{selectedPageData.layerAgent.trace.stepCount}</div>
                         </div>
                         <div className="rounded border border-border bg-background p-2">
-                          <div className="text-xs text-muted-foreground">Probes attempted</div>
+                          <div className="text-xs text-muted-foreground">{t('scans.probesAttempted', 'Probes attempted')}</div>
                           <div className="font-semibold">{selectedPageData.layerAgent.trace.probeAttemptCount}</div>
                         </div>
                         <div className="rounded border border-border bg-background p-2">
-                          <div className="text-xs text-muted-foreground">Probes passed</div>
+                          <div className="text-xs text-muted-foreground">{t('scans.probesPassed', 'Probes passed')}</div>
                           <div className="font-semibold">{selectedPageData.layerAgent.trace.probeSuccessCount}</div>
                         </div>
                         <div className="rounded border border-border bg-background p-2">
-                          <div className="text-xs text-muted-foreground">Issues</div>
+                          <div className="text-xs text-muted-foreground">{t('findings.title', 'Issues')}</div>
                           <div className="font-semibold">{selectedPageData.layerAgent.trace.issueCount}</div>
                         </div>
                       </div>
                     </div>
                   </ErrorBoundary>
                 ) : (
-                  <p className="text-sm text-muted-foreground">No agent trace recorded for this page.</p>
+                  <p className="text-sm text-muted-foreground">{t('scans.noAgentTraceForPage', 'No agent trace recorded for this page.')}</p>
                 )}
 
                 <div className="space-y-2">
                   {(selectedPageData.layerAgent?.findings ?? []).length === 0 ? (
-                    <p className="text-sm text-muted-foreground">No agent findings for this page.</p>
+                    <p className="text-sm text-muted-foreground">{t('scans.noAgentFindingsForPage', 'No agent findings for this page.')}</p>
                   ) : (
                     (selectedPageData.layerAgent?.findings ?? []).map((finding: any, idx: number) => {
                       const conf = finding.confidence;
@@ -1961,15 +1997,15 @@ export default function ScanDetailPage() {
                       return (
                         <div key={finding.id ?? idx} className="border border-border rounded p-3">
                           <div className="flex items-center gap-2 mb-1">
-                            <span className="font-medium">{finding.kind}</span>
+                            <span className="font-medium">{String(t(`agentFindings.${finding.kind}`, finding.kind))}</span>
                             <span className={`text-xs px-2 py-1 rounded ${label === 'high' ? 'bg-emerald-500/15 text-emerald-200 ring-1 ring-emerald-500/20' :
                               label === 'medium' ? 'bg-amber-500/15 text-amber-200 ring-1 ring-amber-500/20' :
                                 'bg-muted text-muted-foreground'
                               }`}>
-                              {pct ? `${label} (${pct})` : label}
+                              {String(t(`findings.${label}`, label))} {pct ? `(${pct})` : ''}
                             </span>
                             {isOpenAi && (
-                              <span className="text-xs px-2 py-1 rounded bg-violet-500/15 text-violet-200 ring-1 ring-violet-500/25 font-medium" title="Enriched by OpenAI analyst">
+                              <span className="text-xs px-2 py-1 rounded bg-violet-500/15 text-violet-200 ring-1 ring-violet-500/25 font-medium" title={t('scans.enrichedByAi', 'Enriched by OpenAI analyst')}>
                                 AI
                               </span>
                             )}
@@ -1978,7 +2014,9 @@ export default function ScanDetailPage() {
                             <p className="text-sm text-muted-foreground">{getLocalizedIssueMessage(finding.message, t)}</p>
                           )}
                           {finding.howToVerify && (
-                            <p className="text-xs text-muted-foreground mt-1">{t('findings.howToVerify') || 'How to verify'}: {finding.howToVerify === 'HTML content not available for this page' ? t('scanMonitor.htmlContentNotAvailable') || 'HTML content not available for this page' : finding.howToVerify}</p>
+                            <p className="text-xs text-muted-foreground mt-1">
+                              {t('findings.howToVerify') || 'How to verify'}: {getLocalizedRemediation({ howToVerify: finding.howToVerify }, i18n.language === 'ar' ? 'ar' : 'en')}
+                            </p>
                           )}
                         </div>
                       );
@@ -1991,7 +2029,9 @@ export default function ScanDetailPage() {
             <div>
               <h3 className="font-semibold mb-2 flex items-center gap-2">
                 <Map className="w-4 h-4" />
-                {isRaawiAgentReport ? 'Supporting Layer 3: Assistive Map' : 'Layer 3: Assistive Map'}
+                {isRaawiAgentReport
+                  ? t('scans.supportingLayer3Assistive', 'Supporting Layer 3: Assistive Map')
+                  : t('scans.layer3Assistive', 'Layer 3: Assistive Map')}
               </h3>
               {selectedPageData.layer3.hasAssistiveMap ? (
                 <div className="border border-border rounded p-3">
@@ -2000,7 +2040,7 @@ export default function ScanDetailPage() {
                   </pre>
                 </div>
               ) : (
-                <p className="text-sm text-muted-foreground">No assistive map generated for this page.</p>
+                <p className="text-sm text-muted-foreground">{t('scans.noAssistiveMapForPage', 'No assistive map generated for this page.')}</p>
               )}
             </div>
           </div>
