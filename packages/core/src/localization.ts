@@ -287,20 +287,41 @@ export function getLocalizedFindingMessage(
   if (message === 'Interactive target is smaller than the minimum 24x24 CSS pixels without sufficient spacing') {
     return 'عنصر واجهة المستخدم أصغر من الحجم الأدنى المطلوب 24×24 بكسل دون وجود مسافة كافية حوله';
   }
-  if (message === 'Keyboard focus indicator is entirely obscured by other page content') {
-    return 'مؤشر تركيز لوحة المفاتيح مخفي بالكامل بواسطة محتوى آخر في الصفحة';
+  if (
+    message === 'Focused component is entirely obscured by other page content' ||
+    message === 'Keyboard focus indicator is entirely obscured by other page content'
+  ) {
+    return 'العنصر الذي يتلقى تركيز لوحة المفاتيح محجوب بالكامل بواسطة محتوى آخر في الصفحة';
   }
-  if (message === 'Keyboard focus indicator is partially obscured by other page content') {
-    return 'مؤشر تركيز لوحة المفاتيح مخفي جزئياً بواسطة محتوى آخر في الصفحة';
+  if (
+    message === 'Focused component is partially obscured by other page content' ||
+    message === 'Keyboard focus indicator is partially obscured by other page content'
+  ) {
+    return 'العنصر الذي يتلقى تركيز لوحة المفاتيح محجوب جزئياً بواسطة محتوى آخر في الصفحة';
   }
-  if (message === 'Functionality relies on dragging movement without providing a single-pointer alternative') {
-    return 'الوظيفة تعتمد على حركة السحب دون توفير بديل بنقرة واحدة';
+  if (
+    message === 'Functionality relies on dragging movement without providing a single-pointer alternative' ||
+    message === 'Functionality relies on dragging movement without providing a single-pointer alternative without dragging'
+  ) {
+    return 'الوظيفة تعتمد على حركة السحب دون توفير بديل بمؤشر فردي دون سحب';
   }
-  if (message === 'User is required to re-enter information previously entered in the same session') {
-    return 'تمت مطالبة المستخدم بإعادة إدخال معلومات سبق إدخالها في نفس الجلسة';
+  if (
+    message === 'User is required to re-enter information previously entered in the same process' ||
+    message === 'User is required to re-enter information previously entered in the same session'
+  ) {
+    return 'تمت مطالبة المستخدم بإعادة إدخال معلومات سبق إدخالها في نفس العملية';
   }
-  if (message === 'Authentication process relies on a cognitive test without an accessible alternative or password manager support') {
-    return 'عملية المصادقة تعتمد على اختبار معرفي دون توفير بديل يمكن الوصول إليه أو دعم لمديري كلمات المرور';
+  if (
+    message === 'Authentication process relies on a cognitive function test without an accessible alternative or password manager support' ||
+    message === 'Authentication process relies on a cognitive test without an accessible alternative or password manager support'
+  ) {
+    return 'عملية المصادقة تعتمد على اختبار وظيفة إدراكية دون توفير بديل سهل الوصول أو دعم لمديري كلمات المرور';
+  }
+  if (
+    message === 'Authentication process relies on a cognitive function test without an accessible alternative (enhanced standard strictly prohibits cognitive tests even with object recognition)' ||
+    message === 'Authentication process relies on a cognitive test without an accessible alternative (enhanced standard strictly prohibits cognitive tests even with object recognition)'
+  ) {
+    return 'عملية المصادقة تتطلب اختبار وظيفة إدراكية دون بديل (المعيار المعزز يحظر تماماً الاختبارات الإدراكية حتى مع التعرف على الصور والأشياء)';
   }
   if (message === 'Focus indicator does not meet minimum contrast or area requirements') {
     return 'مؤشر التركيز لا يستوفي متطلبات التباين أو المساحة المرئية الكافية';
@@ -513,8 +534,12 @@ export function getLocalizedRecommendation(
       'تحقق من أن أشرطة التمرير القابلة للسحب وقوائم إعادة الترتيب وأدوات لوحة الرسم توفر بدائل أزرار قابلة للنقر.',
     'Verify that clickable alternatives achieve the same outcome as dragging.':
       'تحقق من أن البدائل القابلة للنقر تحقق نفس نتيجة السحب.',
+    'Verify that single-pointer alternatives without dragging achieve the same outcome as dragging.':
+      'تحقق من أن بدائل المؤشر الفردي تحقق نفس نتيجة السحب دون اشتراط حركة سحب.',
     'Provide single-pointer click alternatives (e.g. move up/down buttons) for all dragging interactions.':
       'وفر بدائل نقر بمؤشر فردي (مثل أزرار التحريك لأعلى/لأسفل) لجميع تفاعلات السحب.',
+    'Provide single-pointer alternatives without dragging (e.g. move up/down buttons) for all dragging interactions.':
+      'وفر بدائل بمؤشر فردي دون سحب (مثل أزرار التحريك لأعلى/لأسفل) لجميع تفاعلات السحب.',
     'Criterion is satisfied if no help mechanisms exist or if help mechanisms appear consistently across pages.':
       'يتحقق المعيار في حالة عدم وجود آليات مساعدة أو إذا ظهرت آليات المساعدة باتساق عبر الصفحات.',
     'Ensure help links remain in the same relative order (e.g. Header nav vs Footer) across all crawled pages.':
@@ -531,8 +556,12 @@ export function getLocalizedRecommendation(
       'تحقق من إمكانية قيام المستخدمين بلصق كلمات المرور من مديري كلمات المرور وعدم وجود اختبارات إدراكية تمنع تسجيل الدخول.',
     'Remove paste restrictions from password fields and provide non-cognitive authentication alternatives.':
       'قم بإزالة قيود اللصق من حقول كلمات المرور وتوفير بدائل مصادقة غير إدراكية.',
+    'Verify authentication process provides an alternative or password manager support without cognitive tests.':
+      'تحقق من أن عملية المصادقة توفر بديلاً أو تدعم مديري كلمات المرور دون إلزام باختبارات إدراكية (المصادقة سهلة الوصول - الحد الأدنى).',
     'Verify authentication process does not rely on cognitive tests.':
       'تحقق من أن عملية المصادقة لا تعتمد على اختبارات إدراكية.',
+    'Verify authentication process has zero cognitive function tests in any step without exception.':
+      'تحقق من أن عملية المصادقة خالية تماماً من أي اختبارات لوظائف إدراكية في أي خطوة دون استثناء (المصادقة سهلة الوصول - المعززة).',
     'Provide passwordless passkey, email magic link, or biometric authentication with zero cognitive challenge.':
       'وفر مفتاح مرور بدون كلمة مرور، أو رابط بريد إلكتروني سحري، أو مصادقة بيومترية بدون أي تحدٍ إدراكي.',
     'Rule evaluation failed - manual review required':

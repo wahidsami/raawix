@@ -740,8 +740,84 @@
 
 ### Phase 8: Verification & Delivery Report
 - [x] Verify production build (`pnpm --filter @raawi-x/core build` & `pnpm --filter @raawi-x/report-ui build`).
-- [ ] Commit and push to `feature/semantic-core`.
-- [ ] Deliver comprehensive Mission 09 completion report.
+- [x] Commit and push to `feature/semantic-core` (`68d22a0`).
+- [x] Deliver comprehensive Mission 09 completion report.
+
+---
+
+## Mission 09.1: Final Arabic Localization QA & Release Integrity (RAAWI-ARABIC-REPORT-LOCALIZATION-09.1)
+
+**Mission ID:** `RAAWI-ARABIC-REPORT-LOCALIZATION-09.1`  
+**Branch:** `feature/semantic-core`  
+**Baseline HEAD:** `68d22a0750cce093a6d695da3fd8f8c5b12eda4e`  
+**Objective:** Perform final QA, semantic WCAG 2.2 translation corrections, test inventory reconciliation, widget bundle audit, and release integrity verification.
+
+### Workstream 1: Git and Change Integrity Audit
+- [x] Confirm HEAD (`68d22a0750cce093a6d695da3fd8f8c5b12eda4e`), working tree state, and diff against `4938e90`.
+- [x] Document technical rationale for:
+  - `apps/widget/src/core/api-client.ts`: `map-unavailable` notification precedence when `assistiveMap === null`.
+  - `apps/scanner/src/job-queue.test.ts`: 15s timeout to prevent concurrency timeout on saturated multi-core test runs.
+  - `apps/scanner/src/pipeline-integration.test.ts`: 30s timeout for Chromium browser initialization on Windows.
+  - `apps/scanner/src/services/excel-localization.test.ts`: Assertion update reflecting natural Arabic phrasing.
+- [x] Audit Widget distribution bundle and demo copies:
+  - Check `apps/widget/dist/widget.iife.js`, `demo-sites/bad-dom/widget.iife.js`, and `demo-sites/good-dom/widget.iife.js`.
+  - Execute `pnpm --filter @raawi-x/widget build` and synchronize bundle hashes (`3AA9B6DEE1E24F1BA63115715E7774D679C7CB502ABE85CE1F789A890467CACA`).
+
+### Workstream 2: WCAG 2.2 Semantic Translation Corrections
+- [x] In `packages/core/src/wcag-metadata.ts` and `packages/core/src/localization.ts`:
+  - [x] **2.4.11 & 2.4.12 (Focus Not Obscured):** Correct phrasing to reflect that the **focused component/element** is obscured (`العنصر الذي يتلقى تركيز لوحة المفاتيح محجوب بالكامل/جزئياً`), not merely the focus indicator.
+  - [x] **2.5.7 (Dragging Movements):** Correct alternative to **single pointer without dragging** (`بمؤشر فردي دون سحب`), eliminating the incorrect requirement of a "one-click" alternative (`بنقرة واحدة`).
+  - [x] **3.3.7 (Redundant Entry):** Correct scope to **the same process** (`في نفس العملية`), eliminating incorrect "same session" (`في نفس الجلسة`).
+  - [x] **3.3.8 & 3.3.9 (Accessible Authentication):** Distinguish Minimum (Level AA - cognitive test with alternative/password manager/object recognition) vs Enhanced (Level AAA - strict cognitive test prohibition without object recognition exception).
+- [x] Update `tests/unit/dga-arabic-report-localization.test.ts` to assert the semantically accurate WCAG 2.2 translations (12/12 passed).
+
+### Workstream 3: Test Inventory Reconciliation
+- [x] Audit the discrepancy between claimed 418 vs actual 408 tests in Mission 09 report (clerical duplication in narrative; actual runner was 408).
+- [x] Reconcile difference between Mission 08 (504 tests across all 7 widget test files + 8 root suites) and Mission 09 (smoke subset).
+- [x] Run full de-duplicated test suites across the repository:
+  - Scanner API Vitest: 36 test files / 299 tests (100% pass).
+  - Root Node test suites: 9 test files / 91 tests (100% pass).
+  - Accessibility Widget test suites: 7 test files / 110 tests (100% pass).
+  - Demo Tenant alignment: 1 test file / 7 tests (100% pass).
+  - Playwright Axe E2E: 1 test file / 9 tests (100% pass).
+- [x] Document exact commands, raw counts, pass/fail/skipped counts, and explain any duplicate or omitted inventories (Grand Total: 54 files / 516 tests, 100% pass).
+
+### Workstream 4: Localization Completeness & Accessibility Claims
+- [x] Verify actual rendered Arabic text across all UI areas:
+  - Scan summary, WCAG findings, finding details modal, agent trace, trace playback, page details, tables/filters, empty/negative states, PDF & Excel exports.
+- [x] Verify raw technical evidence whitelist (URLs, selectors, IDs, code snippets, timestamps) remains untranslated.
+- [x] Clarify accessibility claims:
+  - Replace unqualified claims of "full WCAG 2.1/2.2 AA compliance" with accurate statements reflecting automated Axe audit scope (0 critical/serious violations across 9 audited views; full conformance requires manual expert audit).
+  - Reconcile the 9 target areas with the 7 implementation workstreams.
+
+### Workstream 5: Build, Packaging & Delivery
+- [x] Rebuild `@raawi-x/core`, `@raawi-x/widget`, and `@raawi-x/report-ui`.
+- [x] Synchronize widget distribution bundle to demo sites (`3AA9B6DEE1E24F1BA63115715E7774D679C7CB502ABE85CE1F789A890467CACA`).
+- [x] Commit and push verified changes to `feature/semantic-core`.
+- [x] Deliver comprehensive Mission 09.1 QA and Release Integrity report.
+
+---
+
+## Review & Verification Evidence (Mission 09.1)
+- **WCAG 2.2 Semantic Alignment:**
+  - `2.4.11 / 2.4.12 Focus Not Obscured`: Correctly targets obscured focused interactive component (`العنصر الذي يتلقى تركيز لوحة المفاتيح محجوب بالكامل/جزئياً`).
+  - `2.5.7 Dragging Movements`: Replaced single-click requirement (`بنقرة واحدة`) with official W3C definition (`بمؤشر فردي دون سحب`).
+  - `3.3.7 Redundant Entry`: Replaced session scope (`في نفس الجلسة`) with process scope (`في نفس العملية`).
+  - `3.3.8 & 3.3.9 Accessible Authentication`: Differentiated Level AA Minimum (allowing object/picture recognition and password managers) from Level AAA Enhanced (absolute prohibition of cognitive function tests).
+- **Bundle Hash Integrity:**
+  - `apps/widget/dist/widget.iife.js`: `3AA9B6DEE1E24F1BA63115715E7774D679C7CB502ABE85CE1F789A890467CACA`
+  - `demo-sites/good-dom/widget.iife.js`: `3AA9B6DEE1E24F1BA63115715E7774D679C7CB502ABE85CE1F789A890467CACA`
+  - `demo-sites/bad-dom/widget.iife.js`: `3AA9B6DEE1E24F1BA63115715E7774D679C7CB502ABE85CE1F789A890467CACA`
+- **Reconciled Test Inventory (100% Pass Across 54 Files, 516 Tests):**
+  - Scanner API Vitest: 36 files, 299 tests, 0 failures, 0 skipped.
+  - Root & Shared Node Suites: 9 files, 91 tests, 0 failures, 0 skipped.
+  - Widget Stabilization Suites: 7 files, 110 tests, 0 failures, 0 skipped.
+  - Demo Tenant Alignment: 1 file, 7 tests, 0 failures, 0 skipped.
+  - Playwright Axe Accessibility E2E: 1 file, 9 tests, 0 failures, 0 skipped.
+  - **Grand Total: 54 files, 516 tests, 100% passing.**
+- **Bounded Accessibility Verification:**
+  - Automated Playwright Axe-core testing confirms 0 critical and 0 serious accessibility violations across 9 audited views in both Arabic and English locales.
+  - Formally bounded: automated accessibility testing covers ~30-40% of WCAG criteria; complete WCAG 2.1/2.2 AA certification requires human expert assessment.
 
 ---
 

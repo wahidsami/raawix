@@ -118,53 +118,84 @@ describe('Mission 09: Raawi Arabic Report Localization Remediation Suite', () =>
         'عنصر واجهة المستخدم أصغر من الحجم الأدنى المطلوب 24×24 بكسل دون وجود مسافة كافية حوله'
       );
 
-      // 2. Focus Obscured (Minimum / Enhanced) - 2.4.11 / 2.4.12
-      const focusEntirely = getLocalizedFindingMessage(
+      // 2. Focus Obscured (Minimum / Enhanced) - 2.4.11 / 2.4.12: Component obscured (not just indicator)
+      const focusEntirelyComponent = getLocalizedFindingMessage(
+        'Focused component is entirely obscured by other page content',
+        'ar'
+      );
+      assert.equal(
+        focusEntirelyComponent,
+        'العنصر الذي يتلقى تركيز لوحة المفاتيح محجوب بالكامل بواسطة محتوى آخر في الصفحة'
+      );
+
+      const focusPartiallyComponent = getLocalizedFindingMessage(
+        'Focused component is partially obscured by other page content',
+        'ar'
+      );
+      assert.equal(
+        focusPartiallyComponent,
+        'العنصر الذي يتلقى تركيز لوحة المفاتيح محجوب جزئياً بواسطة محتوى آخر في الصفحة'
+      );
+
+      // Legacy phrase compatibility
+      const focusEntirelyLegacy = getLocalizedFindingMessage(
         'Keyboard focus indicator is entirely obscured by other page content',
         'ar'
       );
       assert.equal(
-        focusEntirely,
-        'مؤشر تركيز لوحة المفاتيح مخفي بالكامل بواسطة محتوى آخر في الصفحة'
+        focusEntirelyLegacy,
+        'العنصر الذي يتلقى تركيز لوحة المفاتيح محجوب بالكامل بواسطة محتوى آخر في الصفحة'
       );
 
-      const focusPartially = getLocalizedFindingMessage(
-        'Keyboard focus indicator is partially obscured by other page content',
-        'ar'
-      );
-      assert.equal(
-        focusPartially,
-        'مؤشر تركيز لوحة المفاتيح مخفي جزئياً بواسطة محتوى آخر في الصفحة'
-      );
-
-      // 3. Dragging Movements - 2.5.7
+      // 3. Dragging Movements - 2.5.7: Single pointer without dragging (not single-click)
       const dragging = getLocalizedFindingMessage(
         'Functionality relies on dragging movement without providing a single-pointer alternative',
         'ar'
       );
       assert.equal(
         dragging,
-        'الوظيفة تعتمد على حركة السحب دون توفير بديل بنقرة واحدة'
+        'الوظيفة تعتمد على حركة السحب دون توفير بديل بمؤشر فردي دون سحب'
       );
+      assert.doesNotMatch(dragging, /بنقرة واحدة/, 'Must not restrict to single-click alternative');
 
-      // 4. Redundant Entry - 3.3.7
-      const redundant = getLocalizedFindingMessage(
+      // 4. Redundant Entry - 3.3.7: In the same process (not same session)
+      const redundantProcess = getLocalizedFindingMessage(
+        'User is required to re-enter information previously entered in the same process',
+        'ar'
+      );
+      assert.equal(
+        redundantProcess,
+        'تمت مطالبة المستخدم بإعادة إدخال معلومات سبق إدخالها في نفس العملية'
+      );
+      assert.doesNotMatch(redundantProcess, /الجلسة/, 'Must use process (عملية) instead of session (جلسة)');
+
+      // Legacy session string maps to canonical process translation
+      const redundantLegacy = getLocalizedFindingMessage(
         'User is required to re-enter information previously entered in the same session',
         'ar'
       );
       assert.equal(
-        redundant,
-        'تمت مطالبة المستخدم بإعادة إدخال معلومات سبق إدخالها في نفس الجلسة'
+        redundantLegacy,
+        'تمت مطالبة المستخدم بإعادة إدخال معلومات سبق إدخالها في نفس العملية'
       );
 
-      // 5. Accessible Authentication - 3.3.8 / 3.3.9
-      const auth = getLocalizedFindingMessage(
-        'Authentication process relies on a cognitive test without an accessible alternative or password manager support',
+      // 5. Accessible Authentication - 3.3.8 (Minimum) vs 3.3.9 (Enhanced)
+      const authMin = getLocalizedFindingMessage(
+        'Authentication process relies on a cognitive function test without an accessible alternative or password manager support',
         'ar'
       );
       assert.equal(
-        auth,
-        'عملية المصادقة تعتمد على اختبار معرفي دون توفير بديل يمكن الوصول إليه أو دعم لمديري كلمات المرور'
+        authMin,
+        'عملية المصادقة تعتمد على اختبار وظيفة إدراكية دون توفير بديل سهل الوصول أو دعم لمديري كلمات المرور'
+      );
+
+      const authEnhanced = getLocalizedFindingMessage(
+        'Authentication process relies on a cognitive function test without an accessible alternative (enhanced standard strictly prohibits cognitive tests even with object recognition)',
+        'ar'
+      );
+      assert.equal(
+        authEnhanced,
+        'عملية المصادقة تتطلب اختبار وظيفة إدراكية دون بديل (المعيار المعزز يحظر تماماً الاختبارات الإدراكية حتى مع التعرف على الصور والأشياء)'
       );
 
       // 6. Focus Appearance - 2.4.13
@@ -307,6 +338,53 @@ describe('Mission 09: Raawi Arabic Report Localization Remediation Suite', () =>
       // English fallback when language is en
       const englishMsg = getLocalizedFindingMessage('Found 1 image without alt attribute', 'en');
       assert.equal(englishMsg, 'Found 1 image without alt attribute');
+    });
+  });
+
+  describe('Area 7: Rendered UI Elements, Table Filters & Negative States Verification', () => {
+    const enPath = resolve(process.cwd(), 'apps/report-ui/src/i18n/locales/en.json');
+    const arPath = resolve(process.cwd(), 'apps/report-ui/src/i18n/locales/ar.json');
+    const en = JSON.parse(readFileSync(enPath, 'utf-8'));
+    const ar = JSON.parse(readFileSync(arPath, 'utf-8'));
+
+    it('provides accurate Arabic translations for all table headings and filter controls across views', () => {
+      // Table column headers
+      assert.equal(ar.scans.pageNumberHeader, 'رقم الصفحة');
+      assert.equal(ar.scans.urlHeader, 'الرابط');
+      assert.equal(ar.scans.passHeader, 'ناجح');
+      assert.equal(ar.scans.failHeader, 'راسب');
+      assert.equal(ar.scans.reviewHeader, 'مراجعة');
+      assert.equal(ar.scans.naHeader, 'غير منطبق');
+
+      // Filter options
+      assert.equal(ar.findings.status, 'الحالة');
+      assert.equal(ar.findings.confidence, 'الثقة');
+      assert.equal(ar.findings.high, 'عالية');
+      assert.equal(ar.findings.medium, 'متوسطة');
+      assert.equal(ar.findings.low, 'منخفضة');
+      assert.equal(ar.scans.status, 'الحالة');
+      assert.equal(ar.scans.pending, 'قيد الانتظار');
+      assert.equal(ar.scans.running, 'قيد التشغيل');
+      assert.equal(ar.scans.completed, 'مكتمل');
+      assert.equal(ar.scans.failed, 'فشلت');
+    });
+
+    it('provides localized empty and negative states in both Arabic and English', () => {
+      // Empty findings
+      assert.equal(ar.findings.noFindings, 'لم يتم العثور على نتائج');
+      assert.equal(en.findings.noFindings, 'No findings found');
+
+      // Empty filter search results
+      assert.equal(ar.findings.noResults, 'لا توجد نتائج مطابقة لعوامل التصفية.');
+      assert.equal(en.findings.noResults, 'No results match the filters.');
+
+      // Empty scans
+      assert.equal(ar.scans.noScans, 'لم يتم العثور على مسوحات');
+      assert.equal(en.scans.noScans, 'No scans found');
+
+      // Negative checkpoint and trace states
+      assert.equal(ar.tracePlayback.noInteractiveTrace, 'لم يتم تسجيل أي خطوات تفاعلية لهذه الصفحة.');
+      assert.equal(en.tracePlayback.noInteractiveTrace, 'No interactive trace steps recorded for this page.');
     });
   });
 });

@@ -89,8 +89,8 @@ export const wcagRulesMap: Record<string, WCAGRule> = {
   },
   '2.5.7': {
     wcagId: '2.5.7',
-    title: { en: 'Dragging Movements', ar: 'حركات السحب والإفلات' },
-    description: { en: 'All functionality that uses dragging movements on a single pointer can also be operated by a single pointer without dragging.', ar: 'يجب أن تتوفر طريقة بديلة بالنقر بمؤشر واحد لأي وظيفة تعتمد على السحب والإفلات.' },
+    title: { en: 'Dragging Movements', ar: 'حركات السحب' },
+    description: { en: 'All functionality that uses dragging movements on a single pointer can also be operated by a single pointer without dragging.', ar: 'يجب أن تتوفر طريقة بديلة تعمل بمؤشر فردي دون سحب لأي وظيفة تعتمد على حركات السحب.' },
     level: 'AA',
   },
   '2.5.8': {
