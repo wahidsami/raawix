@@ -114,13 +114,19 @@ export const wcagRulesMap: Record<string, WCAGRule> = {
   '3.3.8': {
     wcagId: '3.3.8',
     title: { en: 'Accessible Authentication (Minimum)', ar: 'المصادقة سهلة الوصول (الحد الأدنى)' },
-    description: { en: 'A cognitive function test is not required for authentication unless an alternative is provided or copy/paste is supported.', ar: 'يجب ألا تتطلب المصادقة اختبار وظيفة إدراكية ما لم يتوفر بديل أو يُسمح بالنسخ واللصق من مديري كلمات المرور.' },
+    description: {
+      en: 'A cognitive function test is not required for authentication unless an alternative method, an assistance mechanism (e.g. password manager/copy-paste), object recognition, or personal content recognition is provided.',
+      ar: 'يجب ألا تتطلب أي خطوة في المصادقة اختبار وظيفة إدراكية ما لم تتوفر طريقة بديلة، أو آلية مساعدة (مثل دعم مديري كلمات المرور والنسخ واللصق)، أو التعرف على الأشياء، أو التعرف على محتوى شخصي قدمه المستخدم.',
+    },
     level: 'AA',
   },
   '3.3.9': {
     wcagId: '3.3.9',
     title: { en: 'Accessible Authentication (Enhanced)', ar: 'المصادقة سهلة الوصول (المعززة)' },
-    description: { en: 'A cognitive function test is not required for authentication, without exceptions for object recognition or personal content.', ar: 'لا يُشترط أي اختبار لوظيفة إدراكية في أي خطوة من خطوات المصادقة، دون استثناء للتعرف على الأشياء أو الصور.' },
+    description: {
+      en: 'A cognitive function test is not required for authentication unless an alternative method or an assistance mechanism is provided, without exceptions for object recognition or personal content.',
+      ar: 'يجب ألا تتطلب أي خطوة في المصادقة اختبار وظيفة إدراكية ما لم تتوفر طريقة بديلة أو آلية مساعدة، دون أي استثناء للتعرف على الأشياء أو المحتوى الشخصي.',
+    },
     level: 'AAA',
   },
 };

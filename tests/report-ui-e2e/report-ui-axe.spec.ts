@@ -186,7 +186,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe('DGA-01: Report UI Automated Axe Accessibility Audit', () => {
-  test('Overview landing page conforms to WCAG 2.1 & 2.2 AA with 0 critical violations', async ({ page }) => {
+  test('Overview landing page: 0 automated Axe-core critical violations detected under WCAG 2.1 & 2.2 AA rule tags', async ({ page }) => {
     await page.goto(`http://127.0.0.1:${serverPort}/`);
     await page.waitForLoadState('domcontentloaded');
 
@@ -201,7 +201,7 @@ test.describe('DGA-01: Report UI Automated Axe Accessibility Audit', () => {
     expect(criticalViolations).toEqual([]);
   });
 
-  test('Entities page (/entities) conforms to WCAG AA with 0 critical violations', async ({ page }) => {
+  test('Entities page (/entities): 0 automated Axe-core critical violations detected under WCAG AA rule tags', async ({ page }) => {
     await page.goto(`http://127.0.0.1:${serverPort}/entities`);
     await page.waitForLoadState('domcontentloaded');
 
@@ -216,7 +216,7 @@ test.describe('DGA-01: Report UI Automated Axe Accessibility Audit', () => {
     expect(criticalViolations).toEqual([]);
   });
 
-  test('Websites page (/sites) conforms to WCAG AA with 0 critical violations', async ({ page }) => {
+  test('Websites page (/sites): 0 automated Axe-core critical violations detected under WCAG AA rule tags', async ({ page }) => {
     await page.goto(`http://127.0.0.1:${serverPort}/sites`);
     await page.waitForLoadState('domcontentloaded');
 
@@ -231,7 +231,7 @@ test.describe('DGA-01: Report UI Automated Axe Accessibility Audit', () => {
     expect(criticalViolations).toEqual([]);
   });
 
-  test('Scans list page (/scans) conforms to WCAG AA with 0 critical violations', async ({ page }) => {
+  test('Scans list page (/scans): 0 automated Axe-core critical violations detected under WCAG AA rule tags', async ({ page }) => {
     await page.goto(`http://127.0.0.1:${serverPort}/scans`);
     await page.waitForLoadState('domcontentloaded');
 
@@ -246,7 +246,7 @@ test.describe('DGA-01: Report UI Automated Axe Accessibility Audit', () => {
     expect(criticalViolations).toEqual([]);
   });
 
-  test('Findings page (/findings) conforms to WCAG AA with 0 critical violations', async ({ page }) => {
+  test('Findings page (/findings): 0 automated Axe-core critical violations detected under WCAG AA rule tags', async ({ page }) => {
     await page.goto(`http://127.0.0.1:${serverPort}/findings`);
     await page.waitForLoadState('domcontentloaded');
 
@@ -261,7 +261,7 @@ test.describe('DGA-01: Report UI Automated Axe Accessibility Audit', () => {
     expect(criticalViolations).toEqual([]);
   });
 
-  test('Arabic mode preserves accessible document structure and landmarks', async ({ page }) => {
+  test('Arabic mode preserves accessible document structure with 0 automated Axe-core critical violations detected', async ({ page }) => {
     await page.goto(`http://127.0.0.1:${serverPort}/`);
     await page.waitForLoadState('domcontentloaded');
 
@@ -282,7 +282,7 @@ test.describe('DGA-01: Report UI Automated Axe Accessibility Audit', () => {
     expect(criticalViolations).toEqual([]);
   });
 
-  test('Scan Detail view (/scans/:id) conforms to WCAG AA with 0 critical violations', async ({ page }) => {
+  test('Scan Detail view (/scans/:id): 0 automated Axe-core critical violations detected under WCAG AA rule tags', async ({ page }) => {
     await page.goto(`http://127.0.0.1:${serverPort}/scans/scan_1795871303051_5etxpmd`);
     await page.waitForLoadState('domcontentloaded');
 

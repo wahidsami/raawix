@@ -8,6 +8,7 @@ import {
   getLocalizedRecommendation,
   getLocalizedTraceSummary,
 } from '../../packages/core/src/localization.js';
+import { wcagRulesMap } from '../../packages/core/src/wcag-metadata.js';
 import {
   getLocalizedDescription,
   getLocalizedRemediation,
@@ -181,22 +182,28 @@ describe('Mission 09: Raawi Arabic Report Localization Remediation Suite', () =>
 
       // 5. Accessible Authentication - 3.3.8 (Minimum) vs 3.3.9 (Enhanced)
       const authMin = getLocalizedFindingMessage(
-        'Authentication process relies on a cognitive function test without an accessible alternative or password manager support',
+        'Authentication process relies on a cognitive function test without an alternative method, assistance mechanism, object recognition, or personal content recognition',
         'ar'
       );
       assert.equal(
         authMin,
-        'عملية المصادقة تعتمد على اختبار وظيفة إدراكية دون توفير بديل سهل الوصول أو دعم لمديري كلمات المرور'
+        'عملية المصادقة تعتمد على اختبار وظيفة إدراكية دون توفير طريقة بديلة، أو آلية مساعدة (مثل مديري كلمات المرور)، أو التعرف على الأشياء، أو التعرف على محتوى شخصي (المصادقة سهلة الوصول - الحد الأدنى)'
       );
 
       const authEnhanced = getLocalizedFindingMessage(
-        'Authentication process relies on a cognitive function test without an accessible alternative (enhanced standard strictly prohibits cognitive tests even with object recognition)',
+        'Authentication process relies on a cognitive function test without an alternative method or assistance mechanism (enhanced standard strictly prohibits object recognition and personal content exceptions)',
         'ar'
       );
       assert.equal(
         authEnhanced,
-        'عملية المصادقة تتطلب اختبار وظيفة إدراكية دون بديل (المعيار المعزز يحظر تماماً الاختبارات الإدراكية حتى مع التعرف على الصور والأشياء)'
+        'عملية المصادقة تتطلب اختبار وظيفة إدراكية دون بديل أو آلية مساعدة (المعيار المعزز يحظر تماماً الاختبارات الإدراكية دون أي استثناء للتعرف على الأشياء أو المحتوى الشخصي)'
       );
+
+      // Verify metadata distinction
+      const meta338 = wcagRulesMap['3.3.8'];
+      const meta339 = wcagRulesMap['3.3.9'];
+      assert.ok(meta338.description.ar.includes('التعرف على الأشياء') && meta338.description.ar.includes('محتوى شخصي'));
+      assert.ok(meta339.description.ar.includes('دون أي استثناء للتعرف على الأشياء أو المحتوى الشخصي'));
 
       // 6. Focus Appearance - 2.4.13
       const focusApp = getLocalizedFindingMessage(

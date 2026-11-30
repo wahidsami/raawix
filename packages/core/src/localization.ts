@@ -313,15 +313,17 @@ export function getLocalizedFindingMessage(
   }
   if (
     message === 'Authentication process relies on a cognitive function test without an accessible alternative or password manager support' ||
-    message === 'Authentication process relies on a cognitive test without an accessible alternative or password manager support'
+    message === 'Authentication process relies on a cognitive test without an accessible alternative or password manager support' ||
+    message === 'Authentication process relies on a cognitive function test without an alternative method, assistance mechanism, object recognition, or personal content recognition'
   ) {
-    return 'عملية المصادقة تعتمد على اختبار وظيفة إدراكية دون توفير بديل سهل الوصول أو دعم لمديري كلمات المرور';
+    return 'عملية المصادقة تعتمد على اختبار وظيفة إدراكية دون توفير طريقة بديلة، أو آلية مساعدة (مثل مديري كلمات المرور)، أو التعرف على الأشياء، أو التعرف على محتوى شخصي (المصادقة سهلة الوصول - الحد الأدنى)';
   }
   if (
     message === 'Authentication process relies on a cognitive function test without an accessible alternative (enhanced standard strictly prohibits cognitive tests even with object recognition)' ||
-    message === 'Authentication process relies on a cognitive test without an accessible alternative (enhanced standard strictly prohibits cognitive tests even with object recognition)'
+    message === 'Authentication process relies on a cognitive test without an accessible alternative (enhanced standard strictly prohibits cognitive tests even with object recognition)' ||
+    message === 'Authentication process relies on a cognitive function test without an alternative method or assistance mechanism (enhanced standard strictly prohibits object recognition and personal content exceptions)'
   ) {
-    return 'عملية المصادقة تتطلب اختبار وظيفة إدراكية دون بديل (المعيار المعزز يحظر تماماً الاختبارات الإدراكية حتى مع التعرف على الصور والأشياء)';
+    return 'عملية المصادقة تتطلب اختبار وظيفة إدراكية دون بديل أو آلية مساعدة (المعيار المعزز يحظر تماماً الاختبارات الإدراكية دون أي استثناء للتعرف على الأشياء أو المحتوى الشخصي)';
   }
   if (message === 'Focus indicator does not meet minimum contrast or area requirements') {
     return 'مؤشر التركيز لا يستوفي متطلبات التباين أو المساحة المرئية الكافية';
@@ -557,11 +559,15 @@ export function getLocalizedRecommendation(
     'Remove paste restrictions from password fields and provide non-cognitive authentication alternatives.':
       'قم بإزالة قيود اللصق من حقول كلمات المرور وتوفير بدائل مصادقة غير إدراكية.',
     'Verify authentication process provides an alternative or password manager support without cognitive tests.':
-      'تحقق من أن عملية المصادقة توفر بديلاً أو تدعم مديري كلمات المرور دون إلزام باختبارات إدراكية (المصادقة سهلة الوصول - الحد الأدنى).',
+      'تحقق من أن عملية المصادقة توفر طريقة بديلة أو آلية مساعدة أو تدعم مديري كلمات المرور دون إلزام باختبارات إدراكية (الحد الأدنى - AA).',
+    'Verify authentication process provides an alternative method, assistance mechanism, object recognition, or personal content recognition without cognitive tests.':
+      'تحقق من أن عملية المصادقة توفر طريقة بديلة، أو آلية مساعدة (مثل دعم مديري كلمات المرور واللصق)، أو تعتمد على التعرف على الأشياء أو المحتوى الشخصي (المصادقة سهلة الوصول - الحد الأدنى).',
     'Verify authentication process does not rely on cognitive tests.':
       'تحقق من أن عملية المصادقة لا تعتمد على اختبارات إدراكية.',
     'Verify authentication process has zero cognitive function tests in any step without exception.':
       'تحقق من أن عملية المصادقة خالية تماماً من أي اختبارات لوظائف إدراكية في أي خطوة دون استثناء (المصادقة سهلة الوصول - المعززة).',
+    'Verify authentication process provides an alternative method or assistance mechanism without object-recognition or personal-content exceptions.':
+      'تحقق من أن عملية المصادقة توفر طريقة بديلة أو آلية مساعدة، دون الاعتماد على استثناءات التعرف على الأشياء أو المحتوى الشخصي (المصادقة سهلة الوصول - المعززة).',
     'Provide passwordless passkey, email magic link, or biometric authentication with zero cognitive challenge.':
       'وفر مفتاح مرور بدون كلمة مرور، أو رابط بريد إلكتروني سحري، أو مصادقة بيومترية بدون أي تحدٍ إدراكي.',
     'Rule evaluation failed - manual review required':

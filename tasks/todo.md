@@ -821,7 +821,45 @@
 
 ---
 
-## Review & Verification Evidence (Mission 09)
+# Tasks — Mission 09.2: Final Release Gate & Staging Readiness
+
+**Mission ID:** `RAAWI-ARABIC-REPORT-LOCALIZATION-09.2`  
+**Branch:** `feature/semantic-core`  
+**Expected Release Commit:** `32e0b5c`  
+**Objective:** Close remaining semantic and historical test-coverage questions, verify 3.3.8 vs 3.3.9 W3C distinction, audit test count history, bound accessibility claims, and certify release integrity.
+
+### Implementation Checklist
+- [x] **WCAG Authentication Translation (3.3.8 vs 3.3.9):**
+  - [x] Distinguish 3.3.8 (allows alternative methods, assistance mechanisms, object recognition, and personal content recognition) vs 3.3.9 (allows alternative methods and assistance mechanisms, but strictly excludes object recognition and personal content recognition exceptions).
+  - [x] Update criterion descriptions, diagnostic messages, and remediation recommendations in `packages/core/src/wcag-metadata.ts` and `packages/core/src/localization.ts`.
+  - [x] Verify localized descriptions and messages via `tests/unit/dga-arabic-report-localization.test.ts` (12/12 passed).
+- [x] **Historical Test Coverage Audit & Restoration:**
+  - [x] Audit WCAG 2.2 test count history: 27 baseline tests in `tests/rules/wcag22.test.ts` expanded to 32 tests covering edge cases for 3.3.8, 3.3.9, 2.5.7, and 3.3.7.
+  - [x] Audit Historical DGA traceability: confirmed all 20 requirements (DGA-01 to DGA-20) are fully verified and passing in `tests/unit/dga-historical-traceability.test.ts` (20 tests passed); previous report noted 2 tests due to a typographical error.
+  - [x] Verify all 9 WCAG 2.2 criteria in scope and all 20 DGA-01 through DGA-20 requirements remain protected by meaningful assertions.
+- [x] **Accessibility Claims Precision:**
+  - [x] Update test descriptions in `tests/report-ui-e2e/report-ui-axe.spec.ts` from broad "conforms to WCAG" to precise statements: "0 automated Axe-core critical violations detected under WCAG rule tags".
+  - [x] Maintain clear boundary between automated Axe verification (~30-40% WCAG coverage) and human expert evaluation.
+- [x] **Release Integrity Certification:**
+  - [x] Build `@raawi-x/core`, `@raawi-x/scanner`, `@raawi-x/report-ui`, and `@raawi-x/widget` cleanly.
+  - [x] Verify widget distribution bundles match SHA-256 (`3AA9B6DEE1E24F1BA63115715E7774D679C7CB502ABE85CE1F789A890467CACA`).
+  - [x] Confirm no DB schema mutations or migration files required.
+  - [x] Run full repository test suite (54 files / 521 tests total, 100% pass).
+
+---
+
+## Review & Verification Evidence (Mission 09.2)
+- **WCAG 3.3.8 vs 3.3.9 Normative Alignment:**
+  - 3.3.8 (Minimum - AA): Explicitly allows alternatives, assistance mechanisms (copy/paste & password managers), object recognition, and personal content recognition.
+  - 3.3.9 (Enhanced - AAA): Explicitly allows alternatives and assistance mechanisms, but prohibits cognitive tests without exceptions for object recognition or personal content.
+- **Accurate De-Duplicated Test Inventory (54 files, 521 tests, 100% pass rate):**
+  - Scanner API (Vitest): 36 test files, 299 tests.
+  - Root & Shared Node Suites: 9 test files, 96 tests (including `wcag22.test.ts` at 32 tests and `dga-historical-traceability.test.ts` at 20 tests).
+  - Accessibility Widget Suites: 7 test files, 110 tests.
+  - Demo Tenant Alignment: 1 test file, 7 tests.
+  - Playwright Axe Accessibility E2E: 1 test file, 9 tests.
+  - **Grand Total: 54 files, 521 tests, 0 failures, 0 skipped.**
+- **Axe-core Test Descriptions:** Refined to specify 0 automated critical violations detected, preserving the boundary for human expert audits.
 - **Natural Arabic Grammatical Plurals:** Implemented `formatArabicCount` eliminating clumsy parenthetical templates (e.g. `1 صورة (صور)` -> `صورة واحدة`, `صورتين`, `3-10 صور`, `11+ صورة`) across all rule findings, profile counters, and trace summaries.
 - **Bad DOM Reference Scan Remediations:** Localized all 6 interaction findings (Target Size 2.5.8, Focus Obscured 2.4.11/2.4.12, Dragging Movements 2.5.7, Redundant Entry 3.3.7, Accessible Authentication 3.3.8/3.3.9, Focus Appearance 2.4.13) and negative checks into authentic Arabic.
 - **Trace Playback Scrubber:** Fully localized `AgentTraceTimelineScrubber.tsx` with dedicated `tracePlayback` dictionary (step navigation, jump to step, playback states, target indicators).

@@ -254,6 +254,23 @@ describe('WCAG 2.2 Rules Engine Suite', () => {
       const result = wcag257Rule.evaluate(page);
       assert.equal(result.status, 'pass');
     });
+
+    it('flags dragging element when wrapper contains no clickable or keyboard controls', () => {
+      const page = createMockPage(`
+        <!DOCTYPE html>
+        <html>
+          <body>
+            <div id="container">
+              <div draggable="true" id="draggable-card">Drag to reorder</div>
+            </div>
+          </body>
+        </html>
+      `);
+      const result = wcag257Rule.evaluate(page);
+      assert.equal(result.status, 'needs_review');
+      assert.equal(result.level, 'AA');
+      assert.ok(result.evidence.length > 0);
+    });
   });
 
   describe('SC 2.5.8: Target Size (Minimum) (AA)', () => {
@@ -395,6 +412,25 @@ describe('WCAG 2.2 Rules Engine Suite', () => {
       const result = wcag337Rule.evaluate(page);
       assert.ok(['pass', 'needs_review'].includes(result.status));
     });
+
+    it('passes when form processes contain single unrepeated user input fields', () => {
+      const page = createMockPage(`
+        <!DOCTYPE html>
+        <html>
+          <body>
+            <form>
+              <label for="name">Full Name</label>
+              <input type="text" id="name" name="fullname" />
+              <label for="email">Email</label>
+              <input type="email" id="email" name="user_email" />
+            </form>
+          </body>
+        </html>
+      `);
+      const result = wcag337Rule.evaluate(page);
+      assert.equal(result.status, 'pass');
+      assert.equal(result.level, 'A');
+    });
   });
 
   describe('SC 3.3.8 & SC 3.3.9: Accessible Authentication (AA & AAA)', () => {
@@ -431,6 +467,24 @@ describe('WCAG 2.2 Rules Engine Suite', () => {
       assert.equal(result.status, 'pass');
     });
 
+    it('fails 3.3.8 when cognitive captcha puzzle is used in login form', () => {
+      const page = createMockPage(`
+        <!DOCTYPE html>
+        <html>
+          <body>
+            <form>
+              <input type="password" id="pwd" />
+              <div class="captcha-box">Please enter characters from image</div>
+            </form>
+          </body>
+        </html>
+      `);
+      const result = wcag338Rule.evaluate(page);
+      assert.equal(result.status, 'fail');
+      assert.equal(result.level, 'AA');
+      assert.ok(result.evidence.length > 0);
+    });
+
     it('evaluates 3.3.9 enhanced cognitive authentication level AAA', () => {
       const page = createMockPage(`
         <!DOCTYPE html>
@@ -445,6 +499,41 @@ describe('WCAG 2.2 Rules Engine Suite', () => {
       `);
       const result = wcag339Rule.evaluate(page);
       assert.ok(['fail', 'needs_review'].includes(result.status));
+      assert.equal(result.level, 'AAA');
+    });
+
+    it('strictly fails 3.3.9 level AAA when any cognitive puzzle or captcha is present in auth flow', () => {
+      const page = createMockPage(`
+        <!DOCTYPE html>
+        <html>
+          <body>
+            <form action="/login">
+              <input type="password" id="pwd" />
+              <div id="captcha-container">Identify the traffic lights</div>
+            </form>
+          </body>
+        </html>
+      `);
+      const result = wcag339Rule.evaluate(page);
+      assert.equal(result.status, 'fail');
+      assert.equal(result.level, 'AAA');
+    });
+
+    it('passes 3.3.9 when authentication form has zero cognitive challenges or puzzles', () => {
+      const page = createMockPage(`
+        <!DOCTYPE html>
+        <html>
+          <body>
+            <form action="/auth">
+              <input type="email" id="email" />
+              <input type="password" id="pwd" />
+              <button type="submit">Sign in</button>
+            </form>
+          </body>
+        </html>
+      `);
+      const result = wcag339Rule.evaluate(page);
+      assert.equal(result.status, 'pass');
       assert.equal(result.level, 'AAA');
     });
   });
