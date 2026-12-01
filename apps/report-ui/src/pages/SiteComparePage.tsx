@@ -22,7 +22,12 @@ import {
   Globe,
 } from 'lucide-react';
 import { useLanguage } from '../hooks/useLanguage';
-import { getLocalizedIssueMessage, getLocalizedIssueTitle } from '../utils/localization-helpers';
+import {
+  getLocalizedFindingMessage,
+  getLocalizedIssueTitle,
+  getLocalizedSeverity,
+  getLocalizedRemediation,
+} from '../utils/localization-helpers';
 
 interface SiteScanItem {
   scanId: string;
@@ -524,7 +529,9 @@ export default function SiteComparePage() {
                 {formatDelta(comparison.summary.scoreDeltaA)}
               </p>
               <p className="text-xs text-muted-foreground mt-1">
-                {formatScore(comparison.baseScan?.scoreA)} → {formatScore(comparison.targetScan?.scoreA)}
+                <span dir="ltr" className="inline-block">
+                  {formatScore(comparison.baseScan?.scoreA)} → {formatScore(comparison.targetScan?.scoreA)}
+                </span>
               </p>
             </div>
 
@@ -534,7 +541,9 @@ export default function SiteComparePage() {
                 {formatDelta(comparison.summary.scoreDeltaAA)}
               </p>
               <p className="text-xs text-muted-foreground mt-1">
-                {formatScore(comparison.baseScan?.scoreAA)} → {formatScore(comparison.targetScan?.scoreAA)}
+                <span dir="ltr" className="inline-block">
+                  {formatScore(comparison.baseScan?.scoreAA)} → {formatScore(comparison.targetScan?.scoreAA)}
+                </span>
               </p>
             </div>
 
@@ -544,15 +553,19 @@ export default function SiteComparePage() {
                 {formatDelta(comparison.summary.scoreDeltaAAA)}
               </p>
               <p className="text-xs text-muted-foreground mt-1">
-                {formatScore(comparison.baseScan?.scoreAAA)} → {formatScore(comparison.targetScan?.scoreAAA)}
+                <span dir="ltr" className="inline-block">
+                  {formatScore(comparison.baseScan?.scoreAAA)} → {formatScore(comparison.targetScan?.scoreAAA)}
+                </span>
               </p>
             </div>
 
             <div className="bg-card border border-border rounded-lg p-4">
               <p className="text-xs text-muted-foreground">{t('compare.crawlCoverage')}</p>
               <p className="text-xl font-bold mt-1">
-                {comparison.compatibility?.baseCoverageCount ?? 0} →{' '}
-                {comparison.compatibility?.targetCoverageCount ?? 0}
+                <span dir="ltr" className="inline-block">
+                  {comparison.compatibility?.baseCoverageCount ?? 0} →{' '}
+                  {comparison.compatibility?.targetCoverageCount ?? 0}
+                </span>
               </p>
               <p className="text-xs text-muted-foreground mt-1">
                 {t('compare.pagesCountLabel', {
@@ -620,10 +633,10 @@ export default function SiteComparePage() {
                 className="w-full px-2.5 py-1.5 border border-input rounded-md bg-background text-sm"
               >
                 <option value="ALL">{t('compare.allSeverities')}</option>
-                <option value="critical">Critical</option>
-                <option value="important">Important</option>
-                <option value="moderate">Moderate</option>
-                <option value="minor">Minor</option>
+                <option value="critical">{getLocalizedSeverity('critical', locale)}</option>
+                <option value="important">{getLocalizedSeverity('important', locale)}</option>
+                <option value="moderate">{getLocalizedSeverity('moderate', locale)}</option>
+                <option value="minor">{getLocalizedSeverity('minor', locale)}</option>
               </select>
             </div>
 
@@ -637,7 +650,7 @@ export default function SiteComparePage() {
                 onChange={(e) => setWcagFilter(e.target.value)}
                 className="w-full px-2.5 py-1.5 border border-input rounded-md bg-background text-sm"
               >
-                <option value="">{t('common.allTypes')}</option>
+                <option value="">{t('compare.allWcagCriteria')}</option>
                 {uniqueWcagOptions.map((w) => (
                   <option key={w} value={w}>
                     WCAG {w}
@@ -656,7 +669,7 @@ export default function SiteComparePage() {
                 onChange={(e) => setUrlFilter(e.target.value)}
                 className="w-full px-2.5 py-1.5 border border-input rounded-md bg-background text-sm"
               >
-                <option value="">{t('common.allStatuses')}</option>
+                <option value="">{t('compare.allPages')}</option>
                 {uniqueUrlOptions.map((u) => (
                   <option key={u} value={u}>
                     {u}
@@ -711,8 +724,20 @@ export default function SiteComparePage() {
                       const badge = getClassificationBadge(f.status);
                       const BadgeIcon = badge.icon;
                       const localizedTitle = f.wcagId
-                        ? getLocalizedIssueTitle({ wcagId: f.wcagId, message: f.title, kind: f.ruleId }, t, locale)
-                        : getLocalizedIssueMessage(f.title, t);
+                        ? getLocalizedIssueTitle(
+                            {
+                              source: f.category === 'vision' ? 'vision' : 'dom',
+                              wcagId: f.wcagId,
+                              message: f.title,
+                              kind: f.category === 'vision' ? f.ruleId : undefined,
+                            },
+                            t,
+                            locale
+                          )
+                        : getLocalizedFindingMessage(f.title, locale);
+                      const rawDiagnostic =
+                        f.targetFinding?.message || f.baseFinding?.message || f.title;
+                      const localizedDiagnostic = getLocalizedFindingMessage(rawDiagnostic, locale);
                       return (
                         <tr key={`${f.fingerprint}-${f.status}`} className="hover:bg-muted/40">
                           <td className="px-4 py-3 whitespace-nowrap">
@@ -726,6 +751,11 @@ export default function SiteComparePage() {
                           </td>
                           <td className="px-4 py-3 max-w-md">
                             <div className="font-medium">{localizedTitle}</div>
+                            {localizedDiagnostic && localizedDiagnostic !== localizedTitle && (
+                              <div className="text-xs text-muted-foreground mt-0.5">
+                                {localizedDiagnostic}
+                              </div>
+                            )}
                             {f.selector && (
                               <div className="font-mono text-xs text-muted-foreground truncate mt-0.5" dir="ltr">
                                 {f.selector}
@@ -792,20 +822,66 @@ export default function SiteComparePage() {
                     <td className="px-4 py-2 font-medium">{t('compare.diagnostic')}</td>
                     <td className="px-4 py-2">
                       {selectedFinding.baseFinding
-                        ? getLocalizedIssueMessage(selectedFinding.baseFinding.message || selectedFinding.title, t)
+                        ? getLocalizedFindingMessage(selectedFinding.baseFinding.message || selectedFinding.title, locale)
                         : t('compare.notPresentInScan')}
                     </td>
                     <td className="px-4 py-2">
                       {selectedFinding.targetFinding
-                        ? getLocalizedIssueMessage(selectedFinding.targetFinding.message || selectedFinding.title, t)
+                        ? getLocalizedFindingMessage(selectedFinding.targetFinding.message || selectedFinding.title, locale)
                         : t('compare.notPresentInScan')}
                     </td>
                   </tr>
                   <tr>
                     <td className="px-4 py-2 font-medium">{t('compare.severity')}</td>
-                    <td className="px-4 py-2">{selectedFinding.baseFinding?.severity || '—'}</td>
-                    <td className="px-4 py-2">{selectedFinding.targetFinding?.severity || '—'}</td>
+                    <td className="px-4 py-2">
+                      {selectedFinding.baseFinding?.severity
+                        ? getLocalizedSeverity(selectedFinding.baseFinding.severity, locale)
+                        : '—'}
+                    </td>
+                    <td className="px-4 py-2">
+                      {selectedFinding.targetFinding?.severity
+                        ? getLocalizedSeverity(selectedFinding.targetFinding.severity, locale)
+                        : '—'}
+                    </td>
                   </tr>
+                  <tr>
+                    <td className="px-4 py-2 font-medium">{t('compare.howToVerify')}</td>
+                    <td className="px-4 py-2">
+                      {selectedFinding.baseFinding
+                        ? getLocalizedRemediation(
+                            {
+                              wcagId: selectedFinding.wcagId,
+                              ruleId: selectedFinding.ruleId,
+                              howToVerify: selectedFinding.baseFinding.howToVerify,
+                            },
+                            locale
+                          ) || '—'
+                        : '—'}
+                    </td>
+                    <td className="px-4 py-2">
+                      {selectedFinding.targetFinding
+                        ? getLocalizedRemediation(
+                            {
+                              wcagId: selectedFinding.wcagId,
+                              ruleId: selectedFinding.ruleId,
+                              howToVerify: selectedFinding.targetFinding.howToVerify,
+                            },
+                            locale
+                          ) || '—'
+                        : '—'}
+                    </td>
+                  </tr>
+                  {(selectedFinding.baseFinding?.screenshotUrl || selectedFinding.targetFinding?.screenshotUrl) && (
+                    <tr>
+                      <td className="px-4 py-2 font-medium">{t('compare.screenshotEvidence')}</td>
+                      <td className="px-4 py-2 font-mono text-xs break-all" dir="ltr">
+                        {selectedFinding.baseFinding?.screenshotUrl || '—'}
+                      </td>
+                      <td className="px-4 py-2 font-mono text-xs break-all" dir="ltr">
+                        {selectedFinding.targetFinding?.screenshotUrl || '—'}
+                      </td>
+                    </tr>
+                  )}
                   <tr>
                     <td className="px-4 py-2 font-medium">{t('compare.wcagCriterion')}</td>
                     <td className="px-4 py-2 font-mono text-xs">{selectedFinding.wcagId || selectedFinding.ruleId || '—'}</td>

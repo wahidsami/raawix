@@ -845,6 +845,8 @@
     "filterUrl": "Page URL",
     "filterCategory": "Category",
     "allSeverities": "All Severities",
+    "allWcagCriteria": "All Criteria",
+    "allPages": "All Pages",
     "allCategories": "All Categories",
     "categoryRule": "WCAG Rule",
     "categoryVision": "Vision",

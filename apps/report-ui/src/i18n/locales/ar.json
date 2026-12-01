@@ -845,6 +845,8 @@
     "filterUrl": "رابط الصفحة",
     "filterCategory": "الفئة",
     "allSeverities": "جميع مستويات الخطورة",
+    "allWcagCriteria": "جميع المعايير",
+    "allPages": "جميع الصفحات",
     "allCategories": "جميع الفئات",
     "categoryRule": "قاعدة WCAG",
     "categoryVision": "التحليل البصري",

@@ -242,6 +242,23 @@ export function getLocalizedFindingMessage(
     return `تم العثور على ${n} عنصر تحكم تفاعلي بدون اسم يمكن الوصول إليه.`;
   }
 
+  if (/^Target size below 24x24px\.?$/i.test(message)) {
+    return 'حجم الهدف التفاعلي أقل من الحد الأدنى 24×24 بكسل.';
+  }
+
+  match = message.match(/^(?:Rendered )?[Ii]nteractive target is undersized \(([^)]+)\)\./);
+  if (match) {
+    return `حجم الهدف التفاعلي (${match[1]}) أقل من الحد الأدنى المطلوب 24×24 بكسل.`;
+  }
+
+  if (/^Form control missing accessible name\.?$/i.test(message)) {
+    return 'عنصر تحكم النموذج يفتقر إلى اسم برمجي يمكن الوصول إليه.';
+  }
+
+  if (/^Image missing alt attribute\.?$/i.test(message)) {
+    return 'الصورة تفتقر إلى سمة النص البديل (alt).';
+  }
+
   match = message.match(/^(\d+) control name\(s\) repeated ≥(\d+) times; may confuse users\.$/);
   if (match) {
     const n1 = parseInt(match[1], 10);

@@ -513,24 +513,54 @@ test.describe('DGA-01: Report UI Automated Axe Accessibility Audit', () => {
     await expect(page.locator('main h1')).toContainText('bad-demo.unifinitylab.com');
     await expect(page.locator('#findings-diff-heading')).toContainText('(3)');
 
+    // Verify filter labels (GAP-02) & all 5 filter predicates
+    await expect(page.locator('#filter-wcag option[value=""]')).toHaveText('All Criteria');
+    await expect(page.locator('#filter-url option[value=""]')).toHaveText('All Pages');
+
     // Capture English LTR screenshot
     await page.screenshot({ path: 'test-results/compare-screenshots/compare-en.png', fullPage: true });
 
-    // Filter by NEW
     await page.selectOption('#filter-classification', 'NEW');
     await expect(page.locator('#findings-diff-heading')).toContainText('(1)');
     await page.selectOption('#filter-classification', 'ALL');
 
-    // Open side-by-side detail modal
-    await page.locator('button', { hasText: /Inspect Comparison|فحص المقارنة/ }).first().click();
-    await expect(page.locator('[role="dialog"]')).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(page.locator('[role="dialog"]')).toBeHidden();
+    await page.selectOption('#filter-severity', 'critical');
+    await expect(page.locator('#findings-diff-heading')).toContainText('(2)');
+    await page.selectOption('#filter-severity', 'ALL');
 
-    // Switch to Arabic RTL and verify + screenshot
+    await page.selectOption('#filter-wcag', '2.5.8');
+    await expect(page.locator('#findings-diff-heading')).toContainText('(1)');
+    await page.selectOption('#filter-wcag', '');
+
+    await page.selectOption('#filter-url', 'https://bad-demo.unifinitylab.com/services');
+    await expect(page.locator('#findings-diff-heading')).toContainText('(1)');
+    await page.selectOption('#filter-url', '');
+
+    await page.selectOption('#filter-category', 'vision');
+    await expect(page.locator('#findings-diff-heading')).toContainText('(0)');
+    await page.selectOption('#filter-category', 'ALL');
+
+    // Open side-by-side detail modal and verify evidence (GAP-03)
+    await page.locator('button', { hasText: /Inspect Comparison|فحص المقارنة/ }).first().click();
+    const dialog = page.locator('[role="dialog"]');
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText('button#tiny-btn');
+    await expect(dialog).toContainText('https://bad-demo.unifinitylab.com/services');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+
+    // Switch to Arabic RTL and verify Arabic diagnostics (GAP-01), filter labels (GAP-02) + screenshot (GAP-04)
     const arBtn = page.getByRole('button', { name: 'Switch to Arabic' });
     await arBtn.click();
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(page.locator('#filter-wcag option[value=""]')).toHaveText('جميع المعايير');
+    await expect(page.locator('#filter-url option[value=""]')).toHaveText('جميع الصفحات');
+    await expect(page.locator('main')).toContainText('حجم الهدف التفاعلي أقل من الحد الأدنى 24×24 بكسل.');
+    await expect(page.locator('main')).toContainText('عنصر تحكم النموذج يفتقر إلى اسم برمجي يمكن الوصول إليه.');
+    await expect(page.locator('main')).toContainText('الصورة تفتقر إلى سمة النص البديل (alt).');
+    // Technical evidence remains unaltered
+    await expect(page.locator('main')).toContainText('button#tiny-btn');
+    await expect(page.locator('main')).toContainText('2.5.8');
     await page.screenshot({ path: 'test-results/compare-screenshots/compare-ar.png', fullPage: true });
 
     const axeResults = await new AxeBuilder({ page })
