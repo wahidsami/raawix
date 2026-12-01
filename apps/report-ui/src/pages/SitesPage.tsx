@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { apiClient } from '../lib/api';
-import { Globe, AlertTriangle, ExternalLink, Search, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
+import { Globe, AlertTriangle, ExternalLink, Search, ArrowUpDown, ArrowUp, ArrowDown, GitCompare } from 'lucide-react';
 import GlobalEntityScopeBanner from '../components/GlobalEntityScopeBanner';
 import { useClientPagination } from '../hooks/useClientPagination';
 import TablePagination from '../components/TablePagination';
@@ -205,13 +205,22 @@ export default function SitesPage() {
                     </div>
                   </td>
                   <td className="px-6 py-4">
-                    <button
-                      onClick={() => navigate(`/scans?hostname=${encodeURIComponent(site.domain)}`)}
-                      className="text-primary hover:underline text-sm flex items-center gap-1"
-                    >
-                      {t('common.view')}
-                      <ExternalLink className="w-3 h-3" />
-                    </button>
+                    <div className="flex items-center gap-3">
+                      <button
+                        onClick={() => navigate(`/sites/${site.id}/compare`)}
+                        className="text-primary hover:underline text-sm flex items-center gap-1 font-medium"
+                      >
+                        <GitCompare className="w-3.5 h-3.5" />
+                        {t('compare.compareScans')}
+                      </button>
+                      <button
+                        onClick={() => navigate(`/scans?hostname=${encodeURIComponent(site.domain)}`)}
+                        className="text-muted-foreground hover:text-foreground hover:underline text-sm flex items-center gap-1"
+                      >
+                        {t('common.view')}
+                        <ExternalLink className="w-3 h-3" />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}

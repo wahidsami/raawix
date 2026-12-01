@@ -18,6 +18,88 @@ export interface User {
   createdAt: string;
 }
 
+export type FindingComparisonStatus = 'NEW' | 'RESOLVED' | 'PERSISTENT' | 'REAPPEARED' | 'CHANGED';
+
+export interface ComparedFindingSide {
+  severity: string;
+  level?: string;
+  status: string;
+  confidence?: string;
+  message?: string;
+  howToVerify?: string;
+  evidence?: unknown[];
+  screenshotUrl?: string;
+  pageNumber?: number;
+}
+
+export interface ComparedFinding {
+  fingerprint: string;
+  status: FindingComparisonStatus;
+  wcagId?: string;
+  ruleId?: string;
+  level?: string;
+  category?: 'rule' | 'vision';
+  title: string;
+  pageUrl: string;
+  selector?: string;
+  baseFinding?: ComparedFindingSide;
+  targetFinding?: ComparedFindingSide;
+}
+
+export interface ScanComparisonMetadata {
+  scanId: string;
+  name?: string | null;
+  hostname: string;
+  entityId?: string | null;
+  propertyId?: string | null;
+  status: string;
+  auditMode?: string | null;
+  startedAt: string;
+  completedAt?: string | null;
+  scoreA: number | null;
+  scoreAA: number | null;
+  scoreAAA: number | null;
+  pagesCount: number;
+  maxPages?: number;
+  maxDepth?: number;
+  rulesetVersion?: string | null;
+  wcagVersion?: string | null;
+}
+
+export interface ScanComparisonCompatibility {
+  isComparable: boolean;
+  sameWebsite: boolean;
+  sameEntity: boolean;
+  statusValid: boolean;
+  baseCoverageCount: number;
+  targetCoverageCount: number;
+  coverageRatio: number | null;
+  auditModeMatch: boolean;
+  ruleVersionMatch: boolean;
+  warnings: string[];
+}
+
+export interface ScanComparisonResult {
+  summary: {
+    baseScanId: string;
+    targetScanId: string;
+    totalBaseFindings: number;
+    totalTargetFindings: number;
+    newCount: number;
+    resolvedCount: number;
+    persistentCount: number;
+    changedCount: number;
+    reappearedCount: number;
+    scoreDeltaA: number | null;
+    scoreDeltaAA: number | null;
+    scoreDeltaAAA: number | null;
+  };
+  compatibility?: ScanComparisonCompatibility;
+  baseScan?: ScanComparisonMetadata;
+  targetScan?: ScanComparisonMetadata;
+  findings: ComparedFinding[];
+}
+
 class ApiClient {
   private token: string | null = null;
 
@@ -147,6 +229,13 @@ class ApiClient {
         totalPages: number;
         aFailures: number;
         aaFailures: number;
+        totalFindings?: number;
+        auditMode?: string;
+        scoreA?: number | null;
+        scoreAA?: number | null;
+        scoreAAA?: number | null;
+        maxPages?: number;
+        maxDepth?: number;
         needsReview?: number;
       };
     }>;
@@ -164,6 +253,12 @@ class ApiClient {
     }
     const query = queryParams.toString();
     return this.request(`/api/scans${query ? `?${query}` : ''}`);
+  }
+
+  async compareScans(baseScanId: string, targetScanId: string): Promise<ScanComparisonResult> {
+    return this.request<ScanComparisonResult>(
+      `/api/scans/${encodeURIComponent(baseScanId)}/compare/${encodeURIComponent(targetScanId)}`
+    );
   }
 
   async getScanDetail(scanId: string): Promise<any> {

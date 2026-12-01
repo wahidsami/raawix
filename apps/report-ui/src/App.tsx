@@ -15,6 +15,7 @@ import WidgetAnalyticsPage from './pages/WidgetAnalyticsPage';
 import SettingsPage from './pages/SettingsPage';
 import AssistiveMapsPage from './pages/AssistiveMapsPage';
 import SitesPage from './pages/SitesPage';
+import SiteComparePage from './pages/SiteComparePage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import UsersPage from './pages/UsersPage';
@@ -54,6 +55,7 @@ function App() {
           <Route path="assistive-maps" element={<AssistiveMapsPage />} />
           <Route path="widget-analytics" element={<WidgetAnalyticsPage />} />
           <Route path="sites" element={<SitesPage />} />
+          <Route path="sites/:siteId/compare" element={<SiteComparePage />} />
           <Route path="users" element={<UsersPage />} />
           <Route path="settings" element={<SettingsPage />} />
 

@@ -32,7 +32,13 @@ import {
   normalizeVisionFinding,
   type NormalizedIssue,
 } from '../utils/normalized-issue.js';
-import { compareScanFindings } from '../utils/scan-comparator.js';
+import {
+  compareScanFindings,
+  generateFindingFingerprint,
+  type ScanComparisonCompatibility,
+  type ScanComparisonMetadata,
+  type ComparatorFindingInput,
+} from '../utils/scan-comparator.js';
 import type { AuthScanContext, ManualCheckpoint, ManualCheckpointHistoryEntry } from '@raawi-x/core';
 import {
   loadManualCheckpoint,
@@ -480,6 +486,198 @@ router.get('/:scanId/detail', requireAuth, async (req: Request, res: Response) =
   }
 });
 
+function deriveSeverityFromLevel(level?: string | null, status?: string | null): string {
+  if (status === 'pass') return 'pass';
+  if (level === 'A') return 'critical';
+  if (level === 'AA') return 'important';
+  if (level === 'AAA') return 'minor';
+  return 'moderate';
+}
+
+function toScanMetadata(scan: any): ScanComparisonMetadata {
+  return {
+    scanId: scan.scanId,
+    name: scan.name ?? null,
+    hostname: scan.hostname || '',
+    entityId: scan.entityId ?? null,
+    propertyId: scan.propertyId ?? null,
+    status: scan.status,
+    auditMode: scan.auditMode ?? null,
+    startedAt: scan.startedAt instanceof Date ? scan.startedAt.toISOString() : String(scan.startedAt),
+    completedAt: scan.completedAt
+      ? scan.completedAt instanceof Date
+        ? scan.completedAt.toISOString()
+        : String(scan.completedAt)
+      : null,
+    scoreA: scan.scoreA ?? null,
+    scoreAA: scan.scoreAA ?? null,
+    scoreAAA: scan.scoreAAA ?? null,
+    pagesCount: Array.isArray(scan.pages) ? scan.pages.length : 0,
+    maxPages: scan.maxPages,
+    maxDepth: scan.maxDepth,
+    rulesetVersion: scan.rulesetVersion ?? null,
+    wcagVersion: scan.wcagVersion ?? null,
+  };
+}
+
+export function evaluateScanComparison(
+  baseScan: any,
+  targetScan: any,
+  interveningScans: any[] = []
+): { statusCode: number; body: any } {
+  if (baseScan.scanId === targetScan.scanId) {
+    return {
+      statusCode: 400,
+      body: { error: 'Cannot compare a scan with itself', code: 'SAME_SCAN' },
+    };
+  }
+
+  const sameEntity =
+    !baseScan.entityId ||
+    !targetScan.entityId ||
+    baseScan.entityId === targetScan.entityId;
+  if (!sameEntity) {
+    return {
+      statusCode: 403,
+      body: { error: 'Scans belong to different organizations and cannot be compared', code: 'CROSS_ENTITY_FORBIDDEN' },
+    };
+  }
+
+  const baseHost = (baseScan.hostname || '').toLowerCase();
+  const targetHost = (targetScan.hostname || '').toLowerCase();
+  const sameProperty =
+    Boolean(baseScan.propertyId && targetScan.propertyId && baseScan.propertyId === targetScan.propertyId);
+  const sameWebsite = sameProperty || (Boolean(baseHost) && baseHost === targetHost);
+  if (!sameWebsite) {
+    return {
+      statusCode: 400,
+      body: { error: 'Scans belong to different websites and cannot be compared', code: 'DIFFERENT_WEBSITE' },
+    };
+  }
+
+  const statusValid = baseScan.status === 'completed' && targetScan.status === 'completed';
+  if (!statusValid) {
+    return {
+      statusCode: 400,
+      body: {
+        error: 'Only completed scans can be compared',
+        code: 'INCOMPLETE_OR_FAILED_SCAN',
+        baseStatus: baseScan.status,
+        targetStatus: targetScan.status,
+      },
+    };
+  }
+
+  const mapFindings = (scan: any): ComparatorFindingInput[] => {
+    return (scan.pages || []).flatMap((page: any) =>
+      (page.findings || [])
+        .filter((f: any) => f.status === 'fail' || f.status === 'needs_review')
+        .map((f: any) => {
+          const evidenceArr = Array.isArray(f.evidenceJson) ? f.evidenceJson : [];
+          const firstSelector = evidenceArr.find((e: any) => e?.selector)?.selector || null;
+          return {
+            pageUrl: page.url,
+            wcagId: f.wcagId,
+            ruleId: f.ruleId,
+            level: f.level || null,
+            category: 'rule' as const,
+            selector: firstSelector,
+            title: f.message || f.ruleId,
+            message: f.message || undefined,
+            status: f.status,
+            severity: deriveSeverityFromLevel(f.level, f.status),
+            confidence: f.confidence,
+            howToVerify: f.howToVerify,
+            evidence: evidenceArr,
+            screenshotUrl: page.screenshotPath
+              ? `/api/scan/${encodeURIComponent(scan.scanId)}/artifact/pages/${page.pageNumber}/screenshot.png`
+              : undefined,
+            pageNumber: page.pageNumber,
+          };
+        })
+    );
+  };
+
+  const baseFindings = mapFindings(baseScan);
+  const targetFindings = mapFindings(targetScan);
+  const targetCrawledUrls = (targetScan.pages || []).map((p: any) => p.url);
+
+  // Compute previously resolved fingerprints from historical completed scans prior to targetScan:
+  // A finding is considered previously resolved if it existed in an earlier scan and was absent in a subsequent completed scan (including baseScan) prior to targetScan.
+  const previouslyResolvedFingerprints = new Set<string>();
+  if (interveningScans.length > 0) {
+    const baseFpSet = new Set(baseFindings.map((f) => generateFindingFingerprint(f)));
+    for (const histScan of interveningScans) {
+      if (histScan.status !== 'completed') continue;
+      for (const hf of mapFindings(histScan)) {
+        const fp = generateFindingFingerprint(hf);
+        if (!baseFpSet.has(fp)) {
+          previouslyResolvedFingerprints.add(fp);
+        }
+      }
+    }
+  }
+
+  const basePagesCount = (baseScan.pages || []).length;
+  const targetPagesCount = (targetScan.pages || []).length;
+  const coverageRatio =
+    basePagesCount > 0 ? Math.round((targetPagesCount / basePagesCount) * 100) / 100 : null;
+  const auditModeMatch = (baseScan.auditMode || 'classic') === (targetScan.auditMode || 'classic');
+  const ruleVersionMatch =
+    (baseScan.rulesetVersion || '1.0.0') === (targetScan.rulesetVersion || '1.0.0') &&
+    (baseScan.wcagVersion || '2.1') === (targetScan.wcagVersion || '2.1');
+
+  const warnings: string[] = [];
+  if (!auditModeMatch) {
+    warnings.push('AUDIT_MODE_MISMATCH');
+  }
+  if (!ruleVersionMatch) {
+    warnings.push('RULE_VERSION_MISMATCH');
+  }
+  if (coverageRatio !== null && (coverageRatio < 0.8 || coverageRatio > 1.25)) {
+    warnings.push('COVERAGE_SCOPE_DIFFERS');
+  }
+  if (baseScan.maxDepth !== targetScan.maxDepth) {
+    warnings.push('CRAWL_DEPTH_DIFFERS');
+  }
+
+  const compatibility: ScanComparisonCompatibility = {
+    isComparable: true,
+    sameWebsite,
+    sameEntity,
+    statusValid,
+    baseCoverageCount: basePagesCount,
+    targetCoverageCount: targetPagesCount,
+    coverageRatio,
+    auditModeMatch,
+    ruleVersionMatch,
+    warnings,
+  };
+
+  const result = compareScanFindings(baseFindings, targetFindings, {
+    baseScanId: baseScan.scanId,
+    targetScanId: targetScan.scanId,
+    baseScores: {
+      scoreA: baseScan.scoreA,
+      scoreAA: baseScan.scoreAA,
+      scoreAAA: baseScan.scoreAAA,
+    },
+    targetScores: {
+      scoreA: targetScan.scoreA,
+      scoreAA: targetScan.scoreAA,
+      scoreAAA: targetScan.scoreAAA,
+    },
+    previouslyResolvedFingerprints,
+    targetCrawledUrls,
+    targetScanStatus: targetScan.status,
+    compatibility,
+    baseScan: toScanMetadata(baseScan),
+    targetScan: toScanMetadata(targetScan),
+  });
+
+  return { statusCode: 200, body: result };
+}
+
 /**
  * GET /api/scans/:scanId/compare/:targetScanId
  * Compare findings between base scan and target scan (DGA-02)
@@ -520,42 +718,31 @@ router.get('/:scanId/compare/:targetScanId', requireAuth, async (req: Request, r
       return res.status(404).json({ error: 'One or both scans not found' });
     }
 
-    const mapFindings = (scan: any) => {
-      const pageUrlMap = new Map<string, string>();
-      for (const p of scan.pages || []) {
-        pageUrlMap.set(p.id, p.url);
-      }
-      return (scan.pages || []).flatMap((page: any) =>
-        (page.findings || []).map((f: any) => ({
-          pageUrl: page.url,
-          wcagId: f.wcagId,
-          ruleId: f.ruleId,
-          selector: f.selector || null,
-          title: f.message || f.ruleId,
-          message: f.message || undefined,
-          status: f.status,
-          severity: f.level || 'medium',
-        }))
-      );
-    };
+    // Fetch prior completed scans before baseScan for accurate REAPPEARED detection
+    const interveningScans =
+      baseScan.hostname && targetScan.hostname
+        ? await prisma.scan.findMany({
+            where: {
+              hostname: baseScan.hostname,
+              status: 'completed',
+              startedAt: {
+                lt: baseScan.startedAt,
+              },
+            },
+            include: {
+              pages: {
+                include: {
+                  findings: true,
+                },
+              },
+            },
+            orderBy: { startedAt: 'desc' },
+            take: 5,
+          })
+        : [];
 
-    const baseFindings = mapFindings(baseScan);
-    const targetFindings = mapFindings(targetScan);
-
-    const result = compareScanFindings(baseFindings, targetFindings, {
-      baseScanId,
-      targetScanId,
-      baseScores: {
-        scoreA: baseScan.scoreA,
-        scoreAA: baseScan.scoreAA,
-      },
-      targetScores: {
-        scoreA: targetScan.scoreA,
-        scoreAA: targetScan.scoreAA,
-      },
-    });
-
-    res.json(result);
+    const outcome = evaluateScanComparison(baseScan, targetScan, interveningScans);
+    res.status(outcome.statusCode).json(outcome.body);
   } catch (error) {
     console.error('[SCAN-DETAIL] Error comparing scans:', error);
     res.status(500).json({ error: 'Failed to compare scans' });

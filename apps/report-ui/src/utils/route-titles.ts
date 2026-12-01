@@ -7,6 +7,8 @@ export const routeTitles: Record<string, { en: string; ar: string }> = {
   '/entities/:id': { en: 'Entity Details', ar: 'تفاصيل الكيان' },
   '/scans': { en: 'Scans', ar: 'المسوحات' },
   '/scans/:id': { en: 'Scan Details', ar: 'تفاصيل المسح' },
+  '/sites': { en: 'Websites', ar: 'المواقع الإلكترونية' },
+  '/sites/:siteId/compare': { en: 'Scan Comparison', ar: 'مقارنة المسوحات' },
   '/findings': { en: 'Findings', ar: 'النتائج' },
   '/assistive-maps': { en: 'Assistive Maps', ar: 'خرائط المساعدة' },
   '/widget-analytics': { en: 'Widget Analytics', ar: 'تحليلات الويدجت' },

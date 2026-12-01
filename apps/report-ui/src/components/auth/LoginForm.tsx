@@ -111,7 +111,7 @@ export default function LoginForm({ onSuccess }: LoginFormProps) {
                 role="alert"
                 aria-live="assertive"
                 tabIndex={-1}
-                className="bg-destructive/10 text-destructive p-3 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-destructive"
+                className="bg-destructive/10 border border-destructive/30 text-red-700 dark:text-red-300 p-3 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-destructive"
               >
                 {error}
               </div>

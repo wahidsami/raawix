@@ -763,7 +763,26 @@ export default function ScanDetailPage() {
             </div>
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {scanDetail?.seedUrl && (
+            <button
+              type="button"
+              onClick={() => {
+                let host = scanDetail.seedUrl;
+                try {
+                  host = new URL(scanDetail.seedUrl).hostname;
+                } catch {
+                  // fallback to seedUrl
+                }
+                navigate(
+                  `/sites/${encodeURIComponent(host)}/compare?target=${encodeURIComponent(scanId || '')}`
+                );
+              }}
+              className="flex items-center gap-2 px-3 py-2 border border-border bg-card hover:bg-muted rounded-md text-sm font-medium"
+            >
+              <span>{t('compare.compareWithAnother')}</span>
+            </button>
+          )}
           <DropdownMenu
             trigger={
               <div

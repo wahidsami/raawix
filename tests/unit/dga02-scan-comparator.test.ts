@@ -5,6 +5,7 @@ import {
   compareScanFindings,
   type ComparedFinding,
 } from '../../apps/scanner/src/utils/scan-comparator.js';
+import { evaluateScanComparison } from '../../apps/scanner/src/api/scan-detail.js';
 
 describe('DGA-02: Scan Comparator & Finding Fingerprinting Engine', () => {
   it('generates consistent deterministic fingerprints regardless of URL trailing slashes or case', () => {
@@ -206,5 +207,189 @@ describe('DGA-02: Scan Comparator & Finding Fingerprinting Engine', () => {
 
     // Failed target scan must NOT trigger false positive RESOLVED
     assert.equal(comparison.summary.resolvedCount, 0);
+  });
+
+  it('prevents duplicate identical findings in the same scan', () => {
+    const dup = {
+      pageUrl: 'https://example.gov.sa/portal',
+      wcagId: '1.1.1',
+      ruleId: 'wcag-1.1.1',
+      selector: 'img#hero',
+      status: 'fail',
+      severity: 'critical',
+      message: 'Image missing alt attribute',
+    };
+    const comparison = compareScanFindings([dup, { ...dup }], [dup, { ...dup }], {
+      baseScanId: 'scan_a',
+      targetScanId: 'scan_b',
+    });
+    assert.equal(comparison.summary.totalBaseFindings, 1);
+    assert.equal(comparison.summary.totalTargetFindings, 1);
+    assert.equal(comparison.summary.persistentCount, 1);
+  });
+
+  it('rejects comparison across different websites (400) and different organizations (403)', () => {
+    const base = {
+      scanId: 'scan_1',
+      hostname: 'site-a.gov.sa',
+      entityId: 'entity-1',
+      status: 'completed',
+      startedAt: new Date('2026-11-01T10:00:00Z'),
+      pages: [],
+    };
+    const diffSite = {
+      ...base,
+      scanId: 'scan_2',
+      hostname: 'site-b.gov.sa',
+    };
+    const diffEntity = {
+      ...base,
+      scanId: 'scan_3',
+      entityId: 'entity-2',
+    };
+
+    const resDiffSite = evaluateScanComparison(base, diffSite);
+    assert.equal(resDiffSite.statusCode, 400);
+    assert.equal(resDiffSite.body.code, 'DIFFERENT_WEBSITE');
+
+    const resDiffEntity = evaluateScanComparison(base, diffEntity);
+    assert.equal(resDiffEntity.statusCode, 403);
+    assert.equal(resDiffEntity.body.code, 'CROSS_ENTITY_FORBIDDEN');
+  });
+
+  it('rejects incomplete or failed scans and extracts evidenceJson selectors with REAPPEARED history', () => {
+    const baseScan = {
+      scanId: 'scan_base',
+      name: 'Baseline Audit',
+      hostname: 'portal.gov.sa',
+      entityId: 'entity-1',
+      status: 'completed',
+      auditMode: 'classic',
+      maxDepth: 2,
+      scoreA: 70.0,
+      scoreAA: 80.0,
+      scoreAAA: 50.0,
+      startedAt: new Date('2026-11-01T10:00:00Z'),
+      completedAt: new Date('2026-11-01T10:05:00Z'),
+      pages: [
+        {
+          pageNumber: 1,
+          url: 'https://portal.gov.sa/',
+          screenshotPath: 'pages/1/screenshot.png',
+          findings: [
+            {
+              ruleId: 'wcag-1.1.1',
+              wcagId: '1.1.1',
+              level: 'A',
+              status: 'fail',
+              confidence: 'high',
+              message: 'Missing alt',
+              howToVerify: 'Inspect img',
+              evidenceJson: [{ selector: 'img#banner' }],
+            },
+            {
+              ruleId: 'wcag-4.1.2',
+              wcagId: '4.1.2',
+              level: 'A',
+              status: 'fail',
+              confidence: 'high',
+              message: 'Missing label',
+              howToVerify: 'Inspect input',
+              evidenceJson: [], // missing evidence selector handled safely
+            },
+          ],
+        },
+        {
+          pageNumber: 2,
+          url: 'https://portal.gov.sa/about',
+          findings: [
+            {
+              ruleId: 'wcag-2.4.2',
+              wcagId: '2.4.2',
+              level: 'A',
+              status: 'fail',
+              confidence: 'high',
+              message: 'Missing title',
+              howToVerify: 'Check title',
+              evidenceJson: [{ selector: 'title' }],
+            },
+          ],
+        },
+      ],
+    };
+
+    const failedScan = { ...baseScan, scanId: 'scan_failed', status: 'failed' };
+    assert.equal(evaluateScanComparison(baseScan, failedScan).statusCode, 400);
+
+    // Historical scan prior to baseScan where img#banner failed (then fixed before baseScan)
+    const earlierScan = {
+      ...baseScan,
+      scanId: 'scan_earlier',
+      startedAt: new Date('2026-10-20T10:00:00Z'),
+      pages: [
+        {
+          pageNumber: 1,
+          url: 'https://portal.gov.sa/',
+          findings: [
+            {
+              ruleId: 'wcag-1.1.1',
+              wcagId: '1.1.1',
+              level: 'A',
+              status: 'fail',
+              confidence: 'high',
+              message: 'Missing alt',
+              howToVerify: 'Inspect img',
+              evidenceJson: [{ selector: 'img#banner' }],
+            },
+          ],
+        },
+      ],
+    };
+
+    // Remove 1.1.1 from baseScan (so it was resolved in baseScan, then re-emerged in targetScan -> REAPPEARED)
+    baseScan.pages[0].findings = baseScan.pages[0].findings.filter((f: any) => f.wcagId !== '1.1.1');
+
+    // Target scan: only crawled page 1 (/about omitted!), img#banner regressed (REAPPEARED), 4.1.2 fixed (RESOLVED)
+    const targetScan = {
+      ...baseScan,
+      scanId: 'scan_target',
+      name: 'Latest Audit',
+      auditMode: 'raawi-agent',
+      scoreA: 85.0,
+      scoreAA: 90.0,
+      scoreAAA: 75.0,
+      startedAt: new Date('2026-11-20T10:00:00Z'),
+      completedAt: new Date('2026-11-20T10:05:00Z'),
+      pages: [
+        {
+          pageNumber: 1,
+          url: 'https://portal.gov.sa/',
+          screenshotPath: 'pages/1/screenshot.png',
+          findings: [
+            {
+              ruleId: 'wcag-1.1.1',
+              wcagId: '1.1.1',
+              level: 'A',
+              status: 'fail',
+              confidence: 'high',
+              message: 'Missing alt',
+              howToVerify: 'Inspect img',
+              evidenceJson: [{ selector: 'img#banner' }],
+            },
+          ],
+        },
+      ],
+    };
+
+    const outcome = evaluateScanComparison(baseScan, targetScan, [earlierScan]);
+    assert.equal(outcome.statusCode, 200);
+    assert.equal(outcome.body.summary.scoreDeltaA, 15);
+    assert.equal(outcome.body.summary.scoreDeltaAA, 10);
+    assert.equal(outcome.body.summary.scoreDeltaAAA, 25);
+    // 4.1.2 on / is RESOLVED, 2.4.2 on /about (omitted) is NOT marked RESOLVED
+    assert.equal(outcome.body.summary.resolvedCount, 1);
+    assert.equal(outcome.body.summary.reappearedCount, 1);
+    assert.ok(outcome.body.compatibility.warnings.includes('AUDIT_MODE_MISMATCH'));
+    assert.ok(outcome.body.compatibility.warnings.includes('COVERAGE_SCOPE_DIFFERS'));
   });
 });

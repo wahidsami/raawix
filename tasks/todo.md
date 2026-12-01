@@ -1079,3 +1079,33 @@
 - [x] Build `@raawi-x/core`, `@raawi-x/rules`, `@raawi-x/scanner`, and `@raawi-x/report-ui`.
 - [x] Verify public Bad DOM and Good DOM Widget hashes (unchanged locally: `3AA9B6DE...`; remote unchanged and not redeployed).
 - [x] Commit and push verified changes to `feature/semantic-core`.
+
+
+---
+
+# Tasks — Mission 11.0: DGA-02 Scan Comparison Productization
+
+**Mission ID:** `RAAWI-MISSION-11.0-SCAN-COMPARISON`  
+**Branch:** `feature/semantic-core`  
+**Baseline:** `8a4a29abd32087da388e3015d2ebe5f7031c8715`  
+
+### Phase 0: Baseline & Existing Implementation Audit
+- [x] Verify Git HEAD (`8a4a29abd32087da388e3015d2ebe5f7031c8715`), remote sync, and clean working tree.
+- [x] Audit `scan-comparator.ts`, `scan-detail.ts`, `dashboard.ts`, `schema.prisma`, `SitesPage.tsx`, `ScanDetailPage.tsx`.
+- [x] Document gaps: `scan-detail.ts` omitted `targetCrawledUrls`, `targetScanStatus`, `scoreAAA`, `previouslyResolvedFingerprints`, website/entity scope guards, and read `f.selector` instead of `f.evidenceJson[0]?.selector`; Report UI had 0 comparison exposure.
+
+### Phase 1–3: Comparator & API Hardening (No DB Migrations)
+- [x] Enhance `scan-comparator.ts` with compatibility metadata, scan metadata, duplicate prevention, and detailed evidence fields.
+- [x] Harden `GET /api/scans/:scanId/compare/:targetScanId` in `scan-detail.ts` with same-site/entity validation, `targetCrawledUrls`, `targetScanStatus`, `previouslyResolvedFingerprints`, `scoreAAA`, and `evidenceJson` selector extraction.
+- [x] Include `scoreA`, `scoreAA`, `scoreAAA`, `auditMode`, `totalFindings` in `GET /api/scans` (`dashboard.ts`).
+
+### Phase 4: Dashboard Comparison UI
+- [x] Add `compareScans` and types to `apps/report-ui/src/lib/api.ts`.
+- [x] Create `apps/report-ui/src/pages/SiteComparePage.tsx` (`/sites/:siteId/compare`) with scan history, two-scan selector, compatibility warnings, executive summary, filters, side-by-side detail modal, and empty/error states.
+- [x] Wire entry points in `App.tsx`, `SitesPage.tsx`, and `ScanDetailPage.tsx`, plus `route-titles.ts`.
+- [x] Add full Arabic & English translations in `ar.json` and `en.json` with 100% leaf parity.
+
+### Phase 5–6: Automated Tests, Build, Screenshots & Delivery
+- [x] Expand `tests/unit/dga02-scan-comparator.test.ts` and add scanner API comparison integrity tests (8/8 passed).
+- [x] Add Playwright E2E tests in `tests/report-ui-e2e/report-ui-axe.spec.ts` for `/sites/:siteId/compare` (English LTR & Arabic RTL, filters, detail modal, empty states) and capture screenshots (11/11 passed).
+- [x] Build `@raawi-x/scanner` and `report-ui`, run all test suites, commit and push to `feature/semantic-core`.

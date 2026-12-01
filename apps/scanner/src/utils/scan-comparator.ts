@@ -5,24 +5,63 @@ import { createHash } from 'node:crypto';
 
 export type FindingComparisonStatus = 'NEW' | 'RESOLVED' | 'PERSISTENT' | 'REAPPEARED' | 'CHANGED';
 
+export interface ComparedFindingSide {
+  severity: string;
+  level?: string;
+  status: string;
+  confidence?: string;
+  message?: string;
+  howToVerify?: string;
+  evidence?: unknown[];
+  screenshotUrl?: string;
+  pageNumber?: number;
+}
+
 export interface ComparedFinding {
   fingerprint: string;
   status: FindingComparisonStatus;
   wcagId?: string;
   ruleId?: string;
+  level?: string;
+  category?: 'rule' | 'vision';
   title: string;
   pageUrl: string;
   selector?: string;
-  baseFinding?: {
-    severity: string;
-    status: string;
-    message?: string;
-  };
-  targetFinding?: {
-    severity: string;
-    status: string;
-    message?: string;
-  };
+  baseFinding?: ComparedFindingSide;
+  targetFinding?: ComparedFindingSide;
+}
+
+export interface ScanComparisonMetadata {
+  scanId: string;
+  name?: string | null;
+  hostname: string;
+  entityId?: string | null;
+  propertyId?: string | null;
+  status: string;
+  auditMode?: string | null;
+  startedAt: string;
+  completedAt?: string | null;
+  scoreA: number | null;
+  scoreAA: number | null;
+  scoreAAA: number | null;
+  pagesCount: number;
+  maxPages?: number;
+  maxDepth?: number;
+  rulesetVersion?: string | null;
+  wcagVersion?: string | null;
+}
+
+export interface ScanComparisonCompatibility {
+  isComparable: boolean;
+  sameWebsite: boolean;
+  sameEntity: boolean;
+  statusValid: boolean;
+  baseCoverageCount: number;
+  targetCoverageCount: number;
+  coverageRatio: number | null;
+  auditModeMatch: boolean;
+  ruleVersionMatch: boolean;
+  warnings: string[];
 }
 
 export interface ScanComparisonSummary {
@@ -42,6 +81,9 @@ export interface ScanComparisonSummary {
 
 export interface ScanComparisonResult {
   summary: ScanComparisonSummary;
+  compatibility?: ScanComparisonCompatibility;
+  baseScan?: ScanComparisonMetadata;
+  targetScan?: ScanComparisonMetadata;
   findings: ComparedFinding[];
 }
 
@@ -60,29 +102,64 @@ export function generateFindingFingerprint(finding: {
   return createHash('sha256').update(key).digest('hex').slice(0, 16);
 }
 
+export interface ComparatorFindingInput {
+  pageUrl?: string;
+  url?: string;
+  wcagId?: string | null;
+  ruleId?: string | null;
+  level?: string | null;
+  category?: 'rule' | 'vision';
+  selector?: string | null;
+  title?: string;
+  message?: string;
+  severity?: string;
+  status?: string;
+  confidence?: string;
+  howToVerify?: string;
+  evidence?: unknown[];
+  screenshotUrl?: string;
+  pageNumber?: number;
+}
+
+function buildDeduplicatedMap(items: ComparatorFindingInput[]): Map<string, { fp: string; item: ComparatorFindingInput }> {
+  const result = new Map<string, { fp: string; item: ComparatorFindingInput }>();
+  const seenExact = new Set<string>();
+
+  for (const item of items) {
+    const fp = generateFindingFingerprint(item);
+    const exactSig = `${fp}::${item.ruleId || ''}::${item.status || ''}::${item.message || ''}`;
+    if (seenExact.has(exactSig)) {
+      continue; // Prevent duplicate finding entries
+    }
+    seenExact.add(exactSig);
+
+    let key = fp;
+    let suffix = 1;
+    while (result.has(key)) {
+      key = `${fp}#${suffix++}`;
+    }
+    result.set(key, { fp, item });
+  }
+  return result;
+}
+
+function toFindingSide(f: ComparatorFindingInput): ComparedFindingSide {
+  return {
+    severity: f.severity || 'medium',
+    level: f.level || undefined,
+    status: f.status || 'fail',
+    confidence: f.confidence,
+    message: f.message,
+    howToVerify: f.howToVerify,
+    evidence: f.evidence,
+    screenshotUrl: f.screenshotUrl,
+    pageNumber: f.pageNumber,
+  };
+}
+
 export function compareScanFindings(
-  baseFindings: Array<{
-    pageUrl?: string;
-    url?: string;
-    wcagId?: string | null;
-    ruleId?: string | null;
-    selector?: string | null;
-    title?: string;
-    message?: string;
-    severity?: string;
-    status?: string;
-  }>,
-  targetFindings: Array<{
-    pageUrl?: string;
-    url?: string;
-    wcagId?: string | null;
-    ruleId?: string | null;
-    selector?: string | null;
-    title?: string;
-    message?: string;
-    severity?: string;
-    status?: string;
-  }>,
+  baseFindings: ComparatorFindingInput[],
+  targetFindings: ComparatorFindingInput[],
   options?: {
     baseScanId?: string;
     targetScanId?: string;
@@ -91,19 +168,13 @@ export function compareScanFindings(
     previouslyResolvedFingerprints?: Set<string>;
     targetCrawledUrls?: string[] | Set<string>;
     targetScanStatus?: string;
+    compatibility?: ScanComparisonCompatibility;
+    baseScan?: ScanComparisonMetadata;
+    targetScan?: ScanComparisonMetadata;
   }
 ): ScanComparisonResult {
-  const baseMap = new Map<string, (typeof baseFindings)[0]>();
-  for (const bf of baseFindings) {
-    const fp = generateFindingFingerprint(bf);
-    baseMap.set(fp, bf);
-  }
-
-  const targetMap = new Map<string, (typeof targetFindings)[0]>();
-  for (const tf of targetFindings) {
-    const fp = generateFindingFingerprint(tf);
-    targetMap.set(fp, tf);
-  }
+  const baseMap = buildDeduplicatedMap(baseFindings);
+  const targetMap = buildDeduplicatedMap(targetFindings);
 
   const comparedList: ComparedFinding[] = [];
   let newCount = 0;
@@ -113,8 +184,9 @@ export function compareScanFindings(
   let reappearedCount = 0;
 
   // 1. Process target findings (present in newest scan)
-  for (const [fp, tf] of targetMap.entries()) {
-    const bf = baseMap.get(fp);
+  for (const [mapKey, { fp, item: tf }] of targetMap.entries()) {
+    const bfEntry = baseMap.get(mapKey);
+    const bf = bfEntry?.item;
 
     if (!bf) {
       const isReappeared = Boolean(options?.previouslyResolvedFingerprints?.has(fp));
@@ -125,14 +197,12 @@ export function compareScanFindings(
           status: 'REAPPEARED',
           wcagId: tf.wcagId || undefined,
           ruleId: tf.ruleId || undefined,
+          level: tf.level || undefined,
+          category: tf.category || 'rule',
           title: tf.title || tf.message || 'Finding',
           pageUrl: tf.pageUrl || tf.url || '',
           selector: tf.selector || undefined,
-          targetFinding: {
-            severity: tf.severity || 'medium',
-            status: tf.status || 'fail',
-            message: tf.message,
-          },
+          targetFinding: toFindingSide(tf),
         });
       } else {
         newCount++;
@@ -141,14 +211,12 @@ export function compareScanFindings(
           status: 'NEW',
           wcagId: tf.wcagId || undefined,
           ruleId: tf.ruleId || undefined,
+          level: tf.level || undefined,
+          category: tf.category || 'rule',
           title: tf.title || tf.message || 'Finding',
           pageUrl: tf.pageUrl || tf.url || '',
           selector: tf.selector || undefined,
-          targetFinding: {
-            severity: tf.severity || 'medium',
-            status: tf.status || 'fail',
-            message: tf.message,
-          },
+          targetFinding: toFindingSide(tf),
         });
       }
     } else {
@@ -163,19 +231,13 @@ export function compareScanFindings(
           status: 'CHANGED',
           wcagId: tf.wcagId || bf.wcagId || undefined,
           ruleId: tf.ruleId || bf.ruleId || undefined,
+          level: tf.level || bf.level || undefined,
+          category: tf.category || bf.category || 'rule',
           title: tf.title || tf.message || bf.title || 'Finding',
           pageUrl: tf.pageUrl || tf.url || bf.pageUrl || '',
           selector: tf.selector || bf.selector || undefined,
-          baseFinding: {
-            severity: bf.severity || 'medium',
-            status: bf.status || 'fail',
-            message: bf.message,
-          },
-          targetFinding: {
-            severity: tf.severity || 'medium',
-            status: tf.status || 'fail',
-            message: tf.message,
-          },
+          baseFinding: toFindingSide(bf),
+          targetFinding: toFindingSide(tf),
         });
       } else {
         persistentCount++;
@@ -184,19 +246,13 @@ export function compareScanFindings(
           status: 'PERSISTENT',
           wcagId: tf.wcagId || bf.wcagId || undefined,
           ruleId: tf.ruleId || bf.ruleId || undefined,
+          level: tf.level || bf.level || undefined,
+          category: tf.category || bf.category || 'rule',
           title: tf.title || tf.message || bf.title || 'Finding',
           pageUrl: tf.pageUrl || tf.url || bf.pageUrl || '',
           selector: tf.selector || bf.selector || undefined,
-          baseFinding: {
-            severity: bf.severity || 'medium',
-            status: bf.status || 'fail',
-            message: bf.message,
-          },
-          targetFinding: {
-            severity: tf.severity || 'medium',
-            status: tf.status || 'fail',
-            message: tf.message,
-          },
+          baseFinding: toFindingSide(bf),
+          targetFinding: toFindingSide(tf),
         });
       }
     }
@@ -211,8 +267,8 @@ export function compareScanFindings(
   const isTargetScanSuccessful = options?.targetScanStatus !== 'failed' && options?.targetScanStatus !== 'canceled';
 
   // 2. Process findings only in base (RESOLVED in target only if page was actually tested)
-  for (const [fp, bf] of baseMap.entries()) {
-    if (!targetMap.has(fp)) {
+  for (const [mapKey, { fp, item: bf }] of baseMap.entries()) {
+    if (!targetMap.has(mapKey)) {
       const pageUrl = (bf.pageUrl || bf.url || '').split('#')[0].replace(/\/+$/, '');
       const wasPageCrawled = targetCrawledSet ? targetCrawledSet.has(pageUrl) : true;
 
@@ -227,14 +283,12 @@ export function compareScanFindings(
         status: 'RESOLVED',
         wcagId: bf.wcagId || undefined,
         ruleId: bf.ruleId || undefined,
+        level: bf.level || undefined,
+        category: bf.category || 'rule',
         title: bf.title || bf.message || 'Finding',
         pageUrl: bf.pageUrl || bf.url || '',
         selector: bf.selector || undefined,
-        baseFinding: {
-          severity: bf.severity || 'medium',
-          status: bf.status || 'fail',
-          message: bf.message,
-        },
+        baseFinding: toFindingSide(bf),
       });
     }
   }
@@ -255,8 +309,8 @@ export function compareScanFindings(
     summary: {
       baseScanId: options?.baseScanId || '',
       targetScanId: options?.targetScanId || '',
-      totalBaseFindings: baseFindings.length,
-      totalTargetFindings: targetFindings.length,
+      totalBaseFindings: baseMap.size,
+      totalTargetFindings: targetMap.size,
       newCount,
       resolvedCount,
       persistentCount,
@@ -266,6 +320,9 @@ export function compareScanFindings(
       scoreDeltaAA,
       scoreDeltaAAA,
     },
+    ...(options?.compatibility ? { compatibility: options.compatibility } : {}),
+    ...(options?.baseScan ? { baseScan: options.baseScan } : {}),
+    ...(options?.targetScan ? { targetScan: options.targetScan } : {}),
     findings: comparedList,
   };
 }

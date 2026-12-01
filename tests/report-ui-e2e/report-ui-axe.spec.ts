@@ -382,4 +382,160 @@ test.describe('DGA-01: Report UI Automated Axe Accessibility Audit', () => {
     const blocking = axeResults.violations.filter((v) => v.impact === 'critical' || v.impact === 'serious');
     expect(blocking).toEqual([]);
   });
+
+  test('DGA-02: SiteComparePage renders history, comparison summary, filters, detail modal, Arabic RTL, and captures screenshots', async ({ page }) => {
+    await page.route('**/api/sites', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          sites: [{ id: 'site-bad-demo', domain: 'bad-demo.unifinitylab.com', createdAt: '2026-11-01T00:00:00Z', totalScans: 2, issueSummary: { total: 4, critical: 2, important: 2 } }],
+        }),
+      })
+    );
+    await page.route('**/api/scans?hostname=*', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          scans: [
+            {
+              scanId: 'scan_latest_02',
+              name: 'Post-Fix Audit',
+              seedUrl: 'https://bad-demo.unifinitylab.com/',
+              status: 'completed',
+              startedAt: '2026-11-29T10:00:00Z',
+              completedAt: '2026-11-29T10:05:00Z',
+              hostname: 'bad-demo.unifinitylab.com',
+              scoreA: 85.0,
+              scoreAA: 88.0,
+              scoreAAA: 75.0,
+              totalFindings: 3,
+              summary: { totalPages: 2, aFailures: 1, aaFailures: 1 },
+            },
+            {
+              scanId: 'scan_base_01',
+              name: 'Baseline Audit',
+              seedUrl: 'https://bad-demo.unifinitylab.com/',
+              status: 'completed',
+              startedAt: '2026-11-20T10:00:00Z',
+              completedAt: '2026-11-20T10:05:00Z',
+              hostname: 'bad-demo.unifinitylab.com',
+              scoreA: 70.0,
+              scoreAA: 75.0,
+              scoreAAA: 50.0,
+              totalFindings: 5,
+              summary: { totalPages: 2, aFailures: 3, aaFailures: 2 },
+            },
+          ],
+          total: 2,
+          limit: 100,
+          offset: 0,
+        }),
+      })
+    );
+    await page.route('**/api/scans/scan_base_01/compare/scan_latest_02', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          summary: {
+            baseScanId: 'scan_base_01',
+            targetScanId: 'scan_latest_02',
+            totalBaseFindings: 3,
+            totalTargetFindings: 2,
+            newCount: 1,
+            resolvedCount: 1,
+            persistentCount: 1,
+            changedCount: 0,
+            reappearedCount: 0,
+            scoreDeltaA: 15.0,
+            scoreDeltaAA: 13.0,
+            scoreDeltaAAA: 25.0,
+          },
+          compatibility: {
+            isComparable: true,
+            sameWebsite: true,
+            sameEntity: true,
+            statusValid: true,
+            baseCoverageCount: 2,
+            targetCoverageCount: 2,
+            coverageRatio: 1.0,
+            auditModeMatch: true,
+            ruleVersionMatch: true,
+            warnings: [],
+          },
+          baseScan: { scanId: 'scan_base_01', name: 'Baseline Audit', hostname: 'bad-demo.unifinitylab.com', status: 'completed', startedAt: '2026-11-20T10:00:00Z', scoreA: 70, scoreAA: 75, scoreAAA: 50, pagesCount: 2 },
+          targetScan: { scanId: 'scan_latest_02', name: 'Post-Fix Audit', hostname: 'bad-demo.unifinitylab.com', status: 'completed', startedAt: '2026-11-29T10:00:00Z', scoreA: 85, scoreAA: 88, scoreAAA: 75, pagesCount: 2 },
+          findings: [
+            {
+              fingerprint: 'fp_resolved_001',
+              status: 'RESOLVED',
+              wcagId: '1.1.1',
+              ruleId: 'wcag-1.1.1',
+              category: 'rule',
+              title: 'Image missing alt attribute',
+              pageUrl: 'https://bad-demo.unifinitylab.com/',
+              selector: 'img#fix-hero-img',
+              baseFinding: { severity: 'critical', status: 'fail', message: 'Image missing alt attribute', evidence: [{ selector: 'img#fix-hero-img' }] },
+            },
+            {
+              fingerprint: 'fp_new_002',
+              status: 'NEW',
+              wcagId: '2.5.8',
+              ruleId: 'wcag-2.5.8',
+              category: 'rule',
+              title: 'Target size below 24x24px',
+              pageUrl: 'https://bad-demo.unifinitylab.com/services',
+              selector: 'button#tiny-btn',
+              targetFinding: { severity: 'important', status: 'fail', message: 'Target size below 24x24px', evidence: [{ selector: 'button#tiny-btn' }] },
+            },
+            {
+              fingerprint: 'fp_pers_003',
+              status: 'PERSISTENT',
+              wcagId: '4.1.2',
+              ruleId: 'wcag-4.1.2',
+              category: 'rule',
+              title: 'Form control missing accessible name',
+              pageUrl: 'https://bad-demo.unifinitylab.com/',
+              selector: 'input#bad-name-input',
+              baseFinding: { severity: 'critical', status: 'fail', message: 'Form control missing accessible name' },
+              targetFinding: { severity: 'critical', status: 'fail', message: 'Form control missing accessible name' },
+            },
+          ],
+        }),
+      })
+    );
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`http://127.0.0.1:${serverPort}/sites/site-bad-demo/compare`);
+    await page.waitForSelector('main h1');
+    await expect(page.locator('main h1')).toContainText('bad-demo.unifinitylab.com');
+    await expect(page.locator('#findings-diff-heading')).toContainText('(3)');
+
+    // Capture English LTR screenshot
+    await page.screenshot({ path: 'test-results/compare-screenshots/compare-en.png', fullPage: true });
+
+    // Filter by NEW
+    await page.selectOption('#filter-classification', 'NEW');
+    await expect(page.locator('#findings-diff-heading')).toContainText('(1)');
+    await page.selectOption('#filter-classification', 'ALL');
+
+    // Open side-by-side detail modal
+    await page.locator('button', { hasText: /Inspect Comparison|فحص المقارنة/ }).first().click();
+    await expect(page.locator('[role="dialog"]')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[role="dialog"]')).toBeHidden();
+
+    // Switch to Arabic RTL and verify + screenshot
+    const arBtn = page.getByRole('button', { name: 'Switch to Arabic' });
+    await arBtn.click();
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await page.screenshot({ path: 'test-results/compare-screenshots/compare-ar.png', fullPage: true });
+
+    const axeResults = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+      .analyze();
+    expect(axeResults.violations.filter((v) => v.impact === 'critical')).toEqual([]);
+  });
 });

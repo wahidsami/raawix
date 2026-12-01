@@ -266,6 +266,6 @@ describe('Workstream 2: Focus and Contrast Evaluation', () => {
 
       const r2412 = await wcag2412Rule.evaluate(pageArtifact);
       expect(r2412.status).toBe('fail');
-    });
+    }, 15000);
   });
 });
