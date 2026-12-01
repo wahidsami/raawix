@@ -11,9 +11,39 @@ import { PDFDocument, rgb, type PDFFont } from 'pdf-lib';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
-/** Noto Naskh Arabic covers Latin + Arabic for a single pdf-lib font. */
-function notoFontPath(): string {
-  return join(__dirname, '..', '..', 'assets', 'fonts', 'NotoNaskhArabic-Regular.ttf');
+/** Noto Sans covers Latin, numerals, URLs, and punctuation cleanly for English fallback PDFs. */
+function notoSansFontPath(): string {
+  return join(__dirname, '..', '..', 'assets', 'fonts', 'NotoSans-Regular.ttf');
+}
+
+export class ArabicFallbackPdfUnsupportedError extends Error {
+  constructor(
+    message = 'Fallback pdf-lib renderer cannot reliably shape Arabic RTL typography or mixed BiDi text; primary Playwright Chromium PDF renderer is required.'
+  ) {
+    super(message);
+    this.name = 'ArabicFallbackPdfUnsupportedError';
+  }
+}
+
+const ARABIC_CHAR_REGEX = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/;
+
+function containsArabicText(params: FallbackScanPdfParams): boolean {
+  const fieldsToCheck = [
+    params.reportTitle,
+    params.subtitleLine,
+    params.entityName,
+    params.propertyLabel,
+    params.scanDateLabel,
+    params.entityCodeLabel,
+    params.auditModeLabel,
+    params.auditModeText,
+    params.introductionTitle,
+    params.executiveSummaryTitle,
+    params.keyFindingsTitle,
+    params.topFindingsTitle,
+    params.footerText,
+  ];
+  return fieldsToCheck.some((val) => typeof val === 'string' && ARABIC_CHAR_REGEX.test(val));
 }
 
 export function stripHtmlToPlainText(html: string): string {
@@ -114,6 +144,7 @@ export interface FallbackContinuationRow {
 }
 
 export interface FallbackScanPdfParams {
+  locale?: 'en' | 'ar';
   logoDataUrl?: string;
   poweredByLogoDataUrl?: string;
   reportTitle: string;
@@ -172,10 +203,14 @@ export interface FallbackScanPdfParams {
 }
 
 export async function renderFallbackScanPdf(params: FallbackScanPdfParams): Promise<Uint8Array> {
+  if (params.locale === 'ar' || containsArabicText(params)) {
+    throw new ArabicFallbackPdfUnsupportedError();
+  }
+
   const pdfDoc = await PDFDocument.create();
   pdfDoc.registerFontkit(fontkit);
 
-  const fontBytes = await readFile(notoFontPath());
+  const fontBytes = await readFile(notoSansFontPath());
   /* subset:true has caused missing Latin glyphs in some viewers; full embed is safer for short reports */
   const font = await pdfDoc.embedFont(fontBytes, { subset: false });
 

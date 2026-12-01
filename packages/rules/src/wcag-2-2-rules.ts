@@ -76,6 +76,56 @@ export const wcag258Rule: Rule = {
       };
     }
 
+    // Prefer rendered bounding-box geometry from PageCapture / computedStyles when available
+    const computedTargets = page.computedStyles?.targetSizes?.sampledElements;
+    if (computedTargets) {
+      const violations: EvidenceItem[] = [];
+      let evaluatedCount = 0;
+      let exceptionCount = 0;
+
+      for (const target of computedTargets) {
+        evaluatedCount++;
+        if (target.isInlineLink || target.isNativeControl || target.hasSpacingExemption) {
+          exceptionCount++;
+          continue;
+        }
+        if (target.width < 24 || target.height < 24) {
+          violations.push({
+            type: 'element',
+            value: target.htmlSnippet,
+            selector: target.selector,
+            description: `Rendered interactive target is undersized (${target.width}x${target.height}px). Minimum 24x24px required.`,
+          });
+        }
+      }
+
+      if (violations.length > 0) {
+        return {
+          ruleId: 'wcag-2.5.8',
+          wcagId: '2.5.8',
+          level: 'AA',
+          status: 'fail',
+          confidence: 'high',
+          evidence: violations,
+          howToVerify: 'Increase interactive target size to at least 24x24 CSS pixels, or provide at least 24px spacing from adjacent targets.',
+          message: `Found ${violations.length} rendered interactive target(s) below the 24x24px minimum size threshold without adequate spacing.`,
+        };
+      }
+
+      return {
+        ruleId: 'wcag-2.5.8',
+        wcagId: '2.5.8',
+        level: 'AA',
+        status: 'pass',
+        confidence: 'high',
+        evidence: [],
+        howToVerify: 'Verify that all interactive pointer targets meet minimum 24x24 CSS pixel dimensions or have 24px spacing circles.',
+        message: evaluatedCount > 0
+          ? `All ${evaluatedCount} rendered pointer target(s) meet the minimum 24x24px target size requirements (${exceptionCount} exempt).`
+          : 'No pointer-interactive targets found on page',
+      };
+    }
+
     const dom = new JSDOM(page.html);
     const document = dom.window.document;
 
@@ -87,6 +137,7 @@ export const wcag258Rule: Rule = {
     const violations: EvidenceItem[] = [];
     let evaluatedCount = 0;
     let exceptionCount = 0;
+    let undeterminedCount = 0;
 
     targetCandidates.forEach((el) => {
       // Ignore hidden or disabled elements
@@ -117,8 +168,13 @@ export const wcag258Rule: Rule = {
       let width = parseDimension(el.style.width) ?? parseDimension(el.getAttribute('width'));
       let height = parseDimension(el.style.height) ?? parseDimension(el.getAttribute('height'));
 
+      if (width === null || height === null) {
+        undeterminedCount++;
+        return;
+      }
+
       // If dimensions are explicitly defined below 24px and lacking spacing:
-      if (width !== null && height !== null && (width < 24 || height < 24)) {
+      if (width < 24 || height < 24) {
         // Check spacing exception: check margins or padding surrounding target
         const marginLeft = parseDimension(el.style.marginLeft) ?? 0;
         const marginRight = parseDimension(el.style.marginRight) ?? 0;
@@ -136,10 +192,23 @@ export const wcag258Rule: Rule = {
     });
 
     if (violations.length === 0) {
+      if (undeterminedCount > 0) {
+        return {
+          ruleId: 'wcag-2.5.8',
+          wcagId: '2.5.8',
+          level: 'AA',
+          status: 'needs_review',
+          confidence: 'low',
+          evidence: [],
+          howToVerify: 'Run full browser capture with computedStyles/bounding-box measurements to verify external CSS target sizes.',
+          message: `Found ${undeterminedCount} interactive target(s) without inline dimensions and no rendered bounding-box geometry available.`,
+        };
+      }
+
       return {
         ruleId: 'wcag-2.5.8',
         wcagId: '2.5.8',
-      level: 'AA',
+        level: 'AA',
         status: 'pass',
         confidence: 'high',
         evidence: [],
@@ -189,6 +258,65 @@ export const wcag2411Rule: Rule = {
       };
     }
 
+    // Prefer rendered overlay geometry from computedStyles when available
+    const computedObscuration = page.computedStyles?.focusObscuration;
+    if (computedObscuration) {
+      const fullyObscuredComputed = computedObscuration.sampledElements.filter(
+        (el) => el.obscuredRatio >= 0.99 && !el.hasScrollPadding
+      );
+      if (fullyObscuredComputed.length > 0) {
+        return {
+          ruleId: 'wcag-2.4.11',
+          wcagId: '2.4.11',
+          level: 'AA',
+          status: 'fail',
+          confidence: 'high',
+          evidence: fullyObscuredComputed.map((el) => ({
+            type: 'element',
+            value: el.htmlSnippet,
+            selector: el.selector,
+            description: `Focus target is completely obscured (${Math.round(el.obscuredRatio * 100)}%) by fixed/sticky overlay(s): ${el.obscuringSelectors.join(', ')}`,
+          })),
+          howToVerify: 'Ensure fixed/sticky overlays do not completely cover focused elements, or configure scroll-padding.',
+          message: `Detected ${fullyObscuredComputed.length} focusable element(s) completely obscured by sticky/fixed overlays (SC 2.4.11).`,
+        };
+      }
+
+      const partiallyObscuredWithoutPadding = computedObscuration.sampledElements.filter(
+        (el) => el.obscuredRatio > 0 && !el.hasScrollPadding
+      );
+      if (partiallyObscuredWithoutPadding.length > 0) {
+        return {
+          ruleId: 'wcag-2.4.11',
+          wcagId: '2.4.11',
+          level: 'AA',
+          status: 'needs_review',
+          confidence: 'medium',
+          evidence: partiallyObscuredWithoutPadding.map((el) => ({
+            type: 'element',
+            value: el.htmlSnippet,
+            selector: el.selector,
+            description: `Fixed/sticky overlay partially overlaps focusable element (${Math.round(el.obscuredRatio * 100)}%) without scroll-padding.`,
+          })),
+          howToVerify: 'Tab through the page and verify that focused elements are not completely hidden behind sticky headers or fixed footers.',
+          message: `Detected ${partiallyObscuredWithoutPadding.length} focusable element(s) partially overlapped by sticky/fixed overlays without scroll-padding.`,
+        };
+      }
+
+      return {
+        ruleId: 'wcag-2.4.11',
+        wcagId: '2.4.11',
+        level: 'AA',
+        status: 'pass',
+        confidence: 'high',
+        evidence: [],
+        howToVerify: 'Check whether focused elements can scroll underneath sticky headers or fixed dialogs.',
+        message: computedObscuration.hasStickyOrFixedOverlays
+          ? 'Sticky/fixed overlays detected, but no focused element is obscured.'
+          : 'No sticky or fixed position overlays detected in rendered styles.',
+      };
+    }
+
     const dom = new JSDOM(page.html);
     const document = dom.window.document;
 
@@ -202,10 +330,24 @@ export const wcag2411Rule: Rule = {
     });
 
     if (stickyOverlays.length === 0) {
+      const hasExternalOrEmbeddedCss =
+        document.querySelectorAll('link[rel="stylesheet"], style').length > 0;
+      if (hasExternalOrEmbeddedCss) {
+        return {
+          ruleId: 'wcag-2.4.11',
+          wcagId: '2.4.11',
+          level: 'AA',
+          status: 'needs_review',
+          confidence: 'low',
+          evidence: [],
+          howToVerify: 'Run full browser capture with computedStyles to inspect external CSS fixed/sticky overlays.',
+          message: 'External or embedded CSS present without rendered overlay geometry; cannot rule out fixed/sticky overlays.',
+        };
+      }
       return {
         ruleId: 'wcag-2.4.11',
         wcagId: '2.4.11',
-      level: 'AA',
+        level: 'AA',
         status: 'pass',
         confidence: 'high',
         evidence: [],
@@ -301,12 +443,73 @@ export const wcag2412Rule: Rule = {
       };
     }
 
-    const hasFixedOverlays = page.html.includes('position: fixed') || page.html.includes('position:fixed');
-    if (!hasFixedOverlays) {
+    const computedObscuration = page.computedStyles?.focusObscuration;
+    if (computedObscuration) {
+      const obscuredEnhanced = computedObscuration.sampledElements.filter(
+        (el) => el.obscuredRatio > 0 && !el.hasScrollPadding
+      );
+      if (obscuredEnhanced.length > 0) {
+        return {
+          ruleId: 'wcag-2.4.12',
+          wcagId: '2.4.12',
+          level: 'AAA',
+          status: 'fail',
+          confidence: 'high',
+          evidence: obscuredEnhanced.map((el) => ({
+            type: 'element',
+            value: el.htmlSnippet,
+            selector: el.selector,
+            description: `Focus target is obscured (${Math.round(el.obscuredRatio * 100)}%) by fixed/sticky overlay(s): ${el.obscuringSelectors.join(', ')}`,
+          })),
+          howToVerify: 'Ensure zero overlap between focused interactive components and any sticky/fixed overlays (AAA).',
+          message: `Detected ${obscuredEnhanced.length} focusable element(s) partially or fully obscured by overlays (SC 2.4.12 AAA).`,
+        };
+      }
+
+      if (computedObscuration.hasStickyOrFixedOverlays) {
+        return {
+          ruleId: 'wcag-2.4.12',
+          wcagId: '2.4.12',
+          level: 'AAA',
+          status: 'needs_review',
+          confidence: 'medium',
+          evidence: [],
+          howToVerify: 'Tab through all interactive controls during scroll and verify 100% of the focused element outline remains visible.',
+          message: 'Sticky/fixed overlays detected in rendered styles; verify no focus obscuration occurs on scroll (AAA).',
+        };
+      }
+
       return {
         ruleId: 'wcag-2.4.12',
         wcagId: '2.4.12',
-      level: 'AAA',
+        level: 'AAA',
+        status: 'pass',
+        confidence: 'high',
+        evidence: [],
+        howToVerify: 'Verify no part of any focused element is obscured by overlapping content.',
+        message: 'No fixed or sticky overlays detected in rendered styles.',
+      };
+    }
+
+    const hasFixedOverlays = page.html.includes('position: fixed') || page.html.includes('position:fixed');
+    if (!hasFixedOverlays) {
+      const hasExternalCss = /<link[^>]+rel=["']stylesheet["']/i.test(page.html) || /<style[\s>]/i.test(page.html);
+      if (hasExternalCss) {
+        return {
+          ruleId: 'wcag-2.4.12',
+          wcagId: '2.4.12',
+          level: 'AAA',
+          status: 'needs_review',
+          confidence: 'low',
+          evidence: [],
+          howToVerify: 'Run full browser capture with computedStyles to inspect external CSS fixed/sticky overlays.',
+          message: 'External or embedded CSS present without rendered overlay geometry; manual review required (AAA).',
+        };
+      }
+      return {
+        ruleId: 'wcag-2.4.12',
+        wcagId: '2.4.12',
+        level: 'AAA',
         status: 'pass',
         confidence: 'high',
         evidence: [],

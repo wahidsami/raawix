@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../hooks/useAuth';
@@ -9,7 +9,7 @@ interface LoginFormProps {
 }
 
 export default function LoginForm({ onSuccess }: LoginFormProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { signIn } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -18,6 +18,7 @@ export default function LoginForm({ onSuccess }: LoginFormProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [resetSuccess, setResetSuccess] = useState(false);
+  const errorRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (searchParams.get('reset') === 'success') {
@@ -26,9 +27,28 @@ export default function LoginForm({ onSuccess }: LoginFormProps) {
     }
   }, [searchParams, setSearchParams]);
 
+  useEffect(() => {
+    if (error) {
+      errorRef.current?.focus();
+    }
+  }, [error]);
+
+  const toggleLanguage = () => {
+    const nextLang = i18n.language === 'ar' ? 'en' : 'ar';
+    i18n.changeLanguage(nextLang);
+    document.documentElement.lang = nextLang;
+    document.documentElement.dir = nextLang === 'ar' ? 'rtl' : 'ltr';
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+
+    if (!email.trim() || !password.trim()) {
+      setError(t('auth.invalidCredentials'));
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -45,27 +65,54 @@ export default function LoginForm({ onSuccess }: LoginFormProps) {
 
   return (
     <div className="relative min-h-screen flex items-center justify-center bg-background p-4">
-      <ThemeToggle className="absolute end-4 top-4" />
-      <div className="w-full max-w-md">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:start-4 focus:z-50 focus:px-4 focus:py-2 focus:bg-primary focus:text-primary-foreground focus:rounded-md focus:outline-none focus:ring-2 focus:ring-ring"
+      >
+        {t('common.skipToContent')}
+      </a>
+      <div className="absolute end-4 top-4 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={toggleLanguage}
+          aria-label={t('common.selectLanguage')}
+          className="px-3 py-1.5 text-sm font-medium rounded-md border border-input bg-card hover:bg-accent focus:outline-none focus:ring-2 focus:ring-ring"
+        >
+          {i18n.language === 'ar' ? t('common.english') : t('common.arabic')}
+        </button>
+        <ThemeToggle />
+      </div>
+      <main id="main-content" tabIndex={-1} className="w-full max-w-md focus:outline-none">
         <div className="bg-card border border-border rounded-lg shadow-md p-8">
           <div className="flex flex-col items-center mb-6">
-            <img 
-              src="/dashboardlogo.svg" 
-              alt="Raawi X Logo" 
+            <img
+              src="/dashboardlogo.svg"
+              alt={t('auth.logoAlt')}
               className="h-16 w-auto mb-4"
             />
             <h1 className="text-2xl font-bold text-center mb-2">{t('dashboard.title')}</h1>
             <p className="text-muted-foreground text-center">{t('dashboard.subtitle')}</p>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
             {resetSuccess && (
-              <div className="bg-emerald-500/10 text-emerald-200 border border-emerald-500/20 p-3 rounded-md text-sm">
+              <div
+                role="status"
+                aria-live="polite"
+                className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-200 border border-emerald-500/20 p-3 rounded-md text-sm"
+              >
                 {t('auth.resetSuccessMessage')}
               </div>
             )}
             {error && (
-              <div className="bg-destructive/10 text-destructive p-3 rounded-md text-sm">
+              <div
+                ref={errorRef}
+                id="login-error"
+                role="alert"
+                aria-live="assertive"
+                tabIndex={-1}
+                className="bg-destructive/10 text-destructive p-3 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-destructive"
+              >
                 {error}
               </div>
             )}
@@ -80,6 +127,8 @@ export default function LoginForm({ onSuccess }: LoginFormProps) {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
+                aria-invalid={!!error}
+                aria-describedby={error ? 'login-error' : undefined}
                 className="w-full px-3 py-2 border border-input rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-ring"
                 autoComplete="email"
                 placeholder="admin@local"
@@ -96,6 +145,8 @@ export default function LoginForm({ onSuccess }: LoginFormProps) {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
+                aria-invalid={!!error}
+                aria-describedby={error ? 'login-error' : undefined}
                 className="w-full px-3 py-2 border border-input rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-ring"
                 autoComplete="current-password"
                 placeholder="admin123"
@@ -116,7 +167,7 @@ export default function LoginForm({ onSuccess }: LoginFormProps) {
             </p>
           </form>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

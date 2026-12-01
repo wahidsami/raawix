@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { wcag247Rule, wcag143Rule } from '@raawi-x/rules';
+import { wcag247Rule, wcag143Rule, wcag258Rule, wcag2411Rule, wcag2412Rule } from '@raawi-x/rules';
 import type { PageArtifact } from '@raawi-x/core';
+import { chromium } from 'playwright';
+import { captureComputedStyles } from '../crawler/computed-styles-capture.js';
 
 describe('Workstream 2: Focus and Contrast Evaluation', () => {
   describe('WCAG 2.4.7 Focus Visible', () => {
@@ -212,6 +214,58 @@ describe('Workstream 2: Focus and Contrast Evaluation', () => {
       expect(result.status).toBe('needs_review');
       expect(result.evidence.length).toBe(1);
       expect(result.evidence[0].description).toContain('Cannot determine computed background color');
+    });
+  });
+
+  describe('WCAG 2.2 Computed Styles & Bounding-Box Integration (2.5.8, 2.4.11, 2.4.12)', () => {
+    it('captures real browser bounding boxes and fixed overlay geometry via captureComputedStyles', async () => {
+      const browser = await chromium.launch({ headless: true });
+      const bPage = await browser.newPage({ viewport: { width: 800, height: 600 } });
+      await bPage.setContent(`
+        <!DOCTYPE html>
+        <html>
+          <head>
+            <style>
+              .tiny-group { font-size: 0; }
+              .ext-tiny { width: 16px; height: 16px; padding: 0; margin: 0; border: 0; display: inline-block; }
+              .ext-ok { width: 48px; height: 48px; }
+              .fixed-footer { position: fixed; bottom: 0; left: 0; right: 0; height: 80px; background: #000; }
+              #covered-btn { position: fixed; bottom: 10px; left: 10px; width: 40px; height: 40px; }
+            </style>
+          </head>
+          <body>
+            <div class="tiny-group">
+              <button id="tiny-ext" class="ext-tiny">x</button>
+              <button id="tiny-ext-2" class="ext-tiny">y</button>
+            </div>
+            <button id="ok-ext" class="ext-ok">OK</button>
+            <button id="covered-btn">Hidden</button>
+            <div class="fixed-footer">Cookie Banner</div>
+          </body>
+        </html>
+      `);
+      const cs = await captureComputedStyles(bPage);
+      const html = await bPage.content();
+      await browser.close();
+
+      const pageArtifact: PageArtifact = {
+        pageNumber: 1,
+        url: 'https://example.com',
+        html,
+        computedStyles: cs,
+      };
+
+      const r258 = await wcag258Rule.evaluate(pageArtifact);
+      expect(r258.status).toBe('fail');
+      expect(r258.evidence.some((e) => e.selector === '#tiny-ext')).toBe(true);
+      expect(r258.evidence.some((e) => e.selector === '#ok-ext')).toBe(false);
+
+      const r2411 = await wcag2411Rule.evaluate(pageArtifact);
+      expect(r2411.status).toBe('fail');
+      expect(r2411.evidence.some((e) => e.selector === '#covered-btn')).toBe(true);
+
+      const r2412 = await wcag2412Rule.evaluate(pageArtifact);
+      expect(r2412.status).toBe('fail');
     });
   });
 });

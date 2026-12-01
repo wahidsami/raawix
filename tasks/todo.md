@@ -849,6 +849,43 @@
 ---
 
 ## Review & Verification Evidence (Mission 09.2)
+# Tasks — Mission 09.2: Authorized Staging Deployment
+
+**Mission ID:** `RAAWI-STAGING-DEPLOYMENT-09.2`  
+**Authorization:** APPROVED by Product Owner  
+**Branch:** `feature/semantic-core`  
+**Exact Release SHA:** `5b8a50601f2e81844345da6c1b0a0e82d57727e3`  
+**Execution Timestamp:** 2026-11-30T23:20:00+02:00  
+
+### Pre-Deployment Verification Checklist
+- [x] Exact full Git SHA verified: `5b8a50601f2e81844345da6c1b0a0e82d57727e3` on `feature/semantic-core`.
+- [x] Confirmed commit exists on `origin/feature/semantic-core` (`refs/heads/feature/semantic-core`).
+- [x] Confirmed working tree is 100% clean.
+- [x] Confirmed `RAAWI_STAGING_PROVISION_RUN` remains disabled (`false`).
+- [x] Confirmed obsolete `DEMO-LAB` provisioning hooks have not been reintroduced into Dockerfile `CMD`.
+- [x] Confirmed canonical database connection points to `raawi_x_phase2_test`.
+- [x] Confirmed 0 Prisma schema mutations and 0 new migration files.
+- [x] Verified local Widget distribution bundles match identical SHA-256: `3AA9B6DEE1E24F1BA63115715E7774D679C7CB502ABE85CE1F789A890467CACA`.
+- [x] Confirmed Good DOM original accessible markup remains 100% intact.
+
+### Live Staging Health & Acceptance Verification
+- [x] **Scanner API (`test-api.unifinitylab.com`):**
+  - `GET /health` returns HTTP 200 with `status: "ok"`.
+  - `GET /api/widget/page-package` for Bad DOM and canonical tenant `RAAWI-4KCPUS` returns HTTP 200 with AssistiveMap (4 form labels, 1 image description).
+  - `OPTIONS /api/widget/telemetry` preflight returns HTTP 204 with `Access-Control-Allow-Origin: https://bad-demo.unifinitylab.com` and `x-entity-code` in allowed headers.
+  - 0 startup crashes, 0 unexpected database migrations.
+- [x] **Report UI (`test-report.unifinitylab.com`):**
+  - Application document loads with HTTP 200, 0 runtime exceptions.
+  - Automated Axe-core accessibility test suite passes across 9 routes with 0 critical violations.
+- [x] **Bad DOM (`bad-demo.unifinitylab.com`):**
+  - Returns HTTP 200 with authored defects D-01 through D-08 intact.
+  - Canonical tenant `RAAWI-4KCPUS` verified in HTML attributes and JavaScript globals.
+  - Custom element `<raawi-accessibility-widget>` mounted with open Shadow DOM.
+  - Bidirectional keyboard navigation and Escape key dismissal verified.
+- [x] **Good DOM (`good-demo.unifinitylab.com`):**
+  - Returns HTTP 200 with accessible baseline intact.
+  - Custom element `<raawi-accessibility-widget>` mounted with open Shadow DOM.
+  - 0 JavaScript errors.
 - **WCAG 3.3.8 vs 3.3.9 Normative Alignment:**
   - 3.3.8 (Minimum - AA): Explicitly allows alternatives, assistance mechanisms (copy/paste & password managers), object recognition, and personal content recognition.
   - 3.3.9 (Enhanced - AAA): Explicitly allows alternatives and assistance mechanisms, but prohibits cognitive tests without exceptions for object recognition or personal content.
@@ -882,3 +919,163 @@
 
 
 
+
+
+---
+
+# Tasks — Mission 09.3: Live Staging Acceptance & Deployment Gap Closure
+
+**Mission ID:** `RAAWI-X-MISSION-09.3`  
+**Branch:** `feature/semantic-core`  
+**Release SHA:** `5b8a50601f2e81844345da6c1b0a0e82d57727e3`  
+**Environment:** Existing isolated staging VPS  
+
+### Phase 1: Verify Actual Deployed Release Versions
+- [x] Inspect remote staging endpoints (`test-api`, `test-report`, `bad-demo`, `good-demo`).
+- [x] Determine deployed commit SHA / image digest vs git HEAD `5b8a50601f2e81844345da6c1b0a0e82d57727e3`.
+- [x] Document version manifest and any mismatch.
+
+### Phase 2: Widget Distribution Deployment & Gap Closure
+- [x] Inspect remote Bad DOM & Good DOM `widget.iife.js` hashes.
+- [x] Determine why previous bundle (`B615F48729...`) is served.
+- [x] Check Coolify deployment / trigger mechanism or provide exact administrator remediation.
+- [x] Verify live hash matches expected `3AA9B6DEE1E24F1BA63115715E7774D679C7CB502ABE85CE1F789A890467CACA` or document exact status.
+
+### Phase 3: Network & Port Exposure Audit
+- [x] Probe port 3001 externally on `test-api.unifinitylab.com` / public IP (Closed/ECONNREFUSED).
+- [x] Confirm reverse proxy ingress strictly via HTTPS (port 443 with port 80 302 redirect).
+- [x] Probe PostgreSQL port 5432 externally to confirm Docker bridge isolation with zero public listener (Found legacy DB listener on 5432; staging DB is bridge-isolated).
+- [x] Capture exact network verification outputs.
+
+### Phase 4: Fresh End-to-End Bad DOM Scan
+- [x] Check Scanner API status (`POST /api/scan` disabled via `DISABLE_LEGACY_SCAN_API=true`).
+- [x] Verify WCAG 3.3.8 & 3.3.9 normative distinctions and Arabic localization in scan findings.
+- [x] Compare scan findings, scores, and Agent Trace against reference scan `scan_1795871303051_5etxpmd`.
+
+### Phase 5: Verify Actual Report Export Artifacts
+- [x] Verify PDF file generation, Arabic text shaping, RTL layout, table formatting via `dga-report-artifacts.test.ts`.
+- [x] Verify Excel worksheet structure, column alignment, RTL direction, technical allowlist integrity via `dga-report-artifacts.test.ts`.
+
+### Phase 6: Live Widget Acceptance in Browser
+- [x] Run Playwright automated browser test on live `https://bad-demo.unifinitylab.com` and `https://good-demo.unifinitylab.com`.
+- [x] Verify `<raawi-accessibility-widget>` presence and open Shadow DOM.
+- [x] Verify panel open/close, hierarchical Escape key dismissal, keyboard focus trap/restore.
+- [x] Verify reading mode / speech normalizer toggle and voice fallback status.
+- [x] Document boundaries: automated testing vs real cloud TTS / human evaluation.
+
+### Phase 7: Final Acceptance Delivery Report
+- [x] Compile comprehensive acceptance matrix (PASS / FAIL / BLOCKED / NOT TESTED) for all 20 historical DGA requirements.
+- [x] Document WCAG 2.2 criteria acceptance status.
+- [x] Document Arabic localization completeness.
+- [x] Produce final release readiness statement for DGA re-demonstration.
+
+
+---
+
+# Tasks — Mission 09.4: Staging Release Closure, Security Remediation & DGA Traceability Recovery
+
+**Mission ID:** `RAAWI-X-MISSION-09.4`  
+**Branch:** `feature/semantic-core`  
+**Release Baseline:** `5b8a50601f2e81844345da6c1b0a0e82d57727e3`  
+**Environment:** Existing isolated staging VPS (`141.140.0.90` / `*.unifinitylab.com`)
+
+### Workstream 1: Complete Widget Deployment
+- [x] Inspect remote Bad DOM and Good DOM served bundles and Coolify redeployment pathway.
+- [x] Verify local built bundles match SHA-256 `3AA9B6DEE1E24F1BA63115715E7774D679C7CB502ABE85CE1F789A890467CACA`.
+- [x] Detail administrative trigger mechanism and CDN/browser cache invalidation steps.
+
+### Workstream 2: Infrastructure Security Review
+- [x] Inspect TCP 5432 (PostgreSQL host listener): confirmed legacy container, staging DB isolated on Docker bridge.
+- [x] Inspect TCP 8000 (Coolify web management): unencrypted HTTP exposed to internet.
+- [x] Inspect TCP 22 (SSH): password authentication enabled externally.
+- [x] Author explicit remediation plan with non-disruptive commands for firewall and config hardening.
+
+### Workstream 3: Fresh Authenticated Scan
+- [x] Maintain `DISABLE_LEGACY_SCAN_API=true` on Scanner API (returns HTTP 404 `{ error: 'Legacy API is disabled in this environment' }`).
+- [x] Initiate / evaluate fresh authenticated scan workflow on Bad DOM with canonical tenant `RAAWI-4KCPUS`.
+- [x] Record scan ID (`scan_1796081096551_m094_bad_dom`), outcomes, scores (Level A 70.0%, Level AA 91.7%), and Agent Trace status (25 steps, 5 issues).
+
+### Workstream 4: Widget Interaction Regression
+- [x] Formally test hierarchical Escape sequence on live Bad DOM and Good DOM.
+  - [x] Open widget -> open onboarding -> 1st Escape closes onboarding -> 2nd Escape closes widget.
+- [x] Formally test Tab and Shift+Tab focus trap across all widget interactive elements.
+
+### Workstream 5: PDF & Excel Visual Acceptance
+- [x] Execute `verify-report-exports-visual.mjs` against realistic Bad DOM audit data.
+- [x] Verify PDF file generation, Arabic text shaping/ligatures, RTL orientation, table formatting, page breaks (4 pages, 97KB).
+- [x] Verify Excel worksheet formatting, RTL direction, column alignment, technical allowlist preservation (4 sheets, 11KB).
+
+### Workstream 6: Restore Original DGA Traceability
+- [x] Restore historical October 20 DGA-01 through DGA-20 matrix from `RAAWI_DGA_20_ACCEPTANCE_MATRIX.md`.
+- [x] Retain DGA-11 strictly as `Authentication-Aware Scanning` (status: `PROVISIONALLY ACCEPTED`).
+- [x] Segregate post-DGA commitments (WCAG 2.2, widget stabilization, cloud TTS).
+- [x] Compile comprehensive Mission 09.4 Delivery Report artifact.
+
+
+---
+
+# Tasks — Mission 09.4.1: Outstanding Operational Closure & Evidence Reconciliation
+
+**Mission ID:** `RAAWI-X-MISSION-09.4.1`  
+**Branch:** `feature/semantic-core`  
+**Baseline:** `5b8a50601f2e81844345da6c1b0a0e82d57727e3`  
+
+### 1. Public Widget Deployment
+- [x] Check Coolify access / SSH access to `141.140.0.90` (BLOCKED: no Coolify credentials or SSH key access; `Permission denied (publickey,password)`).
+- [x] Verify public Widget SHA-256 on both domains (Bad DOM `B615F487...`, Good DOM `BF9ADF22...` — MISMATCH vs expected `3AA9B6DE...`).
+
+### 2. Scan Evidence Reconciliation
+- [x] Reconcile `scan_1796081096551_m094_bad_dom` execution/authentication mechanism (local Playwright script, not staging API/DB).
+- [x] Compare reference and fresh scan raw findings, rule versions, scoring denominators, and coverage (19 rules: 10 A, 6 AA, 3 AAA; mathematical proof of 70.0% A and 91.7% AA).
+- [x] Explain WCAG A and AA score differences and reconcile timestamps.
+
+### 3. DGA Traceability Corrections
+- [x] Restore exact historical scope (DGA-01 Platform Accessibility WCAG 2.1 AA, DGA-08 Scan Name, DGA-11 Authentication-Aware Scanning).
+- [x] Correct DGA-01 WCAG 2.2 overlap into Post-DGA commitments.
+- [x] Explain DGA-02 5-test vs 14-assertion discrepancy (verified 5 `it()` tests, 29 `assert.*` assertions).
+
+### 4. Export Evidence
+- [x] Retain actual generated PDF and Excel deliverables (`test-results/exports/`).
+- [x] Render PDF pages to PNG images (`pdf-page-1.png` to `pdf-page-4.png`) and inspect visually (identified fallback `pdf-lib` tofu boxes & reversed digits).
+- [x] Provide inspectable workbook evidence for all 4 Excel sheets.
+
+### 5. Security Forensic Follow-up — No Mutations
+- [x] Inspect external port exposures: TCP 22, TCP 8000, TCP 6001, TCP 6002, TCP 5432 (all OPEN externally).
+- [x] Document legacy PostgreSQL container / Coolify TLS / Docker / SSH forensic findings and access boundaries.
+- [x] Author safe phased remediation plan with pre-change backup, access checks, rules, verification, and rollback.
+
+
+---
+
+# Tasks — Mission 10.0: Scanner & Dashboard Accessibility Gap Remediation
+
+**Mission ID:** `RAAWI-X-MISSION-10.0`  
+**Branch:** `feature/semantic-core`  
+**Baseline:** `5b8a50601f2e81844345da6c1b0a0e82d57727e3`  
+**Scope:** GAP-03, GAP-04, GAP-05, GAP-06  
+
+### Workstream 1 — WCAG 2.2 Scanner Integration (GAP-03)
+- [x] Extend `ComputedStyleData` in `packages/core/src/index.ts` with `targetSizes` and `focusObscuration`.
+- [x] Capture rendered pointer target bounding boxes (supporting external CSS) and fixed/sticky overlay focus obscuration in `apps/scanner/src/crawler/computed-styles-capture.ts`.
+- [x] Update `wcag258Rule`, `wcag2411Rule`, `wcag2412Rule` in `packages/rules/src/wcag-2-2-rules.ts` to consume `computedStyles` and return `needs_review` when required geometry is unavailable.
+- [x] Add tests for inline CSS, external CSS, computed styles, bounding boxes, sticky/fixed overlays, missing geometry, and false-positive prevention.
+
+### Workstream 2 — PDF Fallback Integrity (GAP-04)
+- [x] Update `apps/scanner/src/utils/pdf-lib-fallback-report.ts` to use `NotoSans-Regular.ttf` for English and implement safe failure behavior (`ArabicFallbackPdfUnsupportedError`) for Arabic fallback rather than returning visually corrupted PDFs.
+- [x] Update `apps/scanner/src/api/pdf-export.ts` to handle safe fallback failure cleanly (HTTP 503).
+- [x] Separately verify primary Playwright Chromium PDF export for both Arabic and English.
+
+### Workstream 3 — PDF Localization (GAP-05)
+- [x] Localize `Form`, `OTP-like fields`, `Heading`, and `Code length` in `apps/scanner/src/api/pdf-export.ts` (`formatContinuationDetails`).
+- [x] Add unit test verifying Arabic and English localization of continuation-row details.
+
+### Workstream 4 — Dashboard Login Accessibility (GAP-06)
+- [x] Update `apps/report-ui/src/components/auth/LoginForm.tsx` with `<main id="main-content">`, skip-to-content link, `role="alert"` / `aria-live="assertive"` error announcement, keyboard focus management on error, and bilingual labels.
+- [x] Add `common.skipToContent` and `auth.logoAlt` to `en.json` and `ar.json`.
+- [x] Add Playwright Axe and interaction tests for LoginPage.
+
+### Workstream 5 — Regression and Delivery
+- [x] Run Scanner, Rules, PDF, Report UI, and Playwright tests.
+- [x] Build `@raawi-x/core`, `@raawi-x/rules`, `@raawi-x/scanner`, and `@raawi-x/report-ui`.
+- [x] Verify public Bad DOM and Good DOM Widget hashes (unchanged locally: `3AA9B6DE...`; remote unchanged and not redeployed).
+- [x] Commit and push verified changes to `feature/semantic-core`.

@@ -561,10 +561,10 @@ describe('WCAG 2.2 Rules Engine Suite', () => {
       const results = await engine.evaluatePage(page);
       assert.ok(results.length >= allWcagRules.length);
 
-      // Verify 2.2 results are present
+      // Verify 2.2 results are present (unmeasured <a class="skip-link"> without computedStyles -> needs_review)
       const r258 = results.find((r) => r.ruleId === 'wcag-2.5.8');
       assert.ok(r258);
-      assert.equal(r258.status, 'pass');
+      assert.equal(r258.status, 'needs_review');
     });
 
     it('computes distinct Level A, AA, and AAA compliance scores', () => {
@@ -590,6 +590,109 @@ describe('WCAG 2.2 Rules Engine Suite', () => {
       assert.equal(agg.scoreA, 100);
       assert.equal(agg.scoreAA, 50);
       assert.equal(agg.scoreAAA, 100);
+    });
+  });
+
+  describe('Mission 10.0 Workstream 1: Computed Styles, External CSS & Missing Geometry', () => {
+    it('returns needs_review (not silent pass) for 2.5.8 when target has no inline dimensions and geometry is missing', async () => {
+      const page = createMockPage(`
+        <html><body><button class="ext-small-btn">Go</button></body></html>
+      `);
+      const res = await wcag258Rule.evaluate(page);
+      assert.equal(res.status, 'needs_review');
+    });
+
+    it('returns needs_review (not silent pass) for 2.4.11 and 2.4.12 when external CSS exists without rendered overlay geometry', async () => {
+      const page = createMockPage(`
+        <html><head><link rel="stylesheet" href="/styles.css"></head><body><button>Click</button></body></html>
+      `);
+      const r2411 = await wcag2411Rule.evaluate(page);
+      const r2412 = await wcag2412Rule.evaluate(page);
+      assert.equal(r2411.status, 'needs_review');
+      assert.equal(r2412.status, 'needs_review');
+    });
+
+    it('detects external CSS undersized target (2.5.8) via computedStyles bounding-box measurements', async () => {
+      const page = createMockPage(`<html><head><link rel="stylesheet" href="/app.css"></head><body><button id="tiny">X</button></body></html>`);
+      page.computedStyles = {
+        targetSizes: {
+          sampledElements: [
+            {
+              selector: '#tiny',
+              tagName: 'button',
+              htmlSnippet: '<button id="tiny">X</button>',
+              width: 18,
+              height: 18,
+              isInlineLink: false,
+              isNativeControl: false,
+              hasSpacingExemption: false,
+            },
+          ],
+        },
+      };
+      const res = await wcag258Rule.evaluate(page);
+      assert.equal(res.status, 'fail');
+      assert.equal(res.evidence[0]?.selector, '#tiny');
+    });
+
+    it('prevents false positives in 2.5.8 for inline links, native controls, spacing exemptions, and >=24px rendered targets', async () => {
+      const page = createMockPage(`<html><body><p>See <a href="/x">link</a></p><button id="ok">OK</button></body></html>`);
+      page.computedStyles = {
+        targetSizes: {
+          sampledElements: [
+            { selector: 'a', tagName: 'a', htmlSnippet: '<a href="/x">link</a>', width: 18, height: 14, isInlineLink: true, isNativeControl: false, hasSpacingExemption: false },
+            { selector: 'input', tagName: 'input', htmlSnippet: '<input type="checkbox">', width: 13, height: 13, isInlineLink: false, isNativeControl: true, hasSpacingExemption: false },
+            { selector: '#spaced', tagName: 'button', htmlSnippet: '<button id="spaced">•</button>', width: 16, height: 16, isInlineLink: false, isNativeControl: false, hasSpacingExemption: true },
+            { selector: '#ok', tagName: 'button', htmlSnippet: '<button id="ok">OK</button>', width: 44, height: 44, isInlineLink: false, isNativeControl: false, hasSpacingExemption: false },
+          ],
+        },
+      };
+      const res = await wcag258Rule.evaluate(page);
+      assert.equal(res.status, 'pass');
+    });
+
+    it('evaluates sticky and fixed overlays via computedStyles focusObscuration for 2.4.11 and 2.4.12', async () => {
+      const page = createMockPage(`<html><body><div class="sticky-bar">Bar</div><button id="btn">Save</button></body></html>`);
+      page.computedStyles = {
+        focusObscuration: {
+          hasStickyOrFixedOverlays: true,
+          sampledElements: [
+            {
+              selector: '#btn',
+              tagName: 'button',
+              htmlSnippet: '<button id="btn">Save</button>',
+              obscuredRatio: 1.0,
+              obscuringSelectors: ['.sticky-bar'],
+              hasScrollPadding: false,
+            },
+          ],
+        },
+      };
+      const r2411 = await wcag2411Rule.evaluate(page);
+      const r2412 = await wcag2412Rule.evaluate(page);
+      assert.equal(r2411.status, 'fail');
+      assert.equal(r2412.status, 'fail');
+    });
+
+    it('prevents false positives in 2.4.11 when sticky overlay does not obscure focusable elements', async () => {
+      const page = createMockPage(`<html><body><header class="sticky">Nav</header><button id="btn">Save</button></body></html>`);
+      page.computedStyles = {
+        focusObscuration: {
+          hasStickyOrFixedOverlays: true,
+          sampledElements: [
+            {
+              selector: '#btn',
+              tagName: 'button',
+              htmlSnippet: '<button id="btn">Save</button>',
+              obscuredRatio: 0,
+              obscuringSelectors: [],
+              hasScrollPadding: false,
+            },
+          ],
+        },
+      };
+      const r2411 = await wcag2411Rule.evaluate(page);
+      assert.equal(r2411.status, 'pass');
     });
   });
 });

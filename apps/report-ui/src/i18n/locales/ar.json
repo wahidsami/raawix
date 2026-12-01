@@ -45,7 +45,8 @@
     "working": "يعمل",
     "notApplicable": "لا ينطبق",
     "from": "من",
-    "to": "إلى"
+    "to": "إلى",
+    "skipToContent": "انتقل إلى المحتوى الرئيسي"
   },
   "auth": {
     "login": "تسجيل الدخول",
@@ -57,6 +58,7 @@
     "forgotPassword": "نسيت كلمة المرور؟",
     "invalidCredentials": "البريد الإلكتروني أو كلمة المرور غير صحيحة",
     "loginError": "فشل تسجيل الدخول. يرجى المحاولة مرة أخرى.",
+    "logoAlt": "شعار راوي إكس",
     "account": "الحساب",
     "settings": "الإعدادات",
     "forgotPasswordTitle": "إعادة تعيين كلمة المرور",

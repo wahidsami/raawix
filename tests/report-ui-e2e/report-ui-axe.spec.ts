@@ -337,4 +337,49 @@ test.describe('DGA-01: Report UI Automated Axe Accessibility Audit', () => {
     const main = page.locator('main, [role="main"], div.min-h-screen').first();
     await expect(main).toBeVisible();
   });
+
+  test('GAP-06: LoginPage provides main landmark, skip link, live alert error focus, bilingual labels, and 0 Axe critical/serious violations', async ({ page }) => {
+    await page.route('**/api/auth/me', (route) =>
+      route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'Unauthorized' }) })
+    );
+    await page.route('**/api/auth/login', (route) =>
+      route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'Invalid email or password' }) })
+    );
+
+    await page.goto(`http://127.0.0.1:${serverPort}/login`);
+    await page.waitForSelector('#main-content');
+
+    // 1. Main landmark & skip-to-content link
+    await expect(page.locator('main#main-content')).toBeVisible();
+    const skipLink = page.locator('a[href="#main-content"]');
+    await expect(skipLink).toHaveCount(1);
+
+    // Tab once to focus skip link and verify it becomes visible
+    await page.keyboard.press('Tab');
+    await expect(skipLink).toBeFocused();
+
+    // 2. Bilingual switch to Arabic
+    const langBtn = page.locator('button[aria-label]').filter({ hasText: /العربية|Arabic/ }).first();
+    await langBtn.click();
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+
+    // 3. Submit invalid login and verify role="alert" + keyboard focus movement
+    await page.fill('#email', 'wrong@local');
+    await page.fill('#password', 'wrongpass');
+    await page.click('button[type="submit"]');
+
+    const alertBox = page.locator('#login-error[role="alert"]');
+    await expect(alertBox).toBeVisible();
+    await expect(alertBox).toHaveAttribute('aria-live', 'assertive');
+    await expect(alertBox).toBeFocused();
+    await expect(page.locator('#email')).toHaveAttribute('aria-invalid', 'true');
+
+    // 4. Axe scan on LoginPage
+    const axeResults = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+      .analyze();
+    const blocking = axeResults.violations.filter((v) => v.impact === 'critical' || v.impact === 'serious');
+    expect(blocking).toEqual([]);
+  });
 });

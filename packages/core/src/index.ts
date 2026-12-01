@@ -278,12 +278,39 @@ export interface ComputedContrastEvidence {
   isLargeText?: boolean;
 }
 
+export interface ComputedTargetSizeEvidence {
+  selector: string;
+  tagName: string;
+  htmlSnippet: string;
+  width: number;
+  height: number;
+  isInlineLink: boolean;
+  isNativeControl: boolean;
+  hasSpacingExemption: boolean;
+}
+
+export interface ComputedFocusObscurationEvidence {
+  selector: string;
+  tagName: string;
+  htmlSnippet: string;
+  obscuredRatio: number;
+  obscuringSelectors: string[];
+  hasScrollPadding: boolean;
+}
+
 export interface ComputedStyleData {
   focus?: {
     sampledElements: ComputedFocusEvidence[];
   };
   contrast?: {
     sampledElements: ComputedContrastEvidence[];
+  };
+  targetSizes?: {
+    sampledElements: ComputedTargetSizeEvidence[];
+  };
+  focusObscuration?: {
+    sampledElements: ComputedFocusObscurationEvidence[];
+    hasStickyOrFixedOverlays: boolean;
   };
 }
 

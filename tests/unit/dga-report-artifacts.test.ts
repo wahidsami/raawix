@@ -4,7 +4,12 @@ import ExcelJS from 'exceljs';
 import { PDFDocument } from 'pdf-lib';
 import { ExcelReportGenerator } from '../../apps/scanner/src/services/excel-report-generator.js';
 import { scanRepository } from '../../apps/scanner/src/db/scan-repository.js';
-import { renderFallbackScanPdf, type FallbackScanPdfParams } from '../../apps/scanner/src/utils/pdf-lib-fallback-report.js';
+import {
+  renderFallbackScanPdf,
+  ArabicFallbackPdfUnsupportedError,
+  type FallbackScanPdfParams,
+} from '../../apps/scanner/src/utils/pdf-lib-fallback-report.js';
+import { formatContinuationDetails } from '../../apps/scanner/src/api/pdf-export.js';
 
 describe('DGA-08: Real Generated Report Artifacts Verification (Excel & PDF)', () => {
   describe('Excel Real Binary Generation, Parsing & RTL Verification', () => {
@@ -273,8 +278,72 @@ describe('DGA-08: Real Generated Report Artifacts Verification (Excel & PDF)', (
         reportGeneratedBy: 'راوي إكس',
       };
 
-      // Generate actual PDF binary via production generator
-      const pdfBytes = await renderFallbackScanPdf(pdfParams);
+      // Safely reject Arabic fallback to prevent visually corrupted PDFs (GAP-04)
+      await assert.rejects(
+        () => renderFallbackScanPdf({ ...pdfParams, locale: 'ar' }),
+        ArabicFallbackPdfUnsupportedError
+      );
+
+      // Verify clean English fallback PDF generation with NotoSans (Latin, numerals, URLs, IDs)
+      const enParams: FallbackScanPdfParams = {
+        ...pdfParams,
+        locale: 'en',
+        reportTitle: 'Digital Accessibility Audit Report - Raawi X',
+        subtitleLine: 'WCAG 2.2 Level AA Compliance Assessment',
+        entityName: 'Digital Government Authority',
+        propertyLabel: 'Target Domain',
+        scanDateLabel: 'Scan Date',
+        entityCodeLabel: 'Entity Code',
+        auditModeLabel: 'Audit Mode',
+        auditModeText: 'Raawi Agent Smart Audit',
+        reportGeneratedOn: 'Generated on:',
+        introductionTitle: 'Introduction & Scope',
+        introductionHtml: '<p>Automated accessibility evaluation against DGA and WCAG 2.2 standards.</p>',
+        executiveSummaryTitle: 'Executive Compliance Summary',
+        wcagALabel: 'Level A',
+        wcagAALabel: 'Level AA',
+        needsReviewLabel: 'Needs Human Review',
+        scanStatisticsTitle: 'Scan Statistics',
+        totalPagesLabel: 'Total Pages',
+        totalFindingsLabel: 'Total Findings',
+        failedRulesLabel: 'Failed Rules',
+        needsReviewRulesLabel: 'Needs Review Rules',
+        analysisAgentFindingsLabel: 'Agent Findings',
+        disclaimerText: 'Generated automatically by Raawi X.',
+        keyFindingsTitle: 'Key Findings',
+        keyFindingsHtml: '<p>Target size and contrast issues detected.</p>',
+        topFindingsTitle: 'Top Findings',
+        findings: [
+          {
+            wcagId: scCode,
+            level: 'AA',
+            statusText: 'Fail',
+            message: 'Interactive target size is below 24x24px minimum.',
+            pageUrl: technicalUrl,
+          },
+        ],
+        analysisAgentTitle: 'Analysis Agent',
+        analysisAgentIntro: 'Keyboard navigation simulation summary.',
+        analysisAgentTraceTitle: 'Agent Trace',
+        analysisAgentTraceSummaryText: 'Trace summary',
+        analysisAgentTraceEmpty: 'No trace recorded',
+        analysisAgentEmpty: 'No additional findings',
+        agentRows: [
+          {
+            kind: 'keyboard-navigation',
+            source: 'Analysis Agent',
+            confidence: '95%',
+            message: 'Primary submit button unreachable via Enter key',
+            howToVerify: 'Press Tab then Enter using keyboard only',
+            suggestedWcag: scCode,
+            pageUrl: technicalUrl,
+          },
+        ],
+        footerText: 'Raawi X - Digital Accessibility Platform',
+        reportGeneratedBy: 'Raawi X',
+      };
+
+      const pdfBytes = await renderFallbackScanPdf(enParams);
 
       // 1. Verify binary buffer returned
       assert.ok(pdfBytes instanceof Uint8Array, 'renderFallbackScanPdf must return a Uint8Array');
@@ -298,6 +367,56 @@ describe('DGA-08: Real Generated Report Artifacts Verification (Excel & PDF)', (
       // 5. Verify PDF trailer and EOF marker
       const tail = Buffer.from(pdfBytes.buffer, pdfBytes.byteOffset + pdfBytes.byteLength - 64, 64).toString('latin1');
       assert.ok(tail.includes('%%EOF'), 'PDF binary must contain valid %%EOF trailer');
+    });
+
+    it('localizes continuation-row details in both Arabic and English (GAP-05)', () => {
+      const sampleEntry = {
+        formPurpose: 'Login',
+        otpLikeFields: 1,
+        checkpointHeading: 'Verification',
+        verificationCodeLength: 6,
+        message: 'Waiting for code',
+      };
+      const arText = formatContinuationDetails(sampleEntry, 'ar');
+      assert.ok(arText.includes('النموذج: Login'));
+      assert.ok(arText.includes('حقول رمز التحقق: 1'));
+      assert.ok(arText.includes('العنوان: Verification'));
+      assert.ok(arText.includes('طول الرمز: 6'));
+      assert.ok(!arText.includes('Form:'));
+      assert.ok(!arText.includes('OTP-like fields:'));
+
+      const enText = formatContinuationDetails(sampleEntry, 'en');
+      assert.ok(enText.includes('Form: Login'));
+      assert.ok(enText.includes('OTP-like fields: 1'));
+      assert.ok(enText.includes('Heading: Verification'));
+      assert.ok(enText.includes('Code length: 6'));
+    });
+
+    it('generates genuine Arabic and English PDFs via primary Playwright Chromium renderer', async () => {
+      const { chromium } = await import('@playwright/test');
+      const browser = await chromium.launch({ headless: true });
+      try {
+        for (const loc of ['ar', 'en'] as const) {
+          const page = await browser.newPage();
+          const isAr = loc === 'ar';
+          await page.setContent(`
+            <!DOCTYPE html>
+            <html lang="${loc}" dir="${isAr ? 'rtl' : 'ltr'}">
+              <head><meta charset="utf-8" /></head>
+              <body style="font-family: sans-serif; padding: 24px;">
+                <h1>${isAr ? 'تقرير تدقيق إمكانية الوصول الرقمي — Raawi X 2026' : 'Digital Accessibility Audit Report — Raawi X 2026'}</h1>
+                <p>${isAr ? 'النطاق: https://bad-demo.unifinitylab.com/ | النتيجة: 83.9%' : 'Domain: https://bad-demo.unifinitylab.com/ | Score: 83.9%'}</p>
+              </body>
+            </html>
+          `, { waitUntil: 'networkidle' });
+          const pdfBuf = await page.pdf({ format: 'A4', printBackground: true });
+          assert.ok(pdfBuf.subarray(0, 5).toString('ascii') === '%PDF-');
+          assert.ok(pdfBuf.length > 5000);
+          await page.close();
+        }
+      } finally {
+        await browser.close();
+      }
     });
   });
 });

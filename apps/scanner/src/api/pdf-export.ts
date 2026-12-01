@@ -25,7 +25,29 @@ import {
   formatAnalysisAgentPageStatus,
   loadAnalysisAgentPageSummaries,
 } from '../utils/analysis-agent-summary.js';
-import { renderFallbackScanPdf } from '../utils/pdf-lib-fallback-report.js';
+import {
+  renderFallbackScanPdf,
+  ArabicFallbackPdfUnsupportedError,
+} from '../utils/pdf-lib-fallback-report.js';
+
+export function formatContinuationDetails(
+  entry: Pick<
+    ManualCheckpointHistoryEntry,
+    'formPurpose' | 'otpLikeFields' | 'checkpointHeading' | 'verificationCodeLength' | 'message'
+  >,
+  locale: 'en' | 'ar'
+): string {
+  const isAr = locale === 'ar';
+  return [
+    entry.formPurpose ? `${isAr ? 'النموذج' : 'Form'}: ${entry.formPurpose}` : '',
+    entry.otpLikeFields ? `${isAr ? 'حقول رمز التحقق' : 'OTP-like fields'}: ${entry.otpLikeFields}` : '',
+    entry.checkpointHeading ? `${isAr ? 'العنوان' : 'Heading'}: ${entry.checkpointHeading}` : '',
+    entry.verificationCodeLength ? `${isAr ? 'طول الرمز' : 'Code length'}: ${entry.verificationCodeLength}` : '',
+    entry.message || '',
+  ]
+    .filter(Boolean)
+    .join(' | ');
+}
 import type { ManualCheckpointHistoryEntry } from '@raawi-x/core';
 import { loadManualCheckpointHistory } from '../utils/manual-checkpoint-history.js';
 import { loadAuthScanContext } from '../utils/auth-scan-context.js';
@@ -942,15 +964,7 @@ router.post('/export', requireAuth, async (req: Request, res: Response) => {
       timestamp: new Date(entry.timestamp).toLocaleString(locale === 'ar' ? 'ar-SA' : 'en-US'),
       eventLabel: getContinuationEventLabel(entry.event),
       pageUrl: entry.pageUrl,
-      details: [
-        entry.formPurpose ? `Form: ${entry.formPurpose}` : '',
-        entry.otpLikeFields ? `OTP-like fields: ${entry.otpLikeFields}` : '',
-        entry.checkpointHeading ? `Heading: ${entry.checkpointHeading}` : '',
-        entry.verificationCodeLength ? `Code length: ${entry.verificationCodeLength}` : '',
-        entry.message || '',
-      ]
-        .filter(Boolean)
-        .join(' | '),
+      details: formatContinuationDetails(entry, locale),
     }));
 
     const fallbackSubtitle = isPartialExport
@@ -1080,6 +1094,7 @@ router.post('/export', requireAuth, async (req: Request, res: Response) => {
 
     try {
       const pdfBytes = await renderFallbackScanPdf({
+        locale,
         reportTitle: templateData.reportTitle,
         subtitleLine: fallbackSubtitle,
         entityName: templateData.entityName,
@@ -1141,6 +1156,15 @@ router.post('/export', requireAuth, async (req: Request, res: Response) => {
       res.setHeader('Content-Length', pdfBytes.length.toString());
       res.send(Buffer.from(pdfBytes));
     } catch (fallbackError) {
+      if (fallbackError instanceof ArabicFallbackPdfUnsupportedError) {
+        console.error('[PDF-EXPORT] Arabic fallback PDF blocked to prevent visual corruption:', fallbackError.message);
+        return res.status(503).json({
+          error:
+            locale === 'ar'
+              ? 'تعذر إنشاء ملف PDF باللغة العربية عبر المحرك الاحتياطي؛ يتطلب التقرير العربي محرك العرض الأساسي (Chromium).'
+              : fallbackError.message,
+        });
+      }
       console.error('[PDF-EXPORT] Fallback PDF generation failed:', fallbackError);
       throw fallbackError;
     }
