@@ -67,7 +67,7 @@ export default function Sidebar() {
 
   return (
     <aside
-      className={`w-64 bg-card border-r border-border h-screen flex flex-col ${isRTL ? 'border-l border-r-0' : ''
+      className={`w-64 bg-card border-r border-border h-screen hidden md:flex flex-col shrink-0 ${isRTL ? 'border-l border-r-0' : ''
         }`}
     >
       <div className="app-header-h flex items-center justify-center border-b border-border">

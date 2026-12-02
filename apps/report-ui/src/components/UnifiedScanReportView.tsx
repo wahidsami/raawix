@@ -15,6 +15,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import {
+  getLocalizedAuthCoverage,
   getLocalizedFindingMessage,
   getWCAGRuleTitle,
   type UnifiedBoundingBox,
@@ -119,9 +120,15 @@ export const UnifiedScanReportView: React.FC<UnifiedScanReportViewProps> = ({
     isRTL && report.property?.displayNameAr
       ? report.property.displayNameAr
       : report.property?.displayNameEn || report.property?.domain || report.hostname;
+  const authLoc = getLocalizedAuthCoverage(
+    report.coverage.authentication.status,
+    report.coverage.authentication.method,
+    report.coverage.authentication.message,
+    locale
+  );
 
   return (
-    <div className="space-y-6" dir={isRTL ? 'rtl' : 'ltr'}>
+    <div className="space-y-6 max-w-full overflow-x-hidden" dir={isRTL ? 'rtl' : 'ltr'}>
       {/* Unified Audience Switcher + Section Navigation */}
       <div className="bg-card border border-border rounded-lg p-4 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div
@@ -178,8 +185,8 @@ export const UnifiedScanReportView: React.FC<UnifiedScanReportViewProps> = ({
               <FileCheck2 className="w-5 h-5 text-primary" />
               {t('unifiedReport.assessmentOverview')}
             </h2>
-            <p className="text-sm text-muted-foreground mt-1">
-              {entityName} • {propertyName} (<span dir="ltr">{report.seedUrl}</span>)
+            <p className="text-sm text-muted-foreground mt-1 break-words">
+              {entityName} • {propertyName} (<span dir="ltr" className="break-all">{report.seedUrl}</span>)
             </p>
           </div>
           <div className="flex flex-wrap gap-2 text-xs">
@@ -249,7 +256,7 @@ export const UnifiedScanReportView: React.FC<UnifiedScanReportViewProps> = ({
             <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">
               {t('unifiedReport.severityDistribution')}
             </div>
-            <div className="grid grid-cols-4 gap-2 text-center">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
               <div className="rounded p-2 bg-red-500/10 border border-red-500/20">
                 <div className="text-lg font-bold text-red-700">{report.counts.severityBreakdown.critical}</div>
                 <div className="text-[11px] text-red-700">{t('unifiedReport.severityCritical')}</div>
@@ -275,16 +282,16 @@ export const UnifiedScanReportView: React.FC<UnifiedScanReportViewProps> = ({
               <div className="text-xl font-bold mt-1">{report.coverage.pagesEvaluated}</div>
             </div>
             <div>
-              <div className="text-xs text-muted-foreground">{t('unifiedReport.pagesNotEvaluated')}</div>
-              <div className="text-xl font-bold mt-1">{report.coverage.pagesNotEvaluated}</div>
+              <div className="text-xs text-muted-foreground">{isRTL ? 'قابلة للإجراء' : 'Actionable'}</div>
+              <div className="text-xl font-bold mt-1">{report.counts.actionableFindings}</div>
+            </div>
+            <div>
+              <div className="text-xs text-muted-foreground">{isRTL ? 'سجلات التقييم (بدون N/A)' : 'Evaluated (excl. N/A)'}</div>
+              <div className="text-xl font-bold mt-1">{report.counts.ruleEvaluationRecords}</div>
             </div>
             <div>
               <div className="text-xs text-muted-foreground">{isRTL ? 'أنواع فريدة' : 'Unique Types'}</div>
               <div className="text-xl font-bold mt-1">{report.counts.uniqueFindingTypes}</div>
-            </div>
-            <div>
-              <div className="text-xs text-muted-foreground">{isRTL ? 'إجمالي التكرارات' : 'Occurrences'}</div>
-              <div className="text-xl font-bold mt-1">{report.counts.findingOccurrences}</div>
             </div>
           </div>
         </div>
@@ -364,7 +371,7 @@ export const UnifiedScanReportView: React.FC<UnifiedScanReportViewProps> = ({
                     <p className="text-sm">{getLocalizedFindingMessage(f.message, locale)}</p>
                     <p className="text-xs text-muted-foreground">
                       <strong>{isRTL ? 'الإجراء الموصى به:' : 'Recommended Action:'} </strong>
-                      {f.recommendation}
+                      {getLocalizedFindingMessage(f.recommendation, locale)}
                     </p>
                   </div>
                 );
@@ -429,7 +436,7 @@ export const UnifiedScanReportView: React.FC<UnifiedScanReportViewProps> = ({
                         {f.howToVerify && (
                           <div className="text-xs text-muted-foreground">
                             <strong>{t('unifiedReport.howToVerify')}: </strong>
-                            {f.howToVerify}
+                            {getLocalizedFindingMessage(f.howToVerify, locale)}
                           </div>
                         )}
                       </td>
@@ -547,7 +554,9 @@ export const UnifiedScanReportView: React.FC<UnifiedScanReportViewProps> = ({
                   </button>
                 ) : (
                   <div className="rounded border border-dashed border-border p-4 text-xs text-muted-foreground">
-                    {ev.unavailableReason || t('unifiedReport.evidenceUnavailable')}
+                    {ev.unavailableReason
+                      ? getLocalizedFindingMessage(ev.unavailableReason, locale)
+                      : t('unifiedReport.evidenceUnavailable')}
                   </div>
                 )}
 
@@ -643,7 +652,7 @@ export const UnifiedScanReportView: React.FC<UnifiedScanReportViewProps> = ({
                     {severityLabel(vf.severity)}
                   </span>
                 </div>
-                <div className="text-sm">{vf.detectedText || vf.kind}</div>
+                <div className="text-sm">{vf.detectedText ? getLocalizedFindingMessage(vf.detectedText, locale) : vf.kind}</div>
                 <div className="text-xs text-muted-foreground" dir="ltr">#{vf.pageNumber} • {vf.pageUrl}</div>
               </div>
             ))}
@@ -669,8 +678,7 @@ export const UnifiedScanReportView: React.FC<UnifiedScanReportViewProps> = ({
             </div>
             <div className="text-xs text-muted-foreground">
               <strong>{isRTL ? 'تغطية المصادقة:' : 'Authentication:'} </strong>
-              {report.coverage.authentication.status} ({report.coverage.authentication.method}) —{' '}
-              {report.coverage.authentication.message}
+              {authLoc.statusLabel} ({authLoc.methodLabel}) — {authLoc.messageLabel}
             </div>
             <ul className="list-disc ps-5 text-xs text-muted-foreground space-y-1 pt-1">
               {(isRTL ? report.methodology.limitationsAr : report.methodology.limitationsEn).map((lim, i) => (

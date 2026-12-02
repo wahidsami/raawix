@@ -10,7 +10,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'url';
 import type { Browser } from 'playwright';
 import { launchChromium } from '../crawler/browser-launch.js';
-import { PDFDocument } from 'pdf-lib';
+import { PDFBool, PDFDict, PDFDocument, PDFName } from 'pdf-lib';
 import { StructuredLogger } from '../utils/logger.js';
 import { buildEmbeddedPdfFontFaces } from '../utils/pdf-embedded-fonts.js';
 
@@ -173,9 +173,12 @@ export class PDFTemplateRenderer {
         format: 'A4' as const,
         landscape: data.landscape === 'true',
         printBackground: true,
+        preferCSSPageSize: true,
+        displayHeaderFooter: true,
+        headerTemplate: '<div></div>',
+        footerTemplate: `<div style="width:100%;font-size:9px;color:#6b7280;text-align:center;font-family:sans-serif;padding:0 14mm;"><span>${data.locale === 'ar' ? 'صفحة' : 'Page'} <span class="pageNumber"></span> ${data.locale === 'ar' ? 'من' : 'of'} <span class="totalPages"></span></span></div>`,
         tagged: true,
         outline: true,
-        margin: { top: '0mm', right: '0mm', bottom: '0mm', left: '0mm' },
       };
       const pdfBuffer = await page.pdf(pdfOptions as Parameters<typeof page.pdf>[0]);
 
@@ -186,6 +189,30 @@ export class PDFTemplateRenderer {
         pdfDoc.setSubject(data.locale === 'ar' ? 'تقرير تقييم إمكانية الوصول WCAG' : 'WCAG Accessibility Assessment Report');
         pdfDoc.setCreator('Raawi X Unified Reporting Engine');
         pdfDoc.setProducer('Raawi X Playwright Chromium');
+        pdfDoc.setLanguage(data.locale === 'ar' ? 'ar' : 'en');
+
+        // Ensure ViewerPreferences.DisplayDocTitle = true and MarkInfo.Marked = true
+        const viewerPrefs = pdfDoc.context.obj({ DisplayDocTitle: PDFBool.True });
+        pdfDoc.catalog.set(PDFName.of('ViewerPreferences'), viewerPrefs);
+        if (!pdfDoc.catalog.get(PDFName.of('MarkInfo'))) {
+          pdfDoc.catalog.set(PDFName.of('MarkInfo'), pdfDoc.context.obj({ Marked: PDFBool.True }));
+        }
+
+        // Add RoleMap for non-standard PDF 1.7 structure types emitted by Chromium (Strong, Code, Em, Title)
+        const structRootRef = pdfDoc.catalog.get(PDFName.of('StructTreeRoot'));
+        if (structRootRef) {
+          const structRoot = pdfDoc.context.lookup(structRootRef);
+          if (structRoot instanceof PDFDict) {
+            const roleMap = pdfDoc.context.obj({
+              Strong: PDFName.of('Span'),
+              Code: PDFName.of('Span'),
+              Em: PDFName.of('Span'),
+              Title: PDFName.of('H1'),
+            });
+            structRoot.set(PDFName.of('RoleMap'), roleMap);
+          }
+        }
+
         const updatedBytes = await pdfDoc.save();
         return Buffer.from(updatedBytes);
       } catch {

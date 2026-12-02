@@ -1,4 +1,5 @@
 import {
+  getLocalizedAuthCoverage,
   getLocalizedFindingMessage,
   getWCAGRuleTitle,
   type UnifiedScanReport,
@@ -97,6 +98,21 @@ export function buildUnifiedPdfTemplateData(
   const scoreAAAText = report.scores.scoreAAA !== null ? `${report.scores.scoreAAA.toFixed(1)}%` : 'N/A';
   const needsReviewRateText = `${report.scores.needsReviewRate.toFixed(1)}%`;
 
+  const authLoc = getLocalizedAuthCoverage(
+    report.coverage.authentication.status,
+    report.coverage.authentication.method,
+    report.coverage.authentication.message,
+    locale
+  );
+  const pageCountLabel =
+    locale === 'ar'
+      ? `${report.coverage.pagesEvaluated} ${report.coverage.pagesEvaluated === 1 ? 'صفحة' : 'صفحات'}`
+      : `${report.coverage.pagesEvaluated} ${report.coverage.pagesEvaluated === 1 ? 'page' : 'pages'}`;
+  const reviewItemsLabel =
+    locale === 'ar'
+      ? `${report.counts.needsReviewResults} ${report.counts.needsReviewResults === 1 ? 'عنصر للمراجعة' : 'عناصر للمراجعة'}`
+      : `${report.counts.needsReviewResults} ${report.counts.needsReviewResults === 1 ? 'item to review' : 'items to review'}`;
+
   // 1. Scope & Methodology overview block
   const modeOverviewHtml = `
     <div class="section-block" style="margin-top: 16px;">
@@ -115,13 +131,13 @@ export function buildUnifiedPdfTemplateData(
             <th>${isRTL ? 'تغطية الصفحات' : 'Page Coverage'}</th>
             <td>${
               isRTL
-                ? `تم تقييم ${report.coverage.pagesEvaluated} صفحة (فشلت ${report.coverage.pagesWithFailures}، تحتاج مراجعة ${report.coverage.pagesWithNeedsReview}، نجحت ${report.coverage.pagesPassed})`
-                : `${report.coverage.pagesEvaluated} pages evaluated (${report.coverage.pagesWithFailures} with failures, ${report.coverage.pagesWithNeedsReview} needing review, ${report.coverage.pagesPassed} passed)`
+                ? `تم تقييم ${pageCountLabel} (فشلت ${report.coverage.pagesWithFailures}، تحتاج مراجعة ${report.coverage.pagesWithNeedsReview}، نجحت ${report.coverage.pagesPassed})`
+                : `${pageCountLabel} evaluated (${report.coverage.pagesWithFailures} with failures, ${report.coverage.pagesWithNeedsReview} needing review, ${report.coverage.pagesPassed} passed)`
             }</td>
           </tr>
           <tr>
             <th>${isRTL ? 'تغطية المصادقة' : 'Authentication Coverage'}</th>
-            <td>${escapeHtml(report.coverage.authentication.status)} (${ltrSpan(report.coverage.authentication.method)}) — ${escapeHtml(report.coverage.authentication.message)}</td>
+            <td>${escapeHtml(authLoc.statusLabel)} (${escapeHtml(authLoc.methodLabel)}) — ${escapeHtml(authLoc.messageLabel)}</td>
           </tr>
           <tr>
             <th>${isRTL ? 'نتائج المستوى AAA وتوزيع الشدة' : 'WCAG AAA & Severity Breakdown'}</th>
@@ -161,7 +177,7 @@ export function buildUnifiedPdfTemplateData(
                 <td><span class="severity-badge severity-${rec.severity}">${escapeHtml(localizeSeverity(rec.severity, locale))}</span></td>
                 <td>${ltrSpan(rec.wcagId || rec.ruleId)}</td>
                 <td><strong>${escapeHtml(isRTL ? rec.titleAr : rec.titleEn)}</strong><br/><span>${escapeHtml(isRTL ? rec.actionAr : rec.actionEn)}</span></td>
-                <td>${rec.affectedOccurrences} (${rec.affectedPages} ${isRTL ? 'صفحة' : 'pages'})</td>
+                <td>${rec.affectedOccurrences} (${rec.affectedPages} ${isRTL ? (rec.affectedPages === 1 ? 'صفحة' : 'صفحات') : (rec.affectedPages === 1 ? 'page' : 'pages')})</td>
               </tr>`
               )
               .join('')}
@@ -242,7 +258,7 @@ export function buildUnifiedPdfTemplateData(
                   <span class="severity-badge severity-${ev.severity}">${escapeHtml(localizeSeverity(ev.severity, locale))}</span>
                 </div>
                 <div style="font-size:11px;color:#4b5563;margin-bottom:4px;">
-                  ${isRTL ? 'المعيار:' : 'WCAG:'} ${ltrSpan(ev.wcagId || 'N/A')} | ${isRTL ? 'الصفحة:' : 'Page:'} #${ev.pageNumber}
+                  ${isRTL ? 'المعيار:' : 'WCAG:'} ${ltrSpan(ev.wcagId || 'N/A')} | ${isRTL ? `الصفحة: #${ev.pageNumber}` : `Page: #${ev.pageNumber}`}
                 </div>
                 ${
                   dataUrl
@@ -252,8 +268,10 @@ export function buildUnifiedPdfTemplateData(
                           ? isRTL
                             ? 'تم تعطيل تضمين لقطات الشاشة في طلب التصدير.'
                             : 'Screenshot embedding was disabled in the export request.'
-                          : ev.unavailableReason ||
-                              (isRTL ? 'لقطة الشاشة غير متوفرة لهذه الصفحة.' : 'Screenshot unavailable for this page.')
+                          : getLocalizedFindingMessage(
+                              ev.unavailableReason || 'Screenshot capture was disabled or unavailable for this page.',
+                              locale
+                            )
                       )}</div>`
                 }
                 <div style="font-size:11px;color:#111827;margin-top:4px;">${escapeHtml(getLocalizedFindingMessage(ev.diagnostic, locale))}</div>
@@ -331,12 +349,16 @@ export function buildUnifiedPdfTemplateData(
           </tr>
         </thead>
         <tbody>
-          <tr><td>${escapeHtml(report.counts.definitions[0].labelEn)} / ${escapeHtml(report.counts.definitions[0].labelAr)}</td><td>${report.counts.uniqueFindingTypes}</td><td>${escapeHtml(isRTL ? report.counts.definitions[0].definitionAr : report.counts.definitions[0].definitionEn)}</td></tr>
-          <tr><td>${escapeHtml(isRTL ? report.counts.definitions[1].labelAr : report.counts.definitions[1].labelEn)}</td><td>${report.counts.findingOccurrences}</td><td>${escapeHtml(isRTL ? report.counts.definitions[1].definitionAr : report.counts.definitions[1].definitionEn)}</td></tr>
-          <tr><td>${escapeHtml(isRTL ? report.counts.definitions[2].labelAr : report.counts.definitions[2].labelEn)}</td><td>${report.counts.failedRuleInstances}</td><td>${escapeHtml(isRTL ? report.counts.definitions[2].definitionAr : report.counts.definitions[2].definitionEn)}</td></tr>
-          <tr><td>${escapeHtml(isRTL ? report.counts.definitions[3].labelAr : report.counts.definitions[3].labelEn)}</td><td>${report.counts.needsReviewResults}</td><td>${escapeHtml(isRTL ? report.counts.definitions[3].definitionAr : report.counts.definitions[3].definitionEn)}</td></tr>
-          <tr><td>${escapeHtml(isRTL ? report.counts.definitions[4].labelAr : report.counts.definitions[4].labelEn)}</td><td>${report.counts.naRuleInstances}</td><td>${escapeHtml(isRTL ? report.counts.definitions[4].definitionAr : report.counts.definitions[4].definitionEn)}</td></tr>
-          <tr><td>${escapeHtml(isRTL ? report.counts.definitions[5].labelAr : report.counts.definitions[5].labelEn)}</td><td>${report.counts.aiAgentObservations}</td><td>${escapeHtml(isRTL ? report.counts.definitions[5].definitionAr : report.counts.definitions[5].definitionEn)}</td></tr>
+          ${report.counts.definitions
+            .map(
+              (def) => `
+          <tr>
+            <td>${escapeHtml(isRTL ? def.labelAr : def.labelEn)}</td>
+            <td>${escapeHtml(String((report.counts as unknown as Record<string, unknown>)[def.key] ?? 0))}</td>
+            <td>${escapeHtml(isRTL ? def.definitionAr : def.definitionEn)}</td>
+          </tr>`
+            )
+            .join('')}
         </tbody>
       </table>
       <ul style="margin-top:12px;padding-inline-start:20px;font-size:11px;color:#4b5563;">
@@ -385,16 +407,16 @@ export function buildUnifiedPdfTemplateData(
     needsReviewRate: needsReviewRateText,
     scoreADetail: `${report.scores.aCounts.passed}/${report.scores.aCounts.total} ${isRTL ? 'نجح' : 'passed'}`,
     scoreAADetail: `${report.scores.aaCounts.passed}/${report.scores.aaCounts.total} ${isRTL ? 'نجح' : 'passed'}`,
-    needsReviewDetail: `${report.counts.needsReviewResults} ${isRTL ? 'نتيجة للمراجعة' : 'items to review'}`,
+    needsReviewDetail: reviewItemsLabel,
     scanStatisticsTitle: isRTL ? 'إحصائيات الفحص الموحدة' : 'Unified Scan Statistics',
     totalPagesLabel: isRTL ? 'الصفحات المقيمة' : 'Pages Evaluated',
-    totalFindingsLabel: isRTL ? 'تكرارات النتائج' : 'Finding Occurrences',
+    totalFindingsLabel: isRTL ? 'النتائج القابلة للإجراء' : 'Actionable Findings',
     failedRulesLabel: isRTL ? 'حالات الفشل' : 'Failed Instances',
-    needsReviewRulesLabel: isRTL ? 'يحتاج مراجعة' : 'Needs Review',
+    needsReviewRulesLabel: isRTL ? 'سجلات التقييم (باستثناء N/A)' : 'Rule Evaluations (excl. N/A)',
     totalPages: String(report.coverage.pagesEvaluated),
-    totalFindings: String(report.counts.findingOccurrences),
+    totalFindings: String(report.counts.actionableFindings),
     failedRules: String(report.counts.failedRuleInstances),
-    needsReviewRules: String(report.counts.needsReviewResults),
+    needsReviewRules: String(report.counts.ruleEvaluationRecords),
     keyFindingsTitle: isRTL ? 'النتائج والأدلة الموحدة' : 'Unified Findings & Evidence',
     keyFindingsContent: escapeHtml(reportContent.keyFindings),
     topFindingsTitle: isRTL ? 'النتائج التفصيلية' : 'Detailed Findings',

@@ -36,22 +36,33 @@
       text-align: left;
     }
     
+    @page {
+      size: A4;
+      margin: 15mm 14mm 18mm 14mm;
+    }
+
+    @page :first {
+      margin: 0mm;
+    }
+
     .page {
+      width: {{pageWidth}};
+      padding: 0;
+      margin: 0 auto;
+      background: white;
+    }
+
+    .cover-page {
       width: {{pageWidth}};
       min-height: {{pageMinHeight}};
       padding: 20mm;
-      margin: 0 auto;
-      background: white;
-      page-break-after: always;
-    }
-    
-    .cover-page {
       display: flex;
       flex-direction: column;
       justify-content: center;
       align-items: center;
       text-align: center;
-      min-height: 100%;
+      page-break-after: always;
+      break-after: page;
     }
     
     .logo {
@@ -339,10 +350,23 @@
     .findings-table tr { break-inside: avoid; }
     
     @media print {
-      .page {
+      .cover-page {
         margin: 0;
-        padding: 15mm;
+        padding: 18mm;
       }
+    }
+
+    h1, h2, h3 {
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+
+    thead {
+      display: table-header-group;
+    }
+
+    .section, .score-grid, .stats-grid {
+      break-inside: avoid;
     }
   </style>
 </head>
@@ -358,7 +382,7 @@
     </div>
     
     <!-- Separator Line -->
-    <div class="separator-line"></div>
+    <div class="separator-line" aria-hidden="true"></div>
     
     <!-- Entity Information -->
     <div class="cover-info">
@@ -378,7 +402,7 @@
   <!-- Introduction Page -->
   <div class="page">
     <div class="header">
-      <h1>{{introductionTitle}}</h1>
+      <h2 style="font-size:24px;color:#059669;margin-bottom:6px;">{{introductionTitle}}</h2>
       <div class="meta">{{reportGeneratedOn}} {{generationDate}}</div>
     </div>
     
@@ -391,7 +415,7 @@
     {{modeOverviewHtml}}
     
     <div class="section">
-      <h2 class="section-title">{{executiveSummaryTitle}}</h2>
+      <h3 class="section-title" style="font-size:17px;">{{executiveSummaryTitle}}</h3>
       <div class="score-grid">
         <div class="score-card">
           <div class="label">{{wcagALabel}}</div>
@@ -412,7 +436,7 @@
     </div>
     
     <div class="section">
-      <h2 class="section-title">{{scanStatisticsTitle}}</h2>
+      <h3 class="section-title" style="font-size:17px;">{{scanStatisticsTitle}}</h3>
       <div class="stats-grid">
         <div class="stat-item">
           <div class="label">{{totalPagesLabel}}</div>
@@ -442,19 +466,18 @@
     </div>
   </div>
   
-  <!-- Key Findings Page -->
+  <!-- Key Findings & Evidence Flow -->
   <div class="page">
     <div class="header">
-      <h1>{{keyFindingsTitle}}</h1>
+      <h2 style="font-size:24px;color:#059669;margin-bottom:6px;">{{keyFindingsTitle}}</h2>
     </div>
 
     {{findingsBodyHtml}}
-  </div>
-  
-  <!-- Footer -->
-  <div class="footer">
-    <p>{{footerText}}</p>
-    <p>{{reportGeneratedBy}} Raawi X Accessibility Platform</p>
+
+    <div class="footer" style="margin-top:28px;padding-top:12px;border-top:1px solid #e5e7eb;text-align:center;font-size:11px;color:#6b7280;break-inside:avoid;">
+      <p>{{footerText}}</p>
+      <p>{{reportGeneratedBy}}</p>
+    </div>
   </div>
 </body>
 </html>

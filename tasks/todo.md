@@ -1164,3 +1164,39 @@
 
 ## Review & Retirement Recommendation
 - **Legacy Retirement Recommendation (Separate PO Approval Required):** `/legacy-scan` (`ScanDashboard.tsx` + `ReportViewer.tsx`) and unused `@raawi-x/report` (`generateHTMLReport`) remain isolated and unused by the main navigation; `/api/scan/:id/report` is disabled in staging (`DISABLE_LEGACY_SCAN_API=true`). Recommend retiring `/legacy-scan` and removing `ReportViewer` in a dedicated cleanup PR once confirmed no external QA scripts depend on `/legacy-scan`.
+
+
+---
+
+# Tasks — RAAWI-MISSION-12.1.1: Unified Reporting Quality Remediation & Acceptance
+
+**Mission ID:** `RAAWI-MISSION-12.1.1`  
+**Branch:** `feature/semantic-core`  
+**Baseline:** `69b7be237404d705acadcd45913c85f2a3731cdd`  
+
+## Root Causes Identified
+1. **Issue A (Same-Scan Mismatch):** Mission 12.1 Dashboard screenshots used `scan_m121_e2e` (which also had a mock data mismatch: `findingOccurrences: 5` vs 1 item in `findings[]` causing `All (1)`), while PDF/Excel used `scan_m121_raawi-agent`.
+2. **Issue B (Visual Evidence Integrity):** Test suite generated a 1×1 pixel PNG stretched in PDF/Excel; `pdf-export.ts` and `excel-report-generator.ts` lacked image dimension/decodability guards (`width >= 32 && height >= 32`); Excel `Visual Evidence` column 10 wrote `""` over floating images instead of explicit textual fallback when unavailable.
+3. **Issue C (Terminology & Definitions):** Standardize `Actionable Findings` (`Fail + Needs Review`), `Rule Evaluation Records` (`Fail + Needs Review + Pass`), `Non-Applicable Checks` (`N/A`), `AI Agent Observations`, and `Unique Finding Types` across Dashboard, PDF, and Excel.
+4. **Issue D (PDF Pagination):** `report-template.html` placed `min-height: 297mm` on flow `.page` #2 (spilling `.disclaimer` onto nearly empty Page 3) and placed `.footer` outside the last `.page` (pushing `.footer` onto blank Page 7). Also fix singular/plural copy (`1 page`, `1 item to review`).
+5. **Issue E (PDF Accessibility):** Chromium `tagged: true` emitted `/Strong` (12) and `/Code` (3) without a `/RoleMap` in `StructTreeRoot` or `DisplayDocTitle: true` in `ViewerPreferences`.
+6. **Issue F (Arabic Localization):** Missing Arabic translations for `No visible focus indicator detected during Tab navigation.`, `Screenshot capture was disabled for this scan.`, `Inspect accessible name in DevTools.`, `auth.status`, `Page #1` in PDF cards, and `recommendation` in `UnifiedScanReportView`.
+7. **Issue G (Mobile Verification):** Need full-size 375px CSS-width original screenshot (`dashboard-mobile-ar.png`) verified for RTL, wrapping, and zero horizontal overflow.
+
+## Remediation Checklist
+- [x] **PDF Pagination & Structure (`report-template.html`, `pdf-template-renderer.ts`, `unified-pdf-builder.ts`):**
+  - [x] Fix `@page` margins, remove `min-height` from non-cover `.page`, place footer inside flow / `displayHeaderFooter: true` with page numbers, add `break-after: avoid` on headings and `display: table-header-group` on `thead`.
+  - [x] Add `/RoleMap` (`/Strong -> /Span`, `/Code -> /Span`, `/Em -> /Span`) and `DisplayDocTitle: true` in `pdf-template-renderer.ts` via `pdf-lib`.
+  - [x] Fix singular/plural English strings and `Page #N` Arabic localization in `unified-pdf-builder.ts`.
+- [x] **Visual Evidence Integrity (`pdf-export.ts`, `unified-pdf-builder.ts`, `excel-report-generator.ts`, `UnifiedScanReportView.tsx`):**
+  - [x] Add PNG/JPEG dimension parser & validator (`isValidReportImageBuffer` requiring valid header + `width >= 32 && height >= 32`) so 1×1 placeholders or corrupt images are NEVER embedded as real evidence and instead trigger explicit unavailable state.
+  - [x] In `excel-report-generator.ts`: remove empty/placeholder `col 10` values; write explicit textual fallback when unavailable, and clean `Embedded` / image anchor when valid real image exists.
+  - [x] Generate realistic multi-element PNG screenshots (1280×720) in `mission-12-1-unified-reporting.test.ts` and `report-ui-axe.spec.ts` for `scan_m121_raawi-agent`.
+- [x] **Terminology & EN/AR Localization (`packages/core/src/localization.ts`, `unified-report.ts`, `unified-report-builder.ts`, `UnifiedScanReportView.tsx`, `en.json`, `ar.json`):**
+  - [x] Standardize `Actionable Findings`, `Rule Evaluation Records`, `Non-Applicable Checks`, `AI Agent Observations`, `Unique Finding Types` across Dashboard, PDF, and Excel.
+  - [x] Complete Arabic translations for all diagnostic messages, `howToVerify`, `unavailableReason`, and authentication status/method.
+- [x] **Same-Scan Parity, Mobile 375px & Verification:**
+  - [x] Use `scan_m121_raawi-agent` across Dashboard (Executive + Technical + Mobile 375px AR), EN/AR PDF, and EN/AR Excel.
+  - [x] Add programmatic parity assertion test comparing Dashboard API `UnifiedScanReport`, PDF extracted/template metrics, and Excel read-back cells.
+  - [x] Re-run builds, unit tests, Playwright E2E + Axe tests, capture fresh screenshots + PDF previews + Excel previews, and author `RAAWI_MISSION_12_1_1_REPORTING_QUALITY_REMEDIATION.md`.
+  - [x] Commit and push to `origin/feature/semantic-core`.

@@ -757,20 +757,20 @@ export default function ScanDetailPage() {
       )}
 
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-start sm:items-center gap-4 min-w-0">
           <button
             onClick={goBackFromScan}
-            className="flex items-center gap-2 text-muted-foreground hover:text-foreground"
+            className="flex items-center gap-2 text-muted-foreground hover:text-foreground shrink-0"
           >
             <ArrowLeft className="w-4 h-4" />
             {t('common.back')}
           </button>
-          <div>
-            <h1 className="text-xl font-bold tracking-tight">
+          <div className="min-w-0">
+            <h1 className="text-xl font-bold tracking-tight break-all">
               {(scanDetail as any).name || scanDetail.seedUrl || scanDetail.scanId}
             </h1>
-            <p className="text-muted-foreground text-sm mt-0.5">
+            <p className="text-muted-foreground text-sm mt-0.5 break-all">
               {(scanDetail as any).name ? `${scanDetail.scanId} • ${scanDetail.seedUrl}` : scanDetail.scanId}
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">

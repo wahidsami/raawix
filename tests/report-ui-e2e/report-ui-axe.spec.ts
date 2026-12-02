@@ -570,216 +570,70 @@ test.describe('DGA-01: Report UI Automated Axe Accessibility Audit', () => {
   });
 
   test('Mission 12.1: Unified Scan Report renders Executive & Technical views, EN/AR, mobile/desktop, 0 Axe critical violations, and captures screenshots', async ({ page }) => {
-    const mockUnifiedReport = {
-      schemaVersion: '1.0',
-      scanId: 'scan_m121_e2e',
-      scanName: 'Mission 12.1 E2E Unified Audit',
-      seedUrl: 'https://staging.example.gov.sa',
-      hostname: 'staging.example.gov.sa',
-      status: 'completed',
-      auditMode: 'raawi-agent',
-      wcagVersion: '2.2',
-      conformanceLevel: 'AA',
-      rulesetVersion: 'wcag22-v1',
-      scannerVersion: 'Raawi X Scanner 1.0',
-      startedAt: '2026-12-01T10:00:00.000Z',
-      completedAt: '2026-12-01T10:02:30.000Z',
-      entity: { id: 'ent-1', code: 'RAAWI-4KCPUS', nameEn: 'Digital Government Authority', nameAr: 'هيئة الحكومة الرقمية' },
-      property: { id: 'prop-1', domain: 'staging.example.gov.sa', displayNameEn: 'Staging Portal', displayNameAr: 'البوابة التجريبية' },
-      coverage: {
-        pagesDiscovered: 2,
-        pagesEvaluated: 2,
-        pagesNotEvaluated: 0,
-        pagesWithFailures: 1,
-        pagesWithNeedsReview: 1,
-        pagesPassed: 0,
-        screenshotCaptureEnabled: false,
-        authentication: { configured: false, attempted: false, authenticated: false, status: 'unauthenticated', method: 'none', message: 'Public crawl' },
-      },
-      scores: {
-        scoreA: 50,
-        scoreAA: 66.7,
-        scoreAAA: 100,
-        needsReviewRate: 20,
-        totalRules: 5,
-        passedRules: 3,
-        failedRules: 1,
-        needsReviewRules: 1,
-        aCounts: { passed: 1, failed: 1, needsReview: 0, total: 2 },
-        aaCounts: { passed: 1, failed: 0, needsReview: 1, total: 2 },
-        aaaCounts: { passed: 1, failed: 0, needsReview: 0, total: 1 },
-      },
-      counts: {
-        uniqueFindingTypes: 3,
-        findingOccurrences: 5,
-        failedRuleInstances: 1,
-        needsReviewResults: 1,
-        passedRuleInstances: 3,
-        naRuleInstances: 0,
-        aiAgentObservations: 1,
-        visionObservations: 0,
-        visualEvidenceCount: 0,
-        severityBreakdown: { critical: 1, high: 0, moderate: 0, low: 1, info: 0, totalNonPass: 2 },
-        definitions: [
-          {
-            key: 'uniqueFindingTypes',
-            labelEn: 'Unique Finding Types',
-            labelAr: 'أنواع النتائج الفريدة',
-            definitionEn: 'Distinct (rule + status) combinations.',
-            definitionAr: 'التركيبات الفريدة من القاعدة والحالة.',
-          },
-        ],
-      },
-      findings: [
-        {
-          id: 'f-1',
-          findingCode: 'WC-001-001',
-          pageNumber: 1,
-          pageUrl: 'https://staging.example.gov.sa/',
-          ruleId: 'wcag-4.1.2-label',
-          wcagId: '4.1.2',
-          level: 'A',
-          status: 'fail',
-          severity: 'critical',
-          confidence: 'high',
-          message: 'Form control missing accessible name',
-          selector: '#search-input',
-          domSnippet: '<input id="search-input">',
-          howToVerify: 'Inspect accessible name in DevTools.',
-          recommendation: 'Add a label or aria-label.',
-          screenshotPath: null,
-          bbox: null,
-          visualEvidenceId: 'EV-0001',
-        },
-      ],
-      visionFindings: [],
-      agentAnalysis: {
-        enabled: true,
-        observationCount: 1,
-        findings: [
-          {
-            id: 'af-1',
-            findingCode: 'RA-001-001',
-            pageNumber: 1,
-            pageUrl: 'https://staging.example.gov.sa/',
-            kind: 'missing_focus_indicator',
-            source: 'agent',
-            severity: 'high',
-            confidence: 0.9,
-            message: 'No visible focus indicator detected.',
-            howToVerify: 'Tab through links.',
-            suggestedWcagIds: ['2.4.7'],
-            selector: 'nav a',
-            screenshotPath: null,
-            visualEvidenceId: null,
-          },
-        ],
-        pagesEvaluatedWithAgent: 2,
-        pagesPassedAgent: 1,
-        pagesFailedAgent: 1,
-      },
-      visualEvidence: [
-        {
-          evidenceId: 'EV-0001',
-          findingId: 'f-1',
-          findingCode: 'WC-001-001',
-          source: 'dom',
-          pageNumber: 1,
-          pageUrl: 'https://staging.example.gov.sa/',
-          wcagId: '4.1.2',
-          severity: 'critical',
-          status: 'fail',
-          selector: '#search-input',
-          diagnostic: 'Form control missing accessible name',
-          screenshotPath: null,
-          bbox: null,
-          available: false,
-          unavailableReason: 'Screenshot capture was disabled for this scan.',
-        },
-      ],
-      recommendations: [
-        {
-          id: 'REC-001',
-          priority: 1,
-          severity: 'critical',
-          wcagId: '4.1.2',
-          ruleId: 'wcag-4.1.2-label',
-          titleEn: 'Name, Role, Value',
-          titleAr: 'الاسم، الدور، القيمة',
-          actionEn: 'Add accessible names to all form controls.',
-          actionAr: 'أضف أسماء قابلة للوصول لجميع عناصر التحكم في النماذج.',
-          affectedOccurrences: 1,
-          affectedPages: 1,
-        },
-      ],
-      pages: [
-        { pageNumber: 1, url: 'https://staging.example.gov.sa/', title: 'Home', screenshotPath: null, failedCount: 1, needsReviewCount: 1, passedCount: 3, naCount: 0, visionCount: 0, agentIssueCount: 1, agentStatus: 'fail' },
-      ],
-      methodology: {
-        standard: 'W3C WCAG-EM 2.0 & WCAG 2.2',
-        wcagVersion: '2.2',
-        conformanceTarget: 'AA',
-        evaluationType: 'automated_assessment',
-        technologiesReliedUpon: ['HTML5', 'CSS3', 'WAI-ARIA', 'JavaScript'],
-        disclaimerEn: 'Automated accessibility assessment results only.',
-        disclaimerAr: 'نتائج التقييم الآلي لإمكانية الوصول فقط.',
-        limitationsEn: ['Automated checks require human verification for Needs Review items.'],
-        limitationsAr: ['تتطلب الفحوصات الآلية تحققاً بشرياً لعناصر المراجعة.'],
-      },
-      localization: { supportedLocales: ['en', 'ar'], technicalEvidencePreserved: true },
-    };
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const canonicalPath = path.resolve(process.cwd(), 'apps/scanner/scratch/mission-12-1/canonical-scan-m121.json');
+    const canonicalPngPath = path.resolve(process.cwd(), 'apps/scanner/scratch/mission-12-1/scan_m121_raawi-agent/page-1.png');
+    const detailPayload = JSON.parse(fs.readFileSync(canonicalPath, 'utf8'));
+    const realPngBuffer = fs.readFileSync(canonicalPngPath);
 
-    await page.route('**/api/scans/scan_m121_e2e/detail', (route) =>
+    await page.route('**/api/scans/scan_m121_raawi-agent/detail', (route) =>
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          scanId: 'scan_m121_e2e',
-          seedUrl: 'https://staging.example.gov.sa',
-          status: 'completed',
-          auditMode: 'raawi-agent',
-          startedAt: '2026-12-01T10:00:00.000Z',
-          completedAt: '2026-12-01T10:02:30.000Z',
-          summary: {
-            totalPages: 1,
-            totalFindings: 5,
-            totalVisionFindings: 0,
-            totalAgentFindings: 1,
-            scores: mockUnifiedReport.scores,
-          },
-          analysisAgent: { count: 1, findings: [], executed: true, pagesWithArtifact: 1, trace: [], summary: { pagesWithTrace: 1, passPages: 0, failPages: 1, notRunPages: 0, totalSteps: 3, totalProbeAttempts: 1, totalProbeSuccesses: 0, totalIssues: 1 } },
-          pages: [{ pageNumber: 1, url: 'https://staging.example.gov.sa/', layer1: { findings: [], count: 5, passCount: 3, failCount: 1, needsReviewCount: 1 }, layer2: { findings: [], count: 0, highConfidenceCount: 0, mediumConfidenceCount: 0, lowConfidenceCount: 0 }, layer3: { assistiveMap: null, hasAssistiveMap: false } }],
-          unifiedReport: mockUnifiedReport,
-        }),
+        body: JSON.stringify(detailPayload),
+      })
+    );
+
+    await page.route('**/api/scan/scan_m121_raawi-agent/artifact/**', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'image/png',
+        body: realPngBuffer,
       })
     );
 
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto(`http://127.0.0.1:${serverPort}/scans/scan_m121_e2e`);
+    await page.goto(`http://127.0.0.1:${serverPort}/scans/scan_m121_raawi-agent`);
     await page.waitForSelector('[role="tablist"]');
 
-    // Executive View
+    // Executive View — verify canonical scan_m121_raawi-agent values
+    await expect(page.locator('main')).toContainText('scan_m121_raawi-agent');
     await expect(page.getByRole('tab', { name: /Executive View|العرض التنفيذي/ })).toHaveAttribute('aria-selected', 'true');
-    await expect(page.locator('#section-overview')).toContainText('50.0%');
-    await expect(page.locator('#section-overview')).toContainText('66.7%');
+    await expect(page.locator('#section-overview')).toContainText('25.0%');
+    await expect(page.locator('#section-overview')).toContainText('0.0%');
     await expect(page.locator('#section-overview')).toContainText('100.0%');
     await page.screenshot({ path: 'test-results/mission-12-1/dashboard-executive-en.png', fullPage: true });
 
-    // Switch to Technical View
+    // Switch to Technical View — verify All (5) matches canonical 5 records and real screenshot is rendered
     await page.getByRole('tab', { name: /Technical View|العرض التقني/ }).click();
     await expect(page.getByRole('tab', { name: /Technical View|العرض التقني/ })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#section-findings')).toContainText('All (5)');
     await expect(page.locator('#section-findings')).toContainText('#search-input');
     await expect(page.locator('#section-visual-evidence')).toContainText('EV-0001');
     await page.screenshot({ path: 'test-results/mission-12-1/dashboard-technical-en.png', fullPage: true });
 
-    // Switch to Arabic RTL
+    // Verify screenshot modal with bounding box
+    await page.locator('button', { hasText: /Inspect Screenshot|فحص لقطة الشاشة/ }).first().click();
+    const modalImg = page.locator('img[alt="Vision finding screenshot"]');
+    await expect(modalImg).toBeVisible();
+    await page.locator('button[aria-label="Close"]').click();
+
+    // Switch to Arabic RTL — verify localized diagnostics, auth, and technical evidence preserved
     await page.getByRole('button', { name: 'Switch to Arabic' }).click();
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expect(page.locator('#section-findings')).toContainText('#search-input');
+    await expect(page.locator('#section-methodology')).toContainText('غير مصادق عليه');
     await page.screenshot({ path: 'test-results/mission-12-1/dashboard-technical-ar.png', fullPage: true });
 
-    // Mobile responsive check (375px)
+    // Mobile responsive check at exact 375px width — verify report sections fit cleanly without internal overflow
     await page.setViewportSize({ width: 375, height: 812 });
+    await page.waitForTimeout(200);
+    const reportSectionOverflow = await page.evaluate(() => {
+      const sections = Array.from(document.querySelectorAll('#section-overview, #section-findings, #section-visual-evidence'));
+      return sections.some((el) => el.scrollWidth > el.clientWidth + 2);
+    });
+    expect(reportSectionOverflow).toBe(false);
     await page.screenshot({ path: 'test-results/mission-12-1/dashboard-mobile-ar.png', fullPage: true });
 
     // Axe accessibility check (0 critical violations)

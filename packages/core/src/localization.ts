@@ -259,6 +259,46 @@ export function getLocalizedFindingMessage(
     return 'الصورة تفتقر إلى سمة النص البديل (alt).';
   }
 
+  if (/^No visible focus indicator detected during Tab navigation\.?$/i.test(message)) {
+    return 'لم يتم اكتشاف مؤشر تركيز مرئي أثناء التنقل عبر لوحة المفاتيح (Tab).';
+  }
+
+  if (/^Unlabeled menu icon button\.?$/i.test(message)) {
+    return 'زر أيقونة قائمة بدون تسمية برمجية.';
+  }
+
+  if (/^Screenshot capture was disabled for this scan\.?$/i.test(message)) {
+    return 'تم تعطيل التقاط لقطات الشاشة لهذا الفحص.';
+  }
+
+  if (/^Screenshot capture was disabled or unavailable for this page\.?$/i.test(message)) {
+    return 'تم تعطيل التقاط لقطات الشاشة أو أن اللقطة غير متوفرة لهذه الصفحة.';
+  }
+
+  if (/^Inspect (?:input )?accessible name in DevTools\.?$/i.test(message)) {
+    return 'افحص الاسم البرمجي القابل للوصول للعنصر في أدوات المطورين.';
+  }
+
+  if (/^Measure pointer target bounding box\.?$/i.test(message)) {
+    return 'قس أبعاد مربع الإحاطة لهدف المؤشر.';
+  }
+
+  if (/^Verify whether image is decorative or informative\.?$/i.test(message)) {
+    return 'تحقق مما إذا كانت الصورة زخرفية أم معلوماتية.';
+  }
+
+  if (/^Tab through all interactive controls\.?$/i.test(message)) {
+    return 'تنقل عبر Tab بين جميع العناصر التفاعلية.';
+  }
+
+  if (/^Check for drag-and-drop widgets\.?$/i.test(message)) {
+    return 'تحقق من وجود عناصر السحب والإفلات.';
+  }
+
+  if (/^Unauthenticated public crawl\.?$/i.test(message)) {
+    return 'زحف عام غير مصادق عليه.';
+  }
+
   match = message.match(/^(\d+) control name\(s\) repeated ≥(\d+) times; may confuse users\.$/);
   if (match) {
     const n1 = parseInt(match[1], 10);
@@ -713,4 +753,35 @@ export function getLocalizedSeverity(
   };
 
   return severityMap[severity] || severity;
+}
+
+/**
+ * Localize authentication coverage status, method, and message.
+ */
+export function getLocalizedAuthCoverage(
+  status: string,
+  method: string,
+  message: string,
+  locale: SupportedLocale = 'en'
+): { statusLabel: string; methodLabel: string; messageLabel: string } {
+  if (locale === 'en') {
+    return { statusLabel: status, methodLabel: method, messageLabel: message };
+  }
+  const statusMap: Record<string, string> = {
+    authenticated: 'مصادق عليه',
+    unauthenticated: 'غير مصادق عليه',
+    configured_but_failed: 'تم التكوين ولكن فشلت المصادقة',
+    profile_inactive: 'ملف المصادقة غير نشط',
+    unsupported_profile: 'ملف مصادقة غير مدعوم',
+  };
+  const methodMap: Record<string, string> = {
+    none: 'بدون مصادقة',
+    cookie: 'ملفات الارتباط (Cookie)',
+    scripted_login: 'تسجيل دخول مبرمج',
+  };
+  return {
+    statusLabel: statusMap[status] || status,
+    methodLabel: methodMap[method] || method,
+    messageLabel: getLocalizedFindingMessage(message, 'ar'),
+  };
 }

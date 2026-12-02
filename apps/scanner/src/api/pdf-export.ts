@@ -56,6 +56,7 @@ import { getWCAGRuleTitle, getWCAGRuleDescription, compareFindingsSeverity, deri
 import { getFindingLevel } from '../utils/wcag-rule-registry.js';
 import { buildUnifiedScanReport, type UnifiedReportSourceScan } from '../services/unified-report-builder.js';
 import { buildUnifiedPdfTemplateData } from '../services/unified-pdf-builder.js';
+import { validateEvidenceImageBuffer } from '../utils/image-evidence-validator.js';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -1118,10 +1119,10 @@ router.post('/export', requireAuth, async (req: Request, res: Response) => {
           if (!fallbackCandidate.startsWith(outputRoot) || !existsSync(fallbackCandidate)) continue;
           try {
             const buf = await readFile(fallbackCandidate);
-            const ext = fallbackCandidate.toLowerCase().endsWith('.jpg') || fallbackCandidate.toLowerCase().endsWith('.jpeg')
-              ? 'image/jpeg'
-              : 'image/png';
-            screenshotDataUrls.set(relPath, `data:${ext};base64,${buf.toString('base64')}`);
+            const validation = validateEvidenceImageBuffer(buf);
+            if (!validation.valid) continue;
+            const mime = validation.format === 'jpeg' ? 'image/jpeg' : 'image/png';
+            screenshotDataUrls.set(relPath, `data:${mime};base64,${buf.toString('base64')}`);
           } catch {
             // Skip unreadable screenshot file without failing PDF generation
           }

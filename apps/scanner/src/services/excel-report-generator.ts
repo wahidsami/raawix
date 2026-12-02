@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import {
+  getLocalizedAuthCoverage,
   getLocalizedFindingMessage,
   getWCAGRuleTitle,
   type UnifiedScanReport,
@@ -10,6 +11,7 @@ import {
 } from '@raawi-x/core';
 import { config } from '../config.js';
 import { scanRepository } from '../db/scan-repository.js';
+import { validateEvidenceImageBuffer } from '../utils/image-evidence-validator.js';
 import {
   buildUnifiedScanReport,
   loadUnifiedScanReport,
@@ -220,10 +222,12 @@ export class ExcelReportGenerator {
         `${report.counts.needsReviewResults} ${isRTL ? 'نتيجة' : 'items'}`,
       ],
       [isRTL ? 'الصفحات المقيمة' : 'Pages Evaluated', report.coverage.pagesEvaluated, `${report.coverage.pagesWithFailures} ${isRTL ? 'بها إخفاقات' : 'with failures'}`],
+      [isRTL ? 'النتائج القابلة للإجراء' : 'Actionable Findings', report.counts.actionableFindings, `${report.counts.failedRuleInstances} ${isRTL ? 'فشل' : 'fail'} + ${report.counts.needsReviewResults} ${isRTL ? 'مراجعة' : 'needs review'}`],
+      [isRTL ? 'سجلات تقييم القواعد (باستثناء N/A)' : 'Rule Evaluation Records (excl. N/A)', report.counts.ruleEvaluationRecords, isRTL ? 'فشل + يحتاج مراجعة + ناجح' : 'Fail + Needs Review + Pass'],
       [isRTL ? 'أنواع النتائج الفريدة' : 'Unique Finding Types', report.counts.uniqueFindingTypes, ''],
-      [isRTL ? 'تكرارات النتائج الآلية' : 'Finding Occurrences', report.counts.findingOccurrences, ''],
+      [isRTL ? 'إجمالي سجلات التقييم (شاملاً N/A)' : 'Total Evaluation Records (incl. N/A)', report.counts.findingOccurrences, ''],
       [isRTL ? 'حالات فشل القواعد' : 'Failed Rule Instances', report.counts.failedRuleInstances, ''],
-      [isRTL ? 'النتائج غير المنطبقة (N/A)' : 'Non-Applicable (N/A) Results', report.counts.naRuleInstances, isRTL ? 'مستبعدة من المقام' : 'Excluded from scoring denominator'],
+      [isRTL ? 'النتائج غير المنطبقة (N/A)' : 'Non-Applicable Checks (N/A)', report.counts.naRuleInstances, isRTL ? 'مستبعدة من المقام' : 'Excluded from scoring denominator'],
       [isRTL ? 'ملاحظات وكيل الذكاء الاصطناعي' : 'AI Agent Observations', report.counts.aiAgentObservations, isRTL ? 'مفصولة عن درجات WCAG' : 'Isolated from WCAG scores'],
       [isRTL ? 'شدة حرج (DGA-18)' : 'Severity: Critical', report.counts.severityBreakdown.critical, ''],
       [isRTL ? 'شدة مرتفع (DGA-18)' : 'Severity: High', report.counts.severityBreakdown.high, ''],
@@ -411,13 +415,51 @@ export class ExcelReportGenerator {
 
     const outputRoot = options.outputDir ? resolve(options.outputDir) : null;
     const scanOutputDir = outputRoot && report.scanId ? join(outputRoot, report.scanId) : null;
-    const imageIdByPath = new Map<string, number>();
+    const imageInfoByPath = new Map<string, { imageId: number; width: number; height: number } | null>();
     const maxThumbnails = options.maxEmbeddedThumbnails ?? 12;
 
     for (const ev of report.visualEvidence) {
       const availabilityText = ev.available
         ? `${ev.screenshotPath}${ev.bbox ? ` [bbox: ${Math.round(ev.bbox.x)},${Math.round(ev.bbox.y)} ${Math.round(ev.bbox.width)}x${Math.round(ev.bbox.height)}]` : ''}`
         : ev.unavailableReason || (isRTL ? 'غير متوفر' : 'Unavailable');
+
+      let embeddedInfo: { imageId: number; width: number; height: number } | null = null;
+      if (ev.available && ev.screenshotPath && outputRoot && scanOutputDir) {
+        if (imageInfoByPath.has(ev.screenshotPath)) {
+          embeddedInfo = imageInfoByPath.get(ev.screenshotPath) ?? null;
+        } else if (imageInfoByPath.size < maxThumbnails) {
+          const clean = ev.screenshotPath.replace(/^[/\\]+/, '');
+          const candidate = resolve(scanOutputDir, clean);
+          const resolvedPath =
+            candidate.startsWith(outputRoot) && existsSync(candidate) ? candidate : resolve(outputRoot, clean);
+          if (resolvedPath.startsWith(outputRoot) && existsSync(resolvedPath)) {
+            try {
+              const buffer = await readFile(resolvedPath);
+              const validation = validateEvidenceImageBuffer(buffer);
+              if (validation.valid && validation.format) {
+                const imageId = workbook.addImage({
+                  buffer: Buffer.from(buffer) as unknown as ExcelJS.Buffer,
+                  extension: validation.format,
+                });
+                const w = validation.width || 1280;
+                const h = validation.height || 720;
+                const thumbW = 150;
+                const thumbH = Math.max(40, Math.min(100, Math.round(thumbW * (h / w))));
+                embeddedInfo = { imageId, width: thumbW, height: thumbH };
+              }
+            } catch {
+              embeddedInfo = null;
+            }
+          }
+          imageInfoByPath.set(ev.screenshotPath, embeddedInfo);
+        }
+      }
+
+      const fallbackThumbText = embeddedInfo
+        ? null
+        : isRTL
+          ? `غير متوفر (${ev.unavailableReason || 'لقطة الشاشة غير صالحة أو مفقودة'})`
+          : `Unavailable (${ev.unavailableReason || 'Screenshot missing or invalid'})`;
 
       const row = sheet.addRow([
         ev.evidenceId,
@@ -429,41 +471,17 @@ export class ExcelReportGenerator {
         getLocalizedFindingMessage(ev.diagnostic, locale),
         ev.pageUrl,
         availabilityText,
-        '',
+        fallbackThumbText,
       ]);
       row.alignment = { vertical: 'top', wrapText: true };
 
-      // Embed deduplicated compact thumbnail if screenshot exists on disk
-      if (ev.available && ev.screenshotPath && outputRoot && scanOutputDir) {
-        let imageId = imageIdByPath.get(ev.screenshotPath);
-        if (imageId === undefined && imageIdByPath.size < maxThumbnails) {
-          const clean = ev.screenshotPath.replace(/^[/\\]+/, '');
-          const candidate = resolve(scanOutputDir, clean);
-          const resolvedPath = candidate.startsWith(outputRoot) && existsSync(candidate) ? candidate : resolve(outputRoot, clean);
-          if (resolvedPath.startsWith(outputRoot) && existsSync(resolvedPath)) {
-            try {
-              const buffer = await readFile(resolvedPath);
-              const ext = resolvedPath.toLowerCase().endsWith('.jpg') || resolvedPath.toLowerCase().endsWith('.jpeg')
-                ? 'jpeg'
-                : 'png';
-              imageId = workbook.addImage({
-                buffer: Buffer.from(buffer) as unknown as ExcelJS.Buffer,
-                extension: ext,
-              });
-              imageIdByPath.set(ev.screenshotPath, imageId);
-            } catch {
-              // Ignore unreadable screenshot
-            }
-          }
-        }
-        if (imageId !== undefined) {
-          row.height = 68;
-          const rowIndex = row.number - 1;
-          sheet.addImage(imageId, {
-            tl: { col: 9, row: rowIndex },
-            ext: { width: 150, height: 84 },
-          });
-        }
+      if (embeddedInfo) {
+        row.height = Math.max(68, Math.round(embeddedInfo.height * 0.85));
+        const rowIndex = row.number - 1;
+        sheet.addImage(embeddedInfo.imageId, {
+          tl: { col: 9, row: rowIndex },
+          ext: { width: embeddedInfo.width, height: embeddedInfo.height },
+        });
       }
     }
 
@@ -560,10 +578,16 @@ export class ExcelReportGenerator {
       report.methodology.technologiesReliedUpon.join(', '),
       '',
     ]);
+    const authLoc = getLocalizedAuthCoverage(
+      report.coverage.authentication.status,
+      report.coverage.authentication.method,
+      report.coverage.authentication.message,
+      locale
+    );
     sheet.addRow([
       isRTL ? 'تغطية المصادقة' : 'Authentication Coverage',
-      `${report.coverage.authentication.status} (${report.coverage.authentication.method})`,
-      report.coverage.authentication.message,
+      `${authLoc.statusLabel} (${authLoc.methodLabel})`,
+      authLoc.messageLabel,
     ]);
 
     for (const def of report.counts.definitions) {

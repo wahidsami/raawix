@@ -299,6 +299,8 @@ export interface UnifiedCountDefinition {
 
 export interface UnifiedReportCounts {
   uniqueFindingTypes: number;
+  actionableFindings: number;
+  ruleEvaluationRecords: number;
   findingOccurrences: number;
   failedRuleInstances: number;
   needsReviewResults: number;
@@ -390,6 +392,20 @@ export interface UnifiedScanReport {
 
 export const UNIFIED_COUNT_DEFINITIONS: UnifiedCountDefinition[] = [
   {
+    key: 'actionableFindings',
+    labelEn: 'Actionable Findings',
+    labelAr: 'النتائج القابلة للإجراء',
+    definitionEn: 'Automated results requiring remediation or verification: Failed rule evaluations plus Needs Review results.',
+    definitionAr: 'النتائج الآلية التي تتطلب معالجة أو تحققاً: حالات فشل القواعد مضافاً إليها النتائج التي تحتاج إلى مراجعة.',
+  },
+  {
+    key: 'ruleEvaluationRecords',
+    labelEn: 'Rule Evaluation Records (excl. N/A)',
+    labelAr: 'سجلات تقييم القواعد (باستثناء غير المنطبق)',
+    definitionEn: 'Total evaluated automated rule records (Fail + Needs Review + Pass), excluding Non-Applicable (N/A) checks from scoring denominators.',
+    definitionAr: 'إجمالي سجلات تقييم القواعد الآلية (فشل + يحتاج مراجعة + ناجح)، مع استبعاد الفحوصات غير المنطبقة من مقام النتيجة.',
+  },
+  {
     key: 'uniqueFindingTypes',
     labelEn: 'Unique Finding Types',
     labelAr: 'أنواع النتائج الفريدة',
@@ -398,10 +414,10 @@ export const UNIFIED_COUNT_DEFINITIONS: UnifiedCountDefinition[] = [
   },
   {
     key: 'findingOccurrences',
-    labelEn: 'Finding Occurrences',
-    labelAr: 'تكرارات النتائج',
-    definitionEn: 'Total automated rule evaluation records across all evaluated pages (excluding N/A from scoring denominators).',
-    definitionAr: 'إجمالي سجلات تقييم القواعد الآلية عبر جميع الصفحات المقيمة (باستثناء غير المنطبق من مقام النتيجة).',
+    labelEn: 'Total Evaluation Records (incl. N/A)',
+    labelAr: 'إجمالي سجلات التقييم (شاملاً N/A)',
+    definitionEn: 'All automated rule evaluation rows recorded across evaluated pages, including Non-Applicable (N/A) checks.',
+    definitionAr: 'جميع سجلات تقييم القواعد الآلية المسجلة عبر الصفحات المقيمة، بما في ذلك الفحوصات غير المنطبقة.',
   },
   {
     key: 'failedRuleInstances',
@@ -419,10 +435,10 @@ export const UNIFIED_COUNT_DEFINITIONS: UnifiedCountDefinition[] = [
   },
   {
     key: 'naRuleInstances',
-    labelEn: 'Non-Applicable (N/A) Results',
-    labelAr: 'نتائج غير منطبقة (N/A)',
-    definitionEn: 'Rules whose prerequisites were absent on the page; excluded from A/AA/AAA scoring denominators.',
-    definitionAr: 'قواعد لم تتوفر متطلباتها في الصفحة؛ تُستبعد من مقام احتساب نتائج A وAA وAAA.',
+    labelEn: 'Non-Applicable Checks (N/A)',
+    labelAr: 'الفحوصات غير المنطبقة (N/A)',
+    definitionEn: 'Rules whose prerequisites were absent on the page; displayed separately and excluded from A/AA/AAA scoring denominators.',
+    definitionAr: 'قواعد لم تتوفر شروطها المسبقة في الصفحة؛ تُعرض بشكل منفصل وتُستبعد من مقام احتساب نتائج A وAA وAAA.',
   },
   {
     key: 'aiAgentObservations',

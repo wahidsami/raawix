@@ -602,6 +602,8 @@ export function buildUnifiedScanReport(
     scores,
     counts: {
       uniqueFindingTypes: uniqueTypeKeys.size,
+      actionableFindings: failedRuleInstances + needsReviewResults,
+      ruleEvaluationRecords: failedRuleInstances + needsReviewResults + passedRuleInstances,
       findingOccurrences: findings.length,
       failedRuleInstances,
       needsReviewResults,
