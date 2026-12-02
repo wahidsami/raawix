@@ -326,3 +326,65 @@ export function compareScanFindings(
     findings: comparedList,
   };
 }
+
+/**
+ * Expand a persisted rule finding (with multi-item evidenceJson) into individual
+ * occurrence-level ComparatorFindingInput entries so scan comparison tracks
+ * resolved/persistent/new elements individually.
+ */
+export function expandFindingEvidenceToComparatorInputs(params: {
+  pageUrl: string;
+  pageNumber?: number;
+  wcagId?: string | null;
+  ruleId?: string | null;
+  level?: string | null;
+  status: string;
+  severity: string;
+  confidence?: string;
+  message?: string | null;
+  howToVerify?: string | null;
+  evidenceJson?: unknown;
+  screenshotUrl?: string;
+}): ComparatorFindingInput[] {
+  const evidenceArr = Array.isArray(params.evidenceJson) ? params.evidenceJson : [];
+  const elementItems = evidenceArr.filter(
+    (e: any) => e && typeof e === 'object' && (e.selector || e.value || e.bbox || e.description || e.metadata)
+  );
+  const base: Omit<ComparatorFindingInput, 'selector' | 'title' | 'message' | 'evidence'> = {
+    pageUrl: params.pageUrl,
+    wcagId: params.wcagId,
+    ruleId: params.ruleId,
+    level: params.level || null,
+    category: 'rule',
+    status: params.status,
+    severity: params.severity,
+    confidence: params.confidence,
+    howToVerify: params.howToVerify || undefined,
+    screenshotUrl: params.screenshotUrl,
+    pageNumber: params.pageNumber,
+  };
+
+  if (elementItems.length === 0) {
+    return [
+      {
+        ...base,
+        selector: null,
+        title: params.message || params.ruleId || 'Unknown Rule',
+        message: params.message || undefined,
+        evidence: evidenceArr,
+      },
+    ];
+  }
+
+  return elementItems.map((ev: any) => ({
+    ...base,
+    selector: typeof ev.selector === 'string' && ev.selector.trim() ? ev.selector.trim() : null,
+    title:
+      (typeof ev.description === 'string' && ev.description.trim()) ||
+      params.message ||
+      params.ruleId ||
+      'Unknown Rule',
+    message: (typeof ev.description === 'string' && ev.description.trim()) || params.message || undefined,
+    evidence: [ev],
+  }));
+}

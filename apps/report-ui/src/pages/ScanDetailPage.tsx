@@ -550,13 +550,19 @@ export default function ScanDetailPage() {
       setSelectedImageError(err instanceof Error ? err.message : 'Failed to load screenshot');
     }
     if (bbox && bbox.width > 0 && bbox.height > 0) {
-      setSelectedHighlightBox({
-        x: Math.max(0, Math.min(95, (bbox.x / 1280) * 100)),
-        y: Math.max(0, Math.min(95, (bbox.y / 720) * 100)),
-        width: Math.max(2, Math.min(100, (bbox.width / 1280) * 100)),
-        height: Math.max(2, Math.min(100, (bbox.height / 720) * 100)),
-        label,
-      });
+      const refW = bbox.screenshotWidth || 1280;
+      const refH = bbox.screenshotHeight || 720;
+      if (bbox.x >= 0 && bbox.y >= 0 && bbox.x + bbox.width <= refW + 8 && bbox.y + bbox.height <= refH + 8) {
+        setSelectedHighlightBox({
+          x: Math.max(0, Math.min(95, (bbox.x / refW) * 100)),
+          y: Math.max(0, Math.min(95, (bbox.y / refH) * 100)),
+          width: Math.max(2, Math.min(100, (bbox.width / refW) * 100)),
+          height: Math.max(2, Math.min(100, (bbox.height / refH) * 100)),
+          label,
+        });
+      } else {
+        setSelectedHighlightBox(null);
+      }
     } else {
       setSelectedHighlightBox(null);
     }
@@ -926,17 +932,24 @@ export default function ScanDetailPage() {
                 }}
                 loadImageWithAuth={loadImageWithAuth}
               />
-              {bbox && bbox.width > 0 && bbox.height > 0 && (
-                <div
-                  className="absolute border-2 border-red-500 bg-red-500/20 pointer-events-none rounded"
-                  style={{
-                    left: `${Math.max(0, Math.min(95, (bbox.x / 1280) * 100))}%`,
-                    top: `${Math.max(0, Math.min(95, (bbox.y / 720) * 100))}%`,
-                    width: `${Math.max(2, Math.min(100, (bbox.width / 1280) * 100))}%`,
-                    height: `${Math.max(2, Math.min(100, (bbox.height / 720) * 100))}%`,
-                  }}
-                />
-              )}
+              {bbox && bbox.width > 0 && bbox.height > 0 && (() => {
+                const refW = bbox.screenshotWidth || 1280;
+                const refH = bbox.screenshotHeight || 720;
+                if (bbox.x < 0 || bbox.y < 0 || bbox.x + bbox.width > refW + 8 || bbox.y + bbox.height > refH + 8) {
+                  return null;
+                }
+                return (
+                  <div
+                    className="absolute border-2 border-red-500 bg-red-500/20 pointer-events-none rounded"
+                    style={{
+                      left: `${Math.max(0, Math.min(95, (bbox.x / refW) * 100))}%`,
+                      top: `${Math.max(0, Math.min(95, (bbox.y / refH) * 100))}%`,
+                      width: `${Math.max(2, Math.min(100, (bbox.width / refW) * 100))}%`,
+                      height: `${Math.max(2, Math.min(100, (bbox.height / refH) * 100))}%`,
+                    }}
+                  />
+                );
+              })()}
             </div>
           )}
           agentTraceSection={

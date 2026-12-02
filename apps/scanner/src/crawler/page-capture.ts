@@ -1,4 +1,5 @@
 import type { Browser, BrowserContext, Page } from 'playwright';
+import { existsSync } from 'node:fs';
 import { writeFile, mkdir, readFile } from 'node:fs/promises';
 import { join, resolve, normalize } from 'node:path';
 import type { ManualCheckpoint, PageScanResult, ResolvedScanPipeline } from '@raawi-x/core';
@@ -514,6 +515,22 @@ export class PageCapture {
             const computedStylesStartedAt = Date.now();
             const { captureComputedStyles } = await import('./computed-styles-capture.js');
             const computedStyles = await captureComputedStyles(page);
+            if (computedStyles.screenshotMetadata) {
+              computedStyles.screenshotMetadata.captureMode = pl.screenshotMode === 'viewport' ? 'viewport' : 'full';
+              if (result.screenshotPath && existsSync(result.screenshotPath)) {
+                try {
+                  const { parsePngDimensions } = await import('../utils/image-evidence-validator.js');
+                  const pngBuf = await readFile(result.screenshotPath);
+                  const dims = parsePngDimensions(pngBuf);
+                  if (dims) {
+                    computedStyles.screenshotMetadata.screenshotWidth = dims.width;
+                    computedStyles.screenshotMetadata.screenshotHeight = dims.height;
+                  }
+                } catch {
+                  // ignore unreadable screenshot
+                }
+              }
+            }
             const computedStylesPath = join(pageDir, 'computed-styles.json');
             await writeFile(computedStylesPath, JSON.stringify(computedStyles, null, 2), 'utf-8');
             result.computedStylesPath = computedStylesPath;

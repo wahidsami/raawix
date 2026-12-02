@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { apiClient } from '../lib/api';
-import { Search, ExternalLink, AlertTriangle, X, FileText } from 'lucide-react';
+import { Search, ExternalLink, AlertTriangle, X, FileText, Camera } from 'lucide-react';
 import GlobalEntityScopeBanner from '../components/GlobalEntityScopeBanner';
 import { getWCAGRuleDescription } from '@raawi-x/core';
 import { getLocalizedIssueTitle, getLocalizedIssueMessage } from '../utils/localization-helpers';
@@ -12,6 +12,9 @@ import { compareFindingsSeverity } from '../utils/finding-sorting';
 
 interface Finding {
   id: string;
+  occurrenceId?: string;
+  parentFindingId?: string;
+  occurrenceIndex?: number;
   ruleId: string;
   wcagId?: string;
   level?: string;
@@ -19,12 +22,24 @@ interface Finding {
   status: string;
   confidence: string;
   message?: string;
+  selector?: string | null;
+  bbox?: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    screenshotWidth?: number;
+    screenshotHeight?: number;
+  } | null;
   site?: string;
   scanId?: string;
   pageUrl?: string;
+  pageNumber?: number;
   screenshotPath?: string;
   howToVerify?: string;
   evidence?: any[];
+  metadata?: Record<string, unknown> | null;
+  isHistoricalFallback?: boolean;
   rule?: {
     name?: string;
     description?: string;
@@ -40,6 +55,12 @@ export default function FindingsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedFinding, setSelectedFinding] = useState<Finding | null>(null);
+  const [screenshotModal, setScreenshotModal] = useState<{
+    url: string;
+    finding: Finding;
+    naturalWidth?: number;
+    naturalHeight?: number;
+  } | null>(null);
   const [scansForFilter, setScansForFilter] = useState<
     Array<{ scanId: string; hostname: string; startedAt: string }>
   >([]);
@@ -121,7 +142,9 @@ export default function FindingsPage() {
           (f) =>
             f.message?.toLowerCase().includes(searchLower) ||
             f.wcagId?.toLowerCase().includes(searchLower) ||
-            f.ruleId.toLowerCase().includes(searchLower)
+            f.ruleId.toLowerCase().includes(searchLower) ||
+            f.selector?.toLowerCase().includes(searchLower) ||
+            f.pageUrl?.toLowerCase().includes(searchLower)
         );
       }
       // DGA-18: Severity-first sorting (Critical -> Serious/High -> Moderate -> Low -> Passed)
@@ -333,7 +356,12 @@ export default function FindingsPage() {
                         </span>
                       </td>
                       <td className="px-6 py-4 text-sm">
-                        {getLocalizedIssueMessage(finding.message, t) || '-'}
+                        <div>{getLocalizedIssueMessage(finding.message, t) || '-'}</div>
+                        {finding.selector && (
+                          <code className="mt-1 inline-block max-w-[260px] truncate rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+                            {finding.selector}
+                          </code>
+                        )}
                       </td>
                       <td className="px-6 py-4">
                         <button
@@ -489,6 +517,17 @@ export default function FindingsPage() {
                 </div>
               )}
 
+              {selectedFinding.selector && (
+                <div>
+                  <dt className="text-sm font-medium text-muted-foreground">{t('findings.selector')}</dt>
+                  <dd className="mt-1">
+                    <code className="text-xs font-mono bg-muted px-2 py-1 rounded break-all">
+                      {selectedFinding.selector}
+                    </code>
+                  </dd>
+                </div>
+              )}
+
               {selectedFinding.howToVerify && (
                 <div>
                   <dt className="text-sm font-medium text-muted-foreground">{t('findings.howToVerify')}</dt>
@@ -496,19 +535,36 @@ export default function FindingsPage() {
                 </div>
               )}
 
-              {selectedFinding.screenshotPath && (
+              {(selectedFinding.screenshotPath || (selectedFinding.scanId && selectedFinding.pageNumber)) && (
                 <div>
                   <dt className="text-sm font-medium text-muted-foreground">{t('findings.evidence')} (Screenshot)</dt>
                   <dd className="mt-1">
-                    <a
-                      href={selectedFinding.screenshotPath.startsWith('http') ? selectedFinding.screenshotPath : `${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/api/media/${selectedFinding.screenshotPath.replace(/\\/g, '/').split('/').pop()}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-primary hover:underline flex items-center gap-1 text-sm"
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+                        const scanId = selectedFinding.scanId || '';
+                        const rel = (selectedFinding.screenshotPath || `pages/${selectedFinding.pageNumber || 1}/screenshot.png`).replace(/\\/g, '/');
+                        const artifactIdx = rel.indexOf('pages/');
+                        const subPath = artifactIdx >= 0 ? rel.slice(artifactIdx) : rel;
+                        const rawUrl = rel.startsWith('http')
+                          ? rel
+                          : `${apiUrl}/api/scan/${encodeURIComponent(scanId)}/artifact/${subPath}`;
+                        const token = localStorage.getItem('token');
+                        const resp = await fetch(rawUrl, {
+                          headers: token ? { Authorization: `Bearer ${token}` } : {},
+                        }).catch(() => null);
+                        if (resp && resp.ok) {
+                          const blob = await resp.blob();
+                          const blobUrl = URL.createObjectURL(blob);
+                          setScreenshotModal({ url: blobUrl, finding: selectedFinding });
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border bg-background hover:bg-muted text-sm font-medium text-primary"
                     >
-                      <ExternalLink className="w-3 h-3" />
+                      <Camera className="w-4 h-4" />
                       {t('findings.viewScreenshotEvidence')}
-                    </a>
+                    </button>
                   </dd>
                 </div>
               )}
@@ -542,6 +598,75 @@ export default function FindingsPage() {
           </div>
         )}
       </div>
+
+      {screenshotModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          onClick={() => setScreenshotModal(null)}
+        >
+          <div
+            className="relative max-w-5xl w-full max-h-[90vh] overflow-auto rounded-lg bg-card border border-border p-4 space-y-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <h3 className="font-semibold text-base truncate">
+                  {getLocalizedIssueTitle(screenshotModal.finding, t, currentLanguage)}
+                </h3>
+                {screenshotModal.finding.selector && (
+                  <code className="text-xs font-mono text-muted-foreground break-all">
+                    {screenshotModal.finding.selector}
+                  </code>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setScreenshotModal(null)}
+                aria-label={t('common.close')}
+                className="p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="relative inline-block w-full bg-muted/30 rounded overflow-hidden">
+              <img
+                src={screenshotModal.url}
+                alt={screenshotModal.finding.selector || 'Screenshot evidence'}
+                className="w-full h-auto block"
+                onLoad={(e) => {
+                  const img = e.currentTarget;
+                  if (img.naturalWidth && img.naturalHeight) {
+                    setScreenshotModal((prev) =>
+                      prev
+                        ? { ...prev, naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight }
+                        : null
+                    );
+                  }
+                }}
+              />
+              {screenshotModal.finding.bbox && (() => {
+                const bbox = screenshotModal.finding.bbox;
+                const refW = bbox.screenshotWidth || screenshotModal.naturalWidth || 1280;
+                const refH = bbox.screenshotHeight || screenshotModal.naturalHeight || 720;
+                if (bbox.x < 0 || bbox.y < 0 || bbox.x + bbox.width > refW + 8 || bbox.y + bbox.height > refH + 8) {
+                  return null;
+                }
+                return (
+                  <div
+                    className="pointer-events-none absolute border-[3px] border-red-500 bg-red-500/15 shadow-[0_0_0_2px_rgba(255,255,255,0.8)]"
+                    style={{
+                      left: `${(bbox.x / refW) * 100}%`,
+                      top: `${(bbox.y / refH) * 100}%`,
+                      width: `${(bbox.width / refW) * 100}%`,
+                      height: `${(bbox.height / refH) * 100}%`,
+                    }}
+                  />
+                );
+              })()}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -206,12 +206,30 @@ export interface ScanSummary {
 }
 
 // Rule engine types
+export interface EvidenceBoundingBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  coordinateSpace: 'document-css-pixels';
+  viewportWidth: number;
+  viewportHeight: number;
+  deviceScaleFactor: number;
+  screenshotWidth?: number;
+  screenshotHeight?: number;
+}
+
 export interface EvidenceItem {
   type: 'element' | 'screenshot' | 'html' | 'text' | 'url' | 'style';
   value: string;
   selector?: string;
   description?: string;
   property?: string; // For style evidence
+  bbox?: EvidenceBoundingBox;
+  domPath?: string;
+  elementTag?: string;
+  accessibleName?: string;
+  metadata?: Record<string, unknown>;
 }
 
 export type RuleStatus = 'pass' | 'fail' | 'needs_review' | 'na';
@@ -252,10 +270,12 @@ export interface PageArtifact {
 
 export interface ComputedFocusEvidence {
   selector: string;
+  domPath?: string;
   tagName: string;
   htmlSnippet: string;
   hasVisibleIndicator: boolean;
   methods: string[];
+  bbox?: EvidenceBoundingBox;
   styles?: {
     outlineWidth?: string;
     outlineStyle?: string;
@@ -267,6 +287,7 @@ export interface ComputedFocusEvidence {
 
 export interface ComputedContrastEvidence {
   selector: string;
+  domPath?: string;
   tagName: string;
   htmlSnippet: string;
   text: string;
@@ -276,10 +297,12 @@ export interface ComputedContrastEvidence {
   fontSize?: string;
   fontWeight?: string;
   isLargeText?: boolean;
+  bbox?: EvidenceBoundingBox;
 }
 
 export interface ComputedTargetSizeEvidence {
   selector: string;
+  domPath?: string;
   tagName: string;
   htmlSnippet: string;
   width: number;
@@ -287,23 +310,50 @@ export interface ComputedTargetSizeEvidence {
   isInlineLink: boolean;
   isNativeControl: boolean;
   hasSpacingExemption: boolean;
+  bbox?: EvidenceBoundingBox;
 }
 
 export interface ComputedFocusObscurationEvidence {
   selector: string;
+  domPath?: string;
   tagName: string;
   htmlSnippet: string;
   obscuredRatio: number;
   obscuringSelectors: string[];
   hasScrollPadding: boolean;
+  bbox?: EvidenceBoundingBox;
+}
+
+export interface ComputedElementGeometry {
+  selector: string;
+  domPath?: string;
+  tagName: string;
+  bbox: EvidenceBoundingBox;
+}
+
+export interface ComputedScreenshotMetadata {
+  viewportWidth: number;
+  viewportHeight: number;
+  documentWidth: number;
+  documentHeight: number;
+  deviceScaleFactor: number;
+  captureMode?: 'full' | 'viewport';
+  screenshotWidth?: number;
+  screenshotHeight?: number;
 }
 
 export interface ComputedStyleData {
+  screenshotMetadata?: ComputedScreenshotMetadata;
+  elementGeometry?: ComputedElementGeometry[];
   focus?: {
     sampledElements: ComputedFocusEvidence[];
+    totalEligible?: number;
+    evaluatedCount?: number;
   };
   contrast?: {
     sampledElements: ComputedContrastEvidence[];
+    totalEligible?: number;
+    evaluatedCount?: number;
   };
   targetSizes?: {
     sampledElements: ComputedTargetSizeEvidence[];

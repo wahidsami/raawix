@@ -556,30 +556,87 @@ export const wcag2413Rule: Rule = {
       };
     }
 
-    // Inspect if focus styles strip outline without replacement
+    const sampledFocus = page.computedStyles?.focus?.sampledElements || [];
     const stripsOutline = page.html.includes('outline: none') || page.html.includes('outline:none') ||
                           page.html.includes('outline: 0') || page.html.includes('outline:0');
+    const hasAlternativeIndicator = page.html.includes('box-shadow') || page.html.includes('border-color');
+    const screenshotMeta = page.computedStyles?.screenshotMetadata;
 
-    if (stripsOutline) {
-      const hasAlternativeIndicator = page.html.includes('box-shadow') || page.html.includes('border-color');
-      if (!hasAlternativeIndicator) {
+    if (sampledFocus.length > 0) {
+      const targetEvidence: EvidenceItem[] = sampledFocus.map((e) => {
+        const bbox = e.bbox
+          ? {
+              ...e.bbox,
+              screenshotWidth: screenshotMeta?.screenshotWidth ?? e.bbox.screenshotWidth,
+              screenshotHeight: screenshotMeta?.screenshotHeight ?? e.bbox.screenshotHeight,
+            }
+          : undefined;
+        return {
+          type: 'element',
+          value: e.htmlSnippet || `<${e.tagName}>`,
+          selector: e.selector,
+          domPath: e.domPath,
+          elementTag: e.tagName,
+          bbox,
+          description: e.hasVisibleIndicator
+            ? `Focus indicator observed (${e.methods.join(', ') || 'computed style'}); manual review required to verify 3:1 contrast and >=2px perimeter area.`
+            : 'No computed focus outline/box-shadow/border change detected; verify focus appearance (3:1 contrast and 2px thickness) manually.',
+          metadata: {
+            targetStatus: 'needs_review',
+            focusApplied: true,
+            hasVisibleIndicator: e.hasVisibleIndicator,
+            methods: e.methods,
+            styles: e.styles,
+            deterministicTestable: false,
+          },
+        };
+      });
+
+      if (stripsOutline && !hasAlternativeIndicator && sampledFocus.every((e) => !e.hasVisibleIndicator)) {
         return {
           ruleId: 'wcag-2.4.13',
           wcagId: '2.4.13',
-      level: 'AAA',
+          level: 'AAA',
           status: 'fail',
           confidence: 'medium',
-          evidence: [
-            {
-              type: 'style',
-              value: 'outline: none / outline: 0 without alternative visible focus indicator',
-              description: 'Focus indicator is removed without an equivalent high-contrast indicator.',
-            },
-          ],
+          evidence: targetEvidence.map((ev) => ({
+            ...ev,
+            metadata: { ...(ev.metadata || {}), targetStatus: 'fail' },
+          })),
           howToVerify: 'Restore visible focus outline with at least 2px thickness and 3:1 contrast ratio.',
           message: 'Found outline suppression without alternative focus indicator (violates 2.4.13).',
         };
       }
+
+      return {
+        ruleId: 'wcag-2.4.13',
+        wcagId: '2.4.13',
+        level: 'AAA',
+        status: 'needs_review',
+        confidence: 'low',
+        evidence: targetEvidence,
+        howToVerify: 'Measure the contrast and area of focus indicators across all states using browser DevTools.',
+        message: 'Focus indicators present; manual review required to verify 3:1 contrast and 2px thickness.',
+      };
+    }
+
+    if (stripsOutline && !hasAlternativeIndicator) {
+      return {
+        ruleId: 'wcag-2.4.13',
+        wcagId: '2.4.13',
+        level: 'AAA',
+        status: 'fail',
+        confidence: 'medium',
+        evidence: [
+          {
+            type: 'style',
+            value: 'outline: none / outline: 0 without alternative visible focus indicator',
+            description: 'Focus indicator is removed without an equivalent high-contrast indicator.',
+          },
+        ],
+        howToVerify: 'Restore visible focus outline with at least 2px thickness and 3:1 contrast ratio.',
+        message: 'Found outline suppression without alternative focus indicator (violates 2.4.13).',
+      };
     }
 
     return {

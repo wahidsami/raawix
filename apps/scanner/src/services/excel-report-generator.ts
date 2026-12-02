@@ -141,6 +141,7 @@ export class ExcelReportGenerator {
       : `Unified Accessibility Report - ${report.scanId}`;
 
     this.addExecutiveSummarySheet(workbook, report, locale, isRTL);
+    this.addOccurrencesSheet(workbook, report, locale, isRTL);
     this.addFindingsSheet(workbook, report, locale, isRTL);
 
     if (report.agentAnalysis.enabled || report.agentAnalysis.observationCount > 0) {
@@ -235,7 +236,8 @@ export class ExcelReportGenerator {
         reviewItemsNote,
       ],
       [isRTL ? 'الصفحات المقيمة' : 'Pages Evaluated', report.coverage.pagesEvaluated, pagesWithFailuresNote],
-      [isRTL ? 'النتائج القابلة للإجراء' : 'Actionable Findings', report.counts.actionableFindings, `${report.counts.failedRuleInstances} ${isRTL ? 'فشل' : 'fail'} + ${report.counts.needsReviewResults} ${isRTL ? 'مراجعة' : 'needs review'}`],
+      [isRTL ? 'التكرارات الفردية القابلة للإجراء' : 'Actionable Element Occurrences', report.occurrenceCounts?.actionableOccurrences ?? report.counts.actionableFindings, report.occurrenceCounts ? `${report.occurrenceCounts.failedOccurrences} ${isRTL ? 'فشل' : 'fail'} + ${report.occurrenceCounts.needsReviewOccurrences} ${isRTL ? 'مراجعة' : 'needs review'}` : ''],
+      [isRTL ? 'تقييمات القواعد القابلة للإجراء' : 'Actionable Rule Evaluations', report.counts.actionableFindings, `${report.counts.failedRuleInstances} ${isRTL ? 'فشل' : 'fail'} + ${report.counts.needsReviewResults} ${isRTL ? 'مراجعة' : 'needs review'}`],
       [isRTL ? 'سجلات تقييم القواعد (باستثناء N/A)' : 'Rule Evaluation Records (excl. N/A)', report.counts.ruleEvaluationRecords, isRTL ? 'فشل + يحتاج مراجعة + ناجح' : 'Fail + Needs Review + Pass'],
       [isRTL ? 'أنواع النتائج الفريدة' : 'Unique Finding Types', report.counts.uniqueFindingTypes, isRTL ? 'تركيبات فريدة من القاعدة والحالة' : 'Distinct (rule/WCAG criterion + status) combinations'],
       [isRTL ? 'إجمالي سجلات التقييم (شاملاً N/A)' : 'Total Evaluation Records (incl. N/A)', report.counts.findingOccurrences, isRTL ? 'جميع سجلات التقييم الآلية المسجلة' : 'All automated rule evaluation rows recorded'],
@@ -256,6 +258,93 @@ export class ExcelReportGenerator {
     for (const r of rows) {
       const added = sheet.addRow(r);
       added.alignment = { vertical: 'middle', wrapText: true };
+    }
+  }
+
+  private addOccurrencesSheet(
+    workbook: ExcelJS.Workbook,
+    report: UnifiedScanReport,
+    locale: 'en' | 'ar',
+    isRTL: boolean
+  ): void {
+    const sheet = workbook.addWorksheet(isRTL ? 'تكرارات النتائج الفردية' : 'Finding Occurrences', {
+      views: [{ state: 'frozen', ySplit: 1, rightToLeft: isRTL }],
+    });
+
+    sheet.columns = [
+      { key: 'occurrenceId', width: 18 },
+      { key: 'parentFindingId', width: 18 },
+      { key: 'scanId', width: 22 },
+      { key: 'pageNumber', width: 10 },
+      { key: 'pageUrl', width: 34 },
+      { key: 'wcagId', width: 12 },
+      { key: 'level', width: 10 },
+      { key: 'severity', width: 13 },
+      { key: 'status', width: 14 },
+      { key: 'elementTag', width: 14 },
+      { key: 'selector', width: 34 },
+      { key: 'diagnostic', width: 42 },
+      { key: 'metadata', width: 28 },
+      { key: 'recommendation', width: 38 },
+      { key: 'evidenceId', width: 14 },
+    ];
+
+    const header = sheet.addRow([
+      isRTL ? 'معرف التكرار' : 'Occurrence ID',
+      isRTL ? 'معرف النتيجة الأم' : 'Parent Finding ID',
+      isRTL ? 'معرف الفحص' : 'Scan ID',
+      isRTL ? 'الصفحة #' : 'Page #',
+      isRTL ? 'رابط الصفحة' : 'Page URL',
+      isRTL ? 'معيار WCAG' : 'WCAG ID',
+      isRTL ? 'المستوى' : 'Level',
+      isRTL ? 'الشدة (DGA-18)' : 'Severity (DGA-18)',
+      isRTL ? 'الحالة' : 'Status',
+      isRTL ? 'نوع العنصر' : 'Element Tag / Type',
+      isRTL ? 'محدد العنصر (CSS)' : 'CSS Selector',
+      isRTL ? 'الوصف التشخيصي' : 'Diagnostic Description',
+      isRTL ? 'بيانات الهدف' : 'Target Metadata',
+      isRTL ? 'التوصية' : 'Recommendation',
+      isRTL ? 'معرف الدليل المرئي' : 'Visual Evidence ID',
+    ]);
+    styleHeaderRow(header);
+
+    const rowsSource = report.occurrences || [];
+    for (const occ of rowsSource) {
+      const diagnostic = getLocalizedFindingMessage(occ.diagnostic, locale);
+      const metadataStr = occ.metadata ? JSON.stringify(occ.metadata) : '—';
+      const recommendation =
+        (occ.wcagId ? getWCAGRuleTitle(occ.wcagId, locale) : null) || occ.recommendedAction || '—';
+
+      const row = sheet.addRow([
+        occ.occurrenceId,
+        occ.findingId,
+        report.scanId,
+        occ.pageNumber,
+        occ.pageUrl,
+        occ.wcagId || occ.ruleId,
+        occ.level || 'N/A',
+        localizeSeverity(occ.severity, locale),
+        localizeStatus(occ.status, locale),
+        occ.elementTag || '—',
+        occ.selector || '—',
+        diagnostic,
+        metadataStr,
+        recommendation,
+        occ.evidenceIds[0] || '—',
+      ]);
+      row.alignment = { vertical: 'top', wrapText: true };
+
+      const fillHex = occ.status !== 'pass' && occ.status !== 'na' ? severityFillColor(occ.severity) : null;
+      if (fillHex) {
+        row.getCell(8).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fillHex } };
+      }
+    }
+
+    if (rowsSource.length > 0) {
+      sheet.autoFilter = {
+        from: 'A1',
+        to: `O${rowsSource.length + 1}`,
+      };
     }
   }
 

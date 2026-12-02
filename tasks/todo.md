@@ -1248,3 +1248,39 @@
 - [x] Update `ScanDetailPage.tsx` (`getScreenshotUrl` relative path normalization, `Bearer ${token}` trim, modal broken-image error state).
 - [x] Add comprehensive regression tests covering capture/metadata normalization, API retrieval (200 PNG, 404 missing, 401 unauthorized, path traversal 400), and Dashboard E2E thumbnail + lightbox loading with real PNGs.
 - [x] Build `@raawi-x/core`, `@raawi-x/scanner`, `report-ui`; run all test suites; write `RAAWI_MISSION_12_2_SCREENSHOT_EVIDENCE_PIPELINE_REPORT.md`; commit and push to `origin/feature/semantic-core`.
+
+
+---
+
+# Tasks — RAAWI-MISSION-12.4: Occurrence-Level Finding Architecture & Individual Visual Evidence
+
+**Mission ID:** `RAAWI-MISSION-12.4`  
+**Branch:** `feature/semantic-core`  
+**Baseline:** `5815fdfe5f1c95c8766b510e0455aac4bc53ada6`  
+
+## Implementation Checklist
+- [ ] **Phase 1 (`@raawi-x/core`):** Add `EvidenceBoundingBox`, `UnifiedFindingOccurrence`, `OccurrenceVisualEvidence`, `UnifiedOccurrenceCounts`, `generateOccurrenceId`, `deduplicateOccurrences`, and extend `EvidenceItem` & `ComputedStyleData` (no DB migration).
+- [ ] **Phase 2 (Capture & Rules):** Update `computed-styles-capture.ts`, `page-capture.ts`, `wcag-rules.ts` (`4.1.2`, `1.1.1`, `1.4.3`, `2.4.7`, `2.4.4`), and `wcag-2-2-rules.ts` (`2.4.13`) to emit unique `:nth-of-type` selectors, `domPath`, document-CSS-pixel `bbox`, `screenshotMetadata`, explicit sampling coverage, and per-target records.
+- [ ] **Phase 3 & 6 (`unified-report-builder.ts`):** Expand `Finding.evidenceJson[]` into `UnifiedFindingOccurrence[]` and per-occurrence `visualEvidence[]` with deterministic deduplication and historical-scan graceful fallback, preserving rule-level `scores`.
+- [ ] **Phase 4 (`thumbnail-highlighter.ts`, `ScanDetailPage.tsx`):** Use true `screenshotWidth`/`screenshotHeight` (no hardcoded `720px`) for bounding-box overlays in Dashboard, PDF, and Excel thumbnails.
+- [ ] **Phase 7 (Dashboard Technical View):** Group by WCAG criterion with expandable individual occurrences, "Expand All", occurrence-level search/filter, and per-occurrence screenshot modal.
+- [ ] **Phase 8 (Findings Workspace):** Expand `GET /api/findings` and `FindingsPage.tsx` to expose individual occurrences with parent finding identity and screenshot inspection.
+- [ ] **Phase 9 (Scan Comparison):** Expand `scan-comparator.ts` & `scan-detail.ts` to fingerprint and compare every individual occurrence across scans.
+- [ ] **Phase 10 (PDF & Excel):** Render individual occurrences in PDF and 7-sheet Excel (`Executive Summary`, `Rule Evaluations`, `Finding Occurrences`, `Raawi Agent Analysis`, `Visual Evidence`, `Remediation Recommendations`, `Methodology & Coverage`).
+- [ ] **Phase 11–15 (Fixtures A–J, E2E, Builds, Report & Push):** Verify all fixtures, builds (`@raawi-x/core`, `@raawi-x/rules`, `@raawi-x/scanner`, `report-ui`), full test suites, write `RAAWI_MISSION_12_4_OCCURRENCE_LEVEL_IMPLEMENTATION_REPORT.md`, commit and push to `origin/feature/semantic-core`.
+
+
+---
+
+# Tasks — Mission 12.4: Occurrence-Level Finding Architecture & Individual Visual Evidence
+
+**Mission ID:** `RAAWI-MISSION-12.4`  
+**Branch:** `feature/semantic-core`
+
+- [x] Phase 1: Extend `@raawi-x/core` contracts (`EvidenceItem`, `ComputedStyleData`, `UnifiedFindingOccurrence`, `UnifiedOccurrenceCounts`, `generateTargetFingerprint`, `generateOccurrenceId`, `deduplicateOccurrences`).
+- [x] Phase 2: Update capture (`computed-styles-capture.ts`, `page-capture.ts`) and WCAG rules (`wcag-rules.ts`, `wcag-2-2-rules.ts`) with `:nth-of-type` selectors, `document-css-pixels` bboxes, `screenshotMetadata`, raised caps, `1.4.3` `needsReview`, and `2.4.13` target-level checks.
+- [x] Phase 3: Expand `unified-report-builder.ts` to emit `occurrences`, per-occurrence `visualEvidence`, `occurrenceCounts`, and `isHistoricalFallback` while keeping rule-level `scores`.
+- [x] Phase 4: Update `scan-comparator.ts` + `scan-detail.ts`, `dashboard.ts` (`GET /api/findings`), `unified-pdf-builder.ts`, and `excel-report-generator.ts` (`Finding Occurrences` / `تكرارات النتائج الفردية`).
+- [x] Phase 5: Update `ScanDetailPage.tsx`, `UnifiedScanReportView.tsx`, `FindingsPage.tsx`, and `api.ts` (full-page bbox scaling, grouped occurrences, authenticated screenshot inspection).
+- [x] Phase 6: Add Fixtures A–J regression suite (`mission-12-4-occurrence-pipeline.test.ts`) and verify full builds + `pnpm --filter @raawi-x/scanner test -- run` (39/39 files, 315/315 tests) + `pnpm test:report-ui:a11y` (13/13 tests).
+- [x] Phase 7: Write `RAAWI_MISSION_12_4_OCCURRENCE_LEVEL_IMPLEMENTATION_REPORT.md`, commit, and push to `origin/feature/semantic-core`.

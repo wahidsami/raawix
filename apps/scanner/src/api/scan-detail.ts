@@ -34,6 +34,7 @@ import {
 } from '../utils/normalized-issue.js';
 import {
   compareScanFindings,
+  expandFindingEvidenceToComparatorInputs,
   generateFindingFingerprint,
   type ScanComparisonCompatibility,
   type ScanComparisonMetadata,
@@ -581,29 +582,24 @@ export function evaluateScanComparison(
     return (scan.pages || []).flatMap((page: any) =>
       (page.findings || [])
         .filter((f: any) => f.status === 'fail' || f.status === 'needs_review')
-        .map((f: any) => {
-          const evidenceArr = Array.isArray(f.evidenceJson) ? f.evidenceJson : [];
-          const firstSelector = evidenceArr.find((e: any) => e?.selector)?.selector || null;
-          return {
+        .flatMap((f: any) =>
+          expandFindingEvidenceToComparatorInputs({
             pageUrl: page.url,
+            pageNumber: page.pageNumber,
             wcagId: f.wcagId,
             ruleId: f.ruleId,
             level: f.level || null,
-            category: 'rule' as const,
-            selector: firstSelector,
-            title: f.message || f.ruleId,
-            message: f.message || undefined,
             status: f.status,
             severity: deriveSeverityFromLevel(f.level, f.status),
             confidence: f.confidence,
+            message: f.message,
             howToVerify: f.howToVerify,
-            evidence: evidenceArr,
+            evidenceJson: f.evidenceJson,
             screenshotUrl: page.screenshotPath
               ? `/api/scan/${encodeURIComponent(scan.scanId)}/artifact/pages/${page.pageNumber}/screenshot.png`
               : undefined,
-            pageNumber: page.pageNumber,
-          };
-        })
+          })
+        )
     );
   };
 

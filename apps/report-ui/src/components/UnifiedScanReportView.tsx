@@ -1,15 +1,18 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Bot,
   Camera,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   ClipboardCopy,
   Eye,
   FileCheck2,
   Info,
   Layers,
+  Search,
   ShieldAlert,
   Sparkles,
   Wrench,
@@ -19,6 +22,7 @@ import {
   getLocalizedFindingMessage,
   getWCAGRuleTitle,
   type UnifiedBoundingBox,
+  type UnifiedFindingOccurrence,
   type UnifiedScanReport,
   type UnifiedSeverity,
 } from '@raawi-x/core';
@@ -67,6 +71,9 @@ export const UnifiedScanReportView: React.FC<UnifiedScanReportViewProps> = ({
   const isRTL = locale === 'ar';
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [findingFilter, setFindingFilter] = useState<'non_pass' | 'all'>('non_pass');
+  const [occSearch, setOccSearch] = useState('');
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+  const [allExpanded, setAllExpanded] = useState(true);
 
   const copyText = async (key: string, text: string) => {
     try {
@@ -102,7 +109,111 @@ export const UnifiedScanReportView: React.FC<UnifiedScanReportViewProps> = ({
   };
 
   const nonPassFindings = report.findings.filter((f) => f.status === 'fail' || f.status === 'needs_review');
-  const visibleFindings = findingFilter === 'non_pass' ? nonPassFindings : report.findings;
+
+  const visualEvidenceById = useMemo(
+    () => new Map(report.visualEvidence.map((v) => [v.evidenceId, v])),
+    [report.visualEvidence]
+  );
+  const pageScreenshotByNumber = useMemo(
+    () => new Map(report.pages.map((p) => [p.pageNumber, p.screenshotPath])),
+    [report.pages]
+  );
+
+  const allOccurrences: UnifiedFindingOccurrence[] = useMemo(() => {
+    if (report.occurrences && report.occurrences.length > 0) {
+      return report.occurrences;
+    }
+    return report.findings.map((f) => ({
+      occurrenceId: f.id,
+      identityVersion: 'occ-v1',
+      targetFingerprint: f.id,
+      findingId: f.id,
+      findingCode: f.findingCode,
+      scanId: report.scanId,
+      pageNumber: f.pageNumber,
+      pageUrl: f.pageUrl,
+      wcagId: f.wcagId,
+      ruleId: f.ruleId,
+      level: f.level,
+      severity: f.severity,
+      status: f.status,
+      selector: f.selector,
+      domPath: null,
+      elementTag: null,
+      accessibleName: null,
+      domSnippet: f.domSnippet,
+      diagnostic: f.message,
+      howToVerify: f.howToVerify,
+      recommendedAction: f.recommendation,
+      boundingBox: f.bbox,
+      evidenceIds: f.visualEvidenceId ? [f.visualEvidenceId] : [],
+      isHistoricalFallback: true,
+    }));
+  }, [report.occurrences, report.findings, report.scanId]);
+
+  const nonPassOccurrences = useMemo(
+    () => allOccurrences.filter((o) => o.status === 'fail' || o.status === 'needs_review'),
+    [allOccurrences]
+  );
+
+  const visibleOccurrences = useMemo(() => {
+    const base = findingFilter === 'non_pass' ? nonPassOccurrences : allOccurrences;
+    const q = occSearch.trim().toLowerCase();
+    if (!q) return base;
+    return base.filter(
+      (o) =>
+        o.occurrenceId.toLowerCase().includes(q) ||
+        (o.wcagId || '').toLowerCase().includes(q) ||
+        o.ruleId.toLowerCase().includes(q) ||
+        (o.selector || '').toLowerCase().includes(q) ||
+        o.diagnostic.toLowerCase().includes(q) ||
+        o.pageUrl.toLowerCase().includes(q)
+    );
+  }, [allOccurrences, nonPassOccurrences, findingFilter, occSearch]);
+
+  const groupedOccurrences = useMemo(() => {
+    const groups = new Map<
+      string,
+      {
+        key: string;
+        wcagId: string | null;
+        ruleId: string;
+        level: string | null;
+        severity: UnifiedSeverity;
+        status: string;
+        items: UnifiedFindingOccurrence[];
+      }
+    >();
+    for (const occ of visibleOccurrences) {
+      const key = `${occ.wcagId || occ.ruleId}::${occ.status}`;
+      const existing = groups.get(key);
+      if (!existing) {
+        groups.set(key, {
+          key,
+          wcagId: occ.wcagId,
+          ruleId: occ.ruleId,
+          level: occ.level,
+          severity: occ.severity,
+          status: occ.status,
+          items: [occ],
+        });
+      } else {
+        existing.items.push(occ);
+      }
+    }
+    return Array.from(groups.values());
+  }, [visibleOccurrences]);
+
+  const toggleAllGroups = () => {
+    const nextExpanded = !allExpanded;
+    setAllExpanded(nextExpanded);
+    const nextState: Record<string, boolean> = {};
+    if (!nextExpanded) {
+      for (const g of groupedOccurrences) nextState[g.key] = true;
+    }
+    setCollapsedGroups(nextState);
+  };
+
   const hasAgentSection = report.agentAnalysis.enabled || report.agentAnalysis.observationCount > 0;
   const hasVisualEvidence = report.visualEvidence.length > 0;
 
@@ -282,8 +393,13 @@ export const UnifiedScanReportView: React.FC<UnifiedScanReportViewProps> = ({
               <div className="text-xl font-bold mt-1">{report.coverage.pagesEvaluated}</div>
             </div>
             <div>
-              <div className="text-xs text-muted-foreground">{isRTL ? 'قابلة للإجراء' : 'Actionable'}</div>
-              <div className="text-xl font-bold mt-1">{report.counts.actionableFindings}</div>
+              <div className="text-xs text-muted-foreground">{isRTL ? 'التكرارات الفردية' : 'Actionable Occurrences'}</div>
+              <div className="text-xl font-bold mt-1">
+                {report.occurrenceCounts?.actionableOccurrences ?? report.counts.actionableFindings}
+              </div>
+              <div className="text-[11px] text-muted-foreground mt-0.5">
+                {report.counts.actionableFindings} {isRTL ? 'تقييم قاعدة' : 'rule evals'}
+              </div>
             </div>
             <div>
               <div className="text-xs text-muted-foreground">{isRTL ? 'سجلات التقييم (بدون N/A)' : 'Evaluated (excl. N/A)'}</div>
@@ -315,7 +431,18 @@ export const UnifiedScanReportView: React.FC<UnifiedScanReportViewProps> = ({
           </h2>
 
           {viewMode === 'technical' && (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-muted-foreground absolute start-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={occSearch}
+                  onChange={(e) => setOccSearch(e.target.value)}
+                  placeholder={isRTL ? 'بحث في المحدد أو المعيار...' : 'Filter selector, WCAG, URL...'}
+                  aria-label={isRTL ? 'بحث في التكرارات' : 'Filter occurrences'}
+                  className="ps-8 pe-3 py-1.5 rounded-md text-xs border border-border bg-background w-48 sm:w-56"
+                />
+              </div>
               <button
                 type="button"
                 onClick={() => setFindingFilter('non_pass')}
@@ -325,7 +452,7 @@ export const UnifiedScanReportView: React.FC<UnifiedScanReportViewProps> = ({
                     : 'bg-background border-border'
                 }`}
               >
-                {isRTL ? `المشاكل والمراجعة (${nonPassFindings.length})` : `Issues & Review (${nonPassFindings.length})`}
+                {isRTL ? `المشاكل والمراجعة (${nonPassOccurrences.length})` : `Issues & Review (${nonPassOccurrences.length})`}
               </button>
               <button
                 type="button"
@@ -336,8 +463,23 @@ export const UnifiedScanReportView: React.FC<UnifiedScanReportViewProps> = ({
                     : 'bg-background border-border'
                 }`}
               >
-                {isRTL ? `الكل (${report.findings.length})` : `All (${report.findings.length})`}
+                {isRTL ? `الكل (${allOccurrences.length})` : `All (${allOccurrences.length})`}
               </button>
+              {groupedOccurrences.length > 0 && (
+                <button
+                  type="button"
+                  onClick={toggleAllGroups}
+                  className="px-3 py-1.5 rounded-md text-xs font-medium border border-border bg-background hover:bg-muted"
+                >
+                  {allExpanded
+                    ? isRTL
+                      ? 'طي الكل'
+                      : 'Collapse All'
+                    : isRTL
+                      ? 'توسيع الكل'
+                      : 'Expand All'}
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -379,132 +521,197 @@ export const UnifiedScanReportView: React.FC<UnifiedScanReportViewProps> = ({
             )}
           </div>
         ) : (
-          <>
-            {/* Desktop Technical Table */}
-            <div className="hidden md:block overflow-x-auto">
-              <table className="w-full text-sm border-collapse">
-                <thead>
-                  <tr className="border-b border-border text-start text-xs text-muted-foreground">
-                    <th className="py-2.5 px-3">{isRTL ? 'المعرف' : 'ID'}</th>
-                    <th className="py-2.5 px-3">{isRTL ? 'الشدة' : 'Severity'}</th>
-                    <th className="py-2.5 px-3">WCAG</th>
-                    <th className="py-2.5 px-3">{isRTL ? 'الحالة' : 'Status'}</th>
-                    <th className="py-2.5 px-3">{isRTL ? 'التشخيص والمحدد' : 'Diagnostic & Selector'}</th>
-                    <th className="py-2.5 px-3">{isRTL ? 'الصفحة' : 'Page'}</th>
-                    <th className="py-2.5 px-3">{isRTL ? 'الأدلة' : 'Evidence'}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {visibleFindings.slice(0, 200).map((f) => (
-                    <tr key={f.id} className="hover:bg-muted/30 align-top">
-                      <td className="py-3 px-3 font-mono text-xs whitespace-nowrap" dir="ltr">
-                        <div>{f.findingCode}</div>
-                        <button
-                          type="button"
-                          onClick={() => copyText(`id-${f.id}`, f.findingCode)}
-                          className="mt-1 inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground"
-                        >
-                          {copiedId === `id-${f.id}` ? <Check className="w-3 h-3 text-emerald-600" /> : <ClipboardCopy className="w-3 h-3" />}
-                          {copiedId === `id-${f.id}` ? t('unifiedReport.copied') : t('unifiedReport.copyId')}
-                        </button>
-                      </td>
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <span className={`px-2 py-0.5 rounded border text-xs font-semibold ${severityBadgeClass(f.severity)}`}>
-                          {severityLabel(f.severity)}
-                        </span>
-                      </td>
-                      <td className="py-3 px-3 whitespace-nowrap text-xs" dir="ltr">
-                        <div className="font-semibold">{f.wcagId || f.ruleId}</div>
-                        <div className="text-muted-foreground">{f.level || 'N/A'}</div>
-                      </td>
-                      <td className="py-3 px-3 whitespace-nowrap text-xs">{statusLabel(f.status)}</td>
-                      <td className="py-3 px-3 space-y-1 max-w-md">
-                        <div>{getLocalizedFindingMessage(f.message, locale)}</div>
-                        {f.selector && (
-                          <div className="flex items-center gap-2 text-xs font-mono text-muted-foreground" dir="ltr">
-                            <span className="truncate max-w-[260px]">{f.selector}</span>
-                            <button
-                              type="button"
-                              onClick={() => copyText(`sel-${f.id}`, f.selector!)}
-                              className="inline-flex items-center gap-1 hover:text-foreground shrink-0"
-                              title={t('unifiedReport.copySelector')}
-                            >
-                              {copiedId === `sel-${f.id}` ? <Check className="w-3 h-3 text-emerald-600" /> : <ClipboardCopy className="w-3 h-3" />}
-                            </button>
-                          </div>
-                        )}
-                        {f.howToVerify && (
-                          <div className="text-xs text-muted-foreground">
-                            <strong>{t('unifiedReport.howToVerify')}: </strong>
-                            {getLocalizedFindingMessage(f.howToVerify, locale)}
-                          </div>
-                        )}
-                      </td>
-                      <td className="py-3 px-3 text-xs" dir="ltr">
-                        <div>#{f.pageNumber}</div>
-                        <div className="text-muted-foreground truncate max-w-[180px]" title={f.pageUrl}>
-                          {f.pageUrl}
-                        </div>
-                      </td>
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        {f.screenshotPath ? (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onInspectScreenshot(
-                                f.screenshotPath!,
-                                f.bbox,
-                                `${f.findingCode} (${f.wcagId || f.ruleId})`
-                              )
-                            }
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-border bg-background hover:bg-muted text-xs"
-                          >
-                            <Camera className="w-3.5 h-3.5" />
-                            {t('unifiedReport.inspectScreenshot')}
-                          </button>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">—</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Mobile / Tablet Stacked Cards */}
-            <div className="md:hidden space-y-3">
-              {visibleFindings.slice(0, 100).map((f) => (
-                <div key={f.id} className="rounded-lg border border-border bg-background p-4 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs" dir="ltr">{f.findingCode}</span>
-                    <span className={`px-2 py-0.5 rounded border text-xs font-semibold ${severityBadgeClass(f.severity)}`}>
-                      {severityLabel(f.severity)}
-                    </span>
-                  </div>
-                  <div className="text-xs text-muted-foreground" dir="ltr">
-                    {f.wcagId || f.ruleId} ({f.level || 'N/A'}) • #{f.pageNumber} {f.pageUrl}
-                  </div>
-                  <p className="text-sm">{getLocalizedFindingMessage(f.message, locale)}</p>
-                  {f.selector && (
-                    <code className="block text-xs bg-muted p-2 rounded overflow-x-auto" dir="ltr">
-                      {f.selector}
-                    </code>
-                  )}
-                  {f.screenshotPath && (
+          <div className="space-y-4">
+            {groupedOccurrences.length === 0 ? (
+              <div className="p-4 rounded-lg border border-border bg-background text-sm text-muted-foreground">
+                {isRTL ? 'لا توجد تكرارات مطابقة.' : 'No matching finding occurrences.'}
+              </div>
+            ) : (
+              groupedOccurrences.map((group) => {
+                const isCollapsed = Boolean(collapsedGroups[group.key]);
+                const wcagTitle = group.wcagId ? getWCAGRuleTitle(group.wcagId, locale) : null;
+                return (
+                  <div key={group.key} className="rounded-lg border border-border bg-background overflow-hidden">
                     <button
                       type="button"
-                      onClick={() => onInspectScreenshot(f.screenshotPath!, f.bbox, f.findingCode)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded border border-border text-xs font-medium"
+                      onClick={() =>
+                        setCollapsedGroups((prev) => ({ ...prev, [group.key]: !prev[group.key] }))
+                      }
+                      aria-expanded={!isCollapsed}
+                      className="w-full flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-muted/40 hover:bg-muted/70 text-start border-b border-border"
                     >
-                      <Camera className="w-3.5 h-3.5" />
-                      {t('unifiedReport.inspectScreenshot')}
+                      <div className="flex flex-wrap items-center gap-2">
+                        {isCollapsed ? (
+                          <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
+                        ) : (
+                          <ChevronDown className="w-4 h-4 text-muted-foreground shrink-0" />
+                        )}
+                        <span className={`px-2 py-0.5 rounded border text-xs font-semibold ${severityBadgeClass(group.severity)}`}>
+                          {severityLabel(group.severity)}
+                        </span>
+                        <span className="font-mono text-xs font-semibold" dir="ltr">
+                          {group.wcagId || group.ruleId} ({group.level || 'N/A'})
+                        </span>
+                        {wcagTitle && <span className="text-sm font-semibold">{wcagTitle}</span>}
+                        <span className="text-xs text-muted-foreground">• {statusLabel(group.status)}</span>
+                      </div>
+                      <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary text-xs font-semibold">
+                        {group.items.length}{' '}
+                        {isRTL
+                          ? group.items.length === 1
+                            ? 'تكرار'
+                            : 'تكرارات'
+                          : group.items.length === 1
+                            ? 'occurrence'
+                            : 'occurrences'}
+                      </span>
                     </button>
-                  )}
-                </div>
-              ))}
-            </div>
-          </>
+
+                    {!isCollapsed && (
+                      <>
+                        {/* Desktop Technical Table */}
+                        <div className="hidden md:block overflow-x-auto">
+                          <table className="w-full text-sm border-collapse">
+                            <thead>
+                              <tr className="border-b border-border text-start text-xs text-muted-foreground">
+                                <th className="py-2.5 px-3">{isRTL ? 'المعرف' : 'ID'}</th>
+                                <th className="py-2.5 px-3">{isRTL ? 'الشدة' : 'Severity'}</th>
+                                <th className="py-2.5 px-3">WCAG</th>
+                                <th className="py-2.5 px-3">{isRTL ? 'الحالة' : 'Status'}</th>
+                                <th className="py-2.5 px-3">{isRTL ? 'التشخيص والمحدد' : 'Diagnostic & Selector'}</th>
+                                <th className="py-2.5 px-3">{isRTL ? 'الصفحة' : 'Page'}</th>
+                                <th className="py-2.5 px-3">{isRTL ? 'الأدلة' : 'Evidence'}</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-border">
+                              {group.items.slice(0, 100).map((f) => {
+                                const evItem = f.evidenceIds[0] ? visualEvidenceById.get(f.evidenceIds[0]) : undefined;
+                                const occScreenshotPath =
+                                  evItem?.screenshotPath ?? pageScreenshotByNumber.get(f.pageNumber) ?? null;
+                                const occBbox = evItem?.bbox ?? f.boundingBox ?? null;
+                                return (
+                                <tr key={f.occurrenceId} className="hover:bg-muted/30 align-top">
+                                  <td className="py-3 px-3 font-mono text-xs whitespace-nowrap" dir="ltr">
+                                    <div>{f.occurrenceId}</div>
+                                    <button
+                                      type="button"
+                                      onClick={() => copyText(`id-${f.occurrenceId}`, f.occurrenceId)}
+                                      className="mt-1 inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground"
+                                    >
+                                      {copiedId === `id-${f.occurrenceId}` ? <Check className="w-3 h-3 text-emerald-600" /> : <ClipboardCopy className="w-3 h-3" />}
+                                      {copiedId === `id-${f.occurrenceId}` ? t('unifiedReport.copied') : t('unifiedReport.copyId')}
+                                    </button>
+                                  </td>
+                                  <td className="py-3 px-3 whitespace-nowrap">
+                                    <span className={`px-2 py-0.5 rounded border text-xs font-semibold ${severityBadgeClass(f.severity)}`}>
+                                      {severityLabel(f.severity)}
+                                    </span>
+                                  </td>
+                                  <td className="py-3 px-3 whitespace-nowrap text-xs" dir="ltr">
+                                    <div className="font-semibold">{f.wcagId || f.ruleId}</div>
+                                    <div className="text-muted-foreground">{f.level || 'N/A'}</div>
+                                  </td>
+                                  <td className="py-3 px-3 whitespace-nowrap text-xs">{statusLabel(f.status)}</td>
+                                  <td className="py-3 px-3 space-y-1 max-w-md">
+                                    <div>{getLocalizedFindingMessage(f.diagnostic, locale)}</div>
+                                    {f.selector && (
+                                      <div className="flex items-center gap-2 text-xs font-mono text-muted-foreground" dir="ltr">
+                                        <span className="truncate max-w-[260px]" title={f.selector}>{f.selector}</span>
+                                        <button
+                                          type="button"
+                                          onClick={() => copyText(`sel-${f.occurrenceId}`, f.selector!)}
+                                          className="inline-flex items-center gap-1 hover:text-foreground shrink-0"
+                                          title={t('unifiedReport.copySelector')}
+                                        >
+                                          {copiedId === `sel-${f.occurrenceId}` ? <Check className="w-3 h-3 text-emerald-600" /> : <ClipboardCopy className="w-3 h-3" />}
+                                        </button>
+                                      </div>
+                                    )}
+                                    {f.howToVerify && (
+                                      <div className="text-xs text-muted-foreground">
+                                        <strong>{t('unifiedReport.howToVerify')}: </strong>
+                                        {getLocalizedFindingMessage(f.howToVerify, locale)}
+                                      </div>
+                                    )}
+                                  </td>
+                                  <td className="py-3 px-3 text-xs" dir="ltr">
+                                    <div>#{f.pageNumber}</div>
+                                    <div className="text-muted-foreground truncate max-w-[180px]" title={f.pageUrl}>
+                                      {f.pageUrl}
+                                    </div>
+                                  </td>
+                                  <td className="py-3 px-3 whitespace-nowrap">
+                                    {occScreenshotPath ? (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          onInspectScreenshot(
+                                            occScreenshotPath,
+                                            occBbox,
+                                            `${f.occurrenceId} (${f.wcagId || f.ruleId})`
+                                          )
+                                        }
+                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-border bg-background hover:bg-muted text-xs"
+                                      >
+                                        <Camera className="w-3.5 h-3.5" />
+                                        {t('unifiedReport.inspectScreenshot')}
+                                      </button>
+                                    ) : (
+                                      <span className="text-xs text-muted-foreground">—</span>
+                                    )}
+                                  </td>
+                                </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+
+                        {/* Mobile / Tablet Stacked Cards */}
+                        <div className="md:hidden divide-y divide-border">
+                          {group.items.slice(0, 60).map((f) => {
+                            const evItem = f.evidenceIds[0] ? visualEvidenceById.get(f.evidenceIds[0]) : undefined;
+                            const occScreenshotPath =
+                              evItem?.screenshotPath ?? pageScreenshotByNumber.get(f.pageNumber) ?? null;
+                            const occBbox = evItem?.bbox ?? f.boundingBox ?? null;
+                            return (
+                            <div key={f.occurrenceId} className="p-4 space-y-2">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-mono text-xs" dir="ltr">{f.occurrenceId}</span>
+                                <span className={`px-2 py-0.5 rounded border text-xs font-semibold ${severityBadgeClass(f.severity)}`}>
+                                  {severityLabel(f.severity)}
+                                </span>
+                              </div>
+                              <div className="text-xs text-muted-foreground" dir="ltr">
+                                {f.wcagId || f.ruleId} ({f.level || 'N/A'}) • #{f.pageNumber} {f.pageUrl}
+                              </div>
+                              <p className="text-sm">{getLocalizedFindingMessage(f.diagnostic, locale)}</p>
+                              {f.selector && (
+                                <code className="block text-xs bg-muted p-2 rounded overflow-x-auto" dir="ltr">
+                                  {f.selector}
+                                </code>
+                              )}
+                              {occScreenshotPath && (
+                                <button
+                                  type="button"
+                                  onClick={() => onInspectScreenshot(occScreenshotPath, occBbox, f.occurrenceId)}
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded border border-border text-xs font-medium"
+                                >
+                                  <Camera className="w-3.5 h-3.5" />
+                                  {t('unifiedReport.inspectScreenshot')}
+                                </button>
+                              )}
+                            </div>
+                            );
+                          })}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
         )}
       </section>
 
@@ -520,7 +727,7 @@ export const UnifiedScanReportView: React.FC<UnifiedScanReportViewProps> = ({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {report.visualEvidence.slice(0, viewMode === 'executive' ? 6 : 24).map((ev) => (
+            {report.visualEvidence.slice(0, viewMode === 'executive' ? 6 : 48).map((ev) => (
               <div key={ev.evidenceId} className="rounded-lg border border-border bg-background p-4 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-xs font-semibold" dir="ltr">

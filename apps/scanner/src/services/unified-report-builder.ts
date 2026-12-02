@@ -1,14 +1,20 @@
 import {
   compareFindingsSeverity,
+  deduplicateOccurrences,
   deriveRuleSeverity,
+  generateOccurrenceId,
+  generateTargetFingerprint,
   getWCAGRuleDescription,
   getWCAGRuleTitle,
+  OCCURRENCE_IDENTITY_VERSION,
   UNIFIED_COUNT_DEFINITIONS,
   type AuthScanContext,
   type ScanRunSummary,
   type UnifiedAgentItem,
   type UnifiedBoundingBox,
   type UnifiedFindingItem,
+  type UnifiedFindingOccurrence,
+  type UnifiedOccurrenceCounts,
   type UnifiedPageSummary,
   type UnifiedRecommendationItem,
   type UnifiedScanReport,
@@ -136,7 +142,84 @@ function parseBbox(raw: unknown): UnifiedBoundingBox | null {
     return null;
   }
   if (width <= 0 || height <= 0) return null;
-  return { x, y, width, height };
+  const sw = Number(obj.screenshotWidth);
+  const sh = Number(obj.screenshotHeight);
+  const coordinateSpace =
+    obj.coordinateSpace === 'document-css-pixels' ? ('document-css-pixels' as const) : undefined;
+  return {
+    x,
+    y,
+    width,
+    height,
+    ...(Number.isFinite(sw) && sw > 0 ? { screenshotWidth: sw } : {}),
+    ...(Number.isFinite(sh) && sh > 0 ? { screenshotHeight: sh } : {}),
+    ...(coordinateSpace ? { coordinateSpace } : {}),
+  };
+}
+
+interface ExtractedEvidenceRecord {
+  selector: string | null;
+  domSnippet: string | null;
+  screenshotPath: string | null;
+  bbox: UnifiedBoundingBox | null;
+  domPath: string | null;
+  elementTag: string | null;
+  accessibleName: string | null;
+  metadata: Record<string, unknown> | null;
+  description: string | null;
+}
+
+function extractEvidenceRecords(
+  evidenceRaw: unknown,
+  fallbackScreenshotPath?: string | null
+): ExtractedEvidenceRecord[] {
+  const parsed = parseJsonSafe(evidenceRaw);
+  const items = Array.isArray(parsed) ? parsed : parsed && typeof parsed === 'object' ? [parsed] : [];
+  const records: ExtractedEvidenceRecord[] = [];
+
+  for (const item of items) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    const selector = typeof obj.selector === 'string' && obj.selector.trim() ? obj.selector.trim() : null;
+    const domSnippet =
+      typeof obj.value === 'string' && obj.type !== 'screenshot' && obj.value.trim()
+        ? obj.value.trim().slice(0, 300)
+        : null;
+    let screenshotPath: string | null = fallbackScreenshotPath || null;
+    if (obj.type === 'screenshot' && typeof obj.value === 'string' && obj.value.trim()) {
+      screenshotPath = obj.value.trim();
+    } else if (typeof obj.screenshotPath === 'string' && obj.screenshotPath.trim()) {
+      screenshotPath = obj.screenshotPath.trim();
+    }
+    const bbox = obj.bbox ? parseBbox(obj.bbox) : null;
+    const domPath = typeof obj.domPath === 'string' && obj.domPath.trim() ? obj.domPath.trim() : null;
+    const elementTag =
+      typeof obj.elementTag === 'string' && obj.elementTag.trim() ? obj.elementTag.trim() : null;
+    const accessibleName =
+      typeof obj.accessibleName === 'string' && obj.accessibleName.trim() ? obj.accessibleName.trim() : null;
+    const metadata =
+      obj.metadata && typeof obj.metadata === 'object' && !Array.isArray(obj.metadata)
+        ? (obj.metadata as Record<string, unknown>)
+        : null;
+    const description =
+      typeof obj.description === 'string' && obj.description.trim() ? obj.description.trim() : null;
+
+    if (selector || domSnippet || bbox || metadata || description || obj.type === 'screenshot') {
+      records.push({
+        selector,
+        domSnippet,
+        screenshotPath,
+        bbox,
+        domPath,
+        elementTag,
+        accessibleName,
+        metadata,
+        description,
+      });
+    }
+  }
+
+  return records;
 }
 
 function extractEvidenceDetails(
@@ -148,31 +231,17 @@ function extractEvidenceDetails(
   screenshotPath: string | null;
   bbox: UnifiedBoundingBox | null;
 } {
-  const parsed = parseJsonSafe(evidenceRaw);
-  const items = Array.isArray(parsed) ? parsed : parsed && typeof parsed === 'object' ? [parsed] : [];
-
+  const records = extractEvidenceRecords(evidenceRaw, fallbackScreenshotPath);
   let selector: string | null = null;
   let domSnippet: string | null = null;
   let screenshotPath: string | null = fallbackScreenshotPath || null;
   let bbox: UnifiedBoundingBox | null = null;
 
-  for (const item of items) {
-    if (!item || typeof item !== 'object') continue;
-    const obj = item as Record<string, unknown>;
-    if (!selector && typeof obj.selector === 'string' && obj.selector.trim()) {
-      selector = obj.selector.trim();
-    }
-    if (!domSnippet && typeof obj.value === 'string' && obj.type !== 'screenshot' && obj.value.trim()) {
-      domSnippet = obj.value.trim().slice(0, 300);
-    }
-    if (obj.type === 'screenshot' && typeof obj.value === 'string' && obj.value.trim()) {
-      screenshotPath = obj.value.trim();
-    } else if (!screenshotPath && typeof obj.screenshotPath === 'string' && obj.screenshotPath.trim()) {
-      screenshotPath = obj.screenshotPath.trim();
-    }
-    if (!bbox && obj.bbox) {
-      bbox = parseBbox(obj.bbox);
-    }
+  for (const r of records) {
+    if (!selector && r.selector) selector = r.selector;
+    if (!domSnippet && r.domSnippet) domSnippet = r.domSnippet;
+    if (r.screenshotPath && r.screenshotPath !== fallbackScreenshotPath) screenshotPath = r.screenshotPath;
+    if (!bbox && r.bbox) bbox = r.bbox;
   }
 
   return { selector, domSnippet, screenshotPath, bbox };
@@ -220,6 +289,7 @@ export function buildUnifiedScanReport(
   // 1. Transform all Layer 1 findings with canonical level & rule-impact severity
   const ruleResults: RuleResult[] = [];
   const rawFindings: UnifiedFindingItem[] = [];
+  const rawOccurrences: UnifiedFindingOccurrence[] = [];
   const rawVision: UnifiedVisionItem[] = [];
   const rawAgent: UnifiedAgentItem[] = [];
   const visualEvidence: UnifiedVisualEvidenceItem[] = [];
@@ -262,38 +332,149 @@ export function buildUnifiedScanReport(
       else naCount++;
 
       const ev = extractEvidenceDetails(f.evidenceJson ?? f.evidence, page.screenshotPath);
+      const allEvidenceRecords = extractEvidenceRecords(f.evidenceJson ?? f.evidence, page.screenshotPath);
+      const elementRecords = allEvidenceRecords.filter(
+        (r) => r.selector || r.domSnippet || r.bbox || r.metadata || r.description
+      );
       const normalizedScreenshotPath = normalizeArtifactRelativePath(ev.screenshotPath, scan.scanId);
       const resolvedSelector = ev.selector || f.selector || null;
       const findingCode = `WC-${String(page.pageNumber).padStart(3, '0')}-${String(wcSeq++).padStart(3, '0')}`;
-
-      let visualEvidenceId: string | null = null;
-      if (status === 'fail' || status === 'needs_review') {
-        visualEvidenceId = `EV-${String(evSeq++).padStart(4, '0')}`;
-        visualEvidence.push({
-          evidenceId: visualEvidenceId,
-          findingId: f.id,
-          findingCode,
-          source: 'dom',
-          pageNumber: page.pageNumber,
-          pageUrl: page.url,
-          wcagId: f.wcagId || null,
-          severity,
-          status,
-          selector: resolvedSelector,
-          diagnostic: f.message || f.howToVerify || f.ruleId,
-          screenshotPath: normalizedScreenshotPath,
-          bbox: ev.bbox,
-          available: Boolean(normalizedScreenshotPath),
-          unavailableReason: normalizedScreenshotPath
-            ? undefined
-            : 'Screenshot capture was disabled or unavailable for this page.',
-        });
-      }
 
       const defaultRecommendation =
         (f.wcagId ? getWCAGRuleDescription(f.wcagId, 'en') : null) ||
         f.howToVerify ||
         'Review and remediate according to WCAG 2.2 success criteria.';
+
+      let firstVisualEvidenceId: string | null = null;
+
+      if (status === 'fail' || status === 'needs_review') {
+        const isHistoricalFallback = elementRecords.length === 0;
+        const recordsToEmit: ExtractedEvidenceRecord[] = isHistoricalFallback
+          ? [
+              {
+                selector: resolvedSelector,
+                domSnippet: ev.domSnippet,
+                screenshotPath: ev.screenshotPath,
+                bbox: ev.bbox,
+                domPath: null,
+                elementTag: null,
+                accessibleName: null,
+                metadata: null,
+                description: null,
+              },
+            ]
+          : elementRecords;
+
+        recordsToEmit.forEach((rec, occIdx) => {
+          const occSelector = rec.selector || resolvedSelector;
+          const occScreenshotPath = normalizeArtifactRelativePath(
+            rec.screenshotPath || ev.screenshotPath,
+            scan.scanId
+          );
+          const targetFingerprint = generateTargetFingerprint({
+            pageNumber: page.pageNumber,
+            ruleId: f.ruleId,
+            selector: occSelector,
+            domPath: rec.domPath,
+            domSnippet: rec.domSnippet,
+          });
+          const occurrenceId = generateOccurrenceId(findingCode, occIdx + 1, targetFingerprint);
+          const occVisualEvidenceId = `EV-${String(evSeq++).padStart(4, '0')}`;
+          if (!firstVisualEvidenceId) {
+            firstVisualEvidenceId = occVisualEvidenceId;
+          }
+          const occDiagnostic = rec.description || f.message || f.howToVerify || f.ruleId;
+          const unavailableReason = !occScreenshotPath
+            ? 'Screenshot capture was disabled or unavailable for this page.'
+            : isHistoricalFallback && !rec.bbox
+              ? 'Historical evidence — individual target coordinates unavailable'
+              : undefined;
+
+          visualEvidence.push({
+            evidenceId: occVisualEvidenceId,
+            findingId: f.id,
+            occurrenceId,
+            findingCode: occurrenceId,
+            source: 'dom',
+            pageNumber: page.pageNumber,
+            pageUrl: page.url,
+            wcagId: f.wcagId || null,
+            severity,
+            status,
+            selector: occSelector,
+            diagnostic: occDiagnostic,
+            screenshotPath: occScreenshotPath,
+            bbox: rec.bbox,
+            available: Boolean(occScreenshotPath),
+            ...(unavailableReason ? { unavailableReason } : {}),
+          });
+
+          rawOccurrences.push({
+            occurrenceId,
+            identityVersion: OCCURRENCE_IDENTITY_VERSION,
+            targetFingerprint,
+            findingId: f.id,
+            findingCode,
+            scanId: scan.scanId,
+            pageNumber: page.pageNumber,
+            pageUrl: page.url,
+            wcagId: f.wcagId || null,
+            ruleId: f.ruleId,
+            level,
+            severity,
+            status,
+            selector: occSelector,
+            domPath: rec.domPath,
+            elementTag: rec.elementTag,
+            accessibleName: rec.accessibleName,
+            domSnippet: rec.domSnippet,
+            diagnostic: occDiagnostic,
+            howToVerify: f.howToVerify || '',
+            recommendedAction: defaultRecommendation,
+            boundingBox: rec.bbox,
+            ...(rec.metadata ? { metadata: rec.metadata } : {}),
+            evidenceIds: [occVisualEvidenceId],
+            ...(isHistoricalFallback ? { isHistoricalFallback: true } : {}),
+          });
+        });
+      } else {
+        const firstRec = elementRecords[0];
+        const targetFingerprint = generateTargetFingerprint({
+          pageNumber: page.pageNumber,
+          ruleId: f.ruleId,
+          selector: firstRec?.selector || resolvedSelector,
+          domPath: firstRec?.domPath || null,
+          domSnippet: firstRec?.domSnippet || ev.domSnippet,
+        });
+        const occurrenceId = generateOccurrenceId(findingCode, 1, targetFingerprint);
+        rawOccurrences.push({
+          occurrenceId,
+          identityVersion: OCCURRENCE_IDENTITY_VERSION,
+          targetFingerprint,
+          findingId: f.id,
+          findingCode,
+          scanId: scan.scanId,
+          pageNumber: page.pageNumber,
+          pageUrl: page.url,
+          wcagId: f.wcagId || null,
+          ruleId: f.ruleId,
+          level,
+          severity,
+          status,
+          selector: firstRec?.selector || resolvedSelector,
+          domPath: firstRec?.domPath || null,
+          elementTag: firstRec?.elementTag || null,
+          accessibleName: firstRec?.accessibleName || null,
+          domSnippet: firstRec?.domSnippet || ev.domSnippet,
+          diagnostic: f.message || f.howToVerify || f.ruleId,
+          howToVerify: f.howToVerify || '',
+          recommendedAction: defaultRecommendation,
+          boundingBox: firstRec?.bbox || ev.bbox,
+          ...(firstRec?.metadata ? { metadata: firstRec.metadata } : {}),
+          evidenceIds: [],
+          ...(elementRecords.length === 0 ? { isHistoricalFallback: true } : {}),
+        });
+      }
 
       rawFindings.push({
         id: f.id,
@@ -313,7 +494,7 @@ export function buildUnifiedScanReport(
         recommendation: defaultRecommendation,
         screenshotPath: normalizedScreenshotPath,
         bbox: ev.bbox,
-        visualEvidenceId,
+        visualEvidenceId: firstVisualEvidenceId,
       });
     }
 
@@ -410,8 +591,13 @@ export function buildUnifiedScanReport(
     });
   }
 
-  // 2. DGA-18 Severity-First Sorting across all findings & visual evidence
+  // 2. DGA-18 Severity-First Sorting & Occurrence Deduplication
   const findings = [...rawFindings].sort(compareFindingsSeverity);
+  const occurrences = deduplicateOccurrences(rawOccurrences).sort(compareFindingsSeverity);
+  const keptOccurrenceIds = new Set(occurrences.map((o) => o.occurrenceId));
+  const filteredVisualEvidence = visualEvidence
+    .filter((v) => !v.occurrenceId || keptOccurrenceIds.has(v.occurrenceId))
+    .sort(compareFindingsSeverity);
   const visionFindings = [...rawVision].sort((a, b) =>
     compareFindingsSeverity(
       { status: 'fail', severity: a.severity, wcagId: a.suggestedWcagIds[0], pageNumber: a.pageNumber },
@@ -424,7 +610,6 @@ export function buildUnifiedScanReport(
       { status: 'fail', severity: b.severity, wcagId: b.suggestedWcagIds[0], pageNumber: b.pageNumber }
     )
   );
-  visualEvidence.sort(compareFindingsSeverity);
 
   // 3. Authoritative Compliance Scores (A, AA, AAA independent; N/A excluded; Agent isolated)
   let scores = calculateComplianceScores(ruleResults);
@@ -470,7 +655,59 @@ export function buildUnifiedScanReport(
     }
   }
 
-  // 5. Prioritized Recommendations grouped by WCAG/Rule
+  const occSeverityBreakdown: UnifiedSeverityBreakdown = {
+    critical: 0,
+    high: 0,
+    moderate: 0,
+    low: 0,
+    info: 0,
+    totalNonPass: 0,
+  };
+  let failedOccurrences = 0;
+  let needsReviewOccurrences = 0;
+  let passedOccurrences = 0;
+  const byWcag: Record<string, { total: number; failed: number; needsReview: number }> = {};
+  const byPage: Record<number, { total: number; failed: number; needsReview: number }> = {};
+
+  for (const occ of occurrences) {
+    const wcagKey = occ.wcagId || occ.ruleId || 'unknown';
+    if (!byWcag[wcagKey]) {
+      byWcag[wcagKey] = { total: 0, failed: 0, needsReview: 0 };
+    }
+    if (!byPage[occ.pageNumber]) {
+      byPage[occ.pageNumber] = { total: 0, failed: 0, needsReview: 0 };
+    }
+    byWcag[wcagKey].total++;
+    byPage[occ.pageNumber].total++;
+    if (occ.status === 'fail') {
+      failedOccurrences++;
+      byWcag[wcagKey].failed++;
+      byPage[occ.pageNumber].failed++;
+      occSeverityBreakdown[occ.severity]++;
+      occSeverityBreakdown.totalNonPass++;
+    } else if (occ.status === 'needs_review') {
+      needsReviewOccurrences++;
+      byWcag[wcagKey].needsReview++;
+      byPage[occ.pageNumber].needsReview++;
+      occSeverityBreakdown[occ.severity]++;
+      occSeverityBreakdown.totalNonPass++;
+    } else if (occ.status === 'pass') {
+      passedOccurrences++;
+    }
+  }
+
+  const occurrenceCounts: UnifiedOccurrenceCounts = {
+    totalOccurrences: occurrences.length,
+    actionableOccurrences: failedOccurrences + needsReviewOccurrences,
+    failedOccurrences,
+    needsReviewOccurrences,
+    passedOccurrences,
+    bySeverity: occSeverityBreakdown,
+    byWcag,
+    byPage,
+  };
+
+  // 5. Prioritized Recommendations grouped by WCAG/Rule (using individual occurrences)
   const recMap = new Map<
     string,
     {
@@ -484,7 +721,7 @@ export function buildUnifiedScanReport(
     }
   >();
 
-  for (const f of findings) {
+  for (const f of occurrences) {
     if (f.status !== 'fail' && f.status !== 'needs_review') continue;
     const key = f.wcagId || f.ruleId;
     const existing = recMap.get(key);
@@ -493,7 +730,7 @@ export function buildUnifiedScanReport(
         severity: f.severity,
         wcagId: f.wcagId,
         ruleId: f.ruleId,
-        sampleMessage: f.message,
+        sampleMessage: f.diagnostic,
         sampleHowToVerify: f.howToVerify,
         occurrences: 1,
         pages: new Set([f.pageNumber]),
@@ -615,11 +852,13 @@ export function buildUnifiedScanReport(
       naRuleInstances,
       aiAgentObservations: agentFindings.length,
       visionObservations: visionFindings.length,
-      visualEvidenceCount: visualEvidence.filter((v) => v.available).length,
+      visualEvidenceCount: filteredVisualEvidence.filter((v) => v.available).length,
       severityBreakdown,
       definitions: UNIFIED_COUNT_DEFINITIONS,
     },
+    occurrenceCounts,
     findings,
+    occurrences,
     visionFindings,
     agentAnalysis: {
       enabled: auditMode === 'raawi-agent' || agentFindings.length > 0 || pagesEvaluatedWithAgent > 0,
@@ -629,7 +868,7 @@ export function buildUnifiedScanReport(
       pagesPassedAgent,
       pagesFailedAgent,
     },
-    visualEvidence,
+    visualEvidence: filteredVisualEvidence,
     recommendations,
     pages: pageSummaries,
     methodology: {

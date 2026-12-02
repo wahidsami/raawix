@@ -399,12 +399,26 @@ class ApiClient {
   }): Promise<{
     findings: Array<{
       id: string;
+      occurrenceId?: string;
+      parentFindingId?: string;
+      occurrenceIndex?: number;
       ruleId: string;
       wcagId?: string;
       level?: string;
+      severity?: string;
       status: string;
       confidence: string;
       message?: string;
+      selector?: string | null;
+      bbox?: {
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+        screenshotWidth?: number;
+        screenshotHeight?: number;
+      } | null;
+      screenshotPath?: string;
       howToVerify?: string;
       evidence?: Array<{
         type: string;
@@ -412,6 +426,8 @@ class ApiClient {
         selector?: string;
         description?: string;
       }>;
+      metadata?: Record<string, unknown> | null;
+      isHistoricalFallback?: boolean;
       site?: string;
       scanId?: string;
       pageUrl?: string;

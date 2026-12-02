@@ -44,21 +44,35 @@ export const wcag111Rule: Rule = {
         decorativeCount++;
         // Decorative images should have alt="" or no alt
         if (alt !== null && alt !== '') {
+          const sel = getSelector(img);
+          const domPath = getDomPath(img);
+          const bbox = lookupBbox(page, sel, domPath);
           violations.push({
             type: 'element',
             value: img.outerHTML.substring(0, 300),
-            selector: getSelector(img),
+            selector: sel,
+            domPath,
+            elementTag: 'img',
+            bbox,
             description: 'Decorative image should have alt="" but has alt text',
+            metadata: { src: img.getAttribute('src') || null, altState: 'non-empty', decorative: true },
           });
         }
       } else {
         // Non-decorative images must have alt text
         if (alt === null || alt === '') {
+          const sel = getSelector(img);
+          const domPath = getDomPath(img);
+          const bbox = lookupBbox(page, sel, domPath);
           violations.push({
             type: 'element',
             value: img.outerHTML.substring(0, 300),
-            selector: getSelector(img),
+            selector: sel,
+            domPath,
+            elementTag: 'img',
+            bbox,
             description: 'Non-decorative image missing alt text',
+            metadata: { src: img.getAttribute('src') || null, altState: alt === null ? 'missing' : 'empty', decorative: false },
           });
         }
       }
@@ -288,11 +302,18 @@ export const wcag412Rule: Rule = {
           reason += ' (no wrapped label, no aria-label, no aria-labelledby)';
         }
 
+        const sel = getSelector(control);
+        const domPath = getDomPath(control);
+        const bbox = lookupBbox(page, sel, domPath);
         violations.push({
           type: 'element',
           value: control.outerHTML.substring(0, 300),
-          selector: getSelector(control),
+          selector: sel,
+          domPath,
+          elementTag: control.tagName.toLowerCase(),
+          bbox,
           description: reason,
+          metadata: { controlType: control.getAttribute('type') || control.tagName.toLowerCase(), failureReason: reason },
         });
       }
     });
@@ -387,11 +408,19 @@ export const wcag244Rule: Rule = {
         const parentText = parent?.textContent?.trim() || '';
         const nearbyText = parentText.substring(0, 200);
 
+        const sel = getSelector(link);
+        const domPath = getDomPath(link);
+        const bbox = lookupBbox(page, sel, domPath);
         needsReview.push({
           type: 'element',
           value: link.outerHTML.substring(0, 300),
-          selector: getSelector(link),
+          selector: sel,
+          domPath,
+          elementTag: 'a',
+          accessibleName: linkText,
+          bbox,
           description: `Generic link text "${linkText}" may lack context. Nearby text: "${nearbyText.substring(0, 100)}"`,
+          metadata: { linkText, href: link.getAttribute('href') || '', nearbyText: nearbyText.substring(0, 120), targetStatus: 'needs_review' },
         });
       }
     });
@@ -426,13 +455,56 @@ function getSelector(element: Element): string {
   if (element.id) {
     return `#${element.id}`;
   }
+  let base = element.tagName.toLowerCase();
   if (element.className) {
     const classes = Array.from(element.classList)
+      .slice(0, 2)
       .map((c) => `.${c}`)
       .join('');
-    return `${element.tagName.toLowerCase()}${classes}`;
+    if (classes) base += classes;
   }
-  return element.tagName.toLowerCase();
+  const parent = element.parentElement;
+  if (parent) {
+    const sameTag = Array.from(parent.children).filter((c) => c.tagName === element.tagName);
+    if (sameTag.length > 1) {
+      base += `:nth-of-type(${sameTag.indexOf(element) + 1})`;
+    }
+  }
+  return base;
+}
+
+function getDomPath(element: Element): string {
+  const parts: string[] = [];
+  let cur: Element | null = element;
+  while (cur && cur.nodeType === 1 && parts.length < 8) {
+    parts.unshift(getSelector(cur));
+    if (cur.id) break;
+    cur = cur.parentElement;
+  }
+  return parts.join(' > ');
+}
+
+function enrichBboxWithScreenshot(
+  page: PageArtifact,
+  bbox?: EvidenceItem['bbox']
+): EvidenceItem['bbox'] | undefined {
+  if (!bbox) return undefined;
+  const meta = page.computedStyles?.screenshotMetadata;
+  if (!meta) return bbox;
+  return {
+    ...bbox,
+    screenshotWidth: meta.screenshotWidth ?? bbox.screenshotWidth,
+    screenshotHeight: meta.screenshotHeight ?? bbox.screenshotHeight,
+  };
+}
+
+function lookupBbox(page: PageArtifact, selector: string, domPath?: string): EvidenceItem['bbox'] | undefined {
+  const list = page.computedStyles?.elementGeometry;
+  if (!list || list.length === 0) return undefined;
+  const match =
+    (domPath ? list.find((g) => g.domPath === domPath) : undefined) ||
+    list.find((g) => g.selector === selector);
+  return enrichBboxWithScreenshot(page, match?.bbox);
 }
 
 /**
@@ -515,13 +587,27 @@ export const wcag247Rule: Rule = {
         };
       }
 
+      const totalEligible = page.computedStyles.focus.totalEligible ?? sampleSize;
+      const evaluatedCount = page.computedStyles.focus.evaluatedCount ?? sampleSize;
       const violations: EvidenceItem[] = sampled
         .filter((e) => !e.hasVisibleIndicator)
         .map((e) => ({
           type: 'element',
           value: e.htmlSnippet || `<${e.tagName}>`,
           selector: e.selector,
+          domPath: e.domPath,
+          elementTag: e.tagName,
+          bbox: enrichBboxWithScreenshot(page, e.bbox),
           description: `No visible focus indicator detected in browser. Checked for: outline, border, box-shadow`,
+          metadata: {
+            targetStatus: 'fail',
+            focusApplied: true,
+            methods: e.methods,
+            styles: e.styles,
+            totalEligible,
+            evaluatedCount,
+            unevaluatedCount: Math.max(0, totalEligible - evaluatedCount),
+          },
         }));
 
       if (elementsWithIndicator === 0) {
@@ -813,13 +899,31 @@ export const wcag143Rule: Rule = {
       const violations: EvidenceItem[] = [];
       const needsReview: EvidenceItem[] = [];
 
+      const totalEligible = page.computedStyles.contrast.totalEligible ?? sampled.length;
+      const evaluatedCount = page.computedStyles.contrast.evaluatedCount ?? sampled.length;
+
       for (const el of sampled) {
         if (el.contrastRatio === null || el.contrastRatio === undefined) {
           needsReview.push({
             type: 'element',
             value: el.htmlSnippet,
             selector: el.selector,
+            domPath: el.domPath,
+            elementTag: el.tagName,
+            bbox: enrichBboxWithScreenshot(page, el.bbox),
             description: `Cannot determine computed background color for text element`,
+            metadata: {
+              targetStatus: 'needs_review',
+              text: el.text,
+              textColor: el.textColor,
+              backgroundColor: el.backgroundColor,
+              fontSize: el.fontSize,
+              fontWeight: el.fontWeight,
+              isLargeText: el.isLargeText,
+              totalEligible,
+              evaluatedCount,
+              unevaluatedCount: Math.max(0, totalEligible - evaluatedCount),
+            },
           });
           continue;
         }
@@ -830,7 +934,24 @@ export const wcag143Rule: Rule = {
             type: 'element',
             value: el.htmlSnippet,
             selector: el.selector,
+            domPath: el.domPath,
+            elementTag: el.tagName,
+            bbox: enrichBboxWithScreenshot(page, el.bbox),
             description: `Contrast ratio ${el.contrastRatio.toFixed(2)}:1 (below ${requiredRatio}:1). Text: ${el.textColor}, BG: ${el.backgroundColor}`,
+            metadata: {
+              targetStatus: 'fail',
+              text: el.text,
+              textColor: el.textColor,
+              backgroundColor: el.backgroundColor,
+              contrastRatio: Math.round(el.contrastRatio * 100) / 100,
+              requiredRatio,
+              fontSize: el.fontSize,
+              fontWeight: el.fontWeight,
+              isLargeText: el.isLargeText,
+              totalEligible,
+              evaluatedCount,
+              unevaluatedCount: Math.max(0, totalEligible - evaluatedCount),
+            },
           });
         }
       }
@@ -853,7 +974,7 @@ export const wcag143Rule: Rule = {
           wcagId: '1.4.3',
           status: 'fail',
           confidence: 'high',
-          evidence: violations,
+          evidence: [...violations, ...needsReview],
           howToVerify: 'Increase contrast by adjusting text or background colors to meet 4.5:1 ratio (3:1 for large text)',
           message: `Found ${violations.length} text element(s) with insufficient contrast`,
         };

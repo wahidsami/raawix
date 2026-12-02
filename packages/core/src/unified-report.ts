@@ -178,12 +178,118 @@ export interface UnifiedBoundingBox {
   y: number;
   width: number;
   height: number;
+  coordinateSpace?: 'document-css-pixels';
+  viewportWidth?: number;
+  viewportHeight?: number;
+  deviceScaleFactor?: number;
+  screenshotWidth?: number;
+  screenshotHeight?: number;
+}
+
+export const OCCURRENCE_IDENTITY_VERSION = 'occ-v1';
+
+/**
+ * Deterministic 32-bit FNV-1a hex digest for collision-resistant browser/Node-safe fingerprints.
+ */
+export function stableHashHex(input: string): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x811c9dc5;
+  for (let i = 0; i < input.length; i++) {
+    const ch = input.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= ch + (i & 0xff);
+    h2 = Math.imul(h2, 0x01000193);
+  }
+  return ((h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0')).slice(0, 12);
+}
+
+export function generateTargetFingerprint(input: {
+  pageNumber: number;
+  ruleId: string;
+  selector?: string | null;
+  domPath?: string | null;
+  domSnippet?: string | null;
+  interactionState?: string | null;
+}): string {
+  const normSel = (input.selector || '').trim().toLowerCase();
+  const normDom = (input.domPath || '').trim().toLowerCase();
+  const normSnippet = (input.domSnippet || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  const state = (input.interactionState || '').trim().toLowerCase();
+  return stableHashHex(`${input.pageNumber}::${input.ruleId}::${normSel}::${normDom}::${normSnippet}::${state}`);
+}
+
+export function generateOccurrenceId(
+  findingCode: string,
+  occurrenceIndex: number,
+  targetFingerprint: string
+): string {
+  return `${findingCode}-OCC-${String(occurrenceIndex).padStart(3, '0')}-${targetFingerprint.slice(0, 6)}`;
+}
+
+export interface UnifiedFindingOccurrence {
+  occurrenceId: string;
+  identityVersion: string;
+  targetFingerprint: string;
+  findingId: string;
+  findingCode: string;
+  scanId: string;
+  pageNumber: number;
+  pageUrl: string;
+  wcagId: string | null;
+  ruleId: string;
+  level: 'A' | 'AA' | 'AAA' | 'Heuristic' | 'Review' | null;
+  severity: UnifiedSeverity;
+  status: 'pass' | 'fail' | 'needs_review' | 'na';
+  selector: string | null;
+  domPath: string | null;
+  elementTag: string | null;
+  accessibleName: string | null;
+  domSnippet: string | null;
+  diagnostic: string;
+  howToVerify: string;
+  recommendedAction: string;
+  boundingBox: UnifiedBoundingBox | null;
+  metadata?: Record<string, unknown>;
+  evidenceIds: string[];
+  isHistoricalFallback?: boolean;
+}
+
+export interface UnifiedOccurrenceCounts {
+  totalOccurrences: number;
+  actionableOccurrences: number;
+  failedOccurrences: number;
+  needsReviewOccurrences: number;
+  passedOccurrences: number;
+  bySeverity: UnifiedSeverityBreakdown;
+  byWcag: Record<string, { total: number; failed: number; needsReview: number }>;
+  byPage: Record<number, { total: number; failed: number; needsReview: number }>;
+}
+
+/**
+ * Deduplicate accidental duplicate emissions of the exact same (pageNumber, ruleId, targetFingerprint, status, diagnostic)
+ * while strictly preserving distinct DOM targets, distinct rules, and distinct interaction states.
+ */
+export function deduplicateOccurrences(
+  items: UnifiedFindingOccurrence[]
+): UnifiedFindingOccurrence[] {
+  const seen = new Set<string>();
+  const result: UnifiedFindingOccurrence[] = [];
+  for (const item of items) {
+    const stateKey = String(item.metadata?.interactionState ?? '');
+    const sig = `${item.pageNumber}::${item.ruleId}::${item.targetFingerprint}::${item.status}::${item.diagnostic}::${stateKey}`;
+    if (seen.has(sig)) continue;
+    seen.add(sig);
+    result.push(item);
+  }
+  return result;
 }
 
 export interface UnifiedVisualEvidenceItem {
   evidenceId: string;
   findingId: string;
   findingCode: string;
+  occurrenceId?: string;
   source: 'dom' | 'vision' | 'raawi-agent';
   pageNumber: number;
   pageUrl: string;
@@ -370,7 +476,9 @@ export interface UnifiedScanReport {
   };
   scores: UnifiedComplianceScores;
   counts: UnifiedReportCounts;
+  occurrenceCounts: UnifiedOccurrenceCounts;
   findings: UnifiedFindingItem[];
+  occurrences: UnifiedFindingOccurrence[];
   visionFindings: UnifiedVisionItem[];
   agentAnalysis: {
     enabled: boolean;

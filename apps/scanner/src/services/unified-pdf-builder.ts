@@ -147,6 +147,18 @@ export function buildUnifiedPdfTemplateData(
                 : `AAA Score: ${scoreAAAText} | Critical: ${report.counts.severityBreakdown.critical}, High: ${report.counts.severityBreakdown.high}, Moderate: ${report.counts.severityBreakdown.moderate}, Low: ${report.counts.severityBreakdown.low}`
             }</td>
           </tr>
+          ${
+            report.occurrenceCounts
+              ? `<tr>
+            <th>${isRTL ? 'التكرارات الفردية للعناصر' : 'Individual Element Occurrences'}</th>
+            <td>${
+              isRTL
+                ? `${report.occurrenceCounts.actionableOccurrences} تكراراً قابلاً للإجراء (${report.occurrenceCounts.failedOccurrences} فشل، ${report.occurrenceCounts.needsReviewOccurrences} يحتاج مراجعة) من أصل ${report.counts.ruleEvaluationRecords} تقييماً للقواعد`
+                : `${report.occurrenceCounts.actionableOccurrences} actionable element occurrences (${report.occurrenceCounts.failedOccurrences} failed, ${report.occurrenceCounts.needsReviewOccurrences} needs review) across ${report.counts.ruleEvaluationRecords} rule evaluations`
+            }</td>
+          </tr>`
+              : ''
+          }
         </tbody>
       </table>
     </div>
@@ -187,9 +199,11 @@ export function buildUnifiedPdfTemplateData(
     `
     : '';
 
-  // 3. Detailed Findings Table (DGA-18 severity-first)
-  const nonPassFindings = report.findings.filter((f) => f.status !== 'pass' && f.status !== 'na');
-  const displayFindings = nonPassFindings.length > 0 ? nonPassFindings : report.findings.slice(0, 100);
+  // 3. Detailed Findings Table (DGA-18 severity-first, occurrence-level)
+  const sourceItems =
+    report.occurrences && report.occurrences.length > 0 ? report.occurrences : report.findings;
+  const nonPassFindings = sourceItems.filter((f) => f.status !== 'pass' && f.status !== 'na');
+  const displayFindings = nonPassFindings.length > 0 ? nonPassFindings : sourceItems.slice(0, 100);
 
   const findingsTableHtml = `
     <div class="section-block">
@@ -210,13 +224,17 @@ export function buildUnifiedPdfTemplateData(
           ${
             displayFindings.length > 0
               ? displayFindings
-                  .slice(0, 200)
+                  .slice(0, 300)
                   .map((f) => {
-                    const localizedMsg = getLocalizedFindingMessage(f.message, locale);
+                    const rawMsg = 'diagnostic' in f ? f.diagnostic : f.message;
+                    const localizedMsg = getLocalizedFindingMessage(rawMsg, locale);
                     const wcagTitle = f.wcagId ? getWCAGRuleTitle(f.wcagId, locale) : null;
+                    const displayCode = 'occurrenceId' in f ? f.occurrenceId : f.findingCode;
+                    const evidenceId =
+                      'visualEvidenceId' in f ? f.visualEvidenceId : f.evidenceIds?.[0] || null;
                     return `
                     <tr>
-                      <td>${ltrSpan(f.findingCode)}${f.visualEvidenceId ? `<br/><small>${ltrSpan(f.visualEvidenceId)}</small>` : ''}</td>
+                      <td>${ltrSpan(displayCode)}${evidenceId ? `<br/><small>${ltrSpan(evidenceId)}</small>` : ''}</td>
                       <td><span class="severity-badge severity-${f.severity}">${escapeHtml(localizeSeverity(f.severity, locale))}</span></td>
                       <td>${ltrSpan(f.wcagId || f.ruleId)}<br/><small>${ltrSpan(f.level || 'N/A')}</small>${wcagTitle ? `<br/><small>${escapeHtml(wcagTitle)}</small>` : ''}</td>
                       <td>${escapeHtml(localizeStatus(f.status, locale))}</td>
@@ -233,7 +251,7 @@ export function buildUnifiedPdfTemplateData(
   `;
 
   // 4. DGA Visual Screenshot Evidence Section
-  const evidenceItems = report.visualEvidence.slice(0, 24);
+  const evidenceItems = report.visualEvidence.slice(0, 48);
   const visualEvidenceHtml =
     evidenceItems.length > 0
       ? `
@@ -246,9 +264,17 @@ export function buildUnifiedPdfTemplateData(
               const altText = isRTL
                 ? `لقطة شاشة للدليل ${ev.evidenceId} في الصفحة ${ev.pageNumber}`
                 : `Screenshot evidence ${ev.evidenceId} on page ${ev.pageNumber}`;
+              const refW = ev.bbox?.screenshotWidth || 1280;
+              const refH = ev.bbox?.screenshotHeight || 720;
+              const bboxValid =
+                ev.bbox &&
+                ev.bbox.x >= 0 &&
+                ev.bbox.y >= 0 &&
+                ev.bbox.x + ev.bbox.width <= refW + 8 &&
+                ev.bbox.y + ev.bbox.height <= refH + 8;
               const bboxOverlay =
-                ev.bbox && dataUrl
-                  ? `<div class="evidence-bbox" style="left:${Math.max(0, Math.min(95, (ev.bbox.x / 1280) * 100)).toFixed(2)}%;top:${Math.max(0, Math.min(95, (ev.bbox.y / 720) * 100)).toFixed(2)}%;width:${Math.max(2, Math.min(100, (ev.bbox.width / 1280) * 100)).toFixed(2)}%;height:${Math.max(2, Math.min(100, (ev.bbox.height / 720) * 100)).toFixed(2)}%;"></div>`
+                ev.bbox && dataUrl && bboxValid
+                  ? `<div class="evidence-bbox" style="left:${Math.max(0, Math.min(95, (ev.bbox.x / refW) * 100)).toFixed(2)}%;top:${Math.max(0, Math.min(95, (ev.bbox.y / refH) * 100)).toFixed(2)}%;width:${Math.max(2, Math.min(100, (ev.bbox.width / refW) * 100)).toFixed(2)}%;height:${Math.max(2, Math.min(100, (ev.bbox.height / refH) * 100)).toFixed(2)}%;"></div>`
                   : '';
 
               return `

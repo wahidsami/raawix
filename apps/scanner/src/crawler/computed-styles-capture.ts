@@ -12,29 +12,69 @@ export async function captureComputedStyles(page: Page): Promise<ComputedStyleDa
 
   try {
     const rawData = await page.evaluate(() => {
+      const vw = window.innerWidth || 1280;
+      const vh = window.innerHeight || 720;
+      const dpr = window.devicePixelRatio || 1;
+      const docW = Math.max(document.documentElement.scrollWidth || vw, vw);
+      const docH = Math.max(document.documentElement.scrollHeight || vh, vh);
+
       function getSelector(el: Element): string {
-        if (el.id) return `#${el.id}`;
-        let path = el.tagName.toLowerCase();
+        if (el.id) return `#${CSS.escape ? CSS.escape(el.id) : el.id}`;
+        let base = el.tagName.toLowerCase();
         if (el.className && typeof el.className === 'string') {
           const classes = el.className.trim().split(/\s+/).filter(Boolean);
           if (classes.length > 0) {
-            path += `.${classes.slice(0, 2).join('.')}`;
+            base += `.${classes.slice(0, 2).join('.')}`;
           }
         }
-        return path;
+        const parent = el.parentElement;
+        if (parent) {
+          const sameTag = Array.from(parent.children).filter((c) => c.tagName === el.tagName);
+          if (sameTag.length > 1) {
+            const idx = sameTag.indexOf(el) + 1;
+            base += `:nth-of-type(${idx})`;
+          }
+        }
+        return base;
+      }
+
+      function getDomPath(el: Element): string {
+        const parts: string[] = [];
+        let cur: Element | null = el;
+        while (cur && cur.nodeType === 1 && parts.length < 8) {
+          parts.unshift(getSelector(cur));
+          if (cur.id) break;
+          cur = cur.parentElement;
+        }
+        return parts.join(' > ');
+      }
+
+      function toDocumentBbox(el: Element) {
+        const rect = el.getBoundingClientRect();
+        if (!rect || rect.width <= 0 || rect.height <= 0) return undefined;
+        return {
+          x: Math.round((rect.left + window.scrollX) * 100) / 100,
+          y: Math.round((rect.top + window.scrollY) * 100) / 100,
+          width: Math.round(rect.width * 100) / 100,
+          height: Math.round(rect.height * 100) / 100,
+          coordinateSpace: 'document-css-pixels' as const,
+          viewportWidth: vw,
+          viewportHeight: vh,
+          deviceScaleFactor: dpr,
+        };
       }
 
       // 1. Focus evaluation: sample focusable elements (excluding hidden inputs)
-      const focusCandidates = Array.from(
+      const allFocusCandidates = Array.from(
         document.querySelectorAll(
           'a[href], button:not([disabled]), input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
         )
-      )
-        .filter((el) => {
-          const style = window.getComputedStyle(el);
-          return style.display !== 'none' && style.visibility !== 'hidden';
-        })
-        .slice(0, 30);
+      ).filter((el) => {
+        const style = window.getComputedStyle(el);
+        return style.display !== 'none' && style.visibility !== 'hidden';
+      });
+      const focusTotalEligible = allFocusCandidates.length;
+      const focusCandidates = allFocusCandidates.slice(0, 200);
 
       const focusResults = focusCandidates.map((el) => {
         const initialStyle = window.getComputedStyle(el);
@@ -79,10 +119,12 @@ export async function captureComputedStyles(page: Page): Promise<ComputedStyleDa
 
           const item = {
             selector: getSelector(el),
+            domPath: getDomPath(el),
             tagName: el.tagName.toLowerCase(),
             htmlSnippet: el.outerHTML.slice(0, 300),
             hasVisibleIndicator,
             methods,
+            bbox: toDocumentBbox(el),
             styles: {
               outlineWidth: focusedStyle.outlineWidth,
               outlineStyle: focusedStyle.outlineStyle,
@@ -105,24 +147,24 @@ export async function captureComputedStyles(page: Page): Promise<ComputedStyleDa
       });
 
       // 2. Contrast evaluation
-      const textCandidates = Array.from(
+      const allTextCandidates = Array.from(
         document.querySelectorAll(
           'p, span, h1, h2, h3, h4, h5, h6, a, button, label, li, td, th'
         )
-      )
-        .filter((el) => {
-          const text = (el.textContent || '').trim();
-          if (!text) return false;
-          if (
-            el.children.length > 0 &&
-            Array.from(el.children).some((c) => /^(p|h[1-6]|div|ul|ol|table)$/i.test(c.tagName))
-          ) {
-            return false;
-          }
-          const style = window.getComputedStyle(el);
-          return style.display !== 'none' && style.visibility !== 'hidden' && parseFloat(style.opacity || '1') > 0;
-        })
-        .slice(0, 50);
+      ).filter((el) => {
+        const text = (el.textContent || '').trim();
+        if (!text) return false;
+        if (
+          el.children.length > 0 &&
+          Array.from(el.children).some((c) => /^(p|h[1-6]|div|ul|ol|table)$/i.test(c.tagName))
+        ) {
+          return false;
+        }
+        const style = window.getComputedStyle(el);
+        return style.display !== 'none' && style.visibility !== 'hidden' && parseFloat(style.opacity || '1') > 0;
+      });
+      const contrastTotalEligible = allTextCandidates.length;
+      const textCandidates = allTextCandidates.slice(0, 250);
 
       const contrastResults = textCandidates.map((el) => {
         const style = window.getComputedStyle(el);
@@ -159,6 +201,7 @@ export async function captureComputedStyles(page: Page): Promise<ComputedStyleDa
 
         return {
           selector: getSelector(el),
+          domPath: getDomPath(el),
           tagName: el.tagName.toLowerCase(),
           htmlSnippet: el.outerHTML.slice(0, 300),
           text: (el.textContent || '').trim().slice(0, 100),
@@ -168,6 +211,7 @@ export async function captureComputedStyles(page: Page): Promise<ComputedStyleDa
           fontSize,
           fontWeight,
           isLargeText,
+          bbox: toDocumentBbox(el),
         };
       });
 
@@ -292,9 +336,38 @@ export async function captureComputedStyles(page: Page): Promise<ComputedStyleDa
         };
       });
 
+      // 5. General element geometry for form controls, images, and links (WCAG 4.1.2, 1.1.1, 2.4.4)
+      const geometryEls = Array.from(
+        document.querySelectorAll(
+          'input:not([type="hidden"]), select, textarea, img, a[href], button, [role="button"], [role="link"]'
+        )
+      ).slice(0, 300);
+      const elementGeometry = geometryEls
+        .map((el) => {
+          const bbox = toDocumentBbox(el);
+          if (!bbox) return null;
+          return {
+            selector: getSelector(el),
+            domPath: getDomPath(el),
+            tagName: el.tagName.toLowerCase(),
+            bbox,
+          };
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null);
+
       return {
+        screenshotMetadata: {
+          viewportWidth: vw,
+          viewportHeight: vh,
+          documentWidth: docW,
+          documentHeight: docH,
+          deviceScaleFactor: dpr,
+        },
+        elementGeometry,
         focus: focusResults,
+        focusTotalEligible,
         contrast: contrastResults,
+        contrastTotalEligible,
         targetSizes: targetSizeResults,
         focusObscuration: {
           sampledElements: focusObscurationResults,
@@ -303,8 +376,13 @@ export async function captureComputedStyles(page: Page): Promise<ComputedStyleDa
       };
     });
 
+    result.screenshotMetadata = rawData.screenshotMetadata;
+    result.elementGeometry = rawData.elementGeometry;
+
     result.focus = {
       sampledElements: rawData.focus,
+      totalEligible: rawData.focusTotalEligible,
+      evaluatedCount: rawData.focus.length,
     };
 
     result.targetSizes = {
@@ -314,6 +392,8 @@ export async function captureComputedStyles(page: Page): Promise<ComputedStyleDa
     result.focusObscuration = rawData.focusObscuration;
 
     result.contrast = {
+      totalEligible: rawData.contrastTotalEligible,
+      evaluatedCount: rawData.contrast.length,
       sampledElements: rawData.contrast.map((c: any) => {
         let contrastRatio: number | null = null;
         if (!c.isUndetermined && c.textColor && c.backgroundColor) {
@@ -326,6 +406,7 @@ export async function captureComputedStyles(page: Page): Promise<ComputedStyleDa
 
         const item: ComputedContrastEvidence = {
           selector: c.selector,
+          domPath: c.domPath,
           tagName: c.tagName,
           htmlSnippet: c.htmlSnippet,
           text: c.text,
@@ -335,6 +416,7 @@ export async function captureComputedStyles(page: Page): Promise<ComputedStyleDa
           fontSize: c.fontSize,
           fontWeight: c.fontWeight,
           isLargeText: c.isLargeText,
+          bbox: c.bbox,
         };
         return item;
       }),

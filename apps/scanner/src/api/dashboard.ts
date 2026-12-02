@@ -1,9 +1,14 @@
 import { Router, Request, Response } from 'express';
-import { deriveRuleSeverity } from '@raawi-x/core';
+import {
+  deriveRuleSeverity,
+  generateOccurrenceId,
+  generateTargetFingerprint,
+} from '@raawi-x/core';
 import { getPrismaClient } from '../db/client.js';
 import { requireAuth } from '../middleware/auth.js';
 import { dbScanToApiResponse } from './db-adapter.js';
 import { calculateComplianceScores, aggregateScores, type ComplianceScores } from '../utils/compliance-scoring.js';
+import { normalizeArtifactRelativePath } from '../utils/artifact-path.js';
 
 const router: Router = Router();
 
@@ -255,6 +260,121 @@ router.get('/sites', requireAuth, async (req: Request, res: Response) => {
   }
 });
 
+export function expandFindingToWorkspaceOccurrences(finding: any): Array<Record<string, unknown>> {
+  const scanId = finding.scan?.scanId || '';
+  const pageUrl = finding.page?.url || '';
+  const pageNumber = finding.page?.pageNumber ?? 1;
+  const pageScreenshot = normalizeArtifactRelativePath(finding.page?.screenshotPath, scanId);
+
+  let evidenceArr: any[] = [];
+  if (finding.evidenceJson) {
+    try {
+      const parsed =
+        typeof finding.evidenceJson === 'string' ? JSON.parse(finding.evidenceJson) : finding.evidenceJson;
+      evidenceArr = Array.isArray(parsed) ? parsed : parsed && typeof parsed === 'object' ? [parsed] : [];
+    } catch {
+      evidenceArr = [];
+    }
+  }
+
+  const elementItems = evidenceArr.filter(
+    (e: any) => e && typeof e === 'object' && (e.selector || e.value || e.bbox || e.description || e.metadata)
+  );
+
+  const severity = deriveRuleSeverity({
+    status: finding.status,
+    wcagId: finding.wcagId,
+    ruleId: finding.ruleId,
+    confidence: finding.confidence,
+  });
+
+  if (elementItems.length === 0) {
+    const targetFingerprint = generateTargetFingerprint({
+      pageNumber,
+      ruleId: finding.ruleId,
+      selector: null,
+      domPath: null,
+      domSnippet: null,
+    });
+    const occurrenceId = generateOccurrenceId(finding.id, 1, targetFingerprint);
+    return [
+      {
+        id: finding.id,
+        occurrenceId,
+        parentFindingId: finding.id,
+        occurrenceIndex: 0,
+        ruleId: finding.ruleId,
+        wcagId: finding.wcagId,
+        level: finding.level,
+        severity,
+        status: finding.status,
+        confidence: finding.confidence,
+        message: finding.message,
+        howToVerify: finding.howToVerify,
+        selector: null,
+        bbox: null,
+        screenshotPath: pageScreenshot,
+        evidence: evidenceArr,
+        site: finding.scan?.hostname,
+        scanId,
+        pageUrl,
+        pageNumber,
+        isHistoricalFallback: true,
+      },
+    ];
+  }
+
+  return elementItems.map((ev: any, idx: number) => {
+    const selector = typeof ev.selector === 'string' && ev.selector.trim() ? ev.selector.trim() : null;
+    const bbox =
+      ev.bbox && typeof ev.bbox === 'object' && Number(ev.bbox.width) > 0 && Number(ev.bbox.height) > 0
+        ? ev.bbox
+        : null;
+    const domSnippet = typeof ev.value === 'string' ? ev.value.slice(0, 300) : null;
+    const targetFingerprint = generateTargetFingerprint({
+      pageNumber,
+      ruleId: finding.ruleId,
+      selector,
+      domPath: typeof ev.domPath === 'string' ? ev.domPath : null,
+      domSnippet,
+    });
+    const occurrenceId = generateOccurrenceId(finding.id, idx + 1, targetFingerprint);
+    const occScreenshot =
+      normalizeArtifactRelativePath(
+        typeof ev.screenshotPath === 'string' ? ev.screenshotPath : finding.page?.screenshotPath,
+        scanId
+      ) || pageScreenshot;
+
+    return {
+      id: occurrenceId,
+      occurrenceId,
+      parentFindingId: finding.id,
+      occurrenceIndex: idx,
+      ruleId: finding.ruleId,
+      wcagId: finding.wcagId,
+      level: finding.level,
+      severity,
+      status: finding.status,
+      confidence: finding.confidence,
+      message: (typeof ev.description === 'string' && ev.description.trim()) || finding.message,
+      howToVerify: finding.howToVerify,
+      selector,
+      domPath: typeof ev.domPath === 'string' ? ev.domPath : null,
+      elementTag: typeof ev.elementTag === 'string' ? ev.elementTag : null,
+      accessibleName: typeof ev.accessibleName === 'string' ? ev.accessibleName : null,
+      bbox,
+      metadata: ev.metadata && typeof ev.metadata === 'object' ? ev.metadata : null,
+      screenshotPath: occScreenshot,
+      evidence: [ev],
+      site: finding.scan?.hostname,
+      scanId,
+      pageUrl,
+      pageNumber,
+      isHistoricalFallback: false,
+    };
+  });
+}
+
 /**
  * GET /api/findings
  * List all findings with optional filters
@@ -336,6 +456,7 @@ router.get('/findings', requireAuth, async (req: Request, res: Response) => {
             select: {
               url: true,
               pageNumber: true,
+              screenshotPath: true,
             },
           },
         },
@@ -351,25 +472,14 @@ router.get('/findings', requireAuth, async (req: Request, res: Response) => {
       prisma.finding.count({ where }),
     ]);
 
-    const findingsFormatted = findings.map((finding: any) => ({
-      id: finding.id,
-      ruleId: finding.ruleId,
-      wcagId: finding.wcagId,
-      level: finding.level,
-      status: finding.status,
-      confidence: finding.confidence,
-      message: finding.message,
-      howToVerify: finding.howToVerify,
-      evidence: finding.evidenceJson ? (typeof finding.evidenceJson === 'string' ? JSON.parse(finding.evidenceJson) : finding.evidenceJson) : [],
-      site: finding.scan.hostname,
-      scanId: finding.scan.scanId,
-      pageUrl: finding.page?.url,
-      pageNumber: finding.page?.pageNumber,
-    }));
+    const findingsFormatted = findings.flatMap((finding: any) =>
+      expandFindingToWorkspaceOccurrences(finding)
+    );
 
     res.json({
       findings: findingsFormatted,
-      total,
+      total: findingsFormatted.length,
+      ruleEvaluationTotal: total,
       limit: parseInt(limit as string, 10),
       offset: parseInt(offset as string, 10),
     });
