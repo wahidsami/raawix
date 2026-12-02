@@ -46,6 +46,7 @@ import {
 } from '../utils/manual-checkpoint-history.js';
 import { loadAuthScanContext } from '../utils/auth-scan-context.js';
 import { loadRaawiExecutionPageSummaries } from '../utils/raawi-execution-summary.js';
+import { buildUnifiedScanReport, type UnifiedReportSourceScan } from '../services/unified-report-builder.js';
 
 const router: Router = Router();
 
@@ -434,6 +435,13 @@ router.get('/:scanId/detail', requireAuth, async (req: Request, res: Response) =
     );
 
     // Build response
+    const agentSummariesForUnified =
+      raawiExecutionTrace.length > 0 ? raawiExecutionTrace : analysisAgentTraceSummaries;
+    const unifiedReport = buildUnifiedScanReport(scan as unknown as UnifiedReportSourceScan, {
+      authContext,
+      agentPageSummaries: agentSummariesForUnified,
+    });
+
     const response = {
       scanId: scan.scanId,
       name: (scan as any).name ?? null,
@@ -476,6 +484,7 @@ router.get('/:scanId/detail', requireAuth, async (req: Request, res: Response) =
       manualCheckpoint,
       manualCheckpointHistory,
       pages: pagesDetail,
+      unifiedReport,
       disclaimer: 'Scores reflect scanned pages and crawl scope; this is not a certification.',
     };
 

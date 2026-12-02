@@ -1109,3 +1109,58 @@
 - [x] Expand `tests/unit/dga02-scan-comparator.test.ts` and add scanner API comparison integrity tests (8/8 passed).
 - [x] Add Playwright E2E tests in `tests/report-ui-e2e/report-ui-axe.spec.ts` for `/sites/:siteId/compare` (English LTR & Arabic RTL, filters, detail modal, empty states) and capture screenshots (11/11 passed).
 - [x] Build `@raawi-x/scanner` and `report-ui`, run all test suites, commit and push to `feature/semantic-core`.
+
+
+---
+
+# Tasks — Mission 12.1: Unified Scan Reporting & International Quality Standard
+
+**Mission ID:** `RAAWI-MISSION-12.1-UNIFIED-REPORTING`  
+**Branch:** `feature/semantic-core`  
+**Baseline:** `5f135022`  
+
+## Implementation Checklist
+
+### Phase 1: Unified Report Data Model (`UnifiedScanReport`)
+- [x] Update `apps/scanner/src/utils/wcag-rule-registry.ts` to include all WCAG 2.1 + 2.2 criteria from `@raawi-x/core` (`wcag-metadata.ts`) so `getFindingLevel` resolves all 9 WCAG 2.2 criteria consistently.
+- [x] Create `packages/core/src/unified-report.ts` & `apps/scanner/src/services/unified-report-builder.ts` producing canonical `UnifiedScanReport` consumed by:
+  - `GET /api/scans/:scanId/detail` (`scan-detail.ts`) — attaches `unifiedReport` alongside backward-compatible fields.
+  - `POST /api/reports/export` (`pdf-export.ts`) — consumes `UnifiedScanReport` directly.
+  - `POST /api/scans/:id/export/excel` (`excel-export.ts` / `excel-report-generator.ts`) — consumes `UnifiedScanReport` directly.
+- [x] Enforce Scoring Integrity & explicit definitions:
+  - Independent A / AA / AAA scores via `calculateComplianceScores` (N/A excluded from denominator, Agent findings isolated).
+  - Severity NEVER inferred from WCAG level (fixed `excel-report-generator.ts`, `normalized-issue.ts`, and `dashboard.ts`).
+  - Consistent DGA-18 severity-first sorting (`Critical -> High -> Moderate -> Low -> Info -> Passed`) across Dashboard, PDF, and Excel.
+
+### Phase 2: Unified Dashboard Scan Report (`ScanDetailPage.tsx`)
+- [x] Consolidate Classic Audit and Raawi Agent into ONE unified report hierarchy on `/scans/:scanId` via `UnifiedScanReportView.tsx`.
+- [x] Add **Executive View** and **Technical View** switcher operating on the same `unifiedReport` dataset.
+- [x] Implement consistent section navigation (Overview, Accessibility Findings, Visual Evidence, Raawi Agent Analysis, Remediation Recommendations, Methodology & Coverage) adapting to available evidence.
+- [x] Ensure responsive layout (desktop tables + mobile stacked cards) and full EN LTR / AR RTL support.
+
+### Phase 3: DGA Visual Screenshot Evidence
+- [x] **Dashboard:** Wire `selectedHighlightBox` in `ScanDetailPage.tsx` so clicking any finding or visual evidence card opens the zoomable screenshot modal with bounding-box overlay.
+- [x] **PDF:** Wire `includeScreenshots` (default `true`) in `pdf-export.ts` and `report-template.html` with bounding-box overlays, Finding ID, caption, page URL, WCAG criterion, diagnostic, or explicit unavailable reason.
+- [x] **Excel:** Add dedicated `Visual Evidence` (`الأدلة المرئية`) worksheet in `excel-report-generator.ts` with compact embedded PNG thumbnails, finding ID, page URL, selector, and evidence reference.
+
+### Phase 4: Unified PDF Report Generation
+- [x] Refactor `pdf-export.ts`, `unified-pdf-builder.ts`, `pdf-template-renderer.ts`, and `report-template.html` to render the unified WCAG-EM 2.0 / WCAG 2.2 structure from `UnifiedScanReport`.
+- [x] Fix RTL CSS in `report-template.html` (`Noto Naskh Arabic`, `border-inline-start`, `.ltr-inline`, `.page:last-of-type { page-break-after: auto }`).
+- [x] Enable Playwright `tagged: true` and `outline: true` plus `pdf-lib` metadata (`title`, `author`, `subject`, `creator`); preserve `pdf-lib` fallback Arabic HTTP 503 guard.
+
+### Phase 5: Unified Excel Report Generation
+- [x] Refactor `excel-report-generator.ts` to consume `UnifiedScanReport` and produce 6 adaptive sheets with EN/AR names, RTL views, frozen headers, auto-filters, DGA-18 severity-first sorting, and embedded thumbnails.
+
+### Phase 6: Findings Workspace & Navigation Clarity
+- [x] Fix `OverviewPage.tsx` Quick Action ("Reports" -> "Scan History" linking to `/scans`).
+- [x] Improve `FindingsPage.tsx` ("Findings Workspace" title/subtitle, dynamic site filter, `limit: 500`).
+- [x] Reconcile `dashboard.ts` (`GET /api/sites`) and `SitesPage.tsx` with DGA-18 (`deriveRuleSeverity` instead of WCAG A/AA level mapping).
+
+### Phase 7 & 8: Single Source of Truth, Visual, Accessibility & Regression Verification
+- [x] Add `mission-12-1-unified-reporting.test.ts` verifying unified model, EN/AR PDF generation, and EN/AR `.xlsx` independent read-back (4/4 passed).
+- [x] Run full `@raawi-x/scanner` unit suite (37/37 files, 304/304 tests passed).
+- [x] Run `pnpm test:report-ui:a11y` (12/12 Playwright E2E + Axe-core accessibility tests passed, 0 critical violations).
+- [x] Build `@raawi-x/core`, `@raawi-x/scanner`, and `report-ui` cleanly.
+
+## Review & Retirement Recommendation
+- **Legacy Retirement Recommendation (Separate PO Approval Required):** `/legacy-scan` (`ScanDashboard.tsx` + `ReportViewer.tsx`) and unused `@raawi-x/report` (`generateHTMLReport`) remain isolated and unused by the main navigation; `/api/scan/:id/report` is disabled in staging (`DISABLE_LEGACY_SCAN_API=true`). Recommend retiring `/legacy-scan` and removing `ReportViewer` in a dedicated cleanup PR once confirmed no external QA scripts depend on `/legacy-scan`.

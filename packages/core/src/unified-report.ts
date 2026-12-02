@@ -1,0 +1,434 @@
+/**
+ * Canonical Unified Scan Report Model & DGA-18 Severity Utilities
+ *
+ * Single source of truth shared by Scanner API, Report UI Dashboard,
+ * PDF Export, and Excel Export.
+ */
+
+export interface UnifiedComplianceScores {
+  scoreA: number | null;
+  scoreAA: number | null;
+  scoreAAA: number | null;
+  needsReviewRate: number;
+  totalRules: number;
+  passedRules: number;
+  failedRules: number;
+  needsReviewRules: number;
+  aCounts: { passed: number; failed: number; needsReview: number; total: number };
+  aaCounts: { passed: number; failed: number; needsReview: number; total: number };
+  aaaCounts: { passed: number; failed: number; needsReview: number; total: number };
+}
+
+export type UnifiedSeverity = 'critical' | 'high' | 'moderate' | 'low' | 'info';
+
+export type FindingSeverityInput =
+  | 'critical'
+  | 'serious'
+  | 'high'
+  | 'important'
+  | 'moderate'
+  | 'medium'
+  | 'low'
+  | 'minor'
+  | 'info';
+
+const SEVERITY_ORDER: Record<string, number> = {
+  critical: 1,
+  serious: 2,
+  high: 2,
+  important: 2,
+  moderate: 3,
+  medium: 3,
+  low: 4,
+  minor: 4,
+  info: 5,
+};
+
+/**
+ * Normalize any severity alias into canonical UnifiedSeverity.
+ * Never infers severity from WCAG conformance level (A/AA/AAA).
+ */
+export function normalizeSeverityLabel(severity?: string | null): UnifiedSeverity {
+  if (!severity) return 'low';
+  const s = severity.toLowerCase().trim();
+  if (s === 'critical') return 'critical';
+  if (s === 'serious' || s === 'high' || s === 'important') return 'high';
+  if (s === 'moderate' || s === 'medium') return 'moderate';
+  if (s === 'low' || s === 'minor') return 'low';
+  if (s === 'info') return 'info';
+  return 'low';
+}
+
+export function getSeverityRank(severity?: string | null): number {
+  if (!severity) return 99;
+  const s = severity.toLowerCase().trim();
+  return SEVERITY_ORDER[s] ?? 99;
+}
+
+export interface SortableFinding {
+  status?: string | null;
+  severity?: string | null;
+  level?: string | null; // Never treats A, AA, AAA as severity
+  wcagId?: string | null;
+  ruleId?: string | null;
+  pageNumber?: number | null;
+}
+
+export function extractSeverity(finding: SortableFinding): string | undefined {
+  if (finding.severity && typeof finding.severity === 'string') {
+    const s = finding.severity.toLowerCase().trim();
+    if (s in SEVERITY_ORDER) return s;
+  }
+  if (finding.level && typeof finding.level === 'string') {
+    const l = finding.level.toLowerCase().trim();
+    if (l in SEVERITY_ORDER) {
+      return l;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * DGA-18: Severity-First Finding Sorting.
+ * Non-passing findings precede passing/N/A findings.
+ * Strictly orders Critical -> High/Serious -> Moderate/Medium -> Low/Minor -> Info -> Passed.
+ * Never infers severity priority from WCAG conformance level (A/AA/AAA).
+ */
+export function compareFindingsSeverity(a: SortableFinding, b: SortableFinding): number {
+  const aIsPass = a.status === 'pass' || a.status === 'working' || a.status === 'na' || a.status === 'not_applicable';
+  const bIsPass = b.status === 'pass' || b.status === 'working' || b.status === 'na' || b.status === 'not_applicable';
+  if (aIsPass !== bIsPass) return aIsPass ? 1 : -1;
+
+  const aSev = getSeverityRank(extractSeverity(a));
+  const bSev = getSeverityRank(extractSeverity(b));
+  if (aSev !== bSev) return aSev - bSev;
+
+  const aWcag = a.wcagId || a.ruleId || '';
+  const bWcag = b.wcagId || b.ruleId || '';
+  const wcagCmp = aWcag.localeCompare(bWcag);
+  if (wcagCmp !== 0) return wcagCmp;
+
+  return (a.pageNumber ?? 0) - (b.pageNumber ?? 0);
+}
+
+/**
+ * Rule-impact-based severity derivation (independent of WCAG conformance level A/AA/AAA).
+ */
+const CRITICAL_IMPACT_WCAG_IDS = new Set([
+  '2.1.1', // Keyboard access
+  '2.1.2', // No keyboard trap
+  '3.3.8', // Accessible Authentication (Minimum)
+  '3.3.9', // Accessible Authentication (Enhanced)
+  '4.1.2', // Name, Role, Value
+]);
+
+const HIGH_IMPACT_WCAG_IDS = new Set([
+  '1.1.1', // Non-text content
+  '1.4.3', // Contrast minimum
+  '1.4.10', // Reflow
+  '2.4.2', // Page titled
+  '2.4.7', // Focus visible
+  '2.4.11', // Focus not obscured (Minimum)
+  '2.4.12', // Focus not obscured (Enhanced)
+  '2.4.13', // Focus appearance
+  '2.5.7', // Dragging movements
+  '2.5.8', // Target size
+  '3.1.1', // Language of page
+]);
+
+export function deriveRuleSeverity(input: {
+  status?: string | null;
+  wcagId?: string | null;
+  ruleId?: string | null;
+  confidence?: string | number | null;
+  explicitSeverity?: string | null;
+}): UnifiedSeverity {
+  if (input.status === 'pass' || input.status === 'na' || input.status === 'working' || input.status === 'not_applicable') {
+    return 'info';
+  }
+  if (input.explicitSeverity) {
+    const s = input.explicitSeverity.toLowerCase().trim();
+    if (s in SEVERITY_ORDER) return normalizeSeverityLabel(s);
+  }
+  if (input.status === 'needs_review') {
+    if (input.confidence === 'high' || (typeof input.confidence === 'number' && input.confidence >= 0.85)) {
+      return 'moderate';
+    }
+    return 'low';
+  }
+  const wcag = (input.wcagId || '').trim();
+  const isHighConf =
+    input.confidence === 'high' || (typeof input.confidence === 'number' && input.confidence >= 0.85);
+  const isLowConf =
+    input.confidence === 'low' || (typeof input.confidence === 'number' && input.confidence < 0.5);
+
+  if (CRITICAL_IMPACT_WCAG_IDS.has(wcag)) {
+    return isLowConf ? 'high' : 'critical';
+  }
+  if (HIGH_IMPACT_WCAG_IDS.has(wcag)) {
+    return isLowConf ? 'moderate' : 'high';
+  }
+  if (isHighConf) return 'high';
+  if (isLowConf) return 'low';
+  return 'moderate';
+}
+
+export interface UnifiedBoundingBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface UnifiedVisualEvidenceItem {
+  evidenceId: string;
+  findingId: string;
+  findingCode: string;
+  source: 'dom' | 'vision' | 'raawi-agent';
+  pageNumber: number;
+  pageUrl: string;
+  wcagId: string | null;
+  severity: UnifiedSeverity;
+  status: string;
+  selector: string | null;
+  diagnostic: string;
+  screenshotPath: string | null;
+  bbox: UnifiedBoundingBox | null;
+  available: boolean;
+  unavailableReason?: string;
+}
+
+export interface UnifiedFindingItem {
+  id: string;
+  findingCode: string;
+  pageNumber: number;
+  pageUrl: string;
+  ruleId: string;
+  wcagId: string | null;
+  level: 'A' | 'AA' | 'AAA' | 'Heuristic' | 'Review' | null;
+  status: 'pass' | 'fail' | 'needs_review' | 'na';
+  severity: UnifiedSeverity;
+  confidence: 'high' | 'medium' | 'low';
+  message: string;
+  selector: string | null;
+  domSnippet: string | null;
+  howToVerify: string;
+  recommendation: string;
+  screenshotPath: string | null;
+  bbox: UnifiedBoundingBox | null;
+  visualEvidenceId: string | null;
+}
+
+export interface UnifiedVisionItem {
+  id: string;
+  findingCode: string;
+  pageNumber: number;
+  pageUrl: string;
+  kind: string;
+  detectedText: string | null;
+  confidence: string;
+  severity: UnifiedSeverity;
+  selector: string | null;
+  suggestedWcagIds: string[];
+  screenshotPath: string | null;
+  bbox: UnifiedBoundingBox | null;
+  visualEvidenceId: string | null;
+}
+
+export interface UnifiedAgentItem {
+  id: string;
+  findingCode: string;
+  pageNumber: number;
+  pageUrl: string;
+  kind: string;
+  source: 'agent' | 'ai_enrichment';
+  severity: UnifiedSeverity;
+  confidence: number;
+  message: string;
+  howToVerify: string | null;
+  suggestedWcagIds: string[];
+  selector: string | null;
+  screenshotPath: string | null;
+  visualEvidenceId: string | null;
+}
+
+export interface UnifiedRecommendationItem {
+  id: string;
+  priority: number;
+  severity: UnifiedSeverity;
+  wcagId: string | null;
+  ruleId: string;
+  titleEn: string;
+  titleAr: string;
+  actionEn: string;
+  actionAr: string;
+  affectedOccurrences: number;
+  affectedPages: number;
+}
+
+export interface UnifiedPageSummary {
+  pageNumber: number;
+  url: string;
+  title: string | null;
+  screenshotPath: string | null;
+  failedCount: number;
+  needsReviewCount: number;
+  passedCount: number;
+  naCount: number;
+  visionCount: number;
+  agentIssueCount: number;
+  agentStatus: string | null;
+}
+
+export interface UnifiedSeverityBreakdown {
+  critical: number;
+  high: number;
+  moderate: number;
+  low: number;
+  info: number;
+  totalNonPass: number;
+}
+
+export interface UnifiedCountDefinition {
+  key: string;
+  labelEn: string;
+  labelAr: string;
+  definitionEn: string;
+  definitionAr: string;
+}
+
+export interface UnifiedReportCounts {
+  uniqueFindingTypes: number;
+  findingOccurrences: number;
+  failedRuleInstances: number;
+  needsReviewResults: number;
+  passedRuleInstances: number;
+  naRuleInstances: number;
+  aiAgentObservations: number;
+  visionObservations: number;
+  visualEvidenceCount: number;
+  severityBreakdown: UnifiedSeverityBreakdown;
+  definitions: UnifiedCountDefinition[];
+}
+
+export interface UnifiedMethodology {
+  standard: string;
+  wcagVersion: string;
+  conformanceTarget: string;
+  evaluationType: 'automated_assessment';
+  technologiesReliedUpon: string[];
+  disclaimerEn: string;
+  disclaimerAr: string;
+  limitationsEn: string[];
+  limitationsAr: string[];
+}
+
+export interface UnifiedScanReport {
+  schemaVersion: '1.0';
+  scanId: string;
+  scanName: string | null;
+  seedUrl: string;
+  hostname: string;
+  status: string;
+  auditMode: 'classic' | 'raawi-agent';
+  wcagVersion: string;
+  conformanceLevel: string;
+  rulesetVersion: string | null;
+  scannerVersion: string;
+  startedAt: string | null;
+  completedAt: string | null;
+  entity: {
+    id: string;
+    code: string;
+    nameEn: string;
+    nameAr: string | null;
+  } | null;
+  property: {
+    id: string;
+    domain: string;
+    displayNameEn: string | null;
+    displayNameAr: string | null;
+  } | null;
+  coverage: {
+    pagesDiscovered: number;
+    pagesEvaluated: number;
+    pagesNotEvaluated: number;
+    pagesWithFailures: number;
+    pagesWithNeedsReview: number;
+    pagesPassed: number;
+    screenshotCaptureEnabled: boolean;
+    authentication: {
+      configured: boolean;
+      attempted: boolean;
+      authenticated: boolean;
+      status: string;
+      method: string;
+      message: string;
+    };
+  };
+  scores: UnifiedComplianceScores;
+  counts: UnifiedReportCounts;
+  findings: UnifiedFindingItem[];
+  visionFindings: UnifiedVisionItem[];
+  agentAnalysis: {
+    enabled: boolean;
+    observationCount: number;
+    findings: UnifiedAgentItem[];
+    pagesEvaluatedWithAgent: number;
+    pagesPassedAgent: number;
+    pagesFailedAgent: number;
+  };
+  visualEvidence: UnifiedVisualEvidenceItem[];
+  recommendations: UnifiedRecommendationItem[];
+  pages: UnifiedPageSummary[];
+  methodology: UnifiedMethodology;
+  localization: {
+    supportedLocales: ['en', 'ar'];
+    technicalEvidencePreserved: true;
+  };
+}
+
+export const UNIFIED_COUNT_DEFINITIONS: UnifiedCountDefinition[] = [
+  {
+    key: 'uniqueFindingTypes',
+    labelEn: 'Unique Finding Types',
+    labelAr: 'أنواع النتائج الفريدة',
+    definitionEn: 'Distinct (rule/WCAG criterion + status) combinations observed across the scan.',
+    definitionAr: 'التركيبات الفريدة من (القاعدة / معيار WCAG + الحالة) المرصودة عبر الفحص.',
+  },
+  {
+    key: 'findingOccurrences',
+    labelEn: 'Finding Occurrences',
+    labelAr: 'تكرارات النتائج',
+    definitionEn: 'Total automated rule evaluation records across all evaluated pages (excluding N/A from scoring denominators).',
+    definitionAr: 'إجمالي سجلات تقييم القواعد الآلية عبر جميع الصفحات المقيمة (باستثناء غير المنطبق من مقام النتيجة).',
+  },
+  {
+    key: 'failedRuleInstances',
+    labelEn: 'Failed Rule Instances',
+    labelAr: 'حالات فشل القواعد',
+    definitionEn: 'Automated rule evaluations with status "fail" across evaluated pages.',
+    definitionAr: 'تقييمات القواعد الآلية ذات الحالة "فشل" عبر الصفحات المقيمة.',
+  },
+  {
+    key: 'needsReviewResults',
+    labelEn: 'Needs Review Results',
+    labelAr: 'نتائج تحتاج إلى مراجعة',
+    definitionEn: 'Automated checks where DOM/visual context requires human verification (weighted 0.5 in automated score).',
+    definitionAr: 'فحوصات آلية يتطلب سياقها تحققاً بشرياً (تُوزن 0.5 في النتيجة الآلية).',
+  },
+  {
+    key: 'naRuleInstances',
+    labelEn: 'Non-Applicable (N/A) Results',
+    labelAr: 'نتائج غير منطبقة (N/A)',
+    definitionEn: 'Rules whose prerequisites were absent on the page; excluded from A/AA/AAA scoring denominators.',
+    definitionAr: 'قواعد لم تتوفر متطلباتها في الصفحة؛ تُستبعد من مقام احتساب نتائج A وAA وAAA.',
+  },
+  {
+    key: 'aiAgentObservations',
+    labelEn: 'AI Agent Observations',
+    labelAr: 'ملاحظات وكيل الذكاء الاصطناعي',
+    definitionEn: 'AI-assisted keyboard/interaction observations isolated from automated WCAG A/AA/AAA compliance scores.',
+    definitionAr: 'ملاحظات التفاعل ولوحة المفاتيح بمساعدة الذكاء الاصطناعي، مفصولة عن نتائج الامتثال الآلي لـ WCAG.',
+  },
+];

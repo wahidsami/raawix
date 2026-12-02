@@ -52,7 +52,13 @@ import type { ManualCheckpointHistoryEntry } from '@raawi-x/core';
 import { loadManualCheckpointHistory } from '../utils/manual-checkpoint-history.js';
 import { loadAuthScanContext } from '../utils/auth-scan-context.js';
 import { buildRaawiExportData } from '../utils/raawi-export-data.js';
-import { getWCAGRuleTitle, getWCAGRuleDescription } from '@raawi-x/core';
+import { getWCAGRuleTitle, getWCAGRuleDescription, compareFindingsSeverity, deriveRuleSeverity } from '@raawi-x/core';
+import { getFindingLevel } from '../utils/wcag-rule-registry.js';
+import { buildUnifiedScanReport, type UnifiedReportSourceScan } from '../services/unified-report-builder.js';
+import { buildUnifiedPdfTemplateData } from '../services/unified-pdf-builder.js';
+import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
 
 const router: Router = Router();
 
@@ -80,7 +86,7 @@ const exportSchema = z.object({
   scanId: z.string(),
   format: z.enum(['pdf']).default('pdf'),
   locale: z.enum(['en', 'ar']).default('en'),
-  includeScreenshots: z.boolean().default(false),
+  includeScreenshots: z.boolean().default(true),
 });
 
 /**
@@ -97,7 +103,7 @@ router.post('/export', requireAuth, async (req: Request, res: Response) => {
     }
 
     const data = exportSchema.parse(req.body);
-    const { scanId, locale } = data;
+    const { scanId, locale, includeScreenshots } = data;
 
     // Get scan with all relations
     const scan = await prisma.scan.findUnique({
@@ -169,43 +175,47 @@ router.post('/export', requireAuth, async (req: Request, res: Response) => {
     const isPartialExport =
       (isPartialTerminal && hasExportableData) || (inFlight && hasExportableData);
 
-    // Calculate compliance scores
+    // Calculate compliance scores using canonical getFindingLevel
     const allFindings = await prisma.finding.findMany({
       where: { scanId: scan.id },
       select: {
+        ruleId: true,
         level: true,
         status: true,
+        confidence: true,
         wcagId: true,
         message: true,
         pageId: true,
       },
     });
 
-    const ruleResults = allFindings.map((f: any) => ({
-      level: (f.level as 'A' | 'AA' | 'AAA' | null) || null,
-      status: f.status as 'pass' | 'fail' | 'needs_review' | 'na',
-    }));
+    const ruleResults = allFindings.map((f: any) => {
+      const resolvedLevel = getFindingLevel(f.wcagId, f.ruleId, f.level);
+      return {
+        level: resolvedLevel === 'Heuristic' || resolvedLevel === 'Review' ? null : resolvedLevel,
+        status: f.status as 'pass' | 'fail' | 'needs_review' | 'na',
+      };
+    });
 
     const scores = calculateComplianceScores(ruleResults);
 
-    // Get ALL findings for report (prioritize failed, then needs_review, then others)
-    // Sort: failed first, then needs_review, then by level (A before AA)
-    const sortedFindings = allFindings.sort((a: any, b: any) => {
-      // Status priority: fail > needs_review > pass > na
-      const statusPriority: Record<string, number> = { fail: 0, needs_review: 1, pass: 2, na: 3 };
-      const statusDiff = (statusPriority[a.status] ?? 99) - (statusPriority[b.status] ?? 99);
-      if (statusDiff !== 0) return statusDiff;
-
-      // Then by level: A before AA
-      const levelPriority: Record<string, number> = { A: 0, AA: 1, AAA: 2 };
-      const levelA = (a.level as string) || '';
-      const levelB = (b.level as string) || '';
-      const levelDiff = (levelPriority[levelA] ?? 99) - (levelPriority[levelB] ?? 99);
-      if (levelDiff !== 0) return levelDiff;
-
-      // Then by WCAG ID
-      return (a.wcagId || '').localeCompare(b.wcagId || '');
-    });
+    // Get ALL findings for report sorted by DGA-18 severity-first
+    const sortedFindings = [...allFindings].sort((a: any, b: any) =>
+      compareFindingsSeverity(
+        {
+          status: a.status,
+          severity: deriveRuleSeverity({ status: a.status, wcagId: a.wcagId, ruleId: a.ruleId, confidence: a.confidence }),
+          wcagId: a.wcagId,
+          ruleId: a.ruleId,
+        },
+        {
+          status: b.status,
+          severity: deriveRuleSeverity({ status: b.status, wcagId: b.wcagId, ruleId: b.ruleId, confidence: b.confidence }),
+          wcagId: b.wcagId,
+          ruleId: b.ruleId,
+        }
+      )
+    );
 
     const reportFindings = sortedFindings.map((f: any) => {
       const page = scan.pages.find((p: any) => p.id === f.pageId);
@@ -1073,10 +1083,65 @@ router.post('/export', requireAuth, async (req: Request, res: Response) => {
       pageMinHeight: isRaawiAgentReport ? '210mm' : '297mm',
     };
 
-    // Try template-based rendering
+    // Try unified template-based rendering (Single Source of Truth)
     try {
+      const scanOutputDir = join(resolve(config.outputDir), scanId);
+      const authCtx = await loadAuthScanContext(scanOutputDir).catch(() => null);
+      const agentPageSummaries = await loadAnalysisAgentPageSummaries(
+        scan.pages.map((p: any) => ({
+          pageNumber: p.pageNumber,
+          pageUrl: p.url,
+          agentPath: p.agentPath,
+          findingsCount: p.agentFindings?.length ?? 0,
+        }))
+      ).catch(() => []);
+
+      const unifiedReport = buildUnifiedScanReport(scan as unknown as UnifiedReportSourceScan, {
+        authContext: authCtx,
+        agentPageSummaries,
+      });
+
+      const screenshotDataUrls = new Map<string, string>();
+      if (includeScreenshots) {
+        const outputRoot = resolve(config.outputDir);
+        const uniquePaths = new Set(
+          unifiedReport.visualEvidence
+            .filter((ev) => ev.available && ev.screenshotPath)
+            .slice(0, 24)
+            .map((ev) => ev.screenshotPath!)
+        );
+        for (const relPath of uniquePaths) {
+          const clean = relPath.replace(/^[/\\]+/, '');
+          const candidate = resolve(scanOutputDir, clean);
+          if (!candidate.startsWith(outputRoot)) continue;
+          const fallbackCandidate = existsSync(candidate) ? candidate : resolve(outputRoot, clean);
+          if (!fallbackCandidate.startsWith(outputRoot) || !existsSync(fallbackCandidate)) continue;
+          try {
+            const buf = await readFile(fallbackCandidate);
+            const ext = fallbackCandidate.toLowerCase().endsWith('.jpg') || fallbackCandidate.toLowerCase().endsWith('.jpeg')
+              ? 'image/jpeg'
+              : 'image/png';
+            screenshotDataUrls.set(relPath, `data:${ext};base64,${buf.toString('base64')}`);
+          } catch {
+            // Skip unreadable screenshot file without failing PDF generation
+          }
+        }
+      }
+
+      const unifiedTemplateData = buildUnifiedPdfTemplateData(unifiedReport, {
+        locale,
+        reportContent,
+        logoDataUrl,
+        poweredByLogoDataUrl,
+        entityLogoDataUrl,
+        screenshotDataUrls,
+        includeScreenshots,
+        isPartialExport,
+        inFlight,
+      });
+
       templateRenderer = new PDFTemplateRenderer(scanId);
-      const pdfBuffer = await templateRenderer.renderToPDF(templateData);
+      const pdfBuffer = await templateRenderer.renderToPDF(unifiedTemplateData);
 
       // Set response headers
       res.setHeader('Content-Type', 'application/pdf');

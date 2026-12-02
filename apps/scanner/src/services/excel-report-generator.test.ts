@@ -71,7 +71,7 @@ describe('ExcelReportGenerator Localization', () => {
     
     expect(workbook).toBeInstanceOf(ExcelJS.Workbook);
     
-    const summarySheet = workbook.getWorksheet('Raawi Summary');
+    const summarySheet = workbook.getWorksheet('Executive Summary');
     expect(summarySheet).toBeDefined();
     
     // Verify LTR is applied (rightToLeft should be false or undefined)
@@ -79,11 +79,9 @@ describe('ExcelReportGenerator Localization', () => {
     const hasRTL = views.some(v => v.rightToLeft === true);
     expect(hasRTL).toBe(false);
     
-    const overviewTitleRow = summarySheet?.getRow(1);
-    expect(overviewTitleRow?.getCell(1).value).toContain('Raawi Agent Report');
-    
-    const detailsSheet = workbook.getWorksheet('Raawi auditor findings');
+    const detailsSheet = workbook.getWorksheet('WCAG Findings');
     expect(detailsSheet).toBeDefined();
+    expect(workbook.getWorksheet('Visual Evidence')).toBeDefined();
   });
 
   it('should generate Arabic workbook with RTL and translated titles with locale: "ar"', async () => {
@@ -92,7 +90,7 @@ describe('ExcelReportGenerator Localization', () => {
     expect(workbook).toBeInstanceOf(ExcelJS.Workbook);
     
     // Check Arabic worksheet names
-    const summarySheet = workbook.getWorksheet('ملخص راوي');
+    const summarySheet = workbook.getWorksheet('الملخص التنفيذي');
     expect(summarySheet).toBeDefined();
     
     // Verify RTL is applied
@@ -100,11 +98,10 @@ describe('ExcelReportGenerator Localization', () => {
     const hasRTL = views.some(v => v.rightToLeft === true);
     expect(hasRTL).toBe(true);
     
-    // Check Arabic translated title
-    const overviewTitleRow = summarySheet?.getRow(1);
-    expect(overviewTitleRow?.getCell(1).value).toContain('تقرير وكيل راوي');
+    // Check Arabic translated row
+    expect(summarySheet?.getRow(1)?.getCell(1).value).toBe('البند');
     
-    const detailsSheet = workbook.getWorksheet('نتائج مدقق راوي');
+    const detailsSheet = workbook.getWorksheet('نتائج WCAG');
     expect(detailsSheet).toBeDefined();
     
     // Verify RTL on details sheet

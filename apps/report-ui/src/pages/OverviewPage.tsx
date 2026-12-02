@@ -126,10 +126,10 @@ export default function OverviewPage() {
           <Link
             to="/scans"
             className="flex flex-col items-center justify-center p-4 border border-input rounded-md hover:bg-muted/50 transition-colors gap-2 text-center"
-            aria-label={t('overview.reports') || 'View Reports'}
+            aria-label={t('unifiedReport.scanHistoryLabel') || 'Scan History'}
           >
             <FileText className="w-6 h-6 text-violet-500" />
-            <span className="text-sm font-medium">{t('overview.reports') || 'Reports'}</span>
+            <span className="text-sm font-medium">{t('unifiedReport.scanHistoryLabel') || 'Scan History'}</span>
           </Link>
           <Link
             to="/entities"

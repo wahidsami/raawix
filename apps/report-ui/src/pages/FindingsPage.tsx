@@ -109,7 +109,7 @@ export default function FindingsPage() {
         wcagId: filters.wcagId || undefined,
         status: filters.status || undefined,
         confidence: filters.confidence || undefined,
-        limit: 100,
+        limit: 500,
         offset: 0,
       });
 
@@ -182,6 +182,11 @@ export default function FindingsPage() {
     <div className="space-y-6">
       <GlobalEntityScopeBanner />
 
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight">{t('unifiedReport.findingsWorkspaceTitle')}</h1>
+        <p className="text-sm text-muted-foreground mt-1">{t('unifiedReport.findingsWorkspaceSubtitle')}</p>
+      </div>
+
       {/* Filters */}
       <div className="bg-card border border-border rounded-lg p-4 space-y-4">
         <div className="flex items-center gap-4 flex-wrap">
@@ -222,7 +227,11 @@ export default function FindingsPage() {
               className="px-3 py-2 border border-input rounded-md bg-background"
             >
               <option value="">{t('findings.site')}</option>
-              <option value="localhost:4173">localhost:4173</option>
+              {Array.from(new Set(scanSelectOptions.map((s) => s.hostname).filter(Boolean))).map((host) => (
+                <option key={host} value={host}>
+                  {host}
+                </option>
+              ))}
             </select>
           </div>
           <div>

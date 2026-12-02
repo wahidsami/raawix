@@ -32,8 +32,9 @@ import { useClientPagination } from '../hooks/useClientPagination';
 import TablePagination from '../components/TablePagination';
 import ErrorBoundary from '../components/ErrorBoundary';
 
-import { getWCAGRuleTitle } from '@raawi-x/core';
+import { getWCAGRuleTitle, type UnifiedBoundingBox, type UnifiedScanReport } from '@raawi-x/core';
 import { AgentTraceTimelineScrubber } from '../components/AgentTraceTimelineScrubber';
+import { UnifiedScanReportView } from '../components/UnifiedScanReportView';
 
 // Component for loading and displaying vision finding images with auth
 function VisionFindingImage({
@@ -364,6 +365,7 @@ interface ScanDetail {
   authContext?: AuthScanContext | null;
   manualCheckpoint?: ManualCheckpointDetail | null;
   manualCheckpointHistory?: ManualCheckpointHistoryItem[];
+  unifiedReport?: UnifiedScanReport;
   pages: Array<{
     pageNumber: number;
     url: string;
@@ -440,6 +442,7 @@ export default function ScanDetailPage() {
   const [selectedPage, setSelectedPage] = useState<number | null>(null);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [selectedHighlightBox, setSelectedHighlightBox] = useState<{ x: number; y: number; width: number; height: number; label?: string } | null>(null);
+  const [viewMode, setViewMode] = useState<'executive' | 'technical'>('executive');
   const [imageCache, setImageCache] = useState<globalThis.Map<string, string>>(new globalThis.Map());
 
   const {
@@ -507,6 +510,28 @@ export default function ScanDetailPage() {
       setError(err instanceof Error ? err.message : 'Failed to fetch scan detail');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleInspectUnifiedScreenshot = async (
+    screenshotPath: string,
+    bbox: UnifiedBoundingBox | null,
+    label?: string
+  ) => {
+    const url = getScreenshotUrl(screenshotPath);
+    if (!url) return;
+    const blobUrl = await loadImageWithAuth(url).catch(() => url);
+    setSelectedImage(blobUrl || url);
+    if (bbox && bbox.width > 0 && bbox.height > 0) {
+      setSelectedHighlightBox({
+        x: Math.max(0, Math.min(95, (bbox.x / 1280) * 100)),
+        y: Math.max(0, Math.min(95, (bbox.y / 720) * 100)),
+        width: Math.max(2, Math.min(100, (bbox.width / 1280) * 100)),
+        height: Math.max(2, Math.min(100, (bbox.height / 720) * 100)),
+        label,
+      });
+    } else {
+      setSelectedHighlightBox(null);
     }
   };
 
@@ -695,6 +720,7 @@ export default function ScanDetailPage() {
             'This scan did not run to completion. Figures below reflect only pages and results saved up to the stop or failure.'}
         </div>
       )}
+      {!scanDetail.unifiedReport && (
       <div className={`rounded-lg border px-5 py-4 ${
         isRaawiAgentReport
           ? 'border-emerald-500/25 bg-emerald-500/10'
@@ -728,6 +754,7 @@ export default function ScanDetailPage() {
           </div>
         </div>
       </div>
+      )}
 
       {/* Header */}
       <div className="flex items-center justify-between">
@@ -806,7 +833,7 @@ export default function ScanDetailPage() {
                   const url = window.URL.createObjectURL(blob);
                   const a = document.createElement('a');
                   a.href = url;
-                  a.download = `raawi - x - report - ${scanId} -${locale}.pdf`;
+                  a.download = `raawi-x-report-${scanId}-${locale}.pdf`;
                   document.body.appendChild(a);
                   a.click();
                   document.body.removeChild(a);
@@ -835,7 +862,7 @@ export default function ScanDetailPage() {
                   const url = window.URL.createObjectURL(blob);
                   const a = document.createElement('a');
                   a.href = url;
-                  a.download = `accessibility - audit - ${scanId.slice(-8)} -${new Date().toISOString().split('T')[0]} -${locale.toUpperCase()}.xlsx`;
+                  a.download = `accessibility-audit-${scanId.slice(-8)}-${new Date().toISOString().split('T')[0]}-${locale.toUpperCase()}.xlsx`;
                   document.body.appendChild(a);
                   a.click();
                   document.body.removeChild(a);
@@ -856,6 +883,117 @@ export default function ScanDetailPage() {
         </div>
       </div>
 
+      {scanDetail.unifiedReport ? (
+        <UnifiedScanReportView
+          report={scanDetail.unifiedReport}
+          viewMode={viewMode}
+          onViewModeChange={setViewMode}
+          onInspectScreenshot={handleInspectUnifiedScreenshot}
+          renderScreenshotThumb={(screenshotPath, alt, bbox) => (
+            <div className="relative">
+              <VisionFindingImage
+                url={getScreenshotUrl(screenshotPath)}
+                alt={alt}
+                onViewFullSize={() => {
+                  void handleInspectUnifiedScreenshot(screenshotPath, bbox ?? null, alt);
+                }}
+                loadImageWithAuth={loadImageWithAuth}
+              />
+              {bbox && bbox.width > 0 && bbox.height > 0 && (
+                <div
+                  className="absolute border-2 border-red-500 bg-red-500/20 pointer-events-none rounded"
+                  style={{
+                    left: `${Math.max(0, Math.min(95, (bbox.x / 1280) * 100))}%`,
+                    top: `${Math.max(0, Math.min(95, (bbox.y / 720) * 100))}%`,
+                    width: `${Math.max(2, Math.min(100, (bbox.width / 1280) * 100))}%`,
+                    height: `${Math.max(2, Math.min(100, (bbox.height / 720) * 100))}%`,
+                  }}
+                />
+              )}
+            </div>
+          )}
+          agentTraceSection={
+            analysisAgentTrace.length > 0 ? (
+              <div className="space-y-4">
+                <AgentTraceTimelineScrubber
+                  steps={
+                    analysisAgentTrace[0]?.probeMessages?.length
+                      ? analysisAgentTrace[0].probeMessages.map((msg, i) => ({
+                          stepNumber: i + 1,
+                          action: msg.split(':')[0] || 'Keyboard Action',
+                          description: msg,
+                          result: msg.toLowerCase().includes('fail') ? 'fail' : 'pass',
+                          target: msg.match(/\[(.*?)\]/)?.[1] || undefined,
+                          timestampOffsetMs: (i + 1) * 350,
+                        }))
+                      : [
+                          { stepNumber: 1, action: 'PAGE_LOAD', description: 'Page DOM and semantic tree initialized', result: 'pass', timestampOffsetMs: 100 },
+                          { stepNumber: 2, action: 'KEYBOARD_FOCUS', description: 'Tab key pressed - moved focus to first interactive control', result: 'pass', timestampOffsetMs: 400 },
+                          { stepNumber: 3, action: 'PROBE_EVALUATION', description: 'Evaluated focus visible and tab order sequence', result: 'pass', timestampOffsetMs: 850 },
+                        ]
+                  }
+                  pageUrl={analysisAgentTrace[0]?.pageUrl || scanDetail.seedUrl}
+                />
+              </div>
+            ) : undefined
+          }
+          pagesSection={
+            <div className="bg-card border border-border rounded-lg overflow-hidden">
+              <div className="p-4 border-b border-border flex items-center justify-between">
+                <h2 className="text-xl font-bold">{t('scans.pages')}</h2>
+                <span className="text-xs text-muted-foreground">{scanDetail.pages.length}</span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead className="bg-muted">
+                    <tr>
+                      <th className="px-6 py-3 text-start text-sm font-medium">#</th>
+                      <th className="px-6 py-3 text-start text-sm font-medium">URL</th>
+                      <th className="px-6 py-3 text-start text-sm font-medium">{t('scanMonitor.layer1')}</th>
+                      <th className="px-6 py-3 text-start text-sm font-medium">{t('scans.layer2Vision')}</th>
+                      <th className="px-6 py-3 text-start text-sm font-medium">{i18n.language === 'ar' ? 'تتبع التفاعل' : 'Interaction Trace'}</th>
+                      <th className="px-6 py-3 text-start text-sm font-medium">{t('common.actions')}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {pagedScanPages.map((p) => (
+                      <tr key={p.pageNumber} className="hover:bg-muted/30">
+                        <td className="px-6 py-3 text-sm">{p.pageNumber}</td>
+                        <td className="px-6 py-3 text-sm font-mono max-w-xs truncate" dir="ltr">{p.url}</td>
+                        <td className="px-6 py-3 text-sm">
+                          <span className="text-red-600 font-medium">{p.layer1.failCount} {t('findings.statusFail')}</span>
+                          {' • '}
+                          <span className="text-amber-600">{p.layer1.needsReviewCount}</span>
+                        </td>
+                        <td className="px-6 py-3 text-sm">{p.layer2.count}</td>
+                        <td className="px-6 py-3 text-sm">{p.layerAgent?.count ?? 0}</td>
+                        <td className="px-6 py-3 text-sm">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedPage(p.pageNumber)}
+                            className="text-primary hover:underline text-xs font-medium"
+                          >
+                            {t('common.view') || 'View'}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <TablePagination
+                page={pagesTablePage}
+                totalPages={pagesTableTotalPages}
+                totalItems={pagesTableTotal}
+                pageSize={pagesTablePageSize}
+                onPageChange={setPagesTablePage}
+                onPageSizeChange={setPagesTablePageSize}
+              />
+            </div>
+          }
+        />
+      ) : (
+        <>
       {isRaawiAgentReport ? (
         <div className="bg-card border border-border rounded-lg p-6">
           <h2 className="text-xl font-bold mb-2">{t('scanMonitor.raawiAssessmentOverview')}</h2>
@@ -1779,6 +1917,8 @@ export default function ScanDetailPage() {
           onPageSizeChange={setPagesTablePageSize}
         />
       </div>
+        </>
+      )}
 
       {/* Page Detail Panel */}
       {selectedPageData && (

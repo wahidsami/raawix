@@ -1,4 +1,5 @@
 import { Router, Request, Response } from 'express';
+import { deriveRuleSeverity } from '@raawi-x/core';
 import { getPrismaClient } from '../db/client.js';
 import { requireAuth } from '../middleware/auth.js';
 import { dbScanToApiResponse } from './db-adapter.js';
@@ -189,6 +190,15 @@ router.get('/sites', requireAuth, async (req: Request, res: Response) => {
                 pageNumber: true,
               },
             },
+            findings: {
+              where: { status: { in: ['fail', 'needs_review'] } },
+              select: {
+                status: true,
+                wcagId: true,
+                ruleId: true,
+                confidence: true,
+              },
+            },
             _count: {
               select: {
                 findings: true,
@@ -197,16 +207,25 @@ router.get('/sites', requireAuth, async (req: Request, res: Response) => {
           },
         });
 
-        // Calculate issue summary from latest scan using summaryJson
+        // Calculate issue summary from latest scan using DGA-18 rule-impact severity (never WCAG A/AA level)
         let issueSummary = { total: 0, critical: 0, important: 0 };
         if (latestScan) {
-          const summaryData = latestScan.summaryJson as any;
-          const aFails = summaryData?.byLevel?.A?.fail || 0;
-          const aaFails = summaryData?.byLevel?.AA?.fail || 0;
+          let criticalCount = 0;
+          let highCount = 0;
+          for (const f of (latestScan as any).findings || []) {
+            const sev = deriveRuleSeverity({
+              status: f.status,
+              wcagId: f.wcagId,
+              ruleId: f.ruleId,
+              confidence: f.confidence,
+            });
+            if (sev === 'critical') criticalCount++;
+            else if (sev === 'high') highCount++;
+          }
           issueSummary = {
             total: latestScan._count.findings,
-            critical: aFails,    // Level A failures are most critical
-            important: aaFails,  // Level AA failures are important
+            critical: criticalCount,
+            important: highCount,
           };
         }
 

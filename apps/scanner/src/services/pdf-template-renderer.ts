@@ -169,19 +169,28 @@ export class PDFTemplateRenderer {
         .catch(() => undefined);
       
       // Generate PDF
-      const pdfBuffer = await page.pdf({
-        format: 'A4',
+      const pdfOptions = {
+        format: 'A4' as const,
         landscape: data.landscape === 'true',
         printBackground: true,
-        margin: {
-          top: '0mm',
-          right: '0mm',
-          bottom: '0mm',
-          left: '0mm',
-        },
-      });
-      
-      return Buffer.from(pdfBuffer);
+        tagged: true,
+        outline: true,
+        margin: { top: '0mm', right: '0mm', bottom: '0mm', left: '0mm' },
+      };
+      const pdfBuffer = await page.pdf(pdfOptions as Parameters<typeof page.pdf>[0]);
+
+      try {
+        const pdfDoc = await PDFDocument.load(pdfBuffer);
+        pdfDoc.setTitle(`${data.reportTitle || 'Raawi X Accessibility Report'} - ${data.entityName || ''}`.trim());
+        pdfDoc.setAuthor('Raawi X Accessibility Platform');
+        pdfDoc.setSubject(data.locale === 'ar' ? 'تقرير تقييم إمكانية الوصول WCAG' : 'WCAG Accessibility Assessment Report');
+        pdfDoc.setCreator('Raawi X Unified Reporting Engine');
+        pdfDoc.setProducer('Raawi X Playwright Chromium');
+        const updatedBytes = await pdfDoc.save();
+        return Buffer.from(updatedBytes);
+      } catch {
+        return Buffer.from(pdfBuffer);
+      }
     } finally {
       await page.close();
     }

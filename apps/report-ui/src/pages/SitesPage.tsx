@@ -198,7 +198,7 @@ export default function SitesPage() {
                         {site.issueSummary.total} {t('findings.title').toLowerCase()}
                         {site.issueSummary.critical > 0 && (
                           <span className="text-destructive ml-1">
-                            ({site.issueSummary.critical} {t('findings.title').toLowerCase()})
+                            ({site.issueSummary.critical} {t('unifiedReport.severityCritical').toLowerCase()})
                           </span>
                         )}
                       </span>

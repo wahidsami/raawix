@@ -326,7 +326,7 @@ class ApiClient {
     const response = await fetch(`${API_URL}/api/reports/export`, {
       method: 'POST',
       headers,
-      body: JSON.stringify({ scanId, format: 'pdf', locale }),
+      body: JSON.stringify({ scanId, format: 'pdf', locale, includeScreenshots: true }),
     });
 
     if (!response.ok) {

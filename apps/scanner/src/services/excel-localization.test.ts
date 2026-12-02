@@ -172,47 +172,40 @@ describe('Workstream 4: Shared Localization and Excel Exporter', () => {
       expect(wcagSheet).toBeDefined();
       expect(wcagSheet!.views?.[0]?.rightToLeft).toBe(true);
 
-      const agentSheet = readWorkbook.getWorksheet('وكيل التحليل');
+      const agentSheet = readWorkbook.getWorksheet('تحليل وكيل راوي');
       expect(agentSheet).toBeDefined();
       expect(agentSheet!.views?.[0]?.rightToLeft).toBe(true);
 
-      // 2. Inspect WCAG sheet cells
-      // Header row is row 1
-      expect(wcagSheet!.getRow(1).getCell(1).value).toBe('القاعدة');
-      expect(wcagSheet!.getRow(1).getCell(3).value).toBe('الحالة');
-      expect(wcagSheet!.getRow(1).getCell(4).value).toBe('الخطورة');
+      // 2. Inspect WCAG sheet cells (Unified columns: ID, Severity, WCAG ID, Level, Status, Title, Diagnostic, Selector, URL, Evidence)
+      expect(wcagSheet!.getRow(1).getCell(1).value).toBe('معرف النتيجة');
+      expect(wcagSheet!.getRow(1).getCell(2).value).toBe('الشدة (DGA-18)');
+      expect(wcagSheet!.getRow(1).getCell(5).value).toBe('الحالة');
 
-      // Finding 1 row (row 2)
+      // Finding 1 row (row 2) - 4.1.2 critical fail
       const f1Row = wcagSheet!.getRow(2);
-      expect(f1Row.getCell(3).value).toBe('فشل'); // Status translated to Arabic
-      expect(f1Row.getCell(4).value).toBe('حرج'); // Severity translated to Arabic
-      const f1Desc = String(f1Row.getCell(5).value);
-      // Description must contain translated message
+      expect(f1Row.getCell(2).value).toBe('حرج');
+      expect(f1Row.getCell(5).value).toBe('فشل');
+      const f1Desc = String(f1Row.getCell(7).value);
       expect(f1Desc).toContain('تم العثور على عنصر تحكم نموذج واحد بدون اسم يمكن الوصول إليه');
-      // Selector and recommendation
-      expect(f1Row.getCell(7).value).toBe('input#test-input'); // Selector preserved
-      expect(f1Row.getCell(8).value).toBe('أضف أسماء يمكن الوصول إليها لجميع عناصر التحكم في النماذج باستخدام label أو aria-label أو aria-labelledby');
+      expect(f1Row.getCell(8).value).toBe('input#test-input');
 
-      // Finding 2 row (row 3) - contrast detail
+      // Finding 2 row (row 3) - contrast detail (needs_review -> منخفض)
       const f2Row = wcagSheet!.getRow(3);
-      expect(f2Row.getCell(3).value).toBe('يحتاج مراجعة');
-      expect(f2Row.getCell(4).value).toBe('مهم');
-      const f2Desc = String(f2Row.getCell(5).value);
+      expect(f2Row.getCell(5).value).toBe('يحتاج مراجعة');
+      expect(f2Row.getCell(2).value).toBe('منخفض');
+      const f2Desc = String(f2Row.getCell(7).value);
       expect(f2Desc).toContain('نسبة التباين 3.20:1 (أقل من 4.5:1). النص: #888، الخلفية: #fff');
-      expect(f2Row.getCell(8).value).toBe('تحقق من تباين النص باستخدام أدوات المطورين في المتصفح أو أدوات فحص التباين');
 
       // Finding 3 row (row 4) - unknown message preserved
       const f3Row = wcagSheet!.getRow(4);
-      const f3Desc = String(f3Row.getCell(5).value);
+      const f3Desc = String(f3Row.getCell(7).value);
       expect(f3Desc).toContain('Custom enterprise check with technical token <custom-token-xyz>');
-      expect(f3Row.getCell(8).value).toBe('Verify via proprietary internal script: runInternalAudit()');
 
       // 3. Inspect Agent Sheet cells
-      expect(agentSheet!.getRow(1).getCell(2).value).toBe('النوع');
+      expect(agentSheet!.getRow(1).getCell(3).value).toBe('النوع');
       const afRow = agentSheet!.getRow(2);
-      expect(afRow.getCell(2).value).toBe('عنصر تحكم للمهمة بدون اسم'); // Localized kind
-      expect(afRow.getCell(5).value).toBe('يبدو أن حقل نموذج واحداً يفتقر إلى اسم يمكن الوصول إليه أثناء مهمة النموذج.'); // Localized message
-      expect(afRow.getCell(6).value).toBe('تنقل في النموذج باستخدام قارئ الشاشة وتأكد من أن كل حقل يعلن عن تسمية وتعليمات واضحة.'); // Localized recommendation
+      expect(afRow.getCell(3).value).toBe('unnamed_task_control');
+      expect(afRow.getCell(6).value).toBe('يبدو أن حقل نموذج واحداً يفتقر إلى اسم يمكن الوصول إليه أثناء مهمة النموذج.');
 
       await rm(testDir, { recursive: true, force: true });
     });
@@ -237,11 +230,10 @@ describe('Workstream 4: Shared Localization and Excel Exporter', () => {
       expect(wcagSheet!.views?.[0]?.rightToLeft).toBeFalsy();
 
       const f1Row = wcagSheet!.getRow(2);
-      expect(f1Row.getCell(3).value).toBe('Fail');
-      expect(f1Row.getCell(4).value).toBe('Critical');
-      const f1Desc = String(f1Row.getCell(5).value);
+      expect(f1Row.getCell(2).value).toBe('Critical');
+      expect(f1Row.getCell(5).value).toBe('Fail');
+      const f1Desc = String(f1Row.getCell(7).value);
       expect(f1Desc).toContain('Found 1 form control(s) without accessible names');
-      expect(f1Row.getCell(8).value).toBe('Add accessible names to all form controls using label, aria-label, or aria-labelledby');
 
       await rm(testDir, { recursive: true, force: true });
     });

@@ -1,4 +1,5 @@
 import type { EvidenceItem } from '@raawi-x/core';
+import { deriveRuleSeverity } from '@raawi-x/core';
 import type { ReportCategory, TaxonomyMatch } from './report-taxonomy.js';
 import { defaultTaxonomyMatch, normalizeTaxonomyMatch } from './report-taxonomy.js';
 
@@ -292,11 +293,14 @@ function ruleResultFromStatus(status?: string | null): NormalizedIssueResult {
 }
 
 function severityFromRule(finding: NormalizableRuleFinding): NormalizedIssueSeverity {
-  if (finding.status === 'pass' || finding.status === 'na') return 'info';
-  if (finding.status === 'needs_review') return 'low';
-  if (finding.level === 'A') return 'high';
-  if (finding.level === 'AA') return 'medium';
-  return finding.confidence === 'high' ? 'medium' : 'low';
+  const derived = deriveRuleSeverity({
+    status: finding.status,
+    wcagId: finding.wcagId,
+    ruleId: finding.ruleId,
+    confidence: finding.confidence,
+  });
+  if (derived === 'moderate') return 'medium';
+  return derived;
 }
 
 function severityFromAgentConfidence(confidence: unknown): NormalizedIssueSeverity {
