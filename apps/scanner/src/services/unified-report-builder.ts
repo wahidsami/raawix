@@ -25,6 +25,7 @@ import {
 import { join, resolve } from 'node:path';
 import { config } from '../config.js';
 import { getFindingLevel } from '../utils/wcag-rule-registry.js';
+import { normalizeArtifactRelativePath } from '../utils/artifact-path.js';
 import { getPrismaClient } from '../db/client.js';
 import { loadAuthScanContext } from '../utils/auth-scan-context.js';
 import { loadAnalysisAgentPageSummaries } from '../utils/analysis-agent-summary.js';
@@ -261,6 +262,7 @@ export function buildUnifiedScanReport(
       else naCount++;
 
       const ev = extractEvidenceDetails(f.evidenceJson ?? f.evidence, page.screenshotPath);
+      const normalizedScreenshotPath = normalizeArtifactRelativePath(ev.screenshotPath, scan.scanId);
       const resolvedSelector = ev.selector || f.selector || null;
       const findingCode = `WC-${String(page.pageNumber).padStart(3, '0')}-${String(wcSeq++).padStart(3, '0')}`;
 
@@ -279,10 +281,10 @@ export function buildUnifiedScanReport(
           status,
           selector: resolvedSelector,
           diagnostic: f.message || f.howToVerify || f.ruleId,
-          screenshotPath: ev.screenshotPath,
+          screenshotPath: normalizedScreenshotPath,
           bbox: ev.bbox,
-          available: Boolean(ev.screenshotPath),
-          unavailableReason: ev.screenshotPath
+          available: Boolean(normalizedScreenshotPath),
+          unavailableReason: normalizedScreenshotPath
             ? undefined
             : 'Screenshot capture was disabled or unavailable for this page.',
         });
@@ -309,7 +311,7 @@ export function buildUnifiedScanReport(
         domSnippet: ev.domSnippet,
         howToVerify: f.howToVerify || '',
         recommendation: defaultRecommendation,
-        screenshotPath: ev.screenshotPath,
+        screenshotPath: normalizedScreenshotPath,
         bbox: ev.bbox,
         visualEvidenceId,
       });
@@ -317,6 +319,7 @@ export function buildUnifiedScanReport(
 
     for (const vf of pVision) {
       const ev = extractEvidenceDetails(vf.evidenceJson, page.screenshotPath);
+      const normalizedScreenshotPath = normalizeArtifactRelativePath(ev.screenshotPath, scan.scanId);
       const bbox = parseBbox(vf.bboxJson) || ev.bbox;
       const severity = deriveRuleSeverity({
         status: 'fail',
@@ -338,10 +341,10 @@ export function buildUnifiedScanReport(
         status: 'fail',
         selector: vf.correlatedSelector || ev.selector,
         diagnostic: vf.detectedText || vf.kind,
-        screenshotPath: ev.screenshotPath,
+        screenshotPath: normalizedScreenshotPath,
         bbox,
-        available: Boolean(ev.screenshotPath),
-        unavailableReason: ev.screenshotPath
+        available: Boolean(normalizedScreenshotPath),
+        unavailableReason: normalizedScreenshotPath
           ? undefined
           : 'Screenshot capture was disabled or unavailable for this page.',
       });
@@ -357,7 +360,7 @@ export function buildUnifiedScanReport(
         severity,
         selector: vf.correlatedSelector || ev.selector,
         suggestedWcagIds,
-        screenshotPath: ev.screenshotPath,
+        screenshotPath: normalizedScreenshotPath,
         bbox,
         visualEvidenceId,
       });
@@ -365,6 +368,7 @@ export function buildUnifiedScanReport(
 
     for (const af of pAgent) {
       const ev = extractEvidenceDetails(af.evidenceJson, page.screenshotPath);
+      const normalizedScreenshotPath = normalizeArtifactRelativePath(ev.screenshotPath, scan.scanId);
       const severity = deriveRuleSeverity({
         status: 'fail',
         confidence: af.confidence,
@@ -385,7 +389,7 @@ export function buildUnifiedScanReport(
         howToVerify: af.howToVerify || null,
         suggestedWcagIds,
         selector: ev.selector,
-        screenshotPath: ev.screenshotPath,
+        screenshotPath: normalizedScreenshotPath,
         visualEvidenceId: null,
       });
     }
@@ -395,7 +399,7 @@ export function buildUnifiedScanReport(
       pageNumber: page.pageNumber,
       url: page.url,
       title: page.title || null,
-      screenshotPath: page.screenshotPath || null,
+      screenshotPath: normalizeArtifactRelativePath(page.screenshotPath, scan.scanId),
       failedCount,
       needsReviewCount,
       passedCount,

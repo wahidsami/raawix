@@ -644,4 +644,67 @@ test.describe('DGA-01: Report UI Automated Axe Accessibility Audit', () => {
       .analyze();
     expect(axeResults.violations.filter((v) => v.impact === 'critical')).toEqual([]);
   });
+
+  test('Mission 12.2: Dashboard normalizes container screenshot paths, sends Bearer auth, renders thumbnails + modal, and handles 404 in EN/AR', async ({ page }) => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const canonicalPath = path.resolve(process.cwd(), 'apps/scanner/scratch/mission-12-1/canonical-scan-m121.json');
+    const canonicalPngPath = path.resolve(process.cwd(), 'apps/scanner/scratch/mission-12-1/scan_m121_raawi-agent/page-1.png');
+    const basePayload = JSON.parse(fs.readFileSync(canonicalPath, 'utf8'));
+    const realPngBuffer = fs.readFileSync(canonicalPngPath);
+
+    const refScanId = 'scan_1796154560370_e3hguda';
+    const cloned = JSON.parse(JSON.stringify(basePayload));
+    cloned.scanId = refScanId;
+    cloned.unifiedReport.scanId = refScanId;
+    // Simulate legacy/absolute container paths on EV-0001..EV-0002 and missing 404 on EV-0004
+    cloned.unifiedReport.visualEvidence = [
+      { ...cloned.unifiedReport.visualEvidence[0], evidenceId: 'EV-0001', screenshotPath: `/app/apps/scanner/output/${refScanId}/pages/1/screenshot.png`, available: true },
+      { ...cloned.unifiedReport.visualEvidence[1], evidenceId: 'EV-0002', screenshotPath: `pages/1/screenshot.png`, available: true },
+      { ...cloned.unifiedReport.visualEvidence[2], evidenceId: 'EV-0004', screenshotPath: `pages/99/missing.png`, available: true },
+    ];
+
+    const requestedArtifactPaths: string[] = [];
+
+    await page.route(`**/api/scans/${refScanId}/detail`, (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(cloned) })
+    );
+
+    await page.route(`**/api/scan/${refScanId}/artifact/**`, (route) => {
+      const reqUrl = route.request().url();
+      const auth = route.request().headers()['authorization'] || '';
+      requestedArtifactPaths.push(reqUrl);
+      expect(auth).toMatch(/^Bearer \S+$/);
+      if (reqUrl.endsWith('/artifact/pages/1/screenshot.png')) {
+        return route.fulfill({ status: 200, contentType: 'image/png', body: realPngBuffer });
+      }
+      return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'Artifact not found' }) });
+    });
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`http://127.0.0.1:${serverPort}/scans/${refScanId}`);
+    await page.waitForSelector('#section-visual-evidence');
+
+    // Verify normalized URLs were requested (no /app/apps/scanner/output double-prefix)
+    expect(requestedArtifactPaths.some((u) => u.includes(`/api/scan/${refScanId}/artifact/pages/1/screenshot.png`))).toBe(true);
+    expect(requestedArtifactPaths.some((u) => u.includes('/app/apps/scanner/output/'))).toBe(false);
+
+    // Verify valid thumbnails decoded (naturalWidth > 0) and missing EV-0004 displays EN error
+    const firstImg = page.locator('#section-visual-evidence img').first();
+    await expect(firstImg).toBeVisible();
+    const naturalWidth = await firstImg.evaluate((el: HTMLImageElement) => el.naturalWidth);
+    expect(naturalWidth).toBeGreaterThan(0);
+    await expect(page.locator('#section-visual-evidence')).toContainText('Failed to load screenshot');
+
+    // Open lightbox modal on EV-0001 and verify real image loads
+    await firstImg.click();
+    const modalImg = page.locator('img[alt="Vision finding screenshot"]');
+    await expect(modalImg).toBeVisible();
+    expect(await modalImg.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
+    await page.locator('button[aria-label="Close"]').click();
+
+    // Switch to Arabic and verify AR error message for EV-0004
+    await page.getByRole('button', { name: 'Switch to Arabic' }).click();
+    await expect(page.locator('#section-visual-evidence')).toContainText('فشل تحميل لقطة الشاشة');
+  });
 });

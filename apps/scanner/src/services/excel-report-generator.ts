@@ -12,6 +12,7 @@ import {
 import { config } from '../config.js';
 import { scanRepository } from '../db/scan-repository.js';
 import { validateEvidenceImageBuffer } from '../utils/image-evidence-validator.js';
+import { resolveScanArtifactFile } from '../utils/artifact-path.js';
 import { renderHighlightedThumbnails, type ThumbnailHighlightRequest } from '../utils/thumbnail-highlighter.js';
 import {
   buildUnifiedScanReport,
@@ -435,16 +436,13 @@ export class ExcelReportGenerator {
     const keyByEvidenceId = new Map<string, string>();
 
     for (const ev of report.visualEvidence) {
-      if (!ev.available || !ev.screenshotPath || !outputRoot || !scanOutputDir) continue;
+      if (!ev.available || !ev.screenshotPath || !options.outputDir || !report.scanId) continue;
       if (!sourceBufferCache.has(ev.screenshotPath)) {
         let parsedSource: { buffer: Buffer; format: 'png' | 'jpeg'; width: number; height: number } | null = null;
-        const clean = ev.screenshotPath.replace(/^[/\\]+/, '');
-        const candidate = resolve(scanOutputDir, clean);
-        const resolvedPath =
-          candidate.startsWith(outputRoot) && existsSync(candidate) ? candidate : resolve(outputRoot, clean);
-        if (resolvedPath.startsWith(outputRoot) && existsSync(resolvedPath)) {
+        const resolved = resolveScanArtifactFile(options.outputDir, report.scanId, ev.screenshotPath);
+        if (resolved) {
           try {
-            const buffer = await readFile(resolvedPath);
+            const buffer = await readFile(resolved.resolvedPath);
             const validation = validateEvidenceImageBuffer(buffer);
             if (validation.valid && validation.format && validation.width && validation.height) {
               parsedSource = {

@@ -441,6 +441,7 @@ export default function ScanDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [selectedPage, setSelectedPage] = useState<number | null>(null);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const [selectedImageError, setSelectedImageError] = useState<string | null>(null);
   const [selectedHighlightBox, setSelectedHighlightBox] = useState<{ x: number; y: number; width: number; height: number; label?: string } | null>(null);
   const [viewMode, setViewMode] = useState<'executive' | 'technical'>('executive');
   const [imageCache, setImageCache] = useState<globalThis.Map<string, string>>(new globalThis.Map());
@@ -455,13 +456,30 @@ export default function ScanDetailPage() {
     pageItems: pagedScanPages,
   } = useClientPagination(scanDetail?.pages ?? [], scanDetail?.scanId ?? scanId ?? '');
 
+  // Helper function to normalize absolute container paths into durable scan-relative artifact keys
+  const normalizeArtifactPath = (artifactPath: string): string => {
+    const slashNormalized = artifactPath.trim().replace(/\\/g, '/');
+    const pagesIdx = slashNormalized.toLowerCase().lastIndexOf('/pages/');
+    if (pagesIdx !== -1) {
+      return slashNormalized.slice(pagesIdx + 1);
+    }
+    if (scanId) {
+      const marker = `/${scanId}/`;
+      const scanIdx = slashNormalized.indexOf(marker);
+      if (scanIdx !== -1) {
+        return slashNormalized.slice(scanIdx + marker.length).replace(/^\/+/, '');
+      }
+    }
+    return slashNormalized.replace(/^\/+/, '');
+  };
+
   // Helper function to build screenshot URL
   const getScreenshotUrl = (artifactPath: string): string => {
     if (!scanId || !artifactPath) return '';
-    // Remove leading slash if present
-    const cleanPath = artifactPath.startsWith('/') ? artifactPath.slice(1) : artifactPath;
+    const cleanPath = normalizeArtifactPath(artifactPath);
+    if (!cleanPath) return '';
     const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
-    return `${API_URL}/api/scan/${scanId}/artifact/${cleanPath}`;
+    return `${API_URL}/api/scan/${encodeURIComponent(scanId)}/artifact/${cleanPath}`;
   };
 
   // Helper function to load image with authentication
@@ -474,14 +492,17 @@ export default function ScanDetailPage() {
     try {
       const token = apiClient.getToken();
       const response = await fetch(url, {
-        headers: token ? { Authorization: `Bearer ${token} ` } : {},
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
 
       if (!response.ok) {
-        throw new Error('Failed to load image');
+        throw new Error(`Failed to load image (HTTP ${response.status})`);
       }
 
       const blob = await response.blob();
+      if (!blob.type.startsWith('image/') && blob.size === 0) {
+        throw new Error('Invalid image response');
+      }
       const objectUrl = URL.createObjectURL(blob);
 
       // Cache the object URL
@@ -520,8 +541,14 @@ export default function ScanDetailPage() {
   ) => {
     const url = getScreenshotUrl(screenshotPath);
     if (!url) return;
-    const blobUrl = await loadImageWithAuth(url).catch(() => url);
-    setSelectedImage(blobUrl || url);
+    setSelectedImageError(null);
+    try {
+      const blobUrl = await loadImageWithAuth(url);
+      setSelectedImage(blobUrl);
+    } catch (err) {
+      setSelectedImage('error');
+      setSelectedImageError(err instanceof Error ? err.message : 'Failed to load screenshot');
+    }
     if (bbox && bbox.width > 0 && bbox.height > 0) {
       setSelectedHighlightBox({
         x: Math.max(0, Math.min(95, (bbox.x / 1280) * 100)),
@@ -2212,6 +2239,7 @@ export default function ScanDetailPage() {
           className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4"
           onClick={() => {
             setSelectedImage(null);
+            setSelectedImageError(null);
             setSelectedHighlightBox(null);
           }}
         >
@@ -2227,11 +2255,25 @@ export default function ScanDetailPage() {
               <X className="w-6 h-6" />
             </button>
             <div className="relative inline-block">
+              {selectedImage === 'error' || selectedImageError ? (
+                <div
+                  className="bg-card border border-border rounded-md p-8 text-center max-w-md space-y-2"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <ImageIcon className="w-8 h-8 text-muted-foreground mx-auto" />
+                  <p className="text-sm font-medium">{t('scanMonitor.failedLoadScreenshot')}</p>
+                  {selectedImageError && (
+                    <p className="text-xs text-muted-foreground" dir="ltr">{selectedImageError}</p>
+                  )}
+                </div>
+              ) : (
+                <>
               <img
                 src={selectedImage}
                 alt="Vision finding screenshot"
                 className="max-w-full max-h-[90vh] rounded-md border border-border shadow-md block"
                 onClick={(e) => e.stopPropagation()}
+                onError={() => setSelectedImageError(t('scanMonitor.failedLoadScreenshot'))}
               />
               {selectedHighlightBox && (
                 <div
@@ -2249,6 +2291,8 @@ export default function ScanDetailPage() {
                     </span>
                   )}
                 </div>
+              )}
+                </>
               )}
             </div>
           </div>

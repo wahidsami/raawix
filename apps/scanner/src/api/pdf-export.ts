@@ -57,6 +57,7 @@ import { getFindingLevel } from '../utils/wcag-rule-registry.js';
 import { buildUnifiedScanReport, type UnifiedReportSourceScan } from '../services/unified-report-builder.js';
 import { buildUnifiedPdfTemplateData } from '../services/unified-pdf-builder.js';
 import { validateEvidenceImageBuffer } from '../utils/image-evidence-validator.js';
+import { resolveScanArtifactFile } from '../utils/artifact-path.js';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -1104,7 +1105,6 @@ router.post('/export', requireAuth, async (req: Request, res: Response) => {
 
       const screenshotDataUrls = new Map<string, string>();
       if (includeScreenshots) {
-        const outputRoot = resolve(config.outputDir);
         const uniquePaths = new Set(
           unifiedReport.visualEvidence
             .filter((ev) => ev.available && ev.screenshotPath)
@@ -1112,13 +1112,10 @@ router.post('/export', requireAuth, async (req: Request, res: Response) => {
             .map((ev) => ev.screenshotPath!)
         );
         for (const relPath of uniquePaths) {
-          const clean = relPath.replace(/^[/\\]+/, '');
-          const candidate = resolve(scanOutputDir, clean);
-          if (!candidate.startsWith(outputRoot)) continue;
-          const fallbackCandidate = existsSync(candidate) ? candidate : resolve(outputRoot, clean);
-          if (!fallbackCandidate.startsWith(outputRoot) || !existsSync(fallbackCandidate)) continue;
+          const resolved = resolveScanArtifactFile(config.outputDir, scanId, relPath);
+          if (!resolved) continue;
           try {
-            const buf = await readFile(fallbackCandidate);
+            const buf = await readFile(resolved.resolvedPath);
             const validation = validateEvidenceImageBuffer(buf);
             if (!validation.valid) continue;
             const mime = validation.format === 'jpeg' ? 'image/jpeg' : 'image/png';

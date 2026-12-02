@@ -1223,3 +1223,28 @@
 - [x] Add regression tests in `mission-12-1-unified-reporting.test.ts` verifying: zero `35`/`39` or empty descriptive cells across all 6 EN/AR sheets, 4 distinct decodable highlighted thumbnails in Excel, Arabic PDF zero clipping, and `report-en.pdf` / `report-ar.pdf` page previews.
 - [x] Update `tests/report-ui-e2e/report-ui-axe.spec.ts` to capture `dashboard-mobile-ar-375x844.png` (viewport) and `dashboard-mobile-ar-full.png` (full-page) at `375×844`.
 - [x] Build `@raawi-x/core`, `@raawi-x/scanner`, `report-ui`; run all test suites; write `RAAWI_MISSION_12_1_2_TARGETED_REMEDIATION.md`; commit and push to `origin/feature/semantic-core`.
+
+
+---
+
+# Tasks — RAAWI-MISSION-12.2: Real-Scan Screenshot Evidence Pipeline Investigation & Repair
+
+**Mission ID:** `RAAWI-MISSION-12.2`  
+**Reference Scan:** `scan_1796154560370_e3hguda`  
+**Branch:** `feature/semantic-core`  
+**Baseline:** `bdffca4aa11b5aa89ed46fca223ffaa3d942e301`  
+
+## Root Cause Analysis (Verified)
+- **Stage A (Capture):** `PageCapture.capture` (`page-capture.ts:363`) writes `screenshot.png` to `join(pageDir, 'screenshot.png')` — an **absolute container-local path** (e.g. `/app/apps/scanner/output/scan_1796154560370_e3hguda/pages/1/screenshot.png`).
+- **Stage B (Persistence):** Files are persisted locally under `config.outputDir`; no Supabase/S3 object storage or expiring signed URLs are used.
+- **Stage C (Evidence Metadata):** `unified-report-builder.ts` and `scan-detail.ts` passed the raw absolute `page.screenshotPath` into `unifiedReport.visualEvidence[].screenshotPath`.
+- **Stage D (API Retrieval — FIRST FAILING STAGE):** `ScanDetailPage.tsx:462` (`getScreenshotUrl`) stripped only the leading `/` and requested `GET /api/scan/:scanId/artifact/app/apps/scanner/output/scan_.../pages/1/screenshot.png`. `apps/scanner/src/index.ts:592` then executed `join(config.outputDir, scanId, artifactPath)`, **double-prefixing** `config.outputDir + scanId`, causing `existsSync` to return `false` and the API to return **HTTP 404 `Artifact not found`**. The same double-prefixing bug also affected `pdf-export.ts` and `excel-report-generator.ts` on Linux/Docker absolute paths.
+- **Stage E (Dashboard Rendering):** `VisionFindingImage` caught the HTTP 404 error and displayed `Failed to load screenshot`, while clicking the card passed the same unresolvable URL to the modal.
+
+## Checklist
+- [x] Create `apps/scanner/src/utils/artifact-path.ts` (`normalizeArtifactRelativePath`, `resolveScanArtifactFile`) handling Unix/Windows absolute paths and relative `pages/...` paths safely with path-traversal protection.
+- [x] Update `unified-report-builder.ts` to emit durable relative artifact keys (`pages/{pageNumber}/screenshot.png`).
+- [x] Update `apps/scanner/src/index.ts` (`/api/scan/:id/artifact/*`), `pdf-export.ts`, and `excel-report-generator.ts` to use `resolveScanArtifactFile` / `normalizeArtifactRelativePath`.
+- [x] Update `ScanDetailPage.tsx` (`getScreenshotUrl` relative path normalization, `Bearer ${token}` trim, modal broken-image error state).
+- [x] Add comprehensive regression tests covering capture/metadata normalization, API retrieval (200 PNG, 404 missing, 401 unauthorized, path traversal 400), and Dashboard E2E thumbnail + lightbox loading with real PNGs.
+- [x] Build `@raawi-x/core`, `@raawi-x/scanner`, `report-ui`; run all test suites; write `RAAWI_MISSION_12_2_SCREENSHOT_EVIDENCE_PIPELINE_REPORT.md`; commit and push to `origin/feature/semantic-core`.

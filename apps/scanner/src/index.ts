@@ -14,6 +14,7 @@ import { createReadStream } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { existsSync, statSync } from 'node:fs';
 import { config, validateAiProviderConfig } from './config.js';
+import { normalizeArtifactRelativePath, resolveScanArtifactFile } from './utils/artifact-path.js';
 import { createCorsOptions } from './security/cors-config.js';
 import { apiKeyAuth, requireAuth } from './middleware/auth.js';
 import { resolveAndValidateTenant } from './security/tenant-validator.js';
@@ -575,7 +576,7 @@ app.get('/api/scan/:id/artifact/*', async (req, res, next) => {
   // Use pathname only (req.url can include query string; some proxies alter req.url)
   const pathname = (typeof req.path === 'string' && req.path.length > 0 ? req.path : req.url.split('?')[0]) || '';
   const match = pathname.match(/\/artifact\/(.+)$/);
-  const artifactPath = match ? match[1] : '';
+  const rawArtifactPath = match ? decodeURIComponent(match[1]) : '';
 
   // Sanitize scanId and artifactPath
   if (!/^scan_[a-zA-Z0-9_-]+$/.test(scanId)) {
@@ -583,26 +584,26 @@ app.get('/api/scan/:id/artifact/*', async (req, res, next) => {
     return;
   }
 
-  // Prevent path traversal in artifact path
-  if (artifactPath.includes('..') || artifactPath.startsWith('/')) {
+  // Reject path traversal
+  if (!rawArtifactPath || rawArtifactPath.includes('..')) {
     res.status(400).json({ error: 'Invalid artifact path' });
     return;
   }
 
-  const fullPath = join(config.outputDir, scanId, artifactPath);
-  const resolvedPath = resolve(fullPath);
-
-  // Ensure path is within output directory
-  if (!resolvedPath.startsWith(resolve(config.outputDir))) {
+  const normalizedRel = normalizeArtifactRelativePath(rawArtifactPath, scanId);
+  if (!normalizedRel) {
     res.status(400).json({ error: 'Invalid artifact path' });
     return;
   }
+
+  const resolved = resolveScanArtifactFile(config.outputDir, scanId, normalizedRel);
+  if (!resolved) {
+    res.status(404).json({ error: 'Artifact not found' });
+    return;
+  }
+  const resolvedPath = resolved.resolvedPath;
 
   try {
-    if (!existsSync(resolvedPath)) {
-      res.status(404).json({ error: 'Artifact not found' });
-      return;
-    }
 
     // Determine content type
     if (resolvedPath.endsWith('.png')) {
