@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import ExcelJS from 'exceljs';
 import { PDFBool, PDFDict, PDFDocument, PDFName } from 'pdf-lib';
+import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
@@ -363,10 +364,43 @@ describe('Mission 12.1.1 — Unified Scan Reporting Quality, Evidence Integrity 
       expect(summarySheet.views[0]?.rightToLeft).toBe(locale === 'ar');
       expect(findingsSheet.views[0]?.rightToLeft).toBe(locale === 'ar');
       expect(evidenceSheet.getImages().length).toBe(4);
-      // Verify no cell in Thumbnail col 10 contains "35"
-      evidenceSheet.eachRow((r) => {
-        expect(String(r.getCell(10).value ?? '')).not.toBe('35');
-      });
+
+      // Verify zero 35/39 placeholders across all 6 worksheets and zero empty descriptive cells
+      for (const ws of readBack.worksheets) {
+        ws.eachRow((r, rIdx) => {
+          r.eachCell({ includeEmpty: true }, (c) => {
+            const sVal = String(c.value ?? '');
+            expect(sVal).not.toBe('35');
+            expect(sVal).not.toBe('39');
+          });
+          if ((ws.name === summaryName || ws.name === (locale === 'ar' ? 'المنهجية والتغطية' : 'Methodology & Coverage')) && rIdx > 1) {
+            expect(String(r.getCell(3).value ?? '').trim().length).toBeGreaterThan(0);
+          }
+        });
+      }
+
+      // Verify singular/plural wording in Executive Summary
+      if (locale === 'en') {
+        expect(summarySheet.getRow(11).getCell(3).value).toBe('1 item');
+        expect(summarySheet.getRow(12).getCell(3).value).toBe('1 page with failures');
+      } else {
+        expect(summarySheet.getRow(11).getCell(3).value).toBe('نتيجة واحدة للمراجعة');
+        expect(summarySheet.getRow(12).getCell(3).value).toBe('صفحة واحدة بها إخفاقات');
+      }
+
+      // Verify all 4 embedded images are individual, decodable, non-1x1 highlighted thumbnails
+      const thumbHashes = new Set<string>();
+      for (const imgRef of evidenceSheet.getImages()) {
+        const media = (readBack as any).model?.media?.find((m: any) => m.index === imgRef.imageId);
+        expect(media).toBeDefined();
+        const imgBuf = Buffer.from(media.buffer);
+        const v = validateEvidenceImageBuffer(imgBuf);
+        expect(v.valid).toBe(true);
+        expect(v.width).toBeGreaterThanOrEqual(32);
+        expect(v.height).toBeGreaterThanOrEqual(32);
+        thumbHashes.add(createHash('sha256').update(imgBuf).digest('hex'));
+      }
+      expect(thumbHashes.size).toBe(4);
 
       excelMetrics[locale] = {
         scanId: summarySheet.getRow(2).getCell(2).value,

@@ -120,8 +120,8 @@ export function buildUnifiedPdfTemplateData(
       <table class="findings-table">
         <tbody>
           <tr>
-            <th>${isRTL ? 'معيار التقييم' : 'Evaluation Standard'}</th>
-            <td>${ltrSpan(report.methodology.standard)} (${isRTL ? 'المستوى المستهدف' : 'Target'}: ${ltrSpan(report.conformanceLevel)})</td>
+            <th style="width: 30%;">${isRTL ? 'معيار التقييم' : 'Evaluation Standard'}</th>
+            <td style="width: 70%;">${ltrSpan(report.methodology.standard)} (${isRTL ? 'المستوى المستهدف' : 'Target'}: ${ltrSpan(report.conformanceLevel)})</td>
           </tr>
           <tr>
             <th>${isRTL ? 'معرف الفحص' : 'Scan Identity'}</th>
@@ -198,12 +198,12 @@ export function buildUnifiedPdfTemplateData(
       <table class="findings-table">
         <thead>
           <tr>
-            <th style="width: 12%;">${isRTL ? 'المعرف' : 'ID'}</th>
-            <th style="width: 12%;">${isRTL ? 'الشدة' : 'Severity'}</th>
+            <th style="width: 11%;">${isRTL ? 'المعرف' : 'ID'}</th>
+            <th style="width: 10%;">${isRTL ? 'الشدة' : 'Severity'}</th>
             <th style="width: 13%;">${isRTL ? 'WCAG / المستوى' : 'WCAG / Level'}</th>
-            <th style="width: 11%;">${isRTL ? 'الحالة' : 'Status'}</th>
+            <th style="width: 10%;">${isRTL ? 'الحالة' : 'Status'}</th>
             <th style="width: 34%;">${isRTL ? 'الوصف التشخيصي والمحدد' : 'Diagnostic & Selector'}</th>
-            <th style="width: 18%;">${isRTL ? 'الصفحة' : 'Page'}</th>
+            <th style="width: 22%;">${isRTL ? 'الصفحة' : 'Page'}</th>
           </tr>
         </thead>
         <tbody>
@@ -303,11 +303,11 @@ export function buildUnifiedPdfTemplateData(
             ? `<table class="findings-table">
                 <thead>
                   <tr>
-                    <th style="width:14%;">${isRTL ? 'المعرف' : 'ID'}</th>
-                    <th style="width:14%;">${isRTL ? 'الشدة' : 'Severity'}</th>
+                    <th style="width:13%;">${isRTL ? 'المعرف' : 'ID'}</th>
+                    <th style="width:11%;">${isRTL ? 'الشدة' : 'Severity'}</th>
                     <th style="width:18%;">${isRTL ? 'النوع' : 'Kind'}</th>
-                    <th style="width:36%;">${isRTL ? 'الملاحظة' : 'Observation'}</th>
-                    <th style="width:18%;">${isRTL ? 'الصفحة' : 'Page'}</th>
+                    <th style="width:34%;">${isRTL ? 'الملاحظة' : 'Observation'}</th>
+                    <th style="width:24%;">${isRTL ? 'الصفحة' : 'Page'}</th>
                   </tr>
                 </thead>
                 <tbody>

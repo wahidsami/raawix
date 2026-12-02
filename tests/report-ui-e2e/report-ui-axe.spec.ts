@@ -626,15 +626,16 @@ test.describe('DGA-01: Report UI Automated Axe Accessibility Audit', () => {
     await expect(page.locator('#section-methodology')).toContainText('غير مصادق عليه');
     await page.screenshot({ path: 'test-results/mission-12-1/dashboard-technical-ar.png', fullPage: true });
 
-    // Mobile responsive check at exact 375px width — verify report sections fit cleanly without internal overflow
-    await page.setViewportSize({ width: 375, height: 812 });
+    // Mobile responsive check at exact 375x844 viewport — verify report sections fit cleanly without internal overflow
+    await page.setViewportSize({ width: 375, height: 844 });
     await page.waitForTimeout(200);
     const reportSectionOverflow = await page.evaluate(() => {
       const sections = Array.from(document.querySelectorAll('#section-overview, #section-findings, #section-visual-evidence'));
       return sections.some((el) => el.scrollWidth > el.clientWidth + 2);
     });
     expect(reportSectionOverflow).toBe(false);
-    await page.screenshot({ path: 'test-results/mission-12-1/dashboard-mobile-ar.png', fullPage: true });
+    await page.screenshot({ path: 'test-results/mission-12-1/dashboard-mobile-ar-375x844.png', fullPage: false });
+    await page.screenshot({ path: 'test-results/mission-12-1/dashboard-mobile-ar-full.png', fullPage: true });
 
     // Axe accessibility check (0 critical violations)
     await page.setViewportSize({ width: 1280, height: 800 });

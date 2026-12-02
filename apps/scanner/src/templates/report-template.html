@@ -46,7 +46,8 @@
     }
 
     .page {
-      width: {{pageWidth}};
+      width: 100%;
+      max-width: 100%;
       padding: 0;
       margin: 0 auto;
       background: white;
@@ -332,7 +333,7 @@
 
     [dir="rtl"] .cover-info { text-align: right; }
     .page:last-of-type { page-break-after: auto; }
-    .ltr-inline { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+    .ltr-inline { direction: ltr; unicode-bidi: isolate; overflow-wrap: anywhere; word-break: break-all; max-width: 100%; }
     .severity-badge { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 10px; font-weight: bold; text-transform: uppercase; }
     .severity-critical { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
     .severity-high { background: #ffedd5; color: #9a3412; border: 1px solid #fed7aa; }

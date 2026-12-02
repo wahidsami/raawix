@@ -1200,3 +1200,26 @@
   - [x] Add programmatic parity assertion test comparing Dashboard API `UnifiedScanReport`, PDF extracted/template metrics, and Excel read-back cells.
   - [x] Re-run builds, unit tests, Playwright E2E + Axe tests, capture fresh screenshots + PDF previews + Excel previews, and author `RAAWI_MISSION_12_1_1_REPORTING_QUALITY_REMEDIATION.md`.
   - [x] Commit and push to `origin/feature/semantic-core`.
+
+
+---
+
+# Tasks — RAAWI-MISSION-12.1.2: Excel Data Integrity & Arabic PDF Layout Correction
+
+**Mission ID:** `RAAWI-MISSION-12.1.2`  
+**Branch:** `feature/semantic-core`  
+**Baseline:** `8f2b8d1818e1b38cefd0969814905e669ea4ddb0`  
+
+## Root Causes Verified
+1. **ISSUE A & B (Excel `""` / `39` & Pluralization):** `excel-report-generator.ts` wrote empty string `""` into `C3` of `Executive Summary` (`R15–R17`, `R20–R23`) and `C3`/`C2` of `Methodology & Coverage` (`R3`, `R13–R15`), and hardcoded `'items'` in `Needs Review Rate` (`"1 items"`). Replacing all empty descriptive cells with meaningful EN/AR descriptions and adding singular/plural helpers eliminates empty/shared-string artifacts.
+2. **ISSUE C (Shared Excel Thumbnail Asset):** `excel-report-generator.ts` cached one `imageId` per `screenshotPath`, reusing a single unhighlighted `page-1.png` across all 4 `Visual Evidence` rows. Each valid evidence row with `bbox` must render its own finding-specific highlighted PNG thumbnail (`renderHighlightedThumbnail`).
+3. **ISSUE D (Arabic PDF Left-Edge Clipping on Pages 2, 4, 5):** `report-template.html` set `width: {{pageWidth}}` (`210mm`) on `.page` inside `@page { size: A4; margin: 15mm 14mm 18mm 14mm; }` (whose printable width is `182mm`). In RTL, the `28mm` overflow clipped the leftmost Needs Review card, English scan ID, and URLs on Pages 2, 4, and 5; additionally `.ltr-inline` used `display: inline-block`, preventing URL wrapping inside table cells.
+4. **ISSUE E (Mobile Arabic 375×844 Evidence):** Capture both original `375×844` viewport screenshot (`dashboard-mobile-ar-375x844.png`) and full-page screenshot (`dashboard-mobile-ar-full.png`) with horizontal-overflow verification.
+
+## Checklist
+- [x] Populate all descriptive cells in `excel-report-generator.ts` (zero `""` descriptive cells) and fix singular/plural EN/AR wording (`1 item`, `1 failure`, etc.).
+- [x] Create `apps/scanner/src/utils/thumbnail-highlighter.ts` (or helper in `image-evidence-validator.ts`) to render individual finding-specific highlighted PNG thumbnails using Playwright Chromium when `bbox` is available, and wire into `excel-report-generator.ts`.
+- [x] Fix `report-template.html` (`.page { width: 100%; }`, `.ltr-inline` inline wrapping with `overflow-wrap: anywhere; word-break: break-all;`) and `unified-pdf-builder.ts` table column widths (`Page` column `22%`/`24%`) so Arabic PDF Pages 2, 4, 5 have zero clipping while preserving English PDF 5-page layout.
+- [x] Add regression tests in `mission-12-1-unified-reporting.test.ts` verifying: zero `35`/`39` or empty descriptive cells across all 6 EN/AR sheets, 4 distinct decodable highlighted thumbnails in Excel, Arabic PDF zero clipping, and `report-en.pdf` / `report-ar.pdf` page previews.
+- [x] Update `tests/report-ui-e2e/report-ui-axe.spec.ts` to capture `dashboard-mobile-ar-375x844.png` (viewport) and `dashboard-mobile-ar-full.png` (full-page) at `375×844`.
+- [x] Build `@raawi-x/core`, `@raawi-x/scanner`, `report-ui`; run all test suites; write `RAAWI_MISSION_12_1_2_TARGETED_REMEDIATION.md`; commit and push to `origin/feature/semantic-core`.

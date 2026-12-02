@@ -12,6 +12,7 @@ import {
 import { config } from '../config.js';
 import { scanRepository } from '../db/scan-repository.js';
 import { validateEvidenceImageBuffer } from '../utils/image-evidence-validator.js';
+import { renderHighlightedThumbnails, type ThumbnailHighlightRequest } from '../utils/thumbnail-highlighter.js';
 import {
   buildUnifiedScanReport,
   loadUnifiedScanReport,
@@ -180,9 +181,20 @@ export class ExcelReportGenerator {
         ? report.property.displayNameAr
         : report.property?.displayNameEn || report.property?.domain || report.hostname;
 
+    const reviewItemsNote = isRTL
+      ? report.counts.needsReviewResults === 1
+        ? 'نتيجة واحدة للمراجعة'
+        : `${report.counts.needsReviewResults} نتائج للمراجعة`
+      : `${report.counts.needsReviewResults} ${report.counts.needsReviewResults === 1 ? 'item' : 'items'}`;
+    const pagesWithFailuresNote = isRTL
+      ? report.coverage.pagesWithFailures === 1
+        ? 'صفحة واحدة بها إخفاقات'
+        : `${report.coverage.pagesWithFailures} صفحات بها إخفاقات`
+      : `${report.coverage.pagesWithFailures} ${report.coverage.pagesWithFailures === 1 ? 'page with failures' : 'pages with failures'}`;
+
     const rows: Array<[string, string | number, string]> = [
-      [isRTL ? 'معرف الفحص' : 'Scan ID', report.scanId, report.scanName || ''],
-      [isRTL ? 'الجهة' : 'Entity', entityName, report.entity?.code || ''],
+      [isRTL ? 'معرف الفحص' : 'Scan ID', report.scanId, report.scanName || report.seedUrl],
+      [isRTL ? 'الجهة' : 'Entity', entityName, report.entity?.code || (isRTL ? 'غير محدد' : 'Not specified')],
       [isRTL ? 'الموقع الإلكتروني' : 'Website / Property', propertyName, report.seedUrl],
       [
         isRTL ? 'نمط الفحص' : 'Audit Mode',
@@ -199,7 +211,7 @@ export class ExcelReportGenerator {
       [
         isRTL ? 'تاريخ الإكمال' : 'Completed At',
         report.completedAt ? new Date(report.completedAt).toISOString().split('T')[0] : report.status,
-        report.status,
+        isRTL ? (report.status === 'completed' ? 'مكتمل' : report.status) : report.status,
       ],
       [
         isRTL ? 'نتيجة WCAG المستوى A' : 'WCAG Level A Score',
@@ -219,20 +231,20 @@ export class ExcelReportGenerator {
       [
         isRTL ? 'معدل الحاجة للمراجعة' : 'Needs Review Rate',
         `${report.scores.needsReviewRate.toFixed(1)}%`,
-        `${report.counts.needsReviewResults} ${isRTL ? 'نتيجة' : 'items'}`,
+        reviewItemsNote,
       ],
-      [isRTL ? 'الصفحات المقيمة' : 'Pages Evaluated', report.coverage.pagesEvaluated, `${report.coverage.pagesWithFailures} ${isRTL ? 'بها إخفاقات' : 'with failures'}`],
+      [isRTL ? 'الصفحات المقيمة' : 'Pages Evaluated', report.coverage.pagesEvaluated, pagesWithFailuresNote],
       [isRTL ? 'النتائج القابلة للإجراء' : 'Actionable Findings', report.counts.actionableFindings, `${report.counts.failedRuleInstances} ${isRTL ? 'فشل' : 'fail'} + ${report.counts.needsReviewResults} ${isRTL ? 'مراجعة' : 'needs review'}`],
       [isRTL ? 'سجلات تقييم القواعد (باستثناء N/A)' : 'Rule Evaluation Records (excl. N/A)', report.counts.ruleEvaluationRecords, isRTL ? 'فشل + يحتاج مراجعة + ناجح' : 'Fail + Needs Review + Pass'],
-      [isRTL ? 'أنواع النتائج الفريدة' : 'Unique Finding Types', report.counts.uniqueFindingTypes, ''],
-      [isRTL ? 'إجمالي سجلات التقييم (شاملاً N/A)' : 'Total Evaluation Records (incl. N/A)', report.counts.findingOccurrences, ''],
-      [isRTL ? 'حالات فشل القواعد' : 'Failed Rule Instances', report.counts.failedRuleInstances, ''],
+      [isRTL ? 'أنواع النتائج الفريدة' : 'Unique Finding Types', report.counts.uniqueFindingTypes, isRTL ? 'تركيبات فريدة من القاعدة والحالة' : 'Distinct (rule/WCAG criterion + status) combinations'],
+      [isRTL ? 'إجمالي سجلات التقييم (شاملاً N/A)' : 'Total Evaluation Records (incl. N/A)', report.counts.findingOccurrences, isRTL ? 'جميع سجلات التقييم الآلية المسجلة' : 'All automated rule evaluation rows recorded'],
+      [isRTL ? 'حالات فشل القواعد' : 'Failed Rule Instances', report.counts.failedRuleInstances, isRTL ? 'تقييمات آلية بحالة فشل' : 'Automated rule evaluations with status fail'],
       [isRTL ? 'النتائج غير المنطبقة (N/A)' : 'Non-Applicable Checks (N/A)', report.counts.naRuleInstances, isRTL ? 'مستبعدة من المقام' : 'Excluded from scoring denominator'],
       [isRTL ? 'ملاحظات وكيل الذكاء الاصطناعي' : 'AI Agent Observations', report.counts.aiAgentObservations, isRTL ? 'مفصولة عن درجات WCAG' : 'Isolated from WCAG scores'],
-      [isRTL ? 'شدة حرج (DGA-18)' : 'Severity: Critical', report.counts.severityBreakdown.critical, ''],
-      [isRTL ? 'شدة مرتفع (DGA-18)' : 'Severity: High', report.counts.severityBreakdown.high, ''],
-      [isRTL ? 'شدة متوسط (DGA-18)' : 'Severity: Moderate', report.counts.severityBreakdown.moderate, ''],
-      [isRTL ? 'شدة منخفض (DGA-18)' : 'Severity: Low', report.counts.severityBreakdown.low, ''],
+      [isRTL ? 'شدة حرج (DGA-18)' : 'Severity: Critical', report.counts.severityBreakdown.critical, isRTL ? 'نتائج قابلة للإجراء ذات أثر حرج' : 'Actionable findings with critical user impact'],
+      [isRTL ? 'شدة مرتفع (DGA-18)' : 'Severity: High', report.counts.severityBreakdown.high, isRTL ? 'نتائج قابلة للإجراء ذات أثر مرتفع' : 'Actionable findings with high user impact'],
+      [isRTL ? 'شدة متوسط (DGA-18)' : 'Severity: Moderate', report.counts.severityBreakdown.moderate, isRTL ? 'نتائج قابلة للإجراء ذات أثر متوسط' : 'Actionable findings with moderate user impact'],
+      [isRTL ? 'شدة منخفض (DGA-18)' : 'Severity: Low', report.counts.severityBreakdown.low, isRTL ? 'نتائج قابلة للإجراء ذات أثر منخفض' : 'Actionable findings with low user impact'],
       [
         isRTL ? 'إخلاء المسؤولية' : 'Assessment Disclaimer',
         isRTL ? 'تقييم آلي لإمكانية الوصول' : 'Automated Accessibility Assessment',
@@ -415,50 +427,86 @@ export class ExcelReportGenerator {
 
     const outputRoot = options.outputDir ? resolve(options.outputDir) : null;
     const scanOutputDir = outputRoot && report.scanId ? join(outputRoot, report.scanId) : null;
-    const imageInfoByPath = new Map<string, { imageId: number; width: number; height: number } | null>();
     const maxThumbnails = options.maxEmbeddedThumbnails ?? 12;
+
+    // 1. Validate source screenshots and build individual finding-specific highlight requests
+    const sourceBufferCache = new Map<string, { buffer: Buffer; format: 'png' | 'jpeg'; width: number; height: number } | null>();
+    const highlightRequests: ThumbnailHighlightRequest[] = [];
+    const keyByEvidenceId = new Map<string, string>();
+
+    for (const ev of report.visualEvidence) {
+      if (!ev.available || !ev.screenshotPath || !outputRoot || !scanOutputDir) continue;
+      if (!sourceBufferCache.has(ev.screenshotPath)) {
+        let parsedSource: { buffer: Buffer; format: 'png' | 'jpeg'; width: number; height: number } | null = null;
+        const clean = ev.screenshotPath.replace(/^[/\\]+/, '');
+        const candidate = resolve(scanOutputDir, clean);
+        const resolvedPath =
+          candidate.startsWith(outputRoot) && existsSync(candidate) ? candidate : resolve(outputRoot, clean);
+        if (resolvedPath.startsWith(outputRoot) && existsSync(resolvedPath)) {
+          try {
+            const buffer = await readFile(resolvedPath);
+            const validation = validateEvidenceImageBuffer(buffer);
+            if (validation.valid && validation.format && validation.width && validation.height) {
+              parsedSource = {
+                buffer,
+                format: validation.format,
+                width: validation.width,
+                height: validation.height,
+              };
+            }
+          } catch {
+            parsedSource = null;
+          }
+        }
+        sourceBufferCache.set(ev.screenshotPath, parsedSource);
+      }
+
+      const src = sourceBufferCache.get(ev.screenshotPath);
+      if (src && highlightRequests.length < maxThumbnails) {
+        const key = `${ev.evidenceId}::${ev.screenshotPath}`;
+        keyByEvidenceId.set(ev.evidenceId, key);
+        highlightRequests.push({
+          key,
+          imageBuffer: src.buffer,
+          format: src.format,
+          width: src.width,
+          height: src.height,
+          bbox: ev.bbox,
+          label: ev.findingCode,
+        });
+      }
+    }
+
+    const renderedThumbnails = await renderHighlightedThumbnails(highlightRequests);
 
     for (const ev of report.visualEvidence) {
       const availabilityText = ev.available
         ? `${ev.screenshotPath}${ev.bbox ? ` [bbox: ${Math.round(ev.bbox.x)},${Math.round(ev.bbox.y)} ${Math.round(ev.bbox.width)}x${Math.round(ev.bbox.height)}]` : ''}`
-        : ev.unavailableReason || (isRTL ? 'غير متوفر' : 'Unavailable');
+        : getLocalizedFindingMessage(ev.unavailableReason || 'Screenshot capture was disabled or unavailable for this page.', locale);
 
+      const thumbKey = keyByEvidenceId.get(ev.evidenceId);
+      const thumbBuf = thumbKey ? renderedThumbnails.get(thumbKey) : undefined;
       let embeddedInfo: { imageId: number; width: number; height: number } | null = null;
-      if (ev.available && ev.screenshotPath && outputRoot && scanOutputDir) {
-        if (imageInfoByPath.has(ev.screenshotPath)) {
-          embeddedInfo = imageInfoByPath.get(ev.screenshotPath) ?? null;
-        } else if (imageInfoByPath.size < maxThumbnails) {
-          const clean = ev.screenshotPath.replace(/^[/\\]+/, '');
-          const candidate = resolve(scanOutputDir, clean);
-          const resolvedPath =
-            candidate.startsWith(outputRoot) && existsSync(candidate) ? candidate : resolve(outputRoot, clean);
-          if (resolvedPath.startsWith(outputRoot) && existsSync(resolvedPath)) {
-            try {
-              const buffer = await readFile(resolvedPath);
-              const validation = validateEvidenceImageBuffer(buffer);
-              if (validation.valid && validation.format) {
-                const imageId = workbook.addImage({
-                  buffer: Buffer.from(buffer) as unknown as ExcelJS.Buffer,
-                  extension: validation.format,
-                });
-                const w = validation.width || 1280;
-                const h = validation.height || 720;
-                const thumbW = 150;
-                const thumbH = Math.max(40, Math.min(100, Math.round(thumbW * (h / w))));
-                embeddedInfo = { imageId, width: thumbW, height: thumbH };
-              }
-            } catch {
-              embeddedInfo = null;
-            }
-          }
-          imageInfoByPath.set(ev.screenshotPath, embeddedInfo);
+
+      if (thumbBuf) {
+        const validation = validateEvidenceImageBuffer(thumbBuf);
+        if (validation.valid && validation.format) {
+          const imageId = workbook.addImage({
+            buffer: Buffer.from(thumbBuf) as unknown as ExcelJS.Buffer,
+            extension: validation.format,
+          });
+          const w = validation.width || 320;
+          const h = validation.height || 180;
+          const thumbW = 160;
+          const thumbH = Math.max(48, Math.min(100, Math.round(thumbW * (h / w))));
+          embeddedInfo = { imageId, width: thumbW, height: thumbH };
         }
       }
 
       const fallbackThumbText = embeddedInfo
         ? null
         : isRTL
-          ? `غير متوفر (${ev.unavailableReason || 'لقطة الشاشة غير صالحة أو مفقودة'})`
+          ? `غير متوفر (${getLocalizedFindingMessage(ev.unavailableReason || 'لقطة الشاشة غير صالحة أو مفقودة', locale)})`
           : `Unavailable (${ev.unavailableReason || 'Screenshot missing or invalid'})`;
 
       const row = sheet.addRow([
@@ -476,7 +524,7 @@ export class ExcelReportGenerator {
       row.alignment = { vertical: 'top', wrapText: true };
 
       if (embeddedInfo) {
-        row.height = Math.max(68, Math.round(embeddedInfo.height * 0.85));
+        row.height = Math.max(72, Math.round(embeddedInfo.height * 0.85));
         const rowIndex = row.number - 1;
         sheet.addImage(embeddedInfo.imageId, {
           tl: { col: 9, row: rowIndex },
@@ -576,7 +624,7 @@ export class ExcelReportGenerator {
     sheet.addRow([
       isRTL ? 'التقنيات المعتمدة' : 'Technologies Relied Upon',
       report.methodology.technologiesReliedUpon.join(', '),
-      '',
+      isRTL ? 'تقنيات الويب المشمولة في الفحص' : 'Web technologies relied upon during evaluation',
     ]);
     const authLoc = getLocalizedAuthCoverage(
       report.coverage.authentication.status,
@@ -600,7 +648,11 @@ export class ExcelReportGenerator {
 
     const lims = isRTL ? report.methodology.limitationsAr : report.methodology.limitationsEn;
     lims.forEach((lim, idx) => {
-      sheet.addRow([`${isRTL ? 'قيد منهجي' : 'Limitation'} #${idx + 1}`, '', lim]);
+      sheet.addRow([
+        `${isRTL ? 'قيد منهجي' : 'Limitation'} #${idx + 1}`,
+        isRTL ? 'نطاق التقييم الآلي' : 'Automated Assessment Scope',
+        lim,
+      ]);
     });
 
     sheet.eachRow((row, idx) => {
