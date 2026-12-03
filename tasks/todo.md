@@ -1431,3 +1431,20 @@
 - [x] **Slice 3 — Functional Core Workspaces:** Upgrade `OverviewPage` (real data only, fix broken shortcuts), implement `WebsiteDetailPage` (`/sites/:siteId`), enhance `ScansPage` (status tabs, `?hostname=`, re-run, compare) + `NewScanPage` (`/scans/new`), and enhance `FindingsPage` (`?level=`, `?status=`, `?scanId=`, `?siteId=`, `?q=`, Needs Review view, preserved evidence).
 - [x] **Slice 4 — Reports Center:** Implement `ReportsCenterPage` (`/reports`) with scan-based report generation table (Executive PDF, Complete Technical PDF, Excel EN/AR) using real export APIs, progress states, and truthful non-archive labeling.
 - [x] **Slice 5 — Remaining Tools, Deferred Proposals & Full Verification:** Align `WidgetAnalyticsPage` and `AssistiveMapsPage` with shared shell/PageHeader + contextual links; document deferred backend/security proposals (Projects, Agency isolation, Team/RBAC, Remediation lifecycle); run EN/AR + responsive (1440/1280/1024/768/390/375) + Playwright/Axe + build + unit tests; write `RAAWI_MISSION_13_1_DASHBOARD_FOUNDATION_IMPLEMENTATION_REPORT.md`; commit slices and push to `origin/feature/semantic-core`.
+
+
+---
+
+# Tasks — Mission 13.1.1: Dashboard Foundation Product Refinement & Visual Acceptance
+
+**Mission ID:** `RAAWI-MISSION-13.1.1`  
+**Repository:** `d:\Waheed\RaawiX`  
+**Branch:** `feature/semantic-core`  
+**Starting Baseline:** `7588ac93da9d39362b45560442d21b763ceb77ff`  
+**Deployment / DB Migration Authorization:** NOT GRANTED
+
+- [x] **Preflight & Audits:** Verify Git baseline (`7588ac93da9d39362b45560442d21b763ceb77ff`), inspect `GET /api/overview` KPI queries, `UsersPage` / `users.ts`, and `SettingsPage` / `settings.ts`.
+- [x] **Refinement 1 (Entity vs. Website Customer Experience + RTL Mobile Drawer Fix):** Move `Entities` (`/entities`) from `Workspace` to `Administration` (`adminOnly: true`) while preserving `/entities` and `/entities/:id` routes; update `OverviewPage` Quick Actions to point to `/sites` (`Websites`) instead of `/entities`; fix `Sidebar.tsx` mobile drawer RTL positioning (`me-auto` so Arabic drawer opens from the right!).
+- [x] **Refinement 2 (Website Details Overview Tab):** Enrich `WebsiteDetailPage.tsx` Overview tab with real, API-backed sections (Accessibility Health Summary, Recent Scan Activity, Priority Findings, Latest Scan Changes via `compareScans` when >= 2 completed scans, Scan & Assistive Map Coverage, Available Reports) with proper empty states and zero mock data.
+- [x] **Verification 3 (6 Sidebar Visual Acceptance Screenshots & Keyboard/Tooltip Checks):** Generate & visually inspect Desktop Expanded EN, Desktop Collapsed EN (+ tooltip), Desktop Expanded AR RTL, Desktop Collapsed AR RTL, Mobile Drawer EN (left), Mobile Drawer AR (right).
+- [x] **Verification 4 & 5 (Builds, Playwright/Axe, Report, Git):** Run `type-check`, `build`, `pnpm test:report-ui:a11y`, write `RAAWI_MISSION_13_1_1_DASHBOARD_FOUNDATION_REFINEMENT_REPORT.md`, commit and push to `origin/feature/semantic-core`.

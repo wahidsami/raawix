@@ -983,7 +983,19 @@
     "latestScanStatus": "Latest Scan",
     "noScansYet": "No scans recorded for this website yet.",
     "noFindingsYet": "No findings recorded for this website.",
-    "noMapsYet": "No assistive maps generated for this website yet."
+    "noMapsYet": "No assistive maps generated for this website yet.",
+    "recentScanActivity": "Recent Scan Activity",
+    "priorityFindings": "Priority Findings",
+    "latestScanChanges": "Latest Scan Changes",
+    "scanCoverage": "Scan & Assistive Coverage",
+    "availableReports": "Available Reports",
+    "viewAll": "View all",
+    "needsTwoScans": "At least two completed scans are required to compare scan changes.",
+    "newIssues": "New",
+    "resolvedIssues": "Resolved",
+    "persistentIssues": "Persistent",
+    "completedScansCount": "Completed Scans",
+    "pagesLatestScan": "Pages in Latest Scan"
   },
   "newScanWizard": {
     "title": "New Accessibility Scan",

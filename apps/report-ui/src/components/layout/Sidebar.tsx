@@ -85,7 +85,6 @@ export default function Sidebar({
       labelKey: 'nav.sectionWorkspace',
       items: filterItems([
         { path: '/sites', icon: Globe, labelKey: 'nav.websites' },
-        { path: '/entities', icon: Building2, labelKey: 'nav.entities' },
       ]),
     },
     {
@@ -118,6 +117,7 @@ export default function Sidebar({
     {
       labelKey: 'nav.sectionAdministration',
       items: filterItems([
+        { path: '/entities', icon: Building2, labelKey: 'nav.entities', adminOnly: true },
         { path: '/users', icon: Users, labelKey: 'nav.users', adminOnly: true },
         { path: '/settings', icon: Settings, labelKey: 'nav.settings' },
       ]),
@@ -263,10 +263,10 @@ export default function Sidebar({
             aria-hidden="true"
           />
 
-          {/* Drawer Panel */}
+          {/* Drawer Panel (hugs inline-start: left in LTR, right in RTL) */}
           <aside
-            className={`relative z-10 flex flex-col w-72 max-w-[85vw] h-full bg-card border-border shadow-xl ${
-              isRTL ? 'ms-auto border-r' : 'me-auto border-l-0 border-r'
+            className={`relative z-10 flex flex-col w-72 max-w-[85vw] h-full bg-card border-border shadow-xl me-auto ${
+              isRTL ? 'border-l' : 'border-r'
             }`}
           >
             <div className="app-header-h flex items-center justify-between px-4 border-b border-border shrink-0">

@@ -22,7 +22,6 @@ import {
   AlertTriangle,
   Eye,
   Clock,
-  Building2,
   PlusCircle,
   FileSpreadsheet,
   ArrowRight,
@@ -205,11 +204,11 @@ export default function OverviewPage() {
             <span className="text-sm font-medium">{t('overview.needsReview')}</span>
           </Link>
           <Link
-            to="/entities"
+            to="/sites"
             className="flex flex-col items-center justify-center p-4 border border-input rounded-md hover:bg-muted/50 transition-colors gap-2 text-center"
           >
-            <Building2 className="w-6 h-6 text-sky-500" aria-hidden="true" />
-            <span className="text-sm font-medium">{t('overview.manageEntities')}</span>
+            <Globe className="w-6 h-6 text-sky-500" aria-hidden="true" />
+            <span className="text-sm font-medium">{t('nav.websites')}</span>
           </Link>
         </div>
       </div>

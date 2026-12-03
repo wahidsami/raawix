@@ -170,11 +170,33 @@ async function setupMockApiAndAuth(
               hostname: 'staging.example.gov.sa',
               seedUrl: 'https://staging.example.gov.sa',
               status: 'running',
-              startedAt: '2026-12-03T08:00:00Z',
+              completedAt: '2026-12-03T08:05:00Z',
               summary: { totalPages: 4, aFailures: 1, aaFailures: 0 },
             },
           ],
           total: 2,
+        }),
+      });
+    } else if (url.includes('/compare/')) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          summary: {
+            baseScanId: 'scan_completed_000',
+            targetScanId: 'scan_completed_001',
+            totalBaseFindings: 16,
+            totalTargetFindings: 14,
+            newCount: 2,
+            resolvedCount: 4,
+            persistentCount: 12,
+            changedCount: 0,
+            reappearedCount: 0,
+            scoreDeltaA: 5,
+            scoreDeltaAA: 4,
+            scoreDeltaAAA: 0,
+          },
+          findings: [],
         }),
       });
     } else if (url.includes('/sites')) {
@@ -279,15 +301,18 @@ test.describe('Mission 13.1 — Dashboard Foundation Functional & Responsive Ver
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`http://127.0.0.1:${serverPort}/`, { waitUntil: 'networkidle' });
 
+    await page.screenshot({ path: join(evidenceDir, 'sidebar-desktop-expanded-en.png'), fullPage: false });
     await page.screenshot({ path: join(evidenceDir, 'overview-en-1440.png'), fullPage: false });
 
-    // Collapse sidebar and verify persistence
+    // Collapse sidebar and verify persistence + tooltip
     const collapseBtn = page.getByRole('button', { name: /collapse sidebar/i });
     await collapseBtn.click();
     await expect.poll(() => page.evaluate(() => localStorage.getItem('raawix_sidebar_collapsed'))).toBe('true');
 
     await page.reload({ waitUntil: 'networkidle' });
     await expect(page.getByRole('button', { name: /expand sidebar/i })).toBeVisible();
+    await page.locator('aside').getByRole('link', { name: 'Websites' }).hover();
+    await page.screenshot({ path: join(evidenceDir, 'sidebar-desktop-collapsed-en.png'), fullPage: false });
 
     // Expand back
     await page.getByRole('button', { name: /expand sidebar/i }).click();
@@ -307,24 +332,46 @@ test.describe('Mission 13.1 — Dashboard Foundation Functional & Responsive Ver
       expect(overflow, `EN horizontal overflow at ${vp.width}px`).toBe(false);
     }
 
-    // Open mobile drawer at 390px
+    // Open mobile drawer at 390px in EN (must open from LEFT: x === 0)
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole('button', { name: /open navigation menu/i }).click();
     const mobileDialog = page.getByRole('dialog', { name: /open navigation menu/i });
     await expect(mobileDialog).toBeVisible();
+    const enBox = await mobileDialog.locator('aside').boundingBox();
+    expect(enBox?.x).toBeLessThan(10);
+    await page.screenshot({ path: join(evidenceDir, 'sidebar-mobile-drawer-en.png'), fullPage: false });
     await page.screenshot({ path: join(evidenceDir, 'mobile-drawer-390.png'), fullPage: false });
     await page.keyboard.press('Escape');
     await expect(mobileDialog).toBeHidden();
 
-    // Switch to Arabic RTL and check 1440px + 375px
+    // Switch to Arabic RTL: desktop expanded, desktop collapsed, and mobile drawer (must open from RIGHT)
     await setupMockApiAndAuth(page, 'ar');
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`http://127.0.0.1:${serverPort}/`, { waitUntil: 'networkidle' });
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await page.screenshot({ path: join(evidenceDir, 'sidebar-desktop-expanded-ar.png'), fullPage: false });
     await page.screenshot({ path: join(evidenceDir, 'overview-ar-1440.png'), fullPage: false });
 
     const arOverflow1440 = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
     expect(arOverflow1440).toBe(false);
+
+    // Collapse Arabic sidebar
+    await page.locator('aside button').first().click();
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('raawix_sidebar_collapsed'))).toBe('true');
+    await page.screenshot({ path: join(evidenceDir, 'sidebar-desktop-collapsed-ar.png'), fullPage: false });
+    await page.locator('aside button').first().click();
+
+    // Arabic mobile drawer at 390px (must open from RIGHT: x + width >= 385 && x > 50)
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole('button').first().click();
+    const arDrawer = page.locator('[role="dialog"] aside');
+    await expect(arDrawer).toBeVisible();
+    const arBox = await arDrawer.boundingBox();
+    expect(arBox).not.toBeNull();
+    expect(arBox!.x).toBeGreaterThan(50);
+    expect(Math.round(arBox!.x + arBox!.width)).toBeGreaterThanOrEqual(385);
+    await page.screenshot({ path: join(evidenceDir, 'sidebar-mobile-drawer-ar.png'), fullPage: false });
+    await page.keyboard.press('Escape');
 
     await page.setViewportSize({ width: 375, height: 812 });
     const arOverflow375 = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);

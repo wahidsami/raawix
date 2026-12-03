@@ -4,7 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { apiClient } from '../lib/api';
 import { PageContainer } from '../components/ui/PageContainer';
 import { PageHeader } from '../components/ui/PageHeader';
+import { SectionHeader } from '../components/ui/SectionHeader';
 import { Tabs } from '../components/ui/Tabs';
+import { compareFindingsSeverity } from '../utils/finding-sorting';
 import { DataTable, type DataTableColumn } from '../components/ui/DataTable';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { SeverityBadge } from '../components/ui/SeverityBadge';
@@ -54,6 +56,7 @@ export default function WebsiteDetailPage() {
   const [scans, setScans] = useState<any[]>([]);
   const [findings, setFindings] = useState<any[]>([]);
   const [maps, setMaps] = useState<any[]>([]);
+  const [latestComparison, setLatestComparison] = useState<any | null>(null);
   const [activeTab, setActiveTab] = useState<string>('overview');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -76,7 +79,8 @@ export default function WebsiteDetailPage() {
           apiClient.getFindings({ site: matched.domain, limit: 50 }).catch(() => ({ findings: [] })),
           apiClient.getAssistiveMaps().catch(() => ({ maps: [] })),
         ]);
-        setScans(scansRes.scans || []);
+        const loadedScans = scansRes.scans || [];
+        setScans(loadedScans);
         setFindings(findingsRes.findings || []);
         setMaps(
           (mapsRes.maps || []).filter((m: any) =>
@@ -85,6 +89,16 @@ export default function WebsiteDetailPage() {
               .includes(matched.domain.toLowerCase())
           )
         );
+
+        const completed = loadedScans.filter((s: any) => s.status === 'completed');
+        if (completed.length >= 2) {
+          const cmp = await apiClient
+            .compareScans(completed[1].scanId, completed[0].scanId)
+            .catch(() => null);
+          setLatestComparison(cmp);
+        } else {
+          setLatestComparison(null);
+        }
       }
       setError(null);
     } catch (err) {
@@ -98,6 +112,11 @@ export default function WebsiteDetailPage() {
     () => scans.filter((s) => s.status === 'completed'),
     [scans]
   );
+
+  const priorityFindings = useMemo(() => {
+    const actionable = findings.filter((f) => f.status === 'fail' || f.status === 'needs_review');
+    return [...actionable].sort(compareFindingsSeverity).slice(0, 5);
+  }, [findings]);
 
   const triggerDownload = (blob: Blob, filename: string) => {
     const url = URL.createObjectURL(blob);
@@ -325,32 +344,254 @@ export default function WebsiteDetailPage() {
       />
 
       {activeTab === 'overview' && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-card border border-border rounded-lg p-5">
-            <div className="text-sm text-muted-foreground">{t('sites.totalScans')}</div>
-            <div className="text-2xl font-bold mt-1">{site.totalScans}</div>
-          </div>
-          <div className="bg-card border border-border rounded-lg p-5">
-            <div className="text-sm text-muted-foreground">{t('sites.issueSummary')}</div>
-            <div className="text-2xl font-bold mt-1">{site.issueSummary.total}</div>
-            <div className="text-xs text-destructive mt-1">
-              {site.issueSummary.critical} {t('unifiedReport.severityCritical')}
-            </div>
-          </div>
-          <div className="bg-card border border-border rounded-lg p-5">
-            <div className="text-sm text-muted-foreground">{t('websiteDetail.latestScanStatus')}</div>
-            <div className="text-base font-semibold mt-1">
-              {site.lastScan ? new Date(site.lastScan.completedAt).toLocaleDateString() : '-'}
-            </div>
-            {site.lastScan && (
+        <div className="space-y-6">
+          {/* Accessibility Health & Scan Coverage Summary */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-card border border-border rounded-lg p-5">
+              <div className="text-sm text-muted-foreground">{t('sites.totalScans')}</div>
+              <div className="text-2xl font-bold mt-1">{site.totalScans}</div>
               <div className="text-xs text-muted-foreground mt-1">
-                {site.lastScan.totalPages} {t('scans.pages')}
+                {completedScans.length} {t('websiteDetail.completedScansCount')}
               </div>
-            )}
+            </div>
+            <div className="bg-card border border-border rounded-lg p-5">
+              <div className="text-sm text-muted-foreground">{t('sites.issueSummary')}</div>
+              <div className="text-2xl font-bold mt-1">{site.issueSummary.total}</div>
+              <div className="text-xs text-destructive mt-1">
+                {site.issueSummary.critical} {t('unifiedReport.severityCritical')} ·{' '}
+                {site.issueSummary.important} {t('severity.important')}
+              </div>
+            </div>
+            <div className="bg-card border border-border rounded-lg p-5">
+              <div className="text-sm text-muted-foreground">{t('websiteDetail.latestScanStatus')}</div>
+              <div className="text-base font-semibold mt-1">
+                {site.lastScan ? new Date(site.lastScan.completedAt).toLocaleDateString() : '-'}
+              </div>
+              {site.lastScan ? (
+                <div className="text-xs text-muted-foreground mt-1">
+                  {site.lastScan.totalPages} {t('websiteDetail.pagesLatestScan')} · A:{' '}
+                  {site.lastScan.aFailures} · AA: {site.lastScan.aaFailures}
+                </div>
+              ) : (
+                <div className="text-xs text-muted-foreground mt-1">{t('websiteDetail.noScansYet')}</div>
+              )}
+            </div>
+            <div className="bg-card border border-border rounded-lg p-5">
+              <div className="text-sm text-muted-foreground">{t('websiteDetail.scanCoverage')}</div>
+              <div className="text-2xl font-bold mt-1">{maps.length}</div>
+              <div className="text-xs text-muted-foreground mt-1">
+                {t('websiteDetail.assistiveMapsTab')}
+              </div>
+            </div>
           </div>
-          <div className="bg-card border border-border rounded-lg p-5">
-            <div className="text-sm text-muted-foreground">{t('websiteDetail.assistiveMapsTab')}</div>
-            <div className="text-2xl font-bold mt-1">{maps.length}</div>
+
+          {/* Recent Scan Activity & Priority Findings */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="bg-card border border-border rounded-lg p-5 space-y-4">
+              <SectionHeader
+                title={t('websiteDetail.recentScanActivity')}
+                actions={
+                  scans.length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('scans')}
+                      className="text-xs font-medium text-primary hover:underline"
+                    >
+                      {t('websiteDetail.viewAll')}
+                    </button>
+                  ) : undefined
+                }
+              />
+              {scans.length === 0 ? (
+                <EmptyState
+                  icon={ScanSearch}
+                  title={t('websiteDetail.noScansYet')}
+                  className="border-0 p-6"
+                />
+              ) : (
+                <div className="divide-y divide-border">
+                  {scans.slice(0, 5).map((scan) => (
+                    <div
+                      key={scan.scanId}
+                      onClick={() => navigate(`/scans/${scan.scanId}`)}
+                      className="py-3 flex items-center justify-between gap-3 cursor-pointer hover:bg-muted/40 px-2 rounded transition-colors"
+                    >
+                      <div className="min-w-0">
+                        <code className="text-xs bg-muted px-2 py-0.5 rounded" dir="ltr">
+                          {scan.scanId}
+                        </code>
+                        <div className="text-xs text-muted-foreground mt-1">
+                          {new Date(scan.startedAt).toLocaleString()}
+                          {scan.summary ? ` · ${scan.summary.totalPages} ${t('scans.pages')}` : ''}
+                        </div>
+                      </div>
+                      <StatusBadge status={scan.status} />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="bg-card border border-border rounded-lg p-5 space-y-4">
+              <SectionHeader
+                title={t('websiteDetail.priorityFindings')}
+                actions={
+                  findings.length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('findings')}
+                      className="text-xs font-medium text-primary hover:underline"
+                    >
+                      {t('websiteDetail.viewAll')}
+                    </button>
+                  ) : undefined
+                }
+              />
+              {priorityFindings.length === 0 ? (
+                <EmptyState
+                  icon={AlertTriangle}
+                  title={t('websiteDetail.noFindingsYet')}
+                  className="border-0 p-6"
+                />
+              ) : (
+                <div className="divide-y divide-border">
+                  {priorityFindings.map((f) => (
+                    <div
+                      key={f.occurrenceId || f.id}
+                      onClick={() =>
+                        navigate(
+                          `/findings?site=${encodeURIComponent(site.domain)}${
+                            f.scanId ? `&scanId=${encodeURIComponent(f.scanId)}` : ''
+                          }`
+                        )
+                      }
+                      className="py-3 flex items-start justify-between gap-3 cursor-pointer hover:bg-muted/40 px-2 rounded transition-colors"
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <SeverityBadge severity={f.severity || 'moderate'} />
+                          <span className="text-xs font-mono text-muted-foreground" dir="ltr">
+                            {f.wcagId || f.ruleId}
+                          </span>
+                        </div>
+                        <p className="text-sm text-foreground line-clamp-1">{f.message || f.ruleId}</p>
+                      </div>
+                      <StatusBadge status={f.status} />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Latest Scan Changes & Available Reports */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="bg-card border border-border rounded-lg p-5 space-y-4">
+              <SectionHeader
+                title={t('websiteDetail.latestScanChanges')}
+                actions={
+                  completedScans.length >= 2 ? (
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/sites/${site.id}/compare`)}
+                      className="text-xs font-medium text-primary hover:underline"
+                    >
+                      {t('compare.compareScans')}
+                    </button>
+                  ) : undefined
+                }
+              />
+              {!latestComparison?.summary ? (
+                <EmptyState
+                  icon={GitCompare}
+                  title={t('websiteDetail.needsTwoScans')}
+                  className="border-0 p-6"
+                />
+              ) : (
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="p-3 rounded-md bg-destructive/10 border border-destructive/20 text-center">
+                    <div className="text-lg font-bold text-destructive">
+                      +{latestComparison.summary.newCount}
+                    </div>
+                    <div className="text-xs text-muted-foreground">{t('websiteDetail.newIssues')}</div>
+                  </div>
+                  <div className="p-3 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-center">
+                    <div className="text-lg font-bold text-emerald-600 dark:text-emerald-400">
+                      -{latestComparison.summary.resolvedCount}
+                    </div>
+                    <div className="text-xs text-muted-foreground">{t('websiteDetail.resolvedIssues')}</div>
+                  </div>
+                  <div className="p-3 rounded-md bg-muted border border-border text-center">
+                    <div className="text-lg font-bold text-foreground">
+                      {latestComparison.summary.persistentCount}
+                    </div>
+                    <div className="text-xs text-muted-foreground">{t('websiteDetail.persistentIssues')}</div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="bg-card border border-border rounded-lg p-5 space-y-4">
+              <SectionHeader
+                title={t('websiteDetail.availableReports')}
+                actions={
+                  completedScans.length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('reports')}
+                      className="text-xs font-medium text-primary hover:underline"
+                    >
+                      {t('websiteDetail.viewAll')}
+                    </button>
+                  ) : undefined
+                }
+              />
+              {completedScans.length === 0 ? (
+                <EmptyState
+                  icon={FileText}
+                  title={t('reportsCenter.noCompletedScans')}
+                  className="border-0 p-6"
+                />
+              ) : (
+                <div className="space-y-3">
+                  <div className="text-xs text-muted-foreground">
+                    <code className="bg-muted px-2 py-0.5 rounded me-2" dir="ltr">
+                      {completedScans[0].scanId}
+                    </code>
+                    {new Date(completedScans[0].completedAt || completedScans[0].startedAt).toLocaleString()}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={exportingKey === `${completedScans[0].scanId}-executive`}
+                      onClick={() => handleExport(completedScans[0].scanId, 'executive')}
+                      className="px-3 py-1.5 rounded-md border border-border text-xs font-medium hover:bg-muted inline-flex items-center gap-1.5 disabled:opacity-50"
+                    >
+                      <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{t('reportsCenter.executivePdf')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={exportingKey === `${completedScans[0].scanId}-technical`}
+                      onClick={() => handleExport(completedScans[0].scanId, 'technical')}
+                      className="px-3 py-1.5 rounded-md border border-border text-xs font-medium hover:bg-muted inline-flex items-center gap-1.5 disabled:opacity-50"
+                    >
+                      <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{t('reportsCenter.technicalPdf')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={exportingKey === `${completedScans[0].scanId}-excel`}
+                      onClick={() => handleExport(completedScans[0].scanId, 'excel')}
+                      className="px-3 py-1.5 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 inline-flex items-center gap-1.5 disabled:opacity-50"
+                    >
+                      <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{t('reportsCenter.excelWorkbook')}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}

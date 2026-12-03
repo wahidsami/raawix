@@ -983,7 +983,19 @@
     "latestScanStatus": "آخر مسح",
     "noScansYet": "لا توجد مسوحات مسجلة لهذا الموقع بعد.",
     "noFindingsYet": "لا توجد نتائج مسجلة لهذا الموقع.",
-    "noMapsYet": "لم يتم إنشاء خرائط مساعدة لهذا الموقع بعد."
+    "noMapsYet": "لم يتم إنشاء خرائط مساعدة لهذا الموقع بعد.",
+    "recentScanActivity": "نشاط المسوحات الأخير",
+    "priorityFindings": "النتائج ذات الأولوية",
+    "latestScanChanges": "تغييرات آخر مسح",
+    "scanCoverage": "تغطية المسح وخرائط المساعدة",
+    "availableReports": "التقارير المتاحة",
+    "viewAll": "عرض الكل",
+    "needsTwoScans": "يلزم وجود مسحين مكتملين على الأقل لمقارنة التغييرات بين المسوحات.",
+    "newIssues": "جديدة",
+    "resolvedIssues": "تم حلها",
+    "persistentIssues": "مستمرة",
+    "completedScansCount": "المسوحات المكتملة",
+    "pagesLatestScan": "صفحات آخر مسح"
   },
   "newScanWizard": {
     "title": "مسح جديد لإمكانية الوصول",
