@@ -235,8 +235,10 @@ test.describe('Mission 13.1.3 — Scan Identity & Execution Workspace Verificati
     const axeRunning = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
     expect(axeRunning.violations.filter((v) => v.impact === 'critical')).toEqual([]);
 
-    // Wait for automatic transition to Completed UnifiedScanReport
-    await expect(page.getByText('Verified Portal Audit')).toBeVisible({ timeout: 20000 });
+    // Wait for Completion Confirmation Modal, click Yes, View Results, and verify Completed UnifiedScanReport
+    await expect(page.getByRole('dialog', { name: /scan completed successfully/i })).toBeVisible({ timeout: 20000 });
+    await page.getByRole('button', { name: /yes, view results/i }).click();
+    await expect(page.getByText('Verified Portal Audit')).toBeVisible({ timeout: 10000 });
   });
 
   test('Failed scan displays clear failure workspace, and Arabic RTL running workspace renders cleanly at desktop & mobile', async ({ page }) => {

@@ -8,9 +8,17 @@ import { PageHeader } from './ui/PageHeader';
 import { SectionHeader } from './ui/SectionHeader';
 import { StatusBadge } from './ui/StatusBadge';
 import { AlertBanner } from './ui/AlertBanner';
+import { Tabs } from './ui/Tabs';
+import { Modal } from './ui/Modal';
 import { formatDateTime } from '../utils/date-format';
 import { getScanDisplayName, getScanWebsiteLabel } from '../utils/scan-display';
 import { deriveExecutionStages } from '../utils/scan-execution';
+import {
+  buildPageDiscoveryTree,
+  flattenPageTree,
+  type PageDiscoveryNode,
+  type RawScanEventInput,
+} from '../utils/scan-tree';
 import {
   Activity,
   XCircle,
@@ -23,6 +31,14 @@ import {
   ArrowLeft,
   ArrowRight,
   Ban,
+  ChevronRight,
+  ChevronLeft,
+  ChevronDown,
+  Camera,
+  Maximize2,
+  Terminal,
+  GitBranch,
+  FileText,
 } from 'lucide-react';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
@@ -46,6 +62,9 @@ export interface ExecutionScanDetail {
     pageNumber: number;
     url: string;
     title?: string;
+    screenshotPath?: string;
+    layer1?: { count?: number };
+    layer2?: { count?: number };
   }>;
   manualCheckpoint?: {
     message?: string;
@@ -53,25 +72,20 @@ export interface ExecutionScanDetail {
   } | null;
 }
 
-interface LiveEventItem {
-  id: string;
-  type: string;
-  message: string;
-  timestamp: string;
-}
-
 interface ScanExecutionWorkspaceProps {
   scanDetail: ExecutionScanDetail;
   onRefreshDetail: () => Promise<void> | void;
   onCancelScan?: () => Promise<void>;
+  onViewResults?: () => void;
   pollWarning?: boolean;
 }
 
-function formatElapsed(startedAt: string | undefined, nowMs: number): string {
+function formatElapsed(startedAt: string | undefined, nowMs: number, endAt?: string): string {
   if (!startedAt) return '00:00';
   const startMs = new Date(startedAt).getTime();
   if (Number.isNaN(startMs)) return '00:00';
-  const totalSec = Math.max(0, Math.floor((nowMs - startMs) / 1000));
+  const endMs = endAt && !Number.isNaN(new Date(endAt).getTime()) ? new Date(endAt).getTime() : nowMs;
+  const totalSec = Math.max(0, Math.floor((endMs - startMs) / 1000));
   const hrs = Math.floor(totalSec / 3600);
   const mins = Math.floor((totalSec % 3600) / 60);
   const secs = totalSec % 60;
@@ -79,10 +93,148 @@ function formatElapsed(startedAt: string | undefined, nowMs: number): string {
   return hrs > 0 ? `${pad(hrs)}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`;
 }
 
+function normalizeArtifactKey(artifactPath: string, scanId: string): string {
+  const slashNormalized = artifactPath.trim().replace(/\\/g, '/');
+  const pagesIdx = slashNormalized.toLowerCase().lastIndexOf('/pages/');
+  if (pagesIdx !== -1) {
+    return slashNormalized.slice(pagesIdx + 1);
+  }
+  const marker = `/${scanId}/`;
+  const scanIdx = slashNormalized.indexOf(marker);
+  if (scanIdx !== -1) {
+    return slashNormalized.slice(scanIdx + marker.length).replace(/^\/+/, '');
+  }
+  return slashNormalized.replace(/^\/+/, '');
+}
+
+function buildAuthenticatedScreenshotUrl(scanId: string, node: PageDiscoveryNode): string | null {
+  if (node.screenshotPath) {
+    const clean = normalizeArtifactKey(node.screenshotPath, scanId);
+    return `${API_URL}/api/scan/${encodeURIComponent(scanId)}/artifact/${clean}`;
+  }
+  if (node.screenshotReady && typeof node.pageNumber === 'number') {
+    return `${API_URL}/api/scan/${encodeURIComponent(scanId)}/artifact/pages/${node.pageNumber}/screenshot.png`;
+  }
+  return null;
+}
+
+function AuthenticatedScreenshotPreview({
+  artifactUrl,
+  alt,
+  unavailableLabel,
+  errorLabel,
+  inspectLabel,
+}: {
+  artifactUrl: string | null;
+  alt: string;
+  unavailableLabel: string;
+  errorLabel: string;
+  inspectLabel: string;
+}) {
+  const [blobUrl, setBlobUrl] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+
+  useEffect(() => {
+    if (!artifactUrl) {
+      setBlobUrl(null);
+      setFailed(false);
+      return;
+    }
+
+    let cancelled = false;
+    let createdUrl: string | null = null;
+
+    const load = async () => {
+      try {
+        setLoading(true);
+        setFailed(false);
+        const token = apiClient.getToken();
+        const res = await fetch(artifactUrl, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const blob = await res.blob();
+        if (blob.size === 0) throw new Error('Empty screenshot');
+        createdUrl = URL.createObjectURL(blob);
+        if (!cancelled) setBlobUrl(createdUrl);
+      } catch {
+        if (!cancelled) setFailed(true);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
+    void load();
+
+    return () => {
+      cancelled = true;
+      if (createdUrl) URL.revokeObjectURL(createdUrl);
+    };
+  }, [artifactUrl]);
+
+  if (!artifactUrl) {
+    return (
+      <div className="p-4 rounded-md border border-dashed border-border text-xs text-muted-foreground flex items-center gap-2">
+        <Camera className="w-4 h-4 shrink-0" aria-hidden="true" />
+        <span>{unavailableLabel}</span>
+      </div>
+    );
+  }
+
+  if (loading) {
+    return (
+      <div className="p-6 rounded-md border border-border bg-muted/30 flex items-center justify-center">
+        <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" aria-hidden="true" />
+      </div>
+    );
+  }
+
+  if (failed || !blobUrl) {
+    return (
+      <div className="p-4 rounded-md border border-border bg-muted/30 text-xs text-muted-foreground flex items-center gap-2">
+        <Camera className="w-4 h-4 shrink-0" aria-hidden="true" />
+        <span>{errorLabel}</span>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <div className="space-y-2">
+        <div className="relative rounded-md border border-border overflow-hidden bg-muted/20">
+          <img
+            src={blobUrl}
+            alt={alt}
+            className="w-full max-h-64 object-contain cursor-pointer"
+            onClick={() => setLightboxOpen(true)}
+          />
+        </div>
+        <button
+          type="button"
+          onClick={() => setLightboxOpen(true)}
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
+        >
+          <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>{inspectLabel}</span>
+        </button>
+      </div>
+
+      <Modal open={lightboxOpen} onClose={() => setLightboxOpen(false)} title={alt} size="xl">
+        <div className="flex justify-center">
+          <img src={blobUrl} alt={alt} className="max-w-full h-auto rounded border border-border" />
+        </div>
+      </Modal>
+    </>
+  );
+}
+
 export function ScanExecutionWorkspace({
   scanDetail,
   onRefreshDetail,
   onCancelScan,
+  onViewResults,
   pollWarning = false,
 }: ScanExecutionWorkspaceProps) {
   const { t } = useTranslation();
@@ -93,14 +245,21 @@ export function ScanExecutionWorkspace({
   const status = (scanDetail.status || 'queued').toLowerCase();
   const isActive = ['queued', 'discovering', 'running', 'paused'].includes(status);
 
+  // View mode preserved across polling and SSE updates; Simple View is default
+  const [viewMode, setViewMode] = useState<'simple' | 'technical'>('simple');
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [canceling, setCanceling] = useState(false);
-  const [discoveredUrls, setDiscoveredUrls] = useState<string[]>([]);
-  const [completedPageNumbers, setCompletedPageNumbers] = useState<number[]>([]);
-  const [currentUrl, setCurrentUrl] = useState<string | null>(null);
-  const [currentLayer, setCurrentLayer] = useState<string | null>(null);
+
+  // Real SSE state & raw events
+  const [sseState, setSseState] = useState<'connecting' | 'connected' | 'reconnecting' | 'idle'>(
+    isActive ? 'connecting' : 'idle'
+  );
+  const [rawEvents, setRawEvents] = useState<RawScanEventInput[]>([]);
   const [sseError, setSseError] = useState<string | null>(null);
-  const [activityFeed, setActivityFeed] = useState<LiveEventItem[]>([]);
+
+  // Page tree UI state
+  const [expandedUrls, setExpandedUrls] = useState<Record<string, boolean>>({});
+  const [selectedPageUrl, setSelectedPageUrl] = useState<string | null>(null);
 
   // Elapsed timer while scan is active
   useEffect(() => {
@@ -111,63 +270,46 @@ export function ScanExecutionWorkspace({
 
   // Subscribe to existing SSE /api/scans/:scanId/events stream when active
   useEffect(() => {
-    if (!isActive || !scanDetail.scanId) return;
+    if (!isActive || !scanDetail.scanId) {
+      setSseState('idle');
+      return;
+    }
     const token = apiClient.getToken();
-    if (!token || typeof EventSource === 'undefined') return;
+    if (!token || typeof EventSource === 'undefined') {
+      setSseState('reconnecting');
+      return;
+    }
 
     const url = `${API_URL}/api/scans/${encodeURIComponent(scanDetail.scanId)}/events?token=${encodeURIComponent(token)}`;
     let es: EventSource | null = null;
+    setSseState('connecting');
 
     try {
       es = new EventSource(url);
+      es.onopen = () => {
+        setSseState('connected');
+      };
       es.onmessage = (msg) => {
         try {
-          const ev = JSON.parse(msg.data);
-          if (!ev || !ev.type || ev.type === 'connected') return;
+          const ev = JSON.parse(msg.data) as RawScanEventInput;
+          if (!ev || !ev.type) return;
+          if (ev.type === 'connected') {
+            setSseState('connected');
+            return;
+          }
 
-          const ts = ev.timestamp || new Date().toISOString();
+          setRawEvents((prev) => [...prev.slice(-99), ev]);
 
-          if (ev.type === 'crawl_discovered' && ev.url) {
-            setDiscoveredUrls((prev) => (prev.includes(ev.url) ? prev : [...prev, ev.url]));
-            setActivityFeed((prev) => [
-              { id: `${ts}-disc-${prev.length}`, type: ev.type, message: ev.url, timestamp: ts },
-              ...prev.slice(0, 14),
-            ]);
-          } else if (ev.type === 'page_started' && ev.url) {
-            setCurrentUrl(ev.url);
-            setActivityFeed((prev) => [
-              {
-                id: `${ts}-start-${prev.length}`,
-                type: ev.type,
-                message: `#${ev.pageNumber ?? ''} ${ev.url}`.trim(),
-                timestamp: ts,
-              },
-              ...prev.slice(0, 14),
-            ]);
-          } else if (ev.type === 'layer_status') {
-            setCurrentLayer(ev.layer || null);
-          } else if (ev.type === 'page_done') {
-            if (typeof ev.pageNumber === 'number') {
-              setCompletedPageNumbers((prev) =>
-                prev.includes(ev.pageNumber) ? prev : [...prev, ev.pageNumber]
-              );
-            }
-            setActivityFeed((prev) => [
-              {
-                id: `${ts}-done-${prev.length}`,
-                type: ev.type,
-                message: `${ev.url || ''} (${ev.summary?.findingsCount ?? 0} findings)`.trim(),
-                timestamp: ts,
-              },
-              ...prev.slice(0, 14),
-            ]);
-            void onRefreshDetail();
-          } else if (ev.type === 'agent_started' || ev.type === 'analyst_started') {
-            setCurrentLayer('Agent');
-          } else if (ev.type === 'error') {
+          if (ev.type === 'error') {
             setSseError(ev.message || null);
             void onRefreshDetail();
-          } else if (ev.type === 'scan_done' || ev.type === 'scan_canceled' || ev.type === 'manual_checkpoint') {
+          } else if (
+            ev.type === 'page_done' ||
+            ev.type === 'screenshot_ready' ||
+            ev.type === 'scan_done' ||
+            ev.type === 'scan_canceled' ||
+            ev.type === 'manual_checkpoint'
+          ) {
             void onRefreshDetail();
           }
         } catch {
@@ -175,11 +317,11 @@ export function ScanExecutionWorkspace({
         }
       };
       es.onerror = () => {
-        // Polling fallback handles status updates if SSE closes/unavailable
+        setSseState('reconnecting');
         es?.close();
       };
     } catch {
-      // EventSource unsupported or blocked; SmartPolling remains active
+      setSseState('reconnecting');
     }
 
     return () => {
@@ -187,14 +329,53 @@ export function ScanExecutionWorkspace({
     };
   }, [isActive, scanDetail.scanId]);
 
+  // Derive discovery tree and counters strictly from real SSE events + persisted pages
+  const pageTree = useMemo(
+    () => buildPageDiscoveryTree(rawEvents, scanDetail.pages || []),
+    [rawEvents, scanDetail.pages]
+  );
+  const flatNodes = useMemo(() => flattenPageTree(pageTree), [pageTree]);
+
+  // Auto-select first discovered/persisted page in Technical View if none selected
+  useEffect(() => {
+    if (!selectedPageUrl && flatNodes.length > 0) {
+      setSelectedPageUrl(flatNodes[0].url);
+    }
+  }, [selectedPageUrl, flatNodes]);
+
+  const selectedNode = useMemo(
+    () => flatNodes.find((n) => n.url === selectedPageUrl) || null,
+    [flatNodes, selectedPageUrl]
+  );
+
+  const currentUrl = useMemo(() => {
+    for (let i = rawEvents.length - 1; i >= 0; i--) {
+      if (rawEvents[i].type === 'page_started' && rawEvents[i].url) {
+        return rawEvents[i].url!;
+      }
+    }
+    return null;
+  }, [rawEvents]);
+
+  const currentLayer = useMemo(() => {
+    for (let i = rawEvents.length - 1; i >= 0; i--) {
+      const ev = rawEvents[i];
+      if (ev.type === 'agent_started' || ev.type === 'analyst_started') return 'Agent';
+      if (ev.type === 'layer_status' && ev.layer) return ev.layer;
+    }
+    return null;
+  }, [rawEvents]);
+
   const pagesPersisted = scanDetail.pages?.length ?? 0;
-  const pagesCompleted = Math.max(pagesPersisted, completedPageNumbers.length);
-  const pagesDiscovered = Math.max(discoveredUrls.length, pagesCompleted);
+  const pagesCompletedFromEvents = flatNodes.filter((n) => n.status === 'completed').length;
+  const pagesCompleted = Math.max(pagesPersisted, pagesCompletedFromEvents);
+  const pagesDiscovered = Math.max(flatNodes.length, pagesCompleted);
   const pagesPending = Math.max(0, pagesDiscovered - pagesCompleted);
 
   const websiteLabel = getScanWebsiteLabel(scanDetail, locale) || scanDetail.seedUrl;
   const scanDisplayName = getScanDisplayName(scanDetail, locale);
   const BackArrow = isRTL ? ArrowRight : ArrowLeft;
+  const BranchChevron = isRTL ? ChevronLeft : ChevronRight;
 
   const stageSteps = useMemo(() => {
     const labelMap = {
@@ -217,6 +398,13 @@ export function ScanExecutionWorkspace({
   }, [status, pagesDiscovered, pagesCompleted, pagesPending, currentUrl, currentLayer, t]);
 
   const statusExplanation = (() => {
+    if (status === 'completed') {
+      return {
+        title: t('scanExecution.completedTitle'),
+        desc: t('scanExecution.completedDesc'),
+        variant: 'success' as const,
+      };
+    }
     if (status === 'queued') {
       return { title: t('scanExecution.queuedTitle'), desc: t('scanExecution.queuedDesc'), variant: 'info' as const };
     }
@@ -253,6 +441,108 @@ export function ScanExecutionWorkspace({
     }
   };
 
+  const expandAll = () => {
+    const next: Record<string, boolean> = {};
+    for (const n of flatNodes) {
+      if (n.children.length > 0) next[n.url] = true;
+    }
+    setExpandedUrls(next);
+  };
+
+  const collapseAll = () => {
+    const next: Record<string, boolean> = {};
+    for (const n of flatNodes) {
+      if (n.children.length > 0) next[n.url] = false;
+    }
+    setExpandedUrls(next);
+  };
+
+  const renderTreeNode = (node: PageDiscoveryNode, level = 0) => {
+    const hasChildren = node.children.length > 0;
+    const isExpanded = expandedUrls[node.url] ?? true;
+    const isSelected = selectedPageUrl === node.url;
+
+    return (
+      <div key={node.url} className="space-y-1">
+        <div
+          className={`flex items-center gap-2 p-2 rounded-md border transition-colors ${
+            isSelected
+              ? 'border-primary bg-primary/10'
+              : 'border-transparent hover:bg-muted/50'
+          }`}
+          style={{ paddingInlineStart: `${0.5 + level * 1.25}rem` }}
+        >
+          {hasChildren ? (
+            <button
+              type="button"
+              onClick={() =>
+                setExpandedUrls((prev) => ({ ...prev, [node.url]: !(prev[node.url] ?? true) }))
+              }
+              aria-label={isExpanded ? t('scanExecution.collapseAll') : t('scanExecution.expandAll')}
+              className="p-0.5 rounded hover:bg-muted text-muted-foreground shrink-0"
+            >
+              {isExpanded ? (
+                <ChevronDown className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <BranchChevron className="w-4 h-4" aria-hidden="true" />
+              )}
+            </button>
+          ) : (
+            <span className="w-5 shrink-0" aria-hidden="true" />
+          )}
+
+          <button
+            type="button"
+            onClick={() => setSelectedPageUrl(node.url)}
+            className="flex-1 min-w-0 flex items-center justify-between gap-2 text-start"
+          >
+            <div className="min-w-0 flex items-center gap-2">
+              {node.status === 'completed' ? (
+                <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" aria-hidden="true" />
+              ) : node.status === 'processing' ? (
+                <Loader2 className="w-4 h-4 text-primary animate-spin shrink-0" aria-hidden="true" />
+              ) : node.status === 'failed' ? (
+                <XCircle className="w-4 h-4 text-destructive shrink-0" aria-hidden="true" />
+              ) : (
+                <Clock className="w-4 h-4 text-muted-foreground shrink-0" aria-hidden="true" />
+              )}
+
+              <div className="min-w-0">
+                {node.title && (
+                  <div className="text-xs font-medium text-foreground truncate">{node.title}</div>
+                )}
+                <div className="text-xs font-mono text-muted-foreground truncate" dir="ltr">
+                  {node.url}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span className="px-1.5 py-0.5 rounded bg-muted text-[10px] font-mono text-muted-foreground">
+                d:{node.depth}
+              </span>
+              {typeof node.pageNumber === 'number' && (
+                <span className="px-1.5 py-0.5 rounded bg-muted text-[10px] font-mono text-muted-foreground">
+                  #{node.pageNumber}
+                </span>
+              )}
+              <StatusBadge status={node.status} />
+            </div>
+          </button>
+        </div>
+
+        {hasChildren && isExpanded && (
+          <div className="space-y-1">
+            {node.children.map((child) => renderTreeNode(child, level + 1))}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const latestEvent = rawEvents.length > 0 ? rawEvents[rawEvents.length - 1] : null;
+  const recentTimeline = [...rawEvents].reverse();
+
   return (
     <PageContainer>
       <PageHeader
@@ -275,26 +565,52 @@ export function ScanExecutionWorkspace({
           </button>
         }
         actions={
-          isActive && onCancelScan ? (
-            <button
-              type="button"
-              disabled={canceling}
-              onClick={handleCancel}
-              className="px-4 py-2 rounded-md border border-destructive/40 text-destructive hover:bg-destructive/10 text-sm font-medium inline-flex items-center gap-2 disabled:opacity-50"
-            >
-              <StopCircle className="w-4 h-4" aria-hidden="true" />
-              <span>{canceling ? t('scanExecution.canceling') : t('scanExecution.cancelScan')}</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => navigate(`/scans/new?domain=${encodeURIComponent(websiteLabel)}`)}
-              className="bg-primary text-primary-foreground px-4 py-2 rounded-md hover:bg-primary/90 text-sm font-medium inline-flex items-center gap-2"
-            >
-              <PlusCircle className="w-4 h-4" aria-hidden="true" />
-              <span>{t('scanExecution.rerunScan')}</span>
-            </button>
-          )
+          <div className="flex flex-wrap items-center gap-2">
+            {status === 'completed' && onViewResults && (
+              <button
+                type="button"
+                onClick={onViewResults}
+                className="bg-primary text-primary-foreground px-4 py-2 rounded-md hover:bg-primary/90 text-sm font-medium inline-flex items-center gap-2"
+              >
+                <FileText className="w-4 h-4" aria-hidden="true" />
+                <span>{t('scanExecution.viewResults')}</span>
+              </button>
+            )}
+            {isActive && onCancelScan && (
+              <button
+                type="button"
+                disabled={canceling}
+                onClick={handleCancel}
+                className="px-4 py-2 rounded-md border border-destructive/40 text-destructive hover:bg-destructive/10 text-sm font-medium inline-flex items-center gap-2 disabled:opacity-50"
+              >
+                <StopCircle className="w-4 h-4" aria-hidden="true" />
+                <span>{canceling ? t('scanExecution.canceling') : t('scanExecution.cancelScan')}</span>
+              </button>
+            )}
+            {!isActive && status !== 'completed' && (
+              <button
+                type="button"
+                onClick={() => navigate(`/scans/new?domain=${encodeURIComponent(websiteLabel)}`)}
+                className="bg-primary text-primary-foreground px-4 py-2 rounded-md hover:bg-primary/90 text-sm font-medium inline-flex items-center gap-2"
+              >
+                <PlusCircle className="w-4 h-4" aria-hidden="true" />
+                <span>{t('scanExecution.rerunScan')}</span>
+              </button>
+            )}
+          </div>
+        }
+        filters={
+          <div className="flex items-center justify-between flex-wrap gap-3">
+            <Tabs
+              variant="pills"
+              activeId={viewMode}
+              onChange={(id) => setViewMode(id as 'simple' | 'technical')}
+              items={[
+                { id: 'simple', label: t('scanExecution.simpleView'), icon: Activity },
+                { id: 'technical', label: t('scanExecution.technicalView'), icon: Terminal, count: flatNodes.length },
+              ]}
+            />
+          </div>
         }
       />
 
@@ -306,7 +622,7 @@ export function ScanExecutionWorkspace({
         message={statusExplanation.desc}
       />
 
-      {/* Genuine Stage Stepper (No fake percentages) */}
+      {/* Genuine Stage Stepper (Shared by Simple & Technical Views) */}
       <div className="bg-card border border-border rounded-lg p-5">
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {stageSteps.map((step, index) => (
@@ -374,72 +690,316 @@ export function ScanExecutionWorkspace({
             <Clock className="w-4 h-4" aria-hidden="true" />
           </div>
           <div className="text-2xl font-bold mt-2 font-mono" dir="ltr">
-            {formatElapsed(scanDetail.startedAt, nowMs)}
+            {formatElapsed(scanDetail.startedAt, nowMs, scanDetail.completedAt)}
           </div>
         </div>
       </div>
 
-      {/* Scan Metadata & Live Activity */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-card border border-border rounded-lg p-5 space-y-3">
-          <SectionHeader title={t('scans.scanDetails')} />
-          <dl className="space-y-2 text-sm">
-            <div className="flex justify-between gap-4 py-1 border-b border-border/60">
-              <dt className="text-muted-foreground">{t('sites.domain')}</dt>
-              <dd className="font-medium truncate" dir="ltr">
-                {scanDetail.seedUrl}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-4 py-1 border-b border-border/60">
-              <dt className="text-muted-foreground">{t('scans.startedAt')}</dt>
-              <dd className="font-medium">
-                {formatDateTime(scanDetail.startedAt, locale, t('scans.startTimeUnavailable'))}
-              </dd>
-            </div>
-            {currentUrl && isActive && (
+      {viewMode === 'simple' ? (
+        /* SIMPLE VIEW */
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="bg-card border border-border rounded-lg p-5 space-y-3">
+            <SectionHeader title={t('scans.scanDetails')} />
+            <dl className="space-y-2 text-sm">
               <div className="flex justify-between gap-4 py-1 border-b border-border/60">
-                <dt className="text-muted-foreground">{t('scanExecution.currentUrl')}</dt>
-                <dd className="font-mono text-xs truncate max-w-xs" dir="ltr">
-                  {currentUrl}
+                <dt className="text-muted-foreground">{t('sites.domain')}</dt>
+                <dd className="font-medium truncate" dir="ltr">
+                  {scanDetail.seedUrl}
                 </dd>
               </div>
-            )}
-            <div className="flex justify-between gap-4 py-1">
-              <dt className="text-muted-foreground">{t('scanExecution.referenceId')}</dt>
-              <dd>
-                <code className="text-xs bg-muted px-2 py-0.5 rounded" dir="ltr">
-                  {scanDetail.scanId}
-                </code>
-              </dd>
-            </div>
-          </dl>
-        </div>
-
-        <div className="bg-card border border-border rounded-lg p-5 space-y-3">
-          <SectionHeader title={t('scanExecution.recentActivity')} />
-          {activityFeed.length === 0 ? (
-            <p className="text-sm text-muted-foreground py-6 text-center">
-              {t('scanExecution.noActivityYet')}
-            </p>
-          ) : (
-            <div className="space-y-2 max-h-60 overflow-y-auto">
-              {activityFeed.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex items-center justify-between gap-3 text-xs p-2 rounded bg-muted/40"
-                >
-                  <span className="truncate font-mono" dir="ltr">
-                    {item.message}
-                  </span>
-                  <span className="text-muted-foreground shrink-0">
-                    {formatDateTime(item.timestamp, locale, '')}
-                  </span>
+              <div className="flex justify-between gap-4 py-1 border-b border-border/60">
+                <dt className="text-muted-foreground">{t('scans.startedAt')}</dt>
+                <dd className="font-medium">
+                  {formatDateTime(scanDetail.startedAt, locale, t('scans.startTimeUnavailable'))}
+                </dd>
+              </div>
+              {currentUrl && isActive && (
+                <div className="flex justify-between gap-4 py-1 border-b border-border/60">
+                  <dt className="text-muted-foreground">{t('scanExecution.currentUrl')}</dt>
+                  <dd className="font-mono text-xs truncate max-w-xs" dir="ltr">
+                    {currentUrl}
+                  </dd>
                 </div>
-              ))}
-            </div>
-          )}
+              )}
+              <div className="flex justify-between gap-4 py-1">
+                <dt className="text-muted-foreground">{t('scanExecution.referenceId')}</dt>
+                <dd>
+                  <code className="text-xs bg-muted px-2 py-0.5 rounded" dir="ltr">
+                    {scanDetail.scanId}
+                  </code>
+                </dd>
+              </div>
+            </dl>
+          </div>
+
+          <div className="bg-card border border-border rounded-lg p-5 space-y-3">
+            <SectionHeader title={t('scanExecution.recentActivity')} />
+            {recentTimeline.length === 0 ? (
+              <p className="text-sm text-muted-foreground py-6 text-center">
+                {t('scanExecution.noActivityYet')}
+              </p>
+            ) : (
+              <div className="space-y-2 max-h-60 overflow-y-auto">
+                {recentTimeline.slice(0, 12).map((item, idx) => (
+                  <div
+                    key={`${item.timestamp}-${item.type}-${idx}`}
+                    className="flex items-center justify-between gap-3 text-xs p-2 rounded bg-muted/40"
+                  >
+                    <span className="truncate font-mono" dir="ltr">
+                      {item.type} {item.url ? `· ${item.url}` : ''}
+                    </span>
+                    <span className="text-muted-foreground shrink-0">
+                      {formatDateTime(item.timestamp, locale, '')}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      ) : (
+        /* TECHNICAL VIEW */
+        <div className="space-y-6">
+          {/* Execution Diagnostics Bar */}
+          <div className="bg-card border border-border rounded-lg p-4">
+            <SectionHeader title={t('scanExecution.executionDiagnostics')} className="mb-3" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+              <div className="p-3 rounded bg-muted/40 border border-border/60">
+                <div className="text-muted-foreground">{t('scanExecution.sseState')}</div>
+                <div className="font-semibold mt-1">
+                  {sseState === 'connected'
+                    ? t('scanExecution.connConnected')
+                    : sseState === 'connecting'
+                      ? t('scanExecution.connConnecting')
+                      : sseState === 'reconnecting'
+                        ? t('scanExecution.connReconnecting')
+                        : t('scanExecution.connIdle')}
+                </div>
+              </div>
+              <div className="p-3 rounded bg-muted/40 border border-border/60">
+                <div className="text-muted-foreground">{t('scanExecution.pollingState')}</div>
+                <div className="font-semibold mt-1">
+                  {!isActive
+                    ? t('scanExecution.pollStopped')
+                    : pollWarning
+                      ? t('scanExecution.pollBackoff')
+                      : t('scanExecution.pollActive')}
+                </div>
+              </div>
+              <div className="p-3 rounded bg-muted/40 border border-border/60">
+                <div className="text-muted-foreground">{t('scanExecution.lastEvent')}</div>
+                <div className="font-mono mt-1 truncate" dir="ltr">
+                  {latestEvent ? `${latestEvent.type}` : '—'}
+                </div>
+              </div>
+              <div className="p-3 rounded bg-muted/40 border border-border/60">
+                <div className="text-muted-foreground">{t('scanExecution.referenceId')}</div>
+                <div className="font-mono mt-1 truncate" dir="ltr">
+                  {scanDetail.scanId}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Page Discovery Tree + Selected Page Inspector */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            {/* Page Discovery Tree */}
+            <div className="lg:col-span-6 bg-card border border-border rounded-lg p-5 space-y-4 min-w-0">
+              <SectionHeader
+                title={t('scanExecution.pageDiscoveryTree')}
+                actions={
+                  flatNodes.length > 0 ? (
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={expandAll}
+                        className="text-xs text-primary hover:underline"
+                      >
+                        {t('scanExecution.expandAll')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={collapseAll}
+                        className="text-xs text-muted-foreground hover:text-foreground hover:underline"
+                      >
+                        {t('scanExecution.collapseAll')}
+                      </button>
+                    </div>
+                  ) : undefined
+                }
+              />
+
+              {pageTree.length === 0 ? (
+                <div className="py-8 text-center text-sm text-muted-foreground flex flex-col items-center gap-2">
+                  <GitBranch className="w-6 h-6 opacity-50" aria-hidden="true" />
+                  <span>{t('scanExecution.noPagesDiscoveredYet')}</span>
+                </div>
+              ) : (
+                <div className="space-y-1 max-h-[420px] overflow-y-auto overflow-x-auto">
+                  {pageTree.map((root) => renderTreeNode(root, 0))}
+                </div>
+              )}
+            </div>
+
+            {/* Selected Page Inspector & Visual Evidence */}
+            <div className="lg:col-span-6 bg-card border border-border rounded-lg p-5 space-y-4 min-w-0">
+              <SectionHeader title={t('scanExecution.selectedPageInspector')} />
+
+              {!selectedNode ? (
+                <p className="text-sm text-muted-foreground py-8 text-center">
+                  {t('scanExecution.selectPagePrompt')}
+                </p>
+              ) : (
+                <div className="space-y-4">
+                  <div className="p-3 rounded-md bg-muted/40 border border-border/60 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <StatusBadge status={selectedNode.status} />
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <span>
+                          {t('scanExecution.depthLabel')}: {selectedNode.depth}
+                        </span>
+                        {selectedNode.discoverySource && (
+                          <span>
+                            · {t('scanExecution.sourceLabel')}: {selectedNode.discoverySource}
+                          </span>
+                        )}
+                        {typeof selectedNode.pageNumber === 'number' && (
+                          <span>
+                            · {t('scanExecution.pageIndexLabel')}
+                            {selectedNode.pageNumber}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    {selectedNode.title && (
+                      <div className="text-sm font-semibold text-foreground">{selectedNode.title}</div>
+                    )}
+                    <div className="text-xs font-mono text-primary break-all" dir="ltr">
+                      {selectedNode.url}
+                    </div>
+                  </div>
+
+                  {/* Layer Evaluation & Findings Counts */}
+                  <div className="grid grid-cols-2 gap-3 text-xs">
+                    <div className="p-3 rounded border border-border">
+                      <div className="text-muted-foreground">{t('scanExecution.persistedFindingsCount')}</div>
+                      <div className="text-lg font-bold mt-0.5">
+                        {selectedNode.findingsCount ?? '—'}
+                      </div>
+                    </div>
+                    <div className="p-3 rounded border border-border">
+                      <div className="text-muted-foreground">{t('scanExecution.visionFindingsCount')}</div>
+                      <div className="text-lg font-bold mt-0.5">
+                        {selectedNode.visionCount ?? '—'}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Layer Status */}
+                  <div className="text-xs space-y-1.5">
+                    <div className="text-muted-foreground font-medium">{t('scanExecution.layerEvaluation')}</div>
+                    <div className="flex flex-wrap gap-2">
+                      {(['L1', 'L2', 'L3'] as const).map((layerKey) => (
+                        <span
+                          key={layerKey}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-border bg-muted/30 font-mono"
+                        >
+                          <span>{layerKey}:</span>
+                          <StatusBadge status={selectedNode.layers[layerKey]} />
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Scanner Full-Page Capture (Authenticated Artifact Access) */}
+                  <div className="space-y-2">
+                    <div className="text-xs font-medium text-muted-foreground">
+                      {t('scanExecution.scannerScreenshotLabel')}
+                    </div>
+                    <AuthenticatedScreenshotPreview
+                      artifactUrl={buildAuthenticatedScreenshotUrl(scanDetail.scanId, selectedNode)}
+                      alt={selectedNode.title || selectedNode.url}
+                      unavailableLabel={t('scanExecution.screenshotUnavailable')}
+                      errorLabel={t('scanExecution.screenshotLoadError')}
+                      inspectLabel={t('scanExecution.openFullSize')}
+                    />
+                  </div>
+
+                  {selectedNode.error && (
+                    <AlertBanner variant="error" message={selectedNode.error} />
+                  )}
+
+                  {/* Expandable Raw Technical Metadata */}
+                  <details className="rounded-md border border-border p-3 text-xs">
+                    <summary className="cursor-pointer font-medium text-foreground">
+                      {t('scanExecution.technicalMetadata')}
+                    </summary>
+                    <pre className="mt-2 overflow-x-auto text-[11px] bg-muted/40 p-2 rounded" dir="ltr">
+                      {JSON.stringify(
+                        {
+                          url: selectedNode.url,
+                          parentUrl: selectedNode.parentUrl,
+                          depth: selectedNode.depth,
+                          pageNumber: selectedNode.pageNumber ?? null,
+                          discoverySource: selectedNode.discoverySource ?? null,
+                          discoveredAt: selectedNode.discoveredAt ?? null,
+                          startedAt: selectedNode.startedAt ?? null,
+                          completedAt: selectedNode.completedAt ?? null,
+                          screenshotCapturedAt: selectedNode.screenshotCapturedAt ?? null,
+                          layers: selectedNode.layers,
+                        },
+                        null,
+                        2
+                      )}
+                    </pre>
+                  </details>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Chronological Scanner Activity Timeline */}
+          <div className="bg-card border border-border rounded-lg p-5 space-y-3">
+            <SectionHeader title={t('scanExecution.activityTimeline')} />
+            {recentTimeline.length === 0 ? (
+              <p className="text-sm text-muted-foreground py-6 text-center">
+                {t('scanExecution.noActivityYet')}
+              </p>
+            ) : (
+              <div className="space-y-2 max-h-72 overflow-y-auto">
+                {recentTimeline.map((ev, idx) => (
+                  <details
+                    key={`${ev.timestamp}-${ev.type}-${idx}`}
+                    className="rounded-md border border-border/70 bg-muted/20 p-2.5 text-xs"
+                  >
+                    <summary className="cursor-pointer flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="px-2 py-0.5 rounded bg-muted font-mono font-medium shrink-0" dir="ltr">
+                          {ev.type}
+                        </span>
+                        {ev.url && (
+                          <span className="font-mono text-muted-foreground truncate" dir="ltr">
+                            {ev.url}
+                          </span>
+                        )}
+                        {ev.message && !ev.url && (
+                          <span className="text-foreground truncate">{ev.message}</span>
+                        )}
+                      </div>
+                      <span className="text-muted-foreground shrink-0">
+                        {formatDateTime(ev.timestamp, locale, '')}
+                      </span>
+                    </summary>
+                    <pre className="mt-2 overflow-x-auto bg-muted/40 p-2 rounded text-[11px]" dir="ltr">
+                      {JSON.stringify(ev, null, 2)}
+                    </pre>
+                  </details>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </PageContainer>
   );
 }

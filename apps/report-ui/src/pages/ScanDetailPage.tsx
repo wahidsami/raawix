@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { apiClient } from '../lib/api';
@@ -36,6 +36,7 @@ import { getWCAGRuleTitle, type UnifiedBoundingBox, type UnifiedScanReport } fro
 import { AgentTraceTimelineScrubber } from '../components/AgentTraceTimelineScrubber';
 import { UnifiedScanReportView } from '../components/UnifiedScanReportView';
 import { ScanExecutionWorkspace } from '../components/ScanExecutionWorkspace';
+import { Modal } from '../components/ui/Modal';
 import { SmartPolling } from '../utils/polling-strategy';
 import { getScanDisplayName } from '../utils/scan-display';
 
@@ -446,6 +447,10 @@ export default function ScanDetailPage() {
   const [isExporting, setIsExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pollWarning, setPollWarning] = useState(false);
+  const [showReportView, setShowReportView] = useState(false);
+  const [showCompletionModal, setShowCompletionModal] = useState(false);
+  const sawActiveExecutionRef = useRef(false);
+  const completionHandledForScanIdRef = useRef<string | null>(null);
   const [selectedPage, setSelectedPage] = useState<number | null>(null);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [selectedImageError, setSelectedImageError] = useState<string | null>(null);
@@ -532,6 +537,18 @@ export default function ScanDetailPage() {
     if (!scanId) return;
     try {
       const data = await apiClient.getScanDetail(scanId);
+      const nextStatus = (data.status || '').toLowerCase();
+      if (['queued', 'discovering', 'running', 'paused'].includes(nextStatus)) {
+        sawActiveExecutionRef.current = true;
+      }
+      if (
+        nextStatus === 'completed' &&
+        sawActiveExecutionRef.current &&
+        completionHandledForScanIdRef.current !== data.scanId
+      ) {
+        completionHandledForScanIdRef.current = data.scanId;
+        setShowCompletionModal(true);
+      }
       setScanDetail(data);
       setPollWarning(false);
     } catch {
@@ -566,7 +583,20 @@ export default function ScanDetailPage() {
   const fetchScanDetail = async () => {
     try {
       setLoading(true);
+      sawActiveExecutionRef.current = false;
+      completionHandledForScanIdRef.current = null;
+      setShowCompletionModal(false);
+
       const data = await apiClient.getScanDetail(scanId!);
+      const st = (data.status || '').toLowerCase();
+      if (st === 'completed') {
+        setShowReportView(true);
+      } else {
+        setShowReportView(false);
+        if (['queued', 'discovering', 'running', 'paused'].includes(st)) {
+          sawActiveExecutionRef.current = true;
+        }
+      }
       setScanDetail(data);
       setError(null);
     } catch (err) {
@@ -635,24 +665,59 @@ export default function ScanDetailPage() {
     );
   }
 
-  // Show Execution Workspace for non-completed scans (queued, discovering, running, paused, failed, canceled)
-  if ((scanDetail.status || '').toLowerCase() !== 'completed') {
+  // Show Execution Workspace for non-completed scans, or while user stays on execution view after completion
+  if ((scanDetail.status || '').toLowerCase() !== 'completed' || !showReportView) {
     return (
-      <ScanExecutionWorkspace
-        scanDetail={scanDetail}
-        pollWarning={pollWarning}
-        onRefreshDetail={async () => {
-          try {
-            await refreshScanDetailSilently();
-          } catch {
-            // Poll warning already set
+      <>
+        <ScanExecutionWorkspace
+          scanDetail={scanDetail}
+          pollWarning={pollWarning}
+          onRefreshDetail={async () => {
+            try {
+              await refreshScanDetailSilently();
+            } catch {
+              // Poll warning already set
+            }
+          }}
+          onCancelScan={async () => {
+            await apiClient.cancelScan(scanDetail.scanId);
+            await fetchScanDetail();
+          }}
+          onViewResults={() => setShowReportView(true)}
+        />
+
+        <Modal
+          open={showCompletionModal}
+          onClose={() => setShowCompletionModal(false)}
+          title={t('scanExecution.completedTitle')}
+          size="sm"
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => setShowCompletionModal(false)}
+                className="px-4 py-2 rounded-md border border-border hover:bg-muted text-sm font-medium"
+              >
+                {t('scanExecution.noStayHere')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowCompletionModal(false);
+                  setShowReportView(true);
+                }}
+                className="px-4 py-2 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 text-sm font-medium"
+              >
+                {t('scanExecution.yesViewResults')}
+              </button>
+            </>
           }
-        }}
-        onCancelScan={async () => {
-          await apiClient.cancelScan(scanDetail.scanId);
-          await fetchScanDetail();
-        }}
-      />
+        >
+          <p className="text-sm text-muted-foreground">
+            {t('scanExecution.completedDesc')}
+          </p>
+        </Modal>
+      </>
     );
   }
 
