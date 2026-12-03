@@ -240,15 +240,29 @@ test.describe('Mission 13.1.4 — Dual-Mode Execution Workspace & Completion Mod
     const simpleTab = page.getByRole('tab', { name: /simple view/i });
     const technicalTab = page.getByRole('tab', { name: /technical view/i });
     await expect(simpleTab).toHaveAttribute('aria-selected', 'true');
+    await expect(technicalTab).toHaveAttribute('aria-selected', 'false');
+    await expect(simpleTab).toHaveClass(/bg-card/);
+    await expect(technicalTab).not.toHaveClass(/bg-card/);
     await expect(page.getByText('Your scan is running. When it finishes, you can choose whether to view the results.')).toBeVisible();
+    await expect(page.getByText('Live Scanner Activity')).toBeVisible();
     await expect(page.getByText('Page scanning completed')).toBeVisible();
+    await expect(page.getByText('Execution Diagnostics')).toHaveCount(0);
+    await expect(page.getByText('Page Discovery Tree')).toHaveCount(0);
+    await expect(page.getByText('Selected Page Inspector')).toHaveCount(0);
     await expect(page.getByText('crawl_discovered')).toHaveCount(0);
+    await expect(page.locator('pre')).toHaveCount(0);
     await page.screenshot({ path: join(evidenceDir, 'dual-simple-en.png'), fullPage: false });
 
     // 2. Switch to Technical View without interrupting scan — raw SSE identifiers & payloads preserved
     await technicalTab.click();
     await expect(technicalTab).toHaveAttribute('aria-selected', 'true');
+    await expect(simpleTab).toHaveAttribute('aria-selected', 'false');
+    await expect(technicalTab).toHaveClass(/bg-card/);
+    await expect(simpleTab).not.toHaveClass(/bg-card/);
+    await expect(page.getByText('Execution Diagnostics')).toBeVisible();
     await expect(page.getByText('Page Discovery Tree')).toBeVisible();
+    await expect(page.getByText('Selected Page Inspector')).toBeVisible();
+    await expect(page.getByText('Live Scanner Activity')).toHaveCount(0);
     await expect(page.getByText('crawl_discovered').first()).toBeVisible();
     await expect(page.getByText('https://bad-demo.unifinitylab.com/contact').first()).toBeVisible();
 
@@ -270,8 +284,18 @@ test.describe('Mission 13.1.4 — Dual-Mode Execution Workspace & Completion Mod
     await page.getByRole('button', { name: /no, stay here/i }).click();
     await expect(modal).toBeHidden();
     await expect(page.getByRole('button', { name: /view results/i })).toBeVisible();
-    // View mode preserved as Technical View
+    // View mode preserved as Technical View on Completed scan
     await expect(technicalTab).toHaveAttribute('aria-selected', 'true');
+    await expect(technicalTab).toHaveClass(/bg-card/);
+    await expect(page.getByText('Execution Diagnostics')).toBeVisible();
+    await expect(page.getByText('Live Scanner Activity')).toHaveCount(0);
+
+    // Switch to Simple View on Completed scan -> exclusive Simple View content shown
+    await simpleTab.click();
+    await expect(simpleTab).toHaveAttribute('aria-selected', 'true');
+    await expect(simpleTab).toHaveClass(/bg-card/);
+    await expect(page.getByText('Live Scanner Activity')).toBeVisible();
+    await expect(page.getByText('Execution Diagnostics')).toHaveCount(0);
 
     // 5. Click persistent "View Results" -> opens UnifiedScanReportView
     await page.getByRole('button', { name: /view results/i }).click();
@@ -287,7 +311,7 @@ test.describe('Mission 13.1.4 — Dual-Mode Execution Workspace & Completion Mod
     await expect(page.getByRole('dialog', { name: /scan completed successfully/i })).toHaveCount(0);
   });
 
-  test('Arabic RTL Simple/Technical/Modal views, Failed Technical View, and Mobile Technical View render cleanly with 0 overflow', async ({ page }) => {
+  test('Arabic RTL Simple/Technical/Modal views, Failed Simple/Technical Views, and Mobile Technical View render cleanly with 0 overflow', async ({ page }) => {
     let arStatus = 'running';
 
     await setupDualModeMocks(page, {
@@ -299,23 +323,40 @@ test.describe('Mission 13.1.4 — Dual-Mode Execution Workspace & Completion Mod
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`http://127.0.0.1:${serverPort}/scans/scan_dual_ar`, { waitUntil: 'networkidle' });
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    const arSimpleTab = page.getByRole('tab', { name: /العرض البسيط/ });
+    const arTechnicalTab = page.getByRole('tab', { name: /العرض التقني/ });
+    await expect(arSimpleTab).toHaveAttribute('aria-selected', 'true');
+    await expect(arSimpleTab).toHaveClass(/bg-card/);
+    await expect(arTechnicalTab).not.toHaveClass(/bg-card/);
     await expect(page.getByText('الفحص جارٍ الآن. عند اكتماله، يمكنك اختيار عرض النتائج أو البقاء في صفحة تفاصيل الفحص.')).toBeVisible();
+    await expect(page.getByText('نشاط الماسح المباشر')).toBeVisible();
     await expect(page.getByText('اكتمل فحص الصفحة')).toBeVisible();
+    await expect(page.getByText('تشخيصات التنفيذ')).toHaveCount(0);
+    await expect(page.getByText('شجرة اكتشاف الصفحات')).toHaveCount(0);
     await expect(page.getByText('crawl_discovered')).toHaveCount(0);
+    await expect(page.locator('pre')).toHaveCount(0);
     await page.screenshot({ path: join(evidenceDir, 'dual-simple-ar.png'), fullPage: false });
 
-    await page.getByRole('tab', { name: /العرض التقني/ }).click();
+    await arTechnicalTab.click();
+    await expect(arTechnicalTab).toHaveAttribute('aria-selected', 'true');
+    await expect(arSimpleTab).toHaveAttribute('aria-selected', 'false');
+    await expect(arTechnicalTab).toHaveClass(/bg-card/);
+    await expect(arSimpleTab).not.toHaveClass(/bg-card/);
+    await expect(page.getByText('تشخيصات التنفيذ')).toBeVisible();
     await expect(page.getByText('شجرة اكتشاف الصفحات')).toBeVisible();
+    await expect(page.getByText('نشاط الماسح المباشر')).toHaveCount(0);
     await expect(page.getByText('crawl_discovered').first()).toBeVisible();
     await page.screenshot({ path: join(evidenceDir, 'dual-technical-ar.png'), fullPage: false });
 
     // Mobile 390px Technical View
     await page.setViewportSize({ width: 390, height: 844 });
+    await expect(arTechnicalTab).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByText('تشخيصات التنفيذ')).toBeVisible();
     const mobileOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
     expect(mobileOverflow).toBe(false);
     await page.screenshot({ path: join(evidenceDir, 'dual-technical-mobile-390.png'), fullPage: false });
 
-    // Transition to completed -> Arabic Completion Modal
+    // Transition to completed -> Arabic Completion Modal (Technical View preserved)
     arStatus = 'completed';
     await page.setViewportSize({ width: 1440, height: 900 });
     const arModal = page.getByRole('dialog', { name: /تم إكمال المسح بنجاح/ });
@@ -323,15 +364,26 @@ test.describe('Mission 13.1.4 — Dual-Mode Execution Workspace & Completion Mod
     await page.screenshot({ path: join(evidenceDir, 'dual-completion-modal-ar.png'), fullPage: false });
     await page.keyboard.press('Escape');
     await expect(arModal).toBeHidden();
+    await expect(arTechnicalTab).toHaveAttribute('aria-selected', 'true');
 
-    // Failed Scan in Technical View never shows completion modal
+    // Failed Scan in Simple View & Technical View never shows completion modal
     await setupDualModeMocks(page, {
       lang: 'en',
       getDetailBody: () => buildRunningDetail('scan_dual_fail', 'failed', 'Target DNS resolution timed out'),
     });
     await page.goto(`http://127.0.0.1:${serverPort}/scans/scan_dual_fail`, { waitUntil: 'networkidle' });
-    await page.getByRole('tab', { name: /technical view/i }).click();
+    const failSimpleTab = page.getByRole('tab', { name: /simple view/i });
+    const failTechnicalTab = page.getByRole('tab', { name: /technical view/i });
+    await expect(failSimpleTab).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByText('Live Scanner Activity')).toBeVisible();
+    await expect(page.getByText('Execution Diagnostics')).toHaveCount(0);
+
+    await failTechnicalTab.click();
+    await expect(failTechnicalTab).toHaveAttribute('aria-selected', 'true');
+    await expect(failTechnicalTab).toHaveClass(/bg-card/);
+    await expect(failSimpleTab).not.toHaveClass(/bg-card/);
     await expect(page.getByText('Execution Diagnostics')).toBeVisible();
+    await expect(page.getByText('Live Scanner Activity')).toHaveCount(0);
     await expect(page.getByRole('dialog', { name: /scan completed successfully/i })).toHaveCount(0);
     await page.screenshot({ path: join(evidenceDir, 'dual-failed-technical-en.png'), fullPage: false });
   });

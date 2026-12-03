@@ -21,7 +21,7 @@ export function Tabs({ items, activeId, onChange, variant = 'underline', classNa
     <div
       role="tablist"
       className={`flex items-center gap-1 overflow-x-auto scrollbar-hide ${
-        variant === 'underline' ? 'border-b border-border' : 'bg-muted/60 p-1 rounded-lg'
+        variant === 'underline' ? 'border-b border-border' : 'bg-muted p-1 rounded-lg border border-border'
       } ${className}`}
     >
       {items.map((item) => {
@@ -39,8 +39,8 @@ export function Tabs({ items, activeId, onChange, variant = 'underline', classNa
               }`
             : `rounded-md ${
                 isActive
-                  ? 'bg-card text-foreground shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground'
+                  ? 'bg-card text-foreground font-semibold border border-primary/40 shadow-sm ring-1 ring-primary/20'
+                  : 'border border-transparent text-muted-foreground hover:text-foreground hover:bg-background/60'
               }`;
 
         return (
@@ -53,14 +53,21 @@ export function Tabs({ items, activeId, onChange, variant = 'underline', classNa
             onClick={() => onChange(item.id)}
             className={`${base} ${variantClass}`}
           >
-            {Icon && <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />}
+            {Icon && (
+              <Icon
+                className={`w-4 h-4 shrink-0 ${
+                  variant === 'pills' && isActive ? 'text-primary' : ''
+                }`}
+                aria-hidden="true"
+              />
+            )}
             <span>{item.label}</span>
             {typeof item.count === 'number' && (
               <span
                 className={`px-1.5 py-0.5 rounded-full text-xs ${
                   isActive
-                    ? 'bg-primary/15 text-primary'
-                    : 'bg-muted text-muted-foreground'
+                    ? 'bg-primary/15 text-emerald-800 dark:text-emerald-300 font-semibold'
+                    : 'bg-background/80 text-muted-foreground'
                 }`}
               >
                 {item.count}
