@@ -5,6 +5,8 @@ import { Map, Globe, ExternalLink } from 'lucide-react';
 import GlobalEntityScopeBanner from '../components/GlobalEntityScopeBanner';
 import { useClientPagination } from '../hooks/useClientPagination';
 import TablePagination from '../components/TablePagination';
+import { PageContainer } from '../components/ui/PageContainer';
+import { PageHeader } from '../components/ui/PageHeader';
 
 interface AssistiveMap {
   id: string;
@@ -70,7 +72,14 @@ export default function AssistiveMapsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <PageContainer>
+      <PageHeader
+        title={t('nav.assistiveMaps')}
+        breadcrumbs={[
+          { label: t('nav.overview'), to: '/' },
+          { label: t('nav.assistiveMaps') },
+        ]}
+      />
       <GlobalEntityScopeBanner />
 
       {maps.length === 0 ? (
@@ -170,7 +179,7 @@ export default function AssistiveMapsPage() {
           />
         </div>
       )}
-    </div>
+    </PageContainer>
   );
 }
 

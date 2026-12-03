@@ -49,7 +49,7 @@ export default function ReportsCenterPage() {
     try {
       setLoading(true);
       const res = await apiClient.getScans({ status: 'completed', limit: 100, offset: 0 });
-      setScans((res.scans || []) as CompletedScanRow[]);
+      setScans(((res.scans || []) as CompletedScanRow[]).filter((s) => s.status === 'completed'));
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load completed scans');

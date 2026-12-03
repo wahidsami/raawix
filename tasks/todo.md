@@ -1401,3 +1401,33 @@
 - [x] **Phase 1:** Add parameterized Arabic localization in `packages/core/src/localization.ts` (`getLocalizedFindingMessage`) for `"Generic link text \"...\" may lack context. Nearby text: \"...\""` (and without `Nearby text`), preserving captured website link labels and nearby text verbatim.
 - [x] **Phase 2:** Update `production-two-profile-pdf-report.json` manifest schema to distinguish Executive (`representativeEvidenceCount`, `allActionableOccurrencesDetailed: false`) vs Technical (`detailedOccurrencesCount`, `allActionableOccurrencesDetailed: true`), and add WCAG 2.4.4 regression tests in `mission-12-5-1-quality-gate.test.ts`.
 - [x] **Phase 3:** Rebuild `@raawi-x/core` & `@raawi-x/scanner`, run Vitest suite, regenerate all 4 PDFs for `scan_bad_demo_m125_demo`, scan Arabic PDFs for any remaining English Raawi-generated diagnostics, write `RAAWI_MISSION_12_5_3_2_FINAL_LOCALIZATION_CLOSEOUT_REPORT.md`, commit & push to `origin/feature/semantic-core`.
+
+---
+
+# Tasks — Mission 13.0: Complete Dashboard Product Architecture & UX Forensic Investigation (READ-ONLY)
+
+**Branch:** `feature/semantic-core`  
+**Baseline SHA:** `871fa671592601206a2e8e93d15ee5792ccae154`
+
+- [x] **Phase 1 (System & Codebase Audit):** Verify Git baseline; inventory all `report-ui` routes, pages, modals, shell, and reusable components; inventory all `scanner` APIs, Prisma models, tenant/role permissions, and production ops capabilities.
+- [x] **Phase 2 (JSON Inventories & Architecture Docs):** Create `mission-13-0-dashboard-discovery/inventories/*.json` (`route-inventory.json`, `feature-inventory.json`, `component-inventory.json`, `permissions-matrix.json`, `dashboard-gap-matrix.json`) and `architecture/*.md` + `recommendations/*.md`.
+- [x] **Phase 3 (Conceptual Wireframes):** Render all 12 required conceptual wireframes into `mission-13-0-dashboard-discovery/wireframes/*.png` covering Desktop expanded/collapsed, Mobile, Overview, Website Portfolio, Project Workspace, Scanning Workspace, Findings Workspace, Reports Center & Table, Team Management, Organization Settings, and Agency Client-Switching (with EN/AR RTL considerations).
+- [x] **Phase 4 (Main Forensic Audit Report & Verification):** Write `RAAWI_MISSION_13_0_DASHBOARD_PRODUCT_ARCHITECTURE_UX_FORENSIC_AUDIT.md` (and copy/link inside `mission-13-0-dashboard-discovery/`) covering all 36 required sections, verify zero app source/DB/deployment mutations, and deliver final report.
+
+
+---
+
+# Tasks — Mission 13.1: Dashboard Information Architecture & Controlled Functional Implementation
+
+**Mission ID:** `RAAWI-MISSION-13.1`  
+**Repository:** `d:\Waheed\RaawiX`  
+**Branch:** `feature/semantic-core`  
+**Starting Baseline:** `871fa671592601206a2e8e93d15ee5792ccae154`  
+**Deployment / DB Migration Authorization:** NOT GRANTED
+
+- [x] **Preflight:** Verify Git baseline, working tree, baseline build (`@raawi-x/report-ui`), and baseline Playwright/Axe tests (`test:report-ui:a11y`).
+- [x] **Slice 1 — Application Shell:** Implement collapsible `Sidebar` (expanded/collapsed/mobile drawer/RTL/localStorage), standardized `Header` (org/workspace context, global search entry, language, theme, user menu), `AdminLayout` responsive container, `PageHeader`, `Breadcrumbs`, `SectionHeader`, `PageContainer`, and updated `route-titles.ts` + `en.json`/`ar.json` parity.
+- [x] **Slice 2 — Shared UI Foundations + Pilot Migrations:** Implement `DataTable`, `TableToolbar`, `FilterBar`, `Tabs`, `StatusBadge`, `SeverityBadge`, `EmptyState`, `LoadingSkeleton`, `AlertBanner`, `Modal`/`Drawer`, and `Toast` (`ToastProvider`); migrate `SitesPage` (Website Portfolio) and `ScansPage` (All Scans) as controlled pilots.
+- [x] **Slice 3 — Functional Core Workspaces:** Upgrade `OverviewPage` (real data only, fix broken shortcuts), implement `WebsiteDetailPage` (`/sites/:siteId`), enhance `ScansPage` (status tabs, `?hostname=`, re-run, compare) + `NewScanPage` (`/scans/new`), and enhance `FindingsPage` (`?level=`, `?status=`, `?scanId=`, `?siteId=`, `?q=`, Needs Review view, preserved evidence).
+- [x] **Slice 4 — Reports Center:** Implement `ReportsCenterPage` (`/reports`) with scan-based report generation table (Executive PDF, Complete Technical PDF, Excel EN/AR) using real export APIs, progress states, and truthful non-archive labeling.
+- [x] **Slice 5 — Remaining Tools, Deferred Proposals & Full Verification:** Align `WidgetAnalyticsPage` and `AssistiveMapsPage` with shared shell/PageHeader + contextual links; document deferred backend/security proposals (Projects, Agency isolation, Team/RBAC, Remediation lifecycle); run EN/AR + responsive (1440/1280/1024/768/390/375) + Playwright/Axe + build + unit tests; write `RAAWI_MISSION_13_1_DASHBOARD_FOUNDATION_IMPLEMENTATION_REPORT.md`; commit slices and push to `origin/feature/semantic-core`.

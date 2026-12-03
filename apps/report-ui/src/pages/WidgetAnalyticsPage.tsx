@@ -15,6 +15,8 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 import { BarChart3, Users, MousePointer, Mic } from 'lucide-react';
+import { PageContainer } from '../components/ui/PageContainer';
+import { PageHeader } from '../components/ui/PageHeader';
 
 export default function WidgetAnalyticsPage() {
   const { t } = useTranslation();
@@ -72,7 +74,14 @@ export default function WidgetAnalyticsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <PageContainer>
+      <PageHeader
+        title={t('nav.widgetAnalytics')}
+        breadcrumbs={[
+          { label: t('nav.overview'), to: '/' },
+          { label: t('nav.widgetAnalytics') },
+        ]}
+      />
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -214,7 +223,7 @@ export default function WidgetAnalyticsPage() {
           </div>
         </div>
       </div>
-    </div>
+    </PageContainer>
   );
 }
 

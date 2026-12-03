@@ -135,7 +135,7 @@ export function DataTable<T>({
                         key={col.id}
                         scope="col"
                         aria-sort={ariaSort}
-                        className={`px-4 py-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground whitespace-nowrap ${alignClass(
+                        className={`px-3.5 py-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground whitespace-nowrap ${alignClass(
                           col.align
                         )} ${col.widthClass || ''} ${col.hideOnMobile ? 'hidden md:table-cell' : ''}`}
                       >
@@ -170,7 +170,7 @@ export function DataTable<T>({
                     {columns.map((col) => (
                       <td
                         key={col.id}
-                        className={`px-4 py-3.5 align-middle ${alignClass(col.align)} ${
+                        className={`px-3.5 py-3 align-middle ${alignClass(col.align)} ${
                           col.widthClass || ''
                         } ${col.hideOnMobile ? 'hidden md:table-cell' : ''}`}
                       >

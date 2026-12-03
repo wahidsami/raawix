@@ -80,7 +80,9 @@ export default function WebsiteDetailPage() {
         setFindings(findingsRes.findings || []);
         setMaps(
           (mapsRes.maps || []).filter((m: any) =>
-            (m.url || '').toLowerCase().includes(matched.domain.toLowerCase())
+            (m.domain || m.canonicalUrl || m.url || '')
+              .toLowerCase()
+              .includes(matched.domain.toLowerCase())
           )
         );
       }
@@ -437,10 +439,10 @@ export default function WebsiteDetailPage() {
               <div key={m.id} className="p-4 flex items-center justify-between gap-4">
                 <div className="min-w-0">
                   <div className="text-sm font-medium truncate" dir="ltr">
-                    {m.url}
+                    {m.canonicalUrl || m.url || m.domain}
                   </div>
                   <div className="text-xs text-muted-foreground">
-                    {new Date(m.createdAt).toLocaleString()}
+                    {new Date(m.generatedAt || m.createdAt).toLocaleString()}
                   </div>
                 </div>
                 <button
