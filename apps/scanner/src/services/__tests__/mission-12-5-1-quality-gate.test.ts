@@ -5,6 +5,7 @@ import {
   redactSensitiveText,
   extractSafeAttributes,
   buildTechnicalEvidenceBundle,
+  getLocalizedFindingMessage,
 } from '@raawi-x/core';
 import { buildUnifiedScanReport, type UnifiedReportSourceScan } from '../unified-report-builder.js';
 import { buildUnifiedPdfTemplateData, computePdfOverlayStyle } from '../unified-pdf-builder.js';
@@ -304,5 +305,102 @@ describe('Mission 12.5.1 — Technical Evidence Quality Gate', () => {
     for (const occ of report.occurrences) {
       expect(combinedExcel).toContain(occ.occurrenceId);
     }
+  });
+
+  it('Mission 12.5.3: localizes WCAG 2.4.13 / W3C F78 and occurrence diagnostics in Arabic Executive & Technical PDFs', () => {
+    const f78Summary =
+      'Found 17 focusable target(s) failing WCAG 2.4.13 under W3C F78 (author-suppressed outline with 0px indicator).';
+    const f78Occ =
+      'W3C F78: Author CSS suppresses focus outline (outline: none/0) with no visible alternative indicator; 0px focus indicator fails 2px perimeter and 3:1 contrast requirements.';
+
+    expect(getLocalizedFindingMessage(f78Summary, 'en')).toBe(f78Summary);
+    const arSummary = getLocalizedFindingMessage(f78Summary, 'ar');
+    expect(arSummary).toBe(
+      'تم رصد 17 عنصرًا قابلاً للتركيز لا يستوفي المعيار WCAG 2.4.13 وفقًا لتقنية الإخفاق F78 الصادرة عن W3C، بسبب تعطيل مؤشر التركيز بواسطة CSS وعدم ظهور مؤشر بديل (بسمك 0 بكسل).'
+    );
+    expect(arSummary).toContain('17');
+    expect(arSummary).toContain('WCAG 2.4.13');
+    expect(arSummary).toContain('W3C');
+    expect(arSummary).toContain('F78');
+
+    const sourceScan: UnifiedReportSourceScan = {
+      scanId: 'scan_m1253_loc',
+      seedUrl: 'https://bad-demo.unifinitylab.com/',
+      status: 'completed',
+      pages: [
+        {
+          pageNumber: 1,
+          url: 'https://bad-demo.unifinitylab.com/',
+          findings: [
+            {
+              id: 'f-2413',
+              ruleId: 'wcag-2.4.13',
+              wcagId: '2.4.13',
+              level: 'AAA',
+              status: 'fail',
+              confidence: 'high',
+              message: f78Summary,
+              howToVerify: 'Restore visible focus indicators',
+              evidence: [
+                {
+                  selector: '#submit-btn',
+                  description: f78Occ,
+                  value: '<button id="submit-btn">Submit</button>',
+                },
+              ],
+            },
+            {
+              id: 'f-412',
+              ruleId: 'wcag-4.1.2',
+              wcagId: '4.1.2',
+              level: 'A',
+              status: 'fail',
+              confidence: 'high',
+              message: 'Found 1 form control(s) without accessible names',
+              howToVerify: 'Check label',
+              evidence: [
+                {
+                  selector: '#bad-name-input',
+                  description: 'No accessible name found (no label[for="bad-name-input"], no aria-label, no aria-labelledby)',
+                  value: '<input id="bad-name-input" type="text">',
+                },
+              ],
+            },
+          ],
+          visionFindings: [],
+          agentFindings: [],
+        },
+      ],
+    };
+
+    const report = buildUnifiedScanReport(sourceScan);
+    const content = {
+      introduction: 'مقدمة',
+      executiveSummary: 'ملخص',
+      keyFindings: 'نتائج',
+      recommendations: 'توصيات',
+    };
+
+    const execAr = buildUnifiedPdfTemplateData(report, {
+      locale: 'ar',
+      profile: 'executive',
+      reportContent: content,
+      logoDataUrl: '',
+      poweredByLogoDataUrl: '',
+    });
+    expect(execAr.findingsBodyHtml).toContain(arSummary);
+    expect(execAr.findingsBodyHtml).not.toContain('Found 17 focusable target(s)');
+
+    const techAr = buildUnifiedPdfTemplateData(report, {
+      locale: 'ar',
+      profile: 'technical',
+      reportContent: content,
+      logoDataUrl: '',
+      poweredByLogoDataUrl: '',
+    });
+    expect(techAr.findingsBodyHtml).toContain('تقنية الإخفاق W3C F78');
+    expect(techAr.findingsBodyHtml).toContain('لم يتم العثور على اسم برمجي متاح');
+    expect(techAr.findingsBodyHtml).not.toContain('Author CSS suppresses focus outline');
+    expect(techAr.findingsBodyHtml).not.toContain('No accessible name found');
   });
 });

@@ -1368,3 +1368,14 @@
 - [x] **Phase 2 (Arabic PDF Localization & Clean Code Wrapping):** Add complete Arabic diagnostic/trace/remediation/provenance/completeness translations in `unified-pdf-builder.ts` (preserving LTR code/selectors/IDs), clean token-boundary truncation (`... [truncated]` / `... [مقتطع]`), and `overflow-wrap: break-word` CSS in `report-template.html`.
 - [x] **Phase 3 (Production Two-Profile PDF Exporter):** Implement `profile: 'executive' | 'technical'` (default `'technical'` or query-selectable `?profile=executive|technical`) in `unified-pdf-builder.ts` and `pdf-export.ts`, including full WCAG A/AA/AAA + Needs Review + Severity + Rule Groups + Actionable Occurrences in Executive Summary, and all actionable occurrences with close-up crops + page locators in Complete Technical PDF.
 - [x] **Phase 4 (Verification, Builds, Tests, & Git):** Generate final EN/AR Executive & Complete Technical PDFs for `scan_bad_demo_m125_demo`, visually inspect rendered pages, run `@raawi-x/scanner` build + Vitest suite, commit & push to `origin/feature/semantic-core`.
+
+---
+
+# Tasks — Mission 12.5.3: Final Arabic PDF Diagnostic Localization Correction
+
+**Branch:** `feature/semantic-core`  
+**Baseline SHA:** `704a30f60fb88db9fc4a93443e3b6626471e2173`
+
+- [x] **Phase 1:** Add parameterized Arabic localizations for WCAG 2.4.13 / W3C F78 (rule-group & occurrence) and 4.1.2 / 1.1.1 / 2.4.7 / 2.4.4 per-occurrence diagnostics in `packages/core/src/localization.ts`, preserving technical identifiers (`WCAG 2.4.13`, `W3C F78`, `CSS`, `0px`, selectors, ARIA attributes).
+- [x] **Phase 2:** Add regression tests in `apps/scanner/src/services/__tests__/mission-12-5-1-quality-gate.test.ts` verifying WCAG 2.4.13 Arabic summary, `17`-target parameter preservation, `W3C F78`, English parity, and bounded scan of Arabic PDFs for English diagnostic fallbacks.
+- [x] **Phase 3:** Rebuild `@raawi-x/core` & `@raawi-x/scanner`, run Vitest suite, regenerate EN/AR Executive & Complete Technical PDFs for `scan_bad_demo_m125_demo`, visually inspect `preview-prod-executive-ar.png` & `preview-prod-technical-ar.png`, write `RAAWI_MISSION_12_5_3_FINAL_ARABIC_DIAGNOSTIC_LOCALIZATION_REPORT.md`, commit & push to `origin/feature/semantic-core`.

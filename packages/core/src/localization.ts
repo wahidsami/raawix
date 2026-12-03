@@ -341,6 +341,72 @@ export function getLocalizedFindingMessage(
     return 'تم العثور على إخفاء لإطار التركيز بدون مؤشر تركيز بديل (يخالف 2.4.13).';
   }
 
+  // WCAG 2.4.13 / W3C F78 focus appearance rule-group and occurrence diagnostics
+  match = message.match(
+    /^Found (\d+) focusable target\(s\) failing WCAG 2\.4\.13 under W3C F78 \(author-suppressed outline with 0px indicator\)\.$/
+  );
+  if (match) {
+    const n = parseInt(match[1], 10);
+    if (n === 1) {
+      return 'تم رصد عنصر واحد قابل للتركيز لا يستوفي المعيار WCAG 2.4.13 وفقًا لتقنية الإخفاق F78 الصادرة عن W3C، بسبب تعطيل مؤشر التركيز بواسطة CSS وعدم ظهور مؤشر بديل (بسمك 0 بكسل).';
+    }
+    if (n === 2) {
+      return 'تم رصد عنصرين قابلين للتركيز لا يستوفيان المعيار WCAG 2.4.13 وفقًا لتقنية الإخفاق F78 الصادرة عن W3C، بسبب تعطيل مؤشر التركيز بواسطة CSS وعدم ظهور مؤشر بديل (بسمك 0 بكسل).';
+    }
+    if (n >= 3 && n <= 10) {
+      return `تم رصد ${n} عناصر قابلة للتركيز لا تستوفي المعيار WCAG 2.4.13 وفقًا لتقنية الإخفاق F78 الصادرة عن W3C، بسبب تعطيل مؤشر التركيز بواسطة CSS وعدم ظهور مؤشر بديل (بسمك 0 بكسل).`;
+    }
+    return `تم رصد ${n} عنصرًا قابلاً للتركيز لا يستوفي المعيار WCAG 2.4.13 وفقًا لتقنية الإخفاق F78 الصادرة عن W3C، بسبب تعطيل مؤشر التركيز بواسطة CSS وعدم ظهور مؤشر بديل (بسمك 0 بكسل).`;
+  }
+
+  match = message.match(
+    /^Found (\d+) target\(s\) failing WCAG 2\.4\.13 \(F78\) and (\d+) needing appearance review\.$/
+  );
+  if (match) {
+    return `تم رصد ${match[1]} عنصرًا لا يستوفي المعيار WCAG 2.4.13 (وفق تقنية F78) و${match[2]} عنصرًا يحتاج إلى مراجعة مظهر التركيز.`;
+  }
+
+  if (
+    message ===
+    'W3C F78: Author CSS suppresses focus outline (outline: none/0) with no visible alternative indicator; 0px focus indicator fails 2px perimeter and 3:1 contrast requirements.'
+  ) {
+    return 'تقنية الإخفاق W3C F78: يعطّل CSS الخاص بالصفحة إطار التركيز (outline: none/0) دون توفير مؤشر بديل مرئي؛ مؤشر التركيز بسمك 0 بكسل يخالف متطلبات السماكة (2px) والتباين (3:1).';
+  }
+
+  match = message.match(
+    /^Focus indicator observed \((.+?)\); manual review required to verify 3:1 contrast and >=2px perimeter area\.$/
+  );
+  if (match) {
+    return `تم رصد مؤشر تركيز (${match[1]})؛ يلزم التحقق اليدوي من استيفاء نسبة التباين 3:1 وسماكة المحيط >= 2px.`;
+  }
+
+  if (
+    message ===
+    'No computed focus indicator change detected; verify manually whether user-agent or pseudo-element focus appearance meets 2.4.13.'
+  ) {
+    return 'لم يُرصد أي تغيير في أنماط مؤشر التركيز المحسوبة؛ يُرجى التحقق يدوياً من استيفاء مظهر التركيز لمتطلبات WCAG 2.4.13.';
+  }
+
+  // WCAG 4.1.2, 1.1.1, 2.4.7, 2.4.4 per-occurrence diagnostics
+  match = message.match(/^No accessible name found \((.+)\)$/);
+  if (match) {
+    return `لم يتم العثور على اسم برمجي متاح (${match[1]})`;
+  }
+  if (message === 'No accessible name found') {
+    return 'لم يتم العثور على اسم برمجي متاح';
+  }
+  if (message === 'Non-decorative image missing alt text') {
+    return 'صورة غير زخرفية تفتقد إلى النص البديل (alt)';
+  }
+  match = message.match(/^No visible focus indicator detected in browser\. Checked for: (.+)$/);
+  if (match) {
+    return `لم يتم رصد مؤشر تركيز مرئي في المتصفح. تم الفحص عبر: ${match[1]}`;
+  }
+  match = message.match(/^Link text "([^"]+)" (?:is generic|may be too generic)/i);
+  if (match) {
+    return `نص الرابط "${match[1]}" عام وقد لا يوضح وجهة الرابط بمفرده`;
+  }
+
   if (message === 'Interactive target is smaller than the minimum 24x24 CSS pixels without sufficient spacing') {
     return 'عنصر واجهة المستخدم أصغر من الحجم الأدنى المطلوب 24×24 بكسل دون وجود مسافة كافية حوله';
   }
