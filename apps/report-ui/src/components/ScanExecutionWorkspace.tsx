@@ -10,9 +10,10 @@ import { StatusBadge } from './ui/StatusBadge';
 import { AlertBanner } from './ui/AlertBanner';
 import { formatDateTime } from '../utils/date-format';
 import { getScanDisplayName, getScanWebsiteLabel } from '../utils/scan-display';
+import { deriveExecutionStages } from '../utils/scan-execution';
 import {
   Activity,
-  AlertCircle,
+  XCircle,
   CheckCircle2,
   Clock,
   Globe,
@@ -21,6 +22,7 @@ import {
   StopCircle,
   ArrowLeft,
   ArrowRight,
+  Ban,
 } from 'lucide-react';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
@@ -195,38 +197,24 @@ export function ScanExecutionWorkspace({
   const BackArrow = isRTL ? ArrowRight : ArrowLeft;
 
   const stageSteps = useMemo(() => {
-    const activeIndex =
-      status === 'queued'
-        ? 0
-        : status === 'discovering'
-          ? 1
-          : status === 'running' || status === 'paused'
-            ? currentLayer === 'Agent'
-              ? 3
-              : 2
-            : 4;
-
-    return [
-      { id: 'queued', label: t('scanExecution.stageQueued') },
-      { id: 'discovering', label: t('scanExecution.stageDiscovering') },
-      { id: 'scanning', label: t('scanExecution.stageScanning') },
-      { id: 'evaluating', label: t('scanExecution.stageEvaluating') },
-    ].map((step, idx) => ({
-      ...step,
-      state:
-        status === 'failed' || status === 'canceled'
-          ? idx < activeIndex
-            ? 'done'
-            : idx === activeIndex
-              ? 'error'
-              : 'pending'
-          : idx < activeIndex
-            ? 'done'
-            : idx === activeIndex
-              ? 'current'
-              : 'pending',
+    const labelMap = {
+      queued: t('scanExecution.stageQueued'),
+      discovering: t('scanExecution.stageDiscovering'),
+      scanning: t('scanExecution.stageScanning'),
+      evaluating: t('scanExecution.stageEvaluating'),
+    };
+    return deriveExecutionStages({
+      status,
+      pagesDiscovered,
+      pagesCompleted,
+      pagesPending,
+      currentUrl,
+      currentLayer,
+    }).map((s) => ({
+      ...s,
+      label: labelMap[s.id],
     }));
-  }, [status, currentLayer, t]);
+  }, [status, pagesDiscovered, pagesCompleted, pagesPending, currentUrl, currentLayer, t]);
 
   const statusExplanation = (() => {
     if (status === 'queued') {
@@ -324,6 +312,8 @@ export function ScanExecutionWorkspace({
           {stageSteps.map((step, index) => (
             <div
               key={step.id}
+              data-stage-id={step.id}
+              data-stage-state={step.state}
               className={`p-3 rounded-md border flex items-center gap-2.5 ${
                 step.state === 'current'
                   ? 'border-primary bg-primary/10 text-foreground'
@@ -331,7 +321,9 @@ export function ScanExecutionWorkspace({
                     ? 'border-emerald-500/30 bg-emerald-500/10 text-foreground'
                     : step.state === 'error'
                       ? 'border-destructive/40 bg-destructive/10 text-destructive'
-                      : 'border-border bg-muted/30 text-muted-foreground'
+                      : step.state === 'canceled'
+                        ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                        : 'border-border bg-muted/30 text-muted-foreground'
               }`}
             >
               {step.state === 'done' ? (
@@ -339,7 +331,9 @@ export function ScanExecutionWorkspace({
               ) : step.state === 'current' ? (
                 <Loader2 className="w-4 h-4 text-primary animate-spin shrink-0" aria-hidden="true" />
               ) : step.state === 'error' ? (
-                <AlertCircle className="w-4 h-4 text-destructive shrink-0" aria-hidden="true" />
+                <XCircle className="w-4 h-4 text-destructive shrink-0" aria-hidden="true" />
+              ) : step.state === 'canceled' ? (
+                <Ban className="w-4 h-4 text-amber-500 shrink-0" aria-hidden="true" />
               ) : (
                 <span className="w-4 h-4 rounded-full border border-current flex items-center justify-center text-[10px] shrink-0">
                   {index + 1}

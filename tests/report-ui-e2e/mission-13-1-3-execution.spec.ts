@@ -226,8 +226,10 @@ test.describe('Mission 13.1.3 — Scan Identity & Execution Workspace Verificati
     await expect(page.getByText(/queued for execution/i)).toBeVisible();
     await expect(page.getByText('N/A')).toHaveCount(0);
 
-    // 4. Polls to Running (2 pages), survives transient 500 warning, then transitions to Completed report
+    // 4. Polls to Running (2 pages, 0 remaining -> Evaluating & Finalizing active), survives transient 500 warning, then transitions to Completed report
     await expect(page.getByText(/accessibility scan in progress/i)).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('[data-stage-id="scanning"]')).toHaveAttribute('data-stage-state', 'done');
+    await expect(page.locator('[data-stage-id="evaluating"]')).toHaveAttribute('data-stage-state', 'current');
     await page.screenshot({ path: join(evidenceDir, 'scan-execution-running-en.png'), fullPage: false });
 
     const axeRunning = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
@@ -254,7 +256,7 @@ test.describe('Mission 13.1.3 — Scan Identity & Execution Workspace Verificati
     expect(arOverflow).toBe(false);
     await page.screenshot({ path: join(evidenceDir, 'scan-execution-running-390.png'), fullPage: false });
 
-    // Failed state in EN
+    // Failed state in EN (DNS failure before discovery -> Queued=done, Discovering=error, Scanning=pending, Evaluating=pending)
     await setupExecutionMocks(page, {
       lang: 'en',
       detailSequence: [{ body: { ...buildUnifiedReportPayload('scan_failed_1', 'failed', 0), error: 'Target DNS resolution timed out' } }],
@@ -264,6 +266,19 @@ test.describe('Mission 13.1.3 — Scan Identity & Execution Workspace Verificati
     await expect(page.getByText(/scan execution failed/i)).toBeVisible();
     await expect(page.getByText('Target DNS resolution timed out')).toBeVisible();
     await expect(page.getByText('scan_failed_1')).toBeVisible();
+    await expect(page.locator('[data-stage-id="queued"]')).toHaveAttribute('data-stage-state', 'done');
+    await expect(page.locator('[data-stage-id="discovering"]')).toHaveAttribute('data-stage-state', 'error');
+    await expect(page.locator('[data-stage-id="scanning"]')).toHaveAttribute('data-stage-state', 'pending');
+    await expect(page.locator('[data-stage-id="evaluating"]')).toHaveAttribute('data-stage-state', 'pending');
     await page.screenshot({ path: join(evidenceDir, 'scan-execution-failed-en.png'), fullPage: false });
+
+    // Canceled state in EN (distinguishes canceled from error)
+    await setupExecutionMocks(page, {
+      lang: 'en',
+      detailSequence: [{ body: buildUnifiedReportPayload('scan_canceled_1', 'canceled', 1) }],
+    });
+    await page.goto(`http://127.0.0.1:${serverPort}/scans/scan_canceled_1`, { waitUntil: 'networkidle' });
+    await expect(page.getByText(/scan canceled/i)).toBeVisible();
+    await expect(page.locator('[data-stage-id="evaluating"]')).toHaveAttribute('data-stage-state', 'canceled');
   });
 });
