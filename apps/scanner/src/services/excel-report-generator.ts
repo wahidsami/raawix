@@ -419,8 +419,21 @@ export class ExcelReportGenerator {
           ? `${te.measurementEvidence.actualValue}${te.measurementEvidence.unit || ':1'}`
           : '—';
       const provenanceStr = te?.provenance?.length
-        ? Array.from(new Set(te.provenance.map((p) => p.category))).join(', ')
+        ? Array.from(
+            new Set(
+              te.provenance
+                .filter((p) => p.category !== 'source-mapped' || te.sourceMapping?.available === true)
+                .map((p) => p.category)
+            )
+          ).join(', ') +
+          (te.sourceMapping && !te.sourceMapping.available
+            ? ` (${locale === 'ar' ? 'مصدر التطبيق الأصلي غير متاح' : 'Original application source mapping unavailable'})`
+            : '')
         : '—';
+      const accNameWithMethod =
+        te?.accessibilityEvidence !== undefined
+          ? `${accName} [${te.accessibilityEvidence.verificationNote || te.accessibilityEvidence.computedBy}]`
+          : accName;
       const remStr = te?.remediation?.recommendedApproach || occ.recommendedAction || '—';
       const verStr = te?.remediation?.verificationSteps?.join(' | ') || occ.howToVerify || '—';
 
@@ -436,7 +449,7 @@ export class ExcelReportGenerator {
         occ.selector || '—',
         domSnippet,
         role,
-        accName,
+        accNameWithMethod,
         styleMeas,
         contrastRatio,
         occ.evidenceIds[0] || '—',

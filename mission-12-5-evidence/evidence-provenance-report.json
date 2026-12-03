@@ -1,0 +1,11 @@
+{
+  "generatedAt": "2026-12-03T01:33:23.276Z",
+  "scanId": "scan_bad_demo_m125_demo",
+  "totalBundles": 47,
+  "sourceMappingAvailableFalseCount": 47,
+  "misleadingSourceMappedProvenanceCount": 0,
+  "computedDomCount": 8,
+  "partialVerificationCount": 8,
+  "completenessPartialCount": 8,
+  "historicalFallbackFalseCount": 47
+}

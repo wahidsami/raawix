@@ -364,10 +364,13 @@ export class PageCapture {
         const screenshotPath = join(pageDir, 'screenshot.png');
         const fullPage = pl.screenshotMode === 'full';
         const screenshotStartedAt = Date.now();
-        await page.screenshot({
-          path: screenshotPath,
-          fullPage,
-        });
+        const { withMaskedSensitiveInputs } = await import('../utils/screenshot-masking.js');
+        await withMaskedSensitiveInputs(page, () =>
+          page.screenshot({
+            path: screenshotPath,
+            fullPage,
+          })
+        );
         timings.screenshotMs = Date.now() - screenshotStartedAt;
         result.screenshotPath = screenshotPath;
         console.log('[L2] Screenshot end');

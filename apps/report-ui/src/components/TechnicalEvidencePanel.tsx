@@ -123,7 +123,13 @@ export const TechnicalEvidencePanel: React.FC<TechnicalEvidencePanelProps> = ({
   ];
 
   const uniqueProvenance = bundle?.provenance
-    ? Array.from(new Set(bundle.provenance.map((p) => p.category)))
+    ? Array.from(
+        new Set(
+          bundle.provenance
+            .filter((p) => p.category !== 'source-mapped' || bundle.sourceMapping?.available === true)
+            .map((p) => p.category)
+        )
+      )
     : [];
 
   return (
@@ -208,9 +214,13 @@ export const TechnicalEvidencePanel: React.FC<TechnicalEvidencePanelProps> = ({
                 ? isRTL
                   ? 'أدلة تقنية غير متوفرة'
                   : 'Technical Evidence Unavailable'
-                : isRTL
-                  ? 'أدلة تقنية جزئية (فحص تاريخي)'
-                  : 'Partial Technical Evidence (Historical Scan)'}
+                : bundle.completeness.isHistoricalFallback
+                  ? isRTL
+                    ? 'أدلة تقنية جزئية (فحص تاريخي)'
+                    : 'Partial Technical Evidence (Historical Scan)'
+                  : isRTL
+                    ? 'تحقق جزئي — حساب مشتق من DOM'
+                    : 'Partial Verification — DOM-Derived Computation'}
               :
             </strong>{' '}
             {bundle.completeness.unavailableReasons.join(' • ')}
@@ -257,7 +267,13 @@ export const TechnicalEvidencePanel: React.FC<TechnicalEvidencePanelProps> = ({
             <div className="font-semibold flex items-center justify-between">
               <span className="flex items-center gap-1.5">
                 <Eye className="w-3.5 h-3.5 text-primary" />
-                {isRTL ? 'خصائص إمكانية الوصول في المتصفح' : 'Browser Accessibility'}
+                {bundle?.accessibilityEvidence?.computedBy === 'browser-accessibility-tree'
+                  ? isRTL
+                    ? 'شجرة إمكانية الوصول في المتصفح'
+                    : 'Browser Accessibility Tree'
+                  : isRTL
+                    ? 'خصائص إمكانية الوصول (مشتقة من DOM)'
+                    : 'Accessibility Properties (DOM-Derived)'}
               </span>
               <span className="text-[10px] text-muted-foreground">
                 {bundle?.accessibilityEvidence
@@ -281,6 +297,15 @@ export const TechnicalEvidencePanel: React.FC<TechnicalEvidencePanelProps> = ({
                 <dd className="font-mono" dir="ltr">{bundle.accessibilityEvidence.namingMechanism || '—'}</dd>
                 <dt className="text-muted-foreground">{isRTL ? 'طريقة الحساب:' : 'Computed By:'}</dt>
                 <dd className="font-mono" dir="ltr">{bundle.accessibilityEvidence.computedBy}</dd>
+                <dt className="text-muted-foreground">{isRTL ? 'حالة التحقق:' : 'Verification:'}</dt>
+                <dd className="text-foreground">
+                  {bundle.accessibilityEvidence.verificationNote ||
+                    (bundle.accessibilityEvidence.computedBy === 'computed-dom'
+                      ? isRTL
+                        ? 'حساب الاسم الميسر مشتق من DOM — تحقق جزئي'
+                        : 'DOM-derived accessible-name computation — partial verification'
+                      : bundle.accessibilityEvidence.verificationStatus)}
+                </dd>
               </dl>
             ) : (
               <p className="text-muted-foreground">

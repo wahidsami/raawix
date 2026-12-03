@@ -1,23 +1,25 @@
 {
-  "generatedAt": "2026-12-03T01:05:18.596Z",
+  "generatedAt": "2026-12-03T01:32:59.520Z",
+  "scanId": "scan_bad_demo_m125_demo",
   "targetUrl": "https://bad-demo.unifinitylab.com/",
   "totalOccurrences": 60,
+  "actionableOccurrences": 47,
   "sampleCount": 6,
   "samples": [
     {
-      "occurrenceId": "WC-001-004-OCC-001-2a47cd",
+      "occurrenceId": "WC-001-004-OCC-001-9209f6",
       "wcagId": "4.1.2",
       "ruleId": "wcag-4.1.2",
       "status": "fail",
       "severity": "critical",
       "selector": "#bad-name-input",
       "technicalEvidence": {
-        "evidenceBundleId": "TEB-WC-001-004-OCC-001-2a47cd",
-        "occurrenceId": "WC-001-004-OCC-001-2a47cd",
+        "evidenceBundleId": "TEB-WC-001-004-OCC-001-9209f6",
+        "occurrenceId": "WC-001-004-OCC-001-9209f6",
         "findingId": "finding_4",
         "scanId": "scan_bad_demo_m125_demo",
         "pageId": "page-1",
-        "capturedAt": "2026-12-03T01:05:18.581Z",
+        "capturedAt": "2026-12-03T01:32:59.459Z",
         "captureContext": {
           "pageUrl": "https://bad-demo.unifinitylab.com/"
         },
@@ -25,17 +27,17 @@
           "targetSelector": "#bad-name-input",
           "domPath": "#bad-name-input",
           "elementTag": "input",
-          "renderedHtmlSnippet": "<input type=\"text\" id=\"bad-name-input\" name=\"fullName\" class=\"form-control\" value=\"Sara Al-Mansoor\" style=\"\">",
+          "renderedHtmlSnippet": "<input type=\"text\" id=\"bad-name-input\" name=\"fullName\" class=\"form-control\" value=\"[REDACTED]\" style=\"\">",
           "attributes": {
             "type": "text",
             "id": "bad-name-input",
             "name": "fullName",
             "class": "form-control",
-            "value": "Sara Al-Mansoor",
+            "value": "[REDACTED]",
             "style": ""
           },
           "sourceType": "runtime-dom",
-          "captureTimestamp": "2026-12-03T01:05:18.581Z"
+          "captureTimestamp": "2026-12-03T01:32:59.459Z"
         },
         "accessibilityEvidence": {
           "role": "textbox",
@@ -49,10 +51,11 @@
             "aria-labelledby"
           ],
           "computedBy": "computed-dom",
-          "verificationStatus": "partial"
+          "verificationStatus": "partial",
+          "verificationNote": "DOM-derived accessible-name computation — partial verification"
         },
         "interactionTrace": {
-          "traceId": "trace-WC-001-004-OCC-001-2a47cd",
+          "traceId": "trace-WC-001-004-OCC-001-9209f6",
           "steps": [
             {
               "order": 1,
@@ -62,7 +65,7 @@
               "observed": "(empty) — no label or ARIA name found",
               "result": "fail",
               "screenshotEvidenceId": "EV-0002",
-              "timestamp": "2026-12-03T01:05:18.581Z"
+              "timestamp": "2026-12-03T01:32:59.459Z"
             }
           ]
         },
@@ -102,7 +105,7 @@
           {
             "section": "accessibility",
             "category": "computed",
-            "method": "Accessible-name computation (computed-dom)"
+            "method": "DOM-derived accessible-name computation — partial verification"
           },
           {
             "section": "interaction",
@@ -113,16 +116,17 @@
             "section": "remediation",
             "category": "recommended",
             "method": "Rule-based illustrative remediation guidance (not original site code)"
-          },
-          {
-            "section": "source-mapping",
-            "category": "source-mapped",
-            "method": "Unavailable (public/runtime DOM scan without verified repository source map)"
           }
         ],
         "completeness": {
-          "status": "complete",
-          "unavailableReasons": []
+          "status": "partial",
+          "unavailableReasons": [
+            "DOM-derived accessible-name computation — partial verification"
+          ],
+          "isHistoricalFallback": false,
+          "optionalUnavailable": [
+            "Original application source mapping unavailable"
+          ]
         }
       }
     },
@@ -139,7 +143,7 @@
         "findingId": "finding_1",
         "scanId": "scan_bad_demo_m125_demo",
         "pageId": "page-1",
-        "capturedAt": "2026-12-03T01:05:18.581Z",
+        "capturedAt": "2026-12-03T01:32:59.459Z",
         "captureContext": {
           "pageUrl": "https://bad-demo.unifinitylab.com/"
         },
@@ -156,7 +160,7 @@
             "style": "width: 100%; max-width: 720px; height: auto; border-radius: 8px; border: 1px solid var(--border); display: block;"
           },
           "sourceType": "runtime-dom",
-          "captureTimestamp": "2026-12-03T01:05:18.581Z"
+          "captureTimestamp": "2026-12-03T01:32:59.459Z"
         },
         "accessibilityEvidence": {
           "role": "img",
@@ -167,7 +171,8 @@
             "src": "/hero-service.png"
           },
           "computedBy": "computed-dom",
-          "verificationStatus": "verified"
+          "verificationStatus": "partial",
+          "verificationNote": "DOM-derived accessible-name computation — partial verification"
         },
         "remediation": {
           "explanation": "Informative images must provide a concise text alternative so non-visual users receive equivalent information.",
@@ -204,22 +209,23 @@
           {
             "section": "accessibility",
             "category": "computed",
-            "method": "DOM image alternative attribute & context inspection"
+            "method": "DOM-derived image alternative attribute inspection — partial verification"
           },
           {
             "section": "remediation",
             "category": "recommended",
             "method": "Rule-based illustrative remediation guidance (not original site code)"
-          },
-          {
-            "section": "source-mapping",
-            "category": "source-mapped",
-            "method": "Unavailable (public/runtime DOM scan without verified repository source map)"
           }
         ],
         "completeness": {
-          "status": "complete",
-          "unavailableReasons": []
+          "status": "partial",
+          "unavailableReasons": [
+            "DOM-derived accessible-name computation — partial verification"
+          ],
+          "isHistoricalFallback": false,
+          "optionalUnavailable": [
+            "Original application source mapping unavailable"
+          ]
         }
       }
     },
@@ -236,7 +242,7 @@
         "findingId": "finding_9",
         "scanId": "scan_bad_demo_m125_demo",
         "pageId": "page-1",
-        "capturedAt": "2026-12-03T01:05:18.581Z",
+        "capturedAt": "2026-12-03T01:32:59.459Z",
         "captureContext": {
           "pageUrl": "https://bad-demo.unifinitylab.com/"
         },
@@ -250,7 +256,7 @@
             "data-i18n": "heroLead"
           },
           "sourceType": "runtime-dom",
-          "captureTimestamp": "2026-12-03T01:05:18.581Z"
+          "captureTimestamp": "2026-12-03T01:32:59.459Z"
         },
         "computedStyleEvidence": {
           "properties": [
@@ -357,16 +363,15 @@
             "section": "remediation",
             "category": "recommended",
             "method": "Rule-based illustrative remediation guidance (not original site code)"
-          },
-          {
-            "section": "source-mapping",
-            "category": "source-mapped",
-            "method": "Unavailable (public/runtime DOM scan without verified repository source map)"
           }
         ],
         "completeness": {
           "status": "complete",
-          "unavailableReasons": []
+          "unavailableReasons": [],
+          "isHistoricalFallback": false,
+          "optionalUnavailable": [
+            "Original application source mapping unavailable"
+          ]
         }
       }
     },
@@ -383,7 +388,7 @@
         "findingId": "finding_6",
         "scanId": "scan_bad_demo_m125_demo",
         "pageId": "page-1",
-        "capturedAt": "2026-12-03T01:05:18.581Z",
+        "capturedAt": "2026-12-03T01:32:59.459Z",
         "captureContext": {
           "pageUrl": "https://bad-demo.unifinitylab.com/"
         },
@@ -397,7 +402,7 @@
             "data-i18n": "navServices"
           },
           "sourceType": "runtime-dom",
-          "captureTimestamp": "2026-12-03T01:05:18.581Z"
+          "captureTimestamp": "2026-12-03T01:32:59.459Z"
         },
         "computedStyleEvidence": {
           "properties": [
@@ -458,7 +463,7 @@
               "observed": "No computed focus indicator change observed",
               "result": "fail",
               "screenshotEvidenceId": "EV-0009",
-              "timestamp": "2026-12-03T01:05:18.581Z"
+              "timestamp": "2026-12-03T01:32:59.459Z"
             }
           ]
         },
@@ -507,16 +512,15 @@
             "section": "remediation",
             "category": "recommended",
             "method": "Rule-based illustrative remediation guidance (not original site code)"
-          },
-          {
-            "section": "source-mapping",
-            "category": "source-mapped",
-            "method": "Unavailable (public/runtime DOM scan without verified repository source map)"
           }
         ],
         "completeness": {
           "status": "complete",
-          "unavailableReasons": []
+          "unavailableReasons": [],
+          "isHistoricalFallback": false,
+          "optionalUnavailable": [
+            "Original application source mapping unavailable"
+          ]
         }
       }
     },
@@ -533,7 +537,7 @@
         "findingId": "finding_13",
         "scanId": "scan_bad_demo_m125_demo",
         "pageId": "page-1",
-        "capturedAt": "2026-12-03T01:05:18.581Z",
+        "capturedAt": "2026-12-03T01:32:59.459Z",
         "captureContext": {
           "pageUrl": "https://bad-demo.unifinitylab.com/"
         },
@@ -547,7 +551,7 @@
             "data-i18n": "navServices"
           },
           "sourceType": "runtime-dom",
-          "captureTimestamp": "2026-12-03T01:05:18.581Z"
+          "captureTimestamp": "2026-12-03T01:32:59.459Z"
         },
         "computedStyleEvidence": {
           "properties": [
@@ -608,7 +612,7 @@
               "observed": "outline: none/0 author suppression; 0px visible focus indicator (W3C F78)",
               "result": "fail",
               "screenshotEvidenceId": "EV-0031",
-              "timestamp": "2026-12-03T01:05:18.581Z"
+              "timestamp": "2026-12-03T01:32:59.459Z"
             }
           ]
         },
@@ -657,16 +661,15 @@
             "section": "remediation",
             "category": "recommended",
             "method": "Rule-based illustrative remediation guidance (not original site code)"
-          },
-          {
-            "section": "source-mapping",
-            "category": "source-mapped",
-            "method": "Unavailable (public/runtime DOM scan without verified repository source map)"
           }
         ],
         "completeness": {
           "status": "complete",
-          "unavailableReasons": []
+          "unavailableReasons": [],
+          "isHistoricalFallback": false,
+          "optionalUnavailable": [
+            "Original application source mapping unavailable"
+          ]
         }
       }
     },
@@ -683,7 +686,7 @@
         "findingId": "finding_5",
         "scanId": "scan_bad_demo_m125_demo",
         "pageId": "page-1",
-        "capturedAt": "2026-12-03T01:05:18.581Z",
+        "capturedAt": "2026-12-03T01:32:59.459Z",
         "captureContext": {
           "pageUrl": "https://bad-demo.unifinitylab.com/"
         },
@@ -701,7 +704,7 @@
             "relevantText": "Click here\n        Read more"
           },
           "sourceType": "runtime-dom",
-          "captureTimestamp": "2026-12-03T01:05:18.581Z"
+          "captureTimestamp": "2026-12-03T01:32:59.459Z"
         },
         "accessibilityEvidence": {
           "role": "link",
@@ -711,7 +714,8 @@
             "nearbyText": "Click here\n        Read more"
           },
           "computedBy": "computed-dom",
-          "verificationStatus": "verified"
+          "verificationStatus": "partial",
+          "verificationNote": "DOM-derived accessible-name computation — partial verification"
         },
         "remediation": {
           "explanation": "Generic link text such as \"Click here\" or \"Read more\" does not convey link purpose when read out of context by screen readers.",
@@ -744,22 +748,23 @@
           {
             "section": "accessibility",
             "category": "computed",
-            "method": "Anchor text, aria-label, and enclosing parent text extraction"
+            "method": "DOM-derived link text & context inspection — partial verification"
           },
           {
             "section": "remediation",
             "category": "recommended",
             "method": "Rule-based illustrative remediation guidance (not original site code)"
-          },
-          {
-            "section": "source-mapping",
-            "category": "source-mapped",
-            "method": "Unavailable (public/runtime DOM scan without verified repository source map)"
           }
         ],
         "completeness": {
-          "status": "complete",
-          "unavailableReasons": []
+          "status": "partial",
+          "unavailableReasons": [
+            "DOM-derived accessible-name computation — partial verification"
+          ],
+          "isHistoricalFallback": false,
+          "optionalUnavailable": [
+            "Original application source mapping unavailable"
+          ]
         }
       }
     }

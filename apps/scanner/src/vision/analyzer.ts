@@ -316,7 +316,8 @@ export class VisionAnalyzer {
       for (const finding of findings) {
         try {
           const cropPath = join(visionDir, `${finding.id}.png`);
-          await element.screenshot({ path: cropPath });
+          const { withMaskedSensitiveInputs } = await import('../utils/screenshot-masking.js');
+          await withMaskedSensitiveInputs(page, () => element.screenshot({ path: cropPath }));
 
           // Add crop to evidence
           finding.evidence.push({
@@ -766,7 +767,8 @@ export class VisionAnalyzer {
           // Use src-based filename if available, else fallback to selector-based
           const filename = srcHash ? `img-src-${srcHash}.png` : `img-${selectorHash}.png`;
           const cropPath = join(imagesDir, filename);
-          await imgElement.screenshot({ path: cropPath });
+          const { withMaskedSensitiveInputs } = await import('../utils/screenshot-masking.js');
+          await withMaskedSensitiveInputs(page, () => imgElement.screenshot({ path: cropPath }));
 
           this.logger.info('Image cropped for assistive map', {
             pageNumber,

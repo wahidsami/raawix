@@ -1,0 +1,18 @@
+{
+  "generatedAt": "2026-12-03T01:33:23.072Z",
+  "scanId": "scan_bad_demo_m125_demo",
+  "checkedTerms": [
+    "Sara Al-Mansoor",
+    "sara.invalid-email"
+  ],
+  "leaks": {
+    "unifiedReport": [],
+    "technicalEvidenceSample": [],
+    "pdfEn": [],
+    "pdfAr": [],
+    "excelEn": [],
+    "excelAr": []
+  },
+  "screenshotMaskingApplied": true,
+  "allClean": true
+}

@@ -1329,3 +1329,17 @@
 - [x] Phase 5: Extend `unified-pdf-builder.ts` and `excel-report-generator.ts` (`Technical Evidence` / `الأدلة التقنية` worksheet).
 - [x] Phase 6: Build shared `TechnicalEvidencePanel.tsx` in `@raawi-x/report-ui` and integrate into `UnifiedScanReportView.tsx` and `FindingsPage.tsx` (EN/AR, LTR code blocks, copy actions).
 - [x] Phase 7: Add Fixtures A–L regression suite, run all builds & test suites, capture Bad DOM evidence screenshots & exports, write `RAAWI_MISSION_12_5_TECHNICAL_EVIDENCE_IMPLEMENTATION_REPORT.md`, and push to `origin/feature/semantic-core`.
+
+---
+
+# Tasks — Mission 12.5.1: Final Technical Evidence Quality Gate
+
+**Mission ID:** `RAAWI-MISSION-12.5.1`  
+**Branch:** `feature/semantic-core`  
+**Baseline SHA:** `55f28e7e23082647ed430d3a04db91d60d4eb3e8`
+
+- [x] **Phase 1 (P0 — Sensitive Data Redaction):** Strengthen `redactSensitiveHtmlSnippet`, `extractSafeAttributes`, URL query-param redaction, and text sanitization in `packages/core/src/technical-evidence.ts`; add geometry-preserving `withMaskedSensitiveInputs` screenshot masking in `apps/scanner/src/utils/screenshot-masking.ts` and wire into `page-capture.ts` and `vision/analyzer.ts`.
+- [x] **Phase 2 (P1 — Evidence Provenance & Completeness):** Remove `source-mapped` provenance when `sourceMapping.available === false`, clarify `DOM-derived accessible-name computation — partial verification` vs browser AXTree, and fix `completeness.status` + UI/PDF/Excel labels in `technical-evidence.ts`, `TechnicalEvidencePanel.tsx`, `unified-pdf-builder.ts`, and `excel-report-generator.ts`.
+- [x] **Phase 3 (P1 — PDF Visual Evidence Positioning):** Fix `.evidence-img-wrap` shrink-to-fit CSS in `apps/scanner/src/templates/report-template.html` (removing `width: 100%` + `object-fit: contain` distortion) and extract/test `computePdfOverlayStyle` in `unified-pdf-builder.ts` to match `report-ui` coordinate contract.
+- [x] **Phase 4 (P1 — Single-Scan Consistency & Metrics):** Ensure unambiguous metric labels across `UnifiedScanReportView.tsx`, `unified-pdf-builder.ts`, and `excel-report-generator.ts` derived from the same `UnifiedScanReport` (`scan_bad_demo_m125_demo`).
+- [x] **Phase 5 (Tests, Artifacts, Report, & Git):** Add regression tests for redaction, masking, provenance, PDF overlay math, and parity; run all 4 builds, scanner Vitest suite, and Playwright/Axe suite; generate all Mission 12.5.1 artifacts (`mission-12-5-evidence/` + verification JSONs + PDF page previews); write `RAAWI_MISSION_12_5_1_FINAL_TECHNICAL_EVIDENCE_QUALITY_REPORT.md`; commit & push to `origin/feature/semantic-core`.

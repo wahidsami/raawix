@@ -65,6 +65,32 @@ function localizeStatus(status: string, locale: 'en' | 'ar'): string {
   return 'N/A';
 }
 
+/**
+ * Computes percentage-based CSS positioning for a bounding box overlay inside a
+ * shrink-to-fit `.evidence-img-wrap` container whose dimensions match the painted image 1:1.
+ */
+export function computePdfOverlayStyle(bbox: {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  screenshotWidth?: number;
+  screenshotHeight?: number;
+}): { leftPct: number; topPct: number; widthPct: number; heightPct: number; cssText: string } {
+  const refW = bbox.screenshotWidth && bbox.screenshotWidth > 0 ? bbox.screenshotWidth : 1280;
+  const refH = bbox.screenshotHeight && bbox.screenshotHeight > 0 ? bbox.screenshotHeight : 720;
+
+  const leftPct = Math.max(0, Math.min(99, (bbox.x / refW) * 100));
+  const topPct = Math.max(0, Math.min(99, (bbox.y / refH) * 100));
+  const rawWidthPct = (Math.max(1, bbox.width) / refW) * 100;
+  const rawHeightPct = (Math.max(1, bbox.height) / refH) * 100;
+  const widthPct = Math.max(0.5, Math.min(100 - leftPct, rawWidthPct));
+  const heightPct = Math.max(0.5, Math.min(100 - topPct, rawHeightPct));
+
+  const cssText = `left:${leftPct.toFixed(2)}%;top:${topPct.toFixed(2)}%;width:${widthPct.toFixed(2)}%;height:${heightPct.toFixed(2)}%;min-width:6px;min-height:6px;`;
+  return { leftPct, topPct, widthPct, heightPct, cssText };
+}
+
 export function buildUnifiedPdfTemplateData(
   report: UnifiedScanReport,
   options: UnifiedPdfBuilderOptions
@@ -237,7 +263,7 @@ export function buildUnifiedPdfTemplateData(
                       ? `<br/><small style="color:#6b7280;">${isRTL ? 'DOM المرصود:' : 'Rendered DOM:'}</small> <code class="ltr-inline" style="font-size:9px;color:#1f2937;">${escapeHtml(te.domEvidence.renderedHtmlSnippet.slice(0, 140))}</code>`
                       : '';
                     const a11yHtml = te?.accessibilityEvidence
-                      ? `<br/><small style="color:#374151;">${isRTL ? 'إمكانية الوصول:' : 'A11y:'} role=${ltrSpan(te.accessibilityEvidence.role || '—')}, name=${ltrSpan(te.accessibilityEvidence.accessibleName || '(empty)')}</small>`
+                      ? `<br/><small style="color:#374151;">${isRTL ? 'إمكانية الوصول:' : 'A11y:'} role=${ltrSpan(te.accessibilityEvidence.role || '—')}, name=${ltrSpan(te.accessibilityEvidence.accessibleName || '(empty)')} <span style="color:#6b7280;">(${escapeHtml(te.accessibilityEvidence.verificationNote || te.accessibilityEvidence.computedBy)})</span></small>`
                       : '';
                     const measHtml = te?.measurementEvidence?.actualValue !== undefined
                       ? `<br/><small style="color:#374151;">${isRTL ? 'القياس:' : 'Measured:'} ${ltrSpan(`${te.measurementEvidence.actualValue}${te.measurementEvidence.unit || ''}`)} (${isRTL ? 'المطلوب' : 'req'} ${ltrSpan(`${te.measurementEvidence.requiredValue ?? ''}${te.measurementEvidence.unit || ''}`)})</small>`
@@ -246,10 +272,20 @@ export function buildUnifiedPdfTemplateData(
                       ? `<br/><small style="color:#065f46;"><strong>${isRTL ? 'توصية مقترحة:' : 'Illustrative Fix:'}</strong> ${escapeHtml(te.remediation.recommendedApproach.slice(0, 140))}</small>`
                       : '';
                     const provLabels = te?.provenance?.length
-                      ? Array.from(new Set(te.provenance.map((p) => p.category))).join(', ')
+                      ? Array.from(
+                          new Set(
+                            te.provenance
+                              .filter((p) => p.category !== 'source-mapped' || te.sourceMapping?.available === true)
+                              .map((p) => p.category)
+                          )
+                        ).join(', ')
                       : '';
+                    const srcNotice =
+                      te && te.sourceMapping && !te.sourceMapping.available
+                        ? ` | ${isRTL ? 'مصدر التطبيق الأصلي غير متاح' : 'Original application source mapping unavailable'}`
+                        : '';
                     const provHtml = provLabels
-                      ? `<br/><small style="color:#6b7280;">${isRTL ? 'المصدر:' : 'Provenance:'} ${ltrSpan(provLabels)}</small>`
+                      ? `<br/><small style="color:#6b7280;">${isRTL ? 'المصدر:' : 'Provenance:'} ${ltrSpan(provLabels)}${escapeHtml(srcNotice)}</small>`
                       : '';
                     return `
                     <tr>
@@ -291,10 +327,10 @@ export function buildUnifiedPdfTemplateData(
                 ev.bbox.y >= 0 &&
                 ev.bbox.x + ev.bbox.width <= refW + 8 &&
                 ev.bbox.y + ev.bbox.height <= refH + 8;
-              const bboxOverlay =
-                ev.bbox && dataUrl && bboxValid
-                  ? `<div class="evidence-bbox" style="left:${Math.max(0, Math.min(95, (ev.bbox.x / refW) * 100)).toFixed(2)}%;top:${Math.max(0, Math.min(95, (ev.bbox.y / refH) * 100)).toFixed(2)}%;width:${Math.max(2, Math.min(100, (ev.bbox.width / refW) * 100)).toFixed(2)}%;height:${Math.max(2, Math.min(100, (ev.bbox.height / refH) * 100)).toFixed(2)}%;"></div>`
-                  : '';
+              const overlay = ev.bbox && dataUrl && bboxValid ? computePdfOverlayStyle(ev.bbox) : null;
+              const bboxOverlay = overlay
+                ? `<div class="evidence-bbox" style="${overlay.cssText}"></div>`
+                : '';
 
               return `
               <div class="visual-evidence-card">
@@ -307,7 +343,7 @@ export function buildUnifiedPdfTemplateData(
                 </div>
                 ${
                   dataUrl
-                    ? `<div class="evidence-img-wrap"><img src="${dataUrl}" alt="${escapeHtml(altText)}" />${bboxOverlay}</div>`
+                    ? `<div class="evidence-img-stage"><div class="evidence-img-wrap"><img src="${dataUrl}" alt="${escapeHtml(altText)}" />${bboxOverlay}</div></div>`
                     : `<div class="evidence-unavailable">${escapeHtml(
                         !includeScreenshots
                           ? isRTL

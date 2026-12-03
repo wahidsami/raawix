@@ -1,0 +1,261 @@
+{
+  "generatedAt": "2026-12-03T01:33:23.277Z",
+  "scanId": "scan_bad_demo_m125_demo",
+  "totalOverlays": 47,
+  "allWithinBounds": true,
+  "usesShrinkToFitContainer": true,
+  "samples": [
+    {
+      "evidenceId": "EV-0002",
+      "occurrenceId": "WC-001-004-OCC-001-9209f6",
+      "wcagId": "4.1.2",
+      "bbox": {
+        "x": 173,
+        "y": 1688.58,
+        "width": 480,
+        "height": 40,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 2552,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "overlay": {
+        "leftPct": 13.515625,
+        "topPct": 66.16692789968653,
+        "widthPct": 37.5,
+        "heightPct": 1.5673981191222568,
+        "cssText": "left:13.52%;top:66.17%;width:37.50%;height:1.57%;min-width:6px;min-height:6px;"
+      }
+    },
+    {
+      "evidenceId": "EV-0003",
+      "occurrenceId": "WC-001-004-OCC-002-98f296",
+      "wcagId": "4.1.2",
+      "bbox": {
+        "x": 173,
+        "y": 1778.89,
+        "width": 480,
+        "height": 40,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 2552,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "overlay": {
+        "leftPct": 13.515625,
+        "topPct": 69.7057210031348,
+        "widthPct": 37.5,
+        "heightPct": 1.5673981191222568,
+        "cssText": "left:13.52%;top:69.71%;width:37.50%;height:1.57%;min-width:6px;min-height:6px;"
+      }
+    },
+    {
+      "evidenceId": "EV-0004",
+      "occurrenceId": "WC-001-004-OCC-003-48574f",
+      "wcagId": "4.1.2",
+      "bbox": {
+        "x": 173,
+        "y": 1896.95,
+        "width": 480,
+        "height": 41,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 2552,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "overlay": {
+        "leftPct": 13.515625,
+        "topPct": 74.33189655172414,
+        "widthPct": 37.5,
+        "heightPct": 1.6065830721003136,
+        "cssText": "left:13.52%;top:74.33%;width:37.50%;height:1.61%;min-width:6px;min-height:6px;"
+      }
+    },
+    {
+      "evidenceId": "EV-0005",
+      "occurrenceId": "WC-001-004-OCC-004-bdf161",
+      "wcagId": "4.1.2",
+      "bbox": {
+        "x": 177,
+        "y": 1963.95,
+        "width": 13,
+        "height": 13,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 2552,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "overlay": {
+        "leftPct": 13.828125,
+        "topPct": 76.95728840125392,
+        "widthPct": 1.015625,
+        "heightPct": 0.5094043887147335,
+        "cssText": "left:13.83%;top:76.96%;width:1.02%;height:0.51%;min-width:6px;min-height:6px;"
+      }
+    },
+    {
+      "evidenceId": "EV-0001",
+      "occurrenceId": "WC-001-001-OCC-001-e38d6b",
+      "wcagId": "1.1.1",
+      "bbox": {
+        "x": 173,
+        "y": 581.45,
+        "width": 720,
+        "height": 483.69,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 2552,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "overlay": {
+        "leftPct": 13.515625,
+        "topPct": 22.784090909090914,
+        "widthPct": 56.25,
+        "heightPct": 18.953369905956112,
+        "cssText": "left:13.52%;top:22.78%;width:56.25%;height:18.95%;min-width:6px;min-height:6px;"
+      }
+    },
+    {
+      "evidenceId": "EV-0026",
+      "occurrenceId": "WC-001-009-OCC-001-e7625b",
+      "wcagId": "1.4.3",
+      "bbox": {
+        "x": 173,
+        "y": 401.42,
+        "width": 840,
+        "height": 89.72,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 2552,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "overlay": {
+        "leftPct": 13.515625,
+        "topPct": 15.72962382445141,
+        "widthPct": 65.625,
+        "heightPct": 3.5156739811912225,
+        "cssText": "left:13.52%;top:15.73%;width:65.63%;height:3.52%;min-width:6px;min-height:6px;"
+      }
+    },
+    {
+      "evidenceId": "EV-0027",
+      "occurrenceId": "WC-001-009-OCC-002-1ba6cd",
+      "wcagId": "1.4.3",
+      "bbox": {
+        "x": 173,
+        "y": 511.14,
+        "width": 103.19,
+        "height": 46.31,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 2552,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "overlay": {
+        "leftPct": 13.515625,
+        "topPct": 20.02899686520376,
+        "widthPct": 8.061718749999999,
+        "heightPct": 1.8146551724137931,
+        "cssText": "left:13.52%;top:20.03%;width:8.06%;height:1.81%;min-width:6px;min-height:6px;"
+      }
+    },
+    {
+      "evidenceId": "EV-0028",
+      "occurrenceId": "WC-001-009-OCC-003-2018b4",
+      "wcagId": "1.4.3",
+      "bbox": {
+        "x": 173,
+        "y": 2007.55,
+        "width": 220.23,
+        "height": 44.31,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 2552,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "overlay": {
+        "leftPct": 13.515625,
+        "topPct": 78.66575235109717,
+        "widthPct": 17.20546875,
+        "heightPct": 1.7362852664576804,
+        "cssText": "left:13.52%;top:78.67%;width:17.21%;height:1.74%;min-width:6px;min-height:6px;"
+      }
+    },
+    {
+      "evidenceId": "EV-0029",
+      "occurrenceId": "WC-001-009-OCC-004-367010",
+      "wcagId": "1.4.3",
+      "bbox": {
+        "x": 173,
+        "y": 2288.42,
+        "width": 103.19,
+        "height": 44.31,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 2552,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "overlay": {
+        "leftPct": 13.515625,
+        "topPct": 89.67163009404389,
+        "widthPct": 8.061718749999999,
+        "heightPct": 1.7362852664576804,
+        "cssText": "left:13.52%;top:89.67%;width:8.06%;height:1.74%;min-width:6px;min-height:6px;"
+      }
+    },
+    {
+      "evidenceId": "EV-0030",
+      "occurrenceId": "WC-001-009-OCC-005-870eeb",
+      "wcagId": "1.4.3",
+      "bbox": {
+        "x": 120,
+        "y": 2498.33,
+        "width": 509.05,
+        "height": 21.75,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 2552,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "overlay": {
+        "leftPct": 9.375,
+        "topPct": 97.8969435736677,
+        "widthPct": 39.76953125,
+        "heightPct": 0.8522727272727272,
+        "cssText": "left:9.38%;top:97.90%;width:39.77%;height:0.85%;min-width:6px;min-height:6px;"
+      }
+    },
+    {
+      "evidenceId": "EV-0031",
+      "occurrenceId": "WC-001-013-OCC-001-559f30",
+      "wcagId": "2.4.13",
+      "bbox": {
+        "x": 816.38,
+        "y": 30.08,
+        "width": 53.7,
+        "height": 20,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 2552,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "overlay": {
+        "leftPct": 63.7796875,
+        "topPct": 1.1786833855799372,
+        "widthPct": 4.1953125,
+        "heightPct": 0.7836990595611284,
+        "cssText": "left:63.78%;top:1.18%;width:4.20%;height:0.78%;min-width:6px;min-height:6px;"
+      }
+    },
+    {
+      "evidenceId": "EV-0032",
+      "occurrenceId": "WC-001-013-OCC-002-01b038",
+      "wcagId": "2.4.13",
+      "bbox": {
+        "x": 886.08,
+        "y": 30.08,
+        "width": 108.17,
+        "height": 20,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 2552,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "overlay": {
+        "leftPct": 69.22500000000001,
+        "topPct": 1.1786833855799372,
+        "widthPct": 8.45078125,
+        "heightPct": 0.7836990595611284,
+        "cssText": "left:69.23%;top:1.18%;width:8.45%;height:0.78%;min-width:6px;min-height:6px;"
+      }
+    }
+  ]
+}

@@ -342,9 +342,10 @@
     .severity-info { background: #f3f4f6; color: #374151; border: 1px solid #e5e7eb; }
     .visual-evidence-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-top: 14px; }
     .visual-evidence-card { border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px; background: #ffffff; break-inside: avoid; }
-    .evidence-img-wrap { position: relative; width: 100%; overflow: hidden; border: 1px solid #d1d5db; border-radius: 4px; background: #f9fafb; margin: 8px 0; }
-    .evidence-img-wrap img { display: block; width: 100%; height: auto; max-height: 190px; object-fit: contain; }
-    .evidence-bbox { position: absolute; border: 2px solid #dc2626; background: rgba(220, 38, 38, 0.16); pointer-events: none; }
+    .evidence-img-stage { display: flex; justify-content: center; align-items: flex-start; width: 100%; border: 1px solid #d1d5db; border-radius: 4px; background: #f9fafb; margin: 8px 0; overflow: hidden; }
+    .evidence-img-wrap { position: relative; display: inline-block; line-height: 0; max-width: 100%; }
+    .evidence-img-wrap img { display: block; width: auto; height: auto; max-width: 100%; max-height: 220px; }
+    .evidence-bbox { position: absolute; border: 2px solid #dc2626; background: rgba(220, 38, 38, 0.16); pointer-events: none; box-sizing: border-box; }
     .evidence-unavailable { padding: 14px; background: #f9fafb; border: 1px dashed #d1d5db; border-radius: 4px; font-size: 11px; color: #6b7280; margin: 8px 0; }
     .section-block { margin-top: 22px; margin-bottom: 14px; }
     .section-block h3 { font-size: 16px; color: #059669; margin-bottom: 8px; border-bottom: 1px solid #e5e7eb; padding-bottom: 4px; }

@@ -1,0 +1,48 @@
+{
+  "generatedAt": "2026-12-03T01:33:23.278Z",
+  "scanId": "scan_bad_demo_m125_demo",
+  "metrics": {
+    "ruleEvaluations": 19,
+    "actionableRuleGroups": 6,
+    "actionableOccurrences": 47,
+    "failedOccurrences": 44,
+    "needsReviewOccurrences": 3,
+    "totalOccurrenceRecords": 60,
+    "severityBreakdownRuleLevel": {
+      "critical": 1,
+      "high": 4,
+      "moderate": 0,
+      "low": 1,
+      "info": 0,
+      "totalNonPass": 6
+    },
+    "severityBreakdownOccurrenceLevel": {
+      "critical": 4,
+      "high": 40,
+      "moderate": 0,
+      "low": 3,
+      "info": 0,
+      "totalNonPass": 47
+    }
+  },
+  "identityParity": {
+    "canonicalOccurrenceCount": 60,
+    "excelOccurrenceCount": 60,
+    "exactOccurrenceIdMatchExcel": true,
+    "allActionableOccurrenceIdsInPdfEn": true,
+    "allActionableOccurrenceIdsInPdfAr": true,
+    "visualEvidenceCount": 47,
+    "evidenceIdsSample": [
+      "EV-0002",
+      "EV-0003",
+      "EV-0004",
+      "EV-0005",
+      "EV-0001",
+      "EV-0026",
+      "EV-0027",
+      "EV-0028",
+      "EV-0029",
+      "EV-0030"
+    ]
+  }
+}

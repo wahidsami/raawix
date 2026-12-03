@@ -404,21 +404,28 @@ export const UnifiedScanReportView: React.FC<UnifiedScanReportViewProps> = ({
               <div className="text-xl font-bold mt-1">{report.coverage.pagesEvaluated}</div>
             </div>
             <div>
-              <div className="text-xs text-muted-foreground">{isRTL ? 'التكرارات الفردية' : 'Actionable Occurrences'}</div>
+              <div className="text-xs text-muted-foreground">{isRTL ? 'التكرارات الفردية القابلة للإجراء' : 'Actionable Occurrences'}</div>
               <div className="text-xl font-bold mt-1">
                 {report.occurrenceCounts?.actionableOccurrences ?? report.counts.actionableFindings}
               </div>
               <div className="text-[11px] text-muted-foreground mt-0.5">
-                {report.counts.actionableFindings} {isRTL ? 'تقييم قاعدة' : 'rule evals'}
+                {report.occurrenceCounts
+                  ? isRTL
+                    ? `${report.occurrenceCounts.failedOccurrences} فشل · ${report.occurrenceCounts.needsReviewOccurrences} مراجعة · ${report.occurrenceCounts.totalOccurrences} إجمالي`
+                    : `${report.occurrenceCounts.failedOccurrences} fail · ${report.occurrenceCounts.needsReviewOccurrences} review · ${report.occurrenceCounts.totalOccurrences} total`
+                  : `${report.counts.actionableFindings} ${isRTL ? 'مجموعة قواعد' : 'rule groups'}`}
               </div>
             </div>
             <div>
-              <div className="text-xs text-muted-foreground">{isRTL ? 'سجلات التقييم (بدون N/A)' : 'Evaluated (excl. N/A)'}</div>
+              <div className="text-xs text-muted-foreground">{isRTL ? 'تقييمات القواعد (بدون N/A)' : 'Rule Evaluations (excl. N/A)'}</div>
               <div className="text-xl font-bold mt-1">{report.counts.ruleEvaluationRecords}</div>
             </div>
             <div>
-              <div className="text-xs text-muted-foreground">{isRTL ? 'أنواع فريدة' : 'Unique Types'}</div>
-              <div className="text-xl font-bold mt-1">{report.counts.uniqueFindingTypes}</div>
+              <div className="text-xs text-muted-foreground">{isRTL ? 'مجموعات القواعد القابلة للإجراء' : 'Actionable Rule Groups'}</div>
+              <div className="text-xl font-bold mt-1">{report.counts.actionableFindings}</div>
+              <div className="text-[11px] text-muted-foreground mt-0.5">
+                {report.counts.uniqueFindingTypes} {isRTL ? 'نوعاً فريداً' : 'unique types'}
+              </div>
             </div>
           </div>
         </div>

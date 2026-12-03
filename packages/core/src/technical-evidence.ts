@@ -53,6 +53,7 @@ export interface AccessibilityEvidence {
   relatedLabelIds?: string[];
   computedBy: 'browser-accessibility-tree' | 'computed-dom' | 'rule-engine';
   verificationStatus: 'verified' | 'partial' | 'unavailable';
+  verificationNote?: string;
 }
 
 export interface ComputedStyleEvidence {
@@ -152,16 +153,68 @@ export interface TechnicalEvidenceBundle {
   completeness: {
     status: 'complete' | 'partial' | 'unavailable';
     unavailableReasons: string[];
+    isHistoricalFallback?: boolean;
+    optionalUnavailable?: string[];
   };
 }
 
 const SENSITIVE_ATTR_PATTERN =
-  /^(?:value|data-(?:token|secret|auth|key|password|otp|pin|session)|authorization)$/i;
-const SENSITIVE_FIELD_HINT =
-  /(?:password|passwd|pwd|otp|one-time|pin|token|secret|auth|bearer|ssn|cvv|cvc|credit|card)/i;
+  /^(?:value|data-(?:token|secret|auth|key|password|otp|pin|session|email|phone|user|name)|authorization)$/i;
+const SENSITIVE_QUERY_PARAM_PATTERN =
+  /^(?:token|auth|secret|key|api[_-]?key|apikey|password|passwd|pwd|otp|pin|session|sid|code|email|e-mail|phone|tel|mobile|name|full[_-]?name|user|username|bearer|jwt|sig|signature|access[_-]?token|refresh[_-]?token)$/i;
+const NON_PII_INPUT_BUTTON_TYPES = /\btype\s*=\s*["']?(?:submit|button|reset|image)["']?/i;
+const EMAIL_PATTERN = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}/g;
 
 /**
- * Redacts user-entered values, passwords, OTPs, and auth tokens from runtime HTML snippets
+ * Redacts sensitive query parameter values (tokens, emails, names, phones, OTPs, etc.) from URLs.
+ */
+export function redactSensitiveUrl(rawUrl: string | null | undefined): string {
+  if (!rawUrl || typeof rawUrl !== 'string') return '';
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return '';
+  try {
+    const isRelative = !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed);
+    const parsed = new URL(trimmed, 'https://redaction.invalid');
+    let changed = false;
+    for (const [key, val] of parsed.searchParams.entries()) {
+      if (
+        SENSITIVE_QUERY_PARAM_PATTERN.test(key) ||
+        EMAIL_PATTERN.test(val) ||
+        /^Bearer\s+/i.test(val)
+      ) {
+        parsed.searchParams.set(key, '[REDACTED]');
+        changed = true;
+      }
+      EMAIL_PATTERN.lastIndex = 0;
+    }
+    if (!changed) return trimmed;
+    if (isRelative) {
+      return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    }
+    return parsed.toString();
+  } catch {
+    return trimmed.replace(
+      /([?&])(token|auth|secret|key|api[_-]?key|password|otp|pin|session|code|email|phone|name|user)=([^&#]*)/gi,
+      '$1$2=[REDACTED]'
+    );
+  }
+}
+
+/**
+ * Redacts personal/sensitive tokens (emails, Bearer tokens, URL query secrets) from free text.
+ */
+export function redactSensitiveText(text: string | null | undefined): string {
+  if (!text || typeof text !== 'string') return '';
+  let out = text.replace(EMAIL_PATTERN, '[REDACTED_EMAIL]');
+  EMAIL_PATTERN.lastIndex = 0;
+  out = out.replace(/Bearer\s+[A-Za-z0-9\-._~+/]+=*/gi, 'Bearer [REDACTED]');
+  out = out.replace(/https?:\/\/[^\s"'<>]+/gi, (m) => redactSensitiveUrl(m));
+  return out;
+}
+
+/**
+ * Redacts user-entered values, PII, textarea contents, selected option values,
+ * passwords, OTPs, query params, and auth tokens from runtime HTML snippets
  * while preserving structural attributes needed for accessibility diagnostics.
  */
 export function redactSensitiveHtmlSnippet(snippet: string | null | undefined): string | null {
@@ -169,23 +222,47 @@ export function redactSensitiveHtmlSnippet(snippet: string | null | undefined): 
   let cleaned = snippet.trim();
   if (!cleaned) return null;
 
-  const isSensitiveControl =
-    /type\s*=\s*["']?(?:password|hidden)["']?/i.test(cleaned) || SENSITIVE_FIELD_HINT.test(cleaned);
+  const isActionButtonInput =
+    /^<input\b/i.test(cleaned) && NON_PII_INPUT_BUTTON_TYPES.test(cleaned);
 
-  if (isSensitiveControl) {
+  if (!isActionButtonInput) {
     cleaned = cleaned.replace(
-      /\bvalue\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi,
-      'value="[REDACTED]"'
+      /\bvalue\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi,
+      (_match, dq, sq, uq) => {
+        const rawVal = dq ?? sq ?? uq ?? '';
+        return rawVal === '' ? 'value=""' : 'value="[REDACTED]"';
+      }
     );
   }
 
+  // Redact <textarea> inner text
   cleaned = cleaned.replace(
-    /\b(data-(?:token|secret|auth|key|password|otp|pin|session)|authorization)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi,
+    /(<textarea\b[^>]*>)([\s\S]*?)(<\/textarea>)/gi,
+    (_m, open, inner, close) => `${open}${String(inner).trim() ? '[REDACTED]' : ''}${close}`
+  );
+
+  // Redact <option> inner text inside <select>/<option> snippets
+  cleaned = cleaned.replace(
+    /(<option\b[^>]*>)([\s\S]*?)(<\/option>)/gi,
+    (_m, open, inner, close) => `${open}${String(inner).trim() ? '[REDACTED]' : ''}${close}`
+  );
+
+  // Redact sensitive data-* and authorization attributes
+  cleaned = cleaned.replace(
+    /\b(data-(?:token|secret|auth|key|password|otp|pin|session|email|phone|user|name)|authorization)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi,
     '$1="[REDACTED]"'
   );
 
-  // Also redact Bearer / JWT-like tokens if embedded anywhere in snippet text
-  cleaned = cleaned.replace(/Bearer\s+[A-Za-z0-9\-._~+/]+=*/gi, 'Bearer [REDACTED]');
+  // Redact sensitive query parameters in href/src/action attributes
+  cleaned = cleaned.replace(
+    /\b(href|src|action)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi,
+    (_m, attr, dq, sq) => {
+      const val = dq ?? sq ?? '';
+      return `${attr}="${redactSensitiveUrl(val)}"`;
+    }
+  );
+
+  cleaned = redactSensitiveText(cleaned);
 
   return cleaned.slice(0, 400);
 }
@@ -199,16 +276,21 @@ export function extractSafeAttributes(snippet: string | null | undefined): Recor
   const openTagMatch = snippet.match(/^<[a-zA-Z0-9-]+\s+([^>]+)>/);
   if (!openTagMatch) return attrs;
   const attrStr = openTagMatch[1];
-  const isSensitiveControl =
-    /type\s*=\s*["']?(?:password|hidden)["']?/i.test(snippet) || SENSITIVE_FIELD_HINT.test(snippet);
+  const isActionButtonInput =
+    /^<input\b/i.test(snippet.trim()) && NON_PII_INPUT_BUTTON_TYPES.test(snippet);
 
   const re = /([a-zA-Z0-9_:-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(attrStr)) !== null) {
     const name = m[1];
     const val = m[2] ?? m[3] ?? m[4] ?? null;
-    if (SENSITIVE_ATTR_PATTERN.test(name) && (name.toLowerCase() !== 'value' || isSensitiveControl)) {
-      attrs[name] = val !== null ? '[REDACTED]' : null;
+    const lower = name.toLowerCase();
+    if (SENSITIVE_ATTR_PATTERN.test(name) && (lower !== 'value' || !isActionButtonInput)) {
+      attrs[name] = val !== null && val !== '' ? '[REDACTED]' : val;
+    } else if ((lower === 'href' || lower === 'src' || lower === 'action') && val !== null) {
+      attrs[name] = redactSensitiveUrl(val);
+    } else if (val !== null) {
+      attrs[name] = redactSensitiveText(val);
     } else {
       attrs[name] = val;
     }
@@ -401,7 +483,7 @@ export function buildTechnicalEvidenceBundle(input: BuildTechnicalEvidenceInput)
           attributes: Object.keys(safeAttrs).length > 0 ? safeAttrs : undefined,
           parentContext:
             typeof meta.nearbyText === 'string'
-              ? { relevantText: meta.nearbyText }
+              ? { relevantText: redactSensitiveText(meta.nearbyText) }
               : undefined,
           sourceType: 'runtime-dom',
           captureTimestamp: capturedAt,
@@ -430,6 +512,15 @@ export function buildTechnicalEvidenceBundle(input: BuildTechnicalEvidenceInput)
       ? (meta.evaluatedMechanisms as string[])
       : ['label[for]', 'wrapping <label>', 'aria-label', 'aria-labelledby', 'title'];
     const controlType = typeof meta.controlType === 'string' ? meta.controlType : input.elementTag || 'control';
+    const computedBy =
+      meta.computedBy === 'browser-accessibility-tree' ? 'browser-accessibility-tree' : 'computed-dom';
+    const safeAccessibleName = redactSensitiveText(input.accessibleName || '');
+    const verificationStatus: 'verified' | 'partial' =
+      computedBy === 'browser-accessibility-tree' && input.accessibleName !== null ? 'verified' : 'partial';
+    const verificationNote =
+      computedBy === 'browser-accessibility-tree'
+        ? 'Browser accessibility tree inspection'
+        : 'DOM-derived accessible-name computation — partial verification';
     accessibilityEvidence = {
       role:
         typeof meta.computedRole === 'string'
@@ -443,17 +534,18 @@ export function buildTechnicalEvidenceBundle(input: BuildTechnicalEvidenceInput)
                 : input.elementTag === 'button'
                   ? 'button'
                   : 'textbox',
-      accessibleName: input.accessibleName || '',
+      accessibleName: safeAccessibleName,
       focusable: typeof meta.focusable === 'boolean' ? meta.focusable : true,
       namingMechanism: typeof meta.namingMechanism === 'string' ? meta.namingMechanism : 'none',
       evaluatedMechanisms,
-      computedBy: meta.computedBy === 'browser-accessibility-tree' ? 'browser-accessibility-tree' : 'computed-dom',
-      verificationStatus: input.accessibleName === null ? 'partial' : 'verified',
+      computedBy,
+      verificationStatus,
+      verificationNote,
     };
     provenance.push({
       section: 'accessibility',
       category: 'computed',
-      method: `Accessible-name computation (${accessibilityEvidence.computedBy})`,
+      method: verificationNote,
     });
     interactionTrace = {
       traceId: `trace-${input.occurrenceId}`,
@@ -463,7 +555,7 @@ export function buildTechnicalEvidenceBundle(input: BuildTechnicalEvidenceInput)
           action: 'Inspect accessible name & label associations',
           targetSelector: input.selector || undefined,
           expected: 'Non-empty accessible name via label, aria-label, or aria-labelledby',
-          observed: input.accessibleName ? `"${input.accessibleName}"` : '(empty) — no label or ARIA name found',
+          observed: safeAccessibleName ? `"${safeAccessibleName}"` : '(empty) — no label or ARIA name found',
           result: input.status === 'pass' ? 'pass' : input.status === 'fail' ? 'fail' : 'needs_review',
           screenshotEvidenceId: input.evidenceIds[0],
           timestamp: capturedAt,
@@ -477,21 +569,24 @@ export function buildTechnicalEvidenceBundle(input: BuildTechnicalEvidenceInput)
     });
   } else if (wcag === '1.1.1') {
     const altState = typeof meta.altState === 'string' ? meta.altState : safeAttrs.alt === undefined ? 'missing' : 'empty';
+    const safeAltName = redactSensitiveText(input.accessibleName || '');
+    const safeImgSrc = redactSensitiveUrl(typeof meta.src === 'string' ? meta.src : safeAttrs.src || '');
     accessibilityEvidence = {
       role: 'img',
-      accessibleName: input.accessibleName || '',
+      accessibleName: safeAltName,
       properties: {
         altState,
         decorative: Boolean(meta.decorative),
-        src: typeof meta.src === 'string' ? meta.src : safeAttrs.src || '',
+        src: safeImgSrc,
       },
       computedBy: 'computed-dom',
-      verificationStatus: 'verified',
+      verificationStatus: 'partial',
+      verificationNote: 'DOM-derived accessible-name computation — partial verification',
     };
     provenance.push({
       section: 'accessibility',
       category: 'computed',
-      method: 'DOM image alternative attribute & context inspection',
+      method: 'DOM-derived image alternative attribute inspection — partial verification',
     });
   } else if (wcag === '1.4.3') {
     const fg = typeof meta.textColor === 'string' ? meta.textColor : undefined;
@@ -587,18 +682,21 @@ export function buildTechnicalEvidenceBundle(input: BuildTechnicalEvidenceInput)
   } else if (wcag === '2.4.4') {
     accessibilityEvidence = {
       role: 'link',
-      accessibleName: typeof meta.linkText === 'string' ? meta.linkText : input.accessibleName || '',
+      accessibleName: redactSensitiveText(
+        typeof meta.linkText === 'string' ? meta.linkText : input.accessibleName || ''
+      ),
       properties: {
-        href: typeof meta.href === 'string' ? meta.href : safeAttrs.href || '',
-        nearbyText: typeof meta.nearbyText === 'string' ? meta.nearbyText : '',
+        href: redactSensitiveUrl(typeof meta.href === 'string' ? meta.href : safeAttrs.href || ''),
+        nearbyText: redactSensitiveText(typeof meta.nearbyText === 'string' ? meta.nearbyText : ''),
       },
       computedBy: 'computed-dom',
-      verificationStatus: 'verified',
+      verificationStatus: 'partial',
+      verificationNote: 'DOM-derived accessible-name computation — partial verification',
     };
     provenance.push({
       section: 'accessibility',
       category: 'computed',
-      method: 'Anchor text, aria-label, and enclosing parent text extraction',
+      method: 'DOM-derived link text & context inspection — partial verification',
     });
   }
 
@@ -613,11 +711,14 @@ export function buildTechnicalEvidenceBundle(input: BuildTechnicalEvidenceInput)
     available: false,
     reason: 'Original application source mapping unavailable',
   };
-  provenance.push({
-    section: 'source-mapping',
-    category: 'source-mapped',
-    method: 'Unavailable (public/runtime DOM scan without verified repository source map)',
-  });
+  // Do not add 'source-mapped' provenance when sourceMapping.available === false.
+
+  if (accessibilityEvidence?.verificationStatus === 'partial') {
+    unavailableReasons.push(
+      accessibilityEvidence.verificationNote ||
+        'DOM-derived accessible-name computation — partial verification'
+    );
+  }
 
   const completenessStatus: 'complete' | 'partial' | 'unavailable' =
     input.isHistoricalFallback
@@ -636,7 +737,7 @@ export function buildTechnicalEvidenceBundle(input: BuildTechnicalEvidenceInput)
     pageId: `page-${input.pageNumber}`,
     capturedAt,
     captureContext: {
-      pageUrl: input.pageUrl,
+      pageUrl: redactSensitiveUrl(input.pageUrl),
       viewportWidth: input.boundingBox?.viewportWidth,
       viewportHeight: input.boundingBox?.viewportHeight,
       deviceScaleFactor: input.boundingBox?.deviceScaleFactor,
@@ -652,6 +753,8 @@ export function buildTechnicalEvidenceBundle(input: BuildTechnicalEvidenceInput)
     completeness: {
       status: completenessStatus,
       unavailableReasons,
+      isHistoricalFallback: Boolean(input.isHistoricalFallback),
+      optionalUnavailable: ['Original application source mapping unavailable'],
     },
   };
 }
