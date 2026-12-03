@@ -6,6 +6,7 @@ export interface RGB {
   r: number;
   g: number;
   b: number;
+  a?: number;
 }
 
 /**
@@ -23,18 +24,40 @@ export function hexToRgb(hex: string): RGB | null {
 }
 
 /**
- * Parse rgb/rgba string to RGB
+ * Parse rgb/rgba string to RGB (preserving alpha when present)
  */
 export function rgbStringToRgb(rgb: string): RGB | null {
-  const match = rgb.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+  const match = rgb.match(/rgba?\(\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*[,\s]\s*([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)/i);
   if (match) {
+    let a = 1;
+    if (match[4] !== undefined) {
+      a = match[4].endsWith('%') ? parseFloat(match[4]) / 100 : parseFloat(match[4]);
+      if (!Number.isFinite(a)) a = 1;
+      a = Math.max(0, Math.min(1, a));
+    }
     return {
-      r: parseInt(match[1], 10),
-      g: parseInt(match[2], 10),
-      b: parseInt(match[3], 10),
+      r: Math.round(parseFloat(match[1])),
+      g: Math.round(parseFloat(match[2])),
+      b: Math.round(parseFloat(match[3])),
+      a,
     };
   }
   return null;
+}
+
+/**
+ * Alpha-composite foreground/translucent layer over an opaque background RGB.
+ */
+export function compositeOver(fg: RGB, bg: RGB): RGB {
+  const a = fg.a ?? 1;
+  if (a >= 0.999) return { r: fg.r, g: fg.g, b: fg.b, a: 1 };
+  if (a <= 0.001) return { r: bg.r, g: bg.g, b: bg.b, a: 1 };
+  return {
+    r: Math.round(fg.r * a + bg.r * (1 - a)),
+    g: Math.round(fg.g * a + bg.g * (1 - a)),
+    b: Math.round(fg.b * a + bg.b * (1 - a)),
+    a: 1,
+  };
 }
 
 /**

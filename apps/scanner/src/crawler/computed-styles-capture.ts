@@ -1,6 +1,6 @@
 import type { Page } from 'playwright';
 import type { ComputedStyleData, ComputedContrastEvidence } from '@raawi-x/core';
-import { parseColor, getContrastRatio } from '@raawi-x/rules';
+import { parseColor, compositeOver, getContrastRatio } from '@raawi-x/rules';
 
 export async function captureComputedStyles(page: Page): Promise<ComputedStyleData> {
   const result: ComputedStyleData = {
@@ -18,7 +18,7 @@ export async function captureComputedStyles(page: Page): Promise<ComputedStyleDa
       const docW = Math.max(document.documentElement.scrollWidth || vw, vw);
       const docH = Math.max(document.documentElement.scrollHeight || vh, vh);
 
-      function getSelector(el: Element): string {
+      function getSelectorSegment(el: Element): string {
         if (el.id) return `#${CSS.escape ? CSS.escape(el.id) : el.id}`;
         let base = el.tagName.toLowerCase();
         if (el.className && typeof el.className === 'string') {
@@ -38,11 +38,24 @@ export async function captureComputedStyles(page: Page): Promise<ComputedStyleDa
         return base;
       }
 
+      function getSelector(el: Element): string {
+        if (el.id) return `#${CSS.escape ? CSS.escape(el.id) : el.id}`;
+        const parts: string[] = [];
+        let cur: Element | null = el;
+        while (cur && cur.nodeType === 1 && cur.tagName.toLowerCase() !== 'html') {
+          const seg = getSelectorSegment(cur);
+          parts.unshift(seg);
+          if (cur.id || parts.length >= 4 || cur.tagName.toLowerCase() === 'body') break;
+          cur = cur.parentElement;
+        }
+        return parts.join(' > ') || el.tagName.toLowerCase();
+      }
+
       function getDomPath(el: Element): string {
         const parts: string[] = [];
         let cur: Element | null = el;
         while (cur && cur.nodeType === 1 && parts.length < 8) {
-          parts.unshift(getSelector(cur));
+          parts.unshift(getSelectorSegment(cur));
           if (cur.id) break;
           cur = cur.parentElement;
         }
@@ -78,11 +91,13 @@ export async function captureComputedStyles(page: Page): Promise<ComputedStyleDa
 
       const focusResults = focusCandidates.map((el) => {
         const initialStyle = window.getComputedStyle(el);
-        const initialOutline = initialStyle.outlineStyle;
-        const initialOutlineWidth = initialStyle.outlineWidth;
-        const initialOutlineColor = initialStyle.outlineColor;
         const initialBoxShadow = initialStyle.boxShadow;
         const initialBorderColor = initialStyle.borderColor;
+        const initialBorderWidth = initialStyle.borderWidth;
+        const initialBorderStyle = initialStyle.borderStyle;
+        const initialBg = initialStyle.backgroundColor;
+        const initialColor = initialStyle.color;
+        const initialTextDec = initialStyle.textDecorationLine;
 
         let hasVisibleIndicator = false;
         const methods: string[] = [];
@@ -102,7 +117,13 @@ export async function captureComputedStyles(page: Page): Promise<ComputedStyleDa
             focusedStyle.boxShadow !== initialBoxShadow;
 
           const hasBorderChange =
-            focusedStyle.borderColor !== initialBorderColor;
+            focusedStyle.borderColor !== initialBorderColor ||
+            focusedStyle.borderWidth !== initialBorderWidth ||
+            focusedStyle.borderStyle !== initialBorderStyle;
+
+          const hasBackgroundChange = focusedStyle.backgroundColor !== initialBg;
+          const hasColorChange = focusedStyle.color !== initialColor;
+          const hasTextDecorationChange = focusedStyle.textDecorationLine !== initialTextDec;
 
           if (hasOutline) {
             hasVisibleIndicator = true;
@@ -115,6 +136,18 @@ export async function captureComputedStyles(page: Page): Promise<ComputedStyleDa
           if (hasBorderChange) {
             hasVisibleIndicator = true;
             methods.push('border');
+          }
+          if (hasBackgroundChange) {
+            hasVisibleIndicator = true;
+            methods.push('background');
+          }
+          if (hasColorChange) {
+            hasVisibleIndicator = true;
+            methods.push('color');
+          }
+          if (hasTextDecorationChange) {
+            hasVisibleIndicator = true;
+            methods.push('text-decoration');
           }
 
           const item = {
@@ -173,26 +206,29 @@ export async function captureComputedStyles(page: Page): Promise<ComputedStyleDa
         const fontWeight = style.fontWeight;
 
         let current: Element | null = el;
-        let resolvedBg = '';
+        const bgStack: string[] = [];
         let isUndetermined = false;
 
-        while (current && current !== document.documentElement) {
+        while (current) {
           const cStyle = window.getComputedStyle(current);
-          const bg = cStyle.backgroundColor;
-          if (bg && bg !== 'transparent' && bg !== 'rgba(0, 0, 0, 0)') {
-            resolvedBg = bg;
-            break;
-          }
           if (cStyle.backgroundImage && cStyle.backgroundImage !== 'none') {
             isUndetermined = true;
             break;
           }
+          const bg = cStyle.backgroundColor;
+          if (bg && bg !== 'transparent' && bg !== 'rgba(0, 0, 0, 0)') {
+            bgStack.push(bg);
+            const alphaMatch = bg.match(/rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\s*\)/i);
+            const alpha = alphaMatch ? parseFloat(alphaMatch[1]) : 1;
+            if (alpha >= 0.999) {
+              break;
+            }
+          }
+          if (current === document.documentElement) break;
           current = current.parentElement;
         }
 
-        if (!resolvedBg && !isUndetermined) {
-          resolvedBg = 'rgb(255, 255, 255)';
-        }
+        const resolvedBg = bgStack[0] || 'rgb(255, 255, 255)';
 
         const pxMatch = fontSize.match(/^([\d.]+)px$/);
         const px = pxMatch ? parseFloat(pxMatch[1]) : 16;
@@ -206,7 +242,8 @@ export async function captureComputedStyles(page: Page): Promise<ComputedStyleDa
           htmlSnippet: el.outerHTML.slice(0, 300),
           text: (el.textContent || '').trim().slice(0, 100),
           textColor,
-          backgroundColor: resolvedBg || 'transparent',
+          backgroundColor: resolvedBg,
+          bgStack,
           isUndetermined,
           fontSize,
           fontWeight,
@@ -396,11 +433,30 @@ export async function captureComputedStyles(page: Page): Promise<ComputedStyleDa
       evaluatedCount: rawData.contrast.length,
       sampledElements: rawData.contrast.map((c: any) => {
         let contrastRatio: number | null = null;
-        if (!c.isUndetermined && c.textColor && c.backgroundColor) {
-          const textRgb = parseColor(c.textColor);
-          const bgRgb = parseColor(c.backgroundColor);
-          if (textRgb && bgRgb) {
-            contrastRatio = getContrastRatio(textRgb, bgRgb);
+        let effectiveBgStr = c.backgroundColor;
+        let effectiveTextStr = c.textColor;
+
+        if (!c.isUndetermined && c.textColor) {
+          // Composite background stack bottom-up starting from opaque white base
+          let compositedBg: { r: number; g: number; b: number; a?: number } = { r: 255, g: 255, b: 255, a: 1 };
+          const stack: string[] = Array.isArray(c.bgStack) && c.bgStack.length > 0
+            ? c.bgStack
+            : c.backgroundColor
+              ? [c.backgroundColor]
+              : [];
+          for (let i = stack.length - 1; i >= 0; i--) {
+            const parsedLayer = parseColor(stack[i]);
+            if (parsedLayer) {
+              compositedBg = compositeOver(parsedLayer, compositedBg);
+            }
+          }
+          effectiveBgStr = `rgb(${compositedBg.r}, ${compositedBg.g}, ${compositedBg.b})`;
+
+          const rawTextRgb = parseColor(c.textColor);
+          if (rawTextRgb) {
+            const compositedText = compositeOver(rawTextRgb, compositedBg);
+            effectiveTextStr = `rgb(${compositedText.r}, ${compositedText.g}, ${compositedText.b})`;
+            contrastRatio = getContrastRatio(compositedText, compositedBg);
           }
         }
 
@@ -410,8 +466,8 @@ export async function captureComputedStyles(page: Page): Promise<ComputedStyleDa
           tagName: c.tagName,
           htmlSnippet: c.htmlSnippet,
           text: c.text,
-          textColor: c.textColor,
-          backgroundColor: c.backgroundColor,
+          textColor: effectiveTextStr,
+          backgroundColor: effectiveBgStr,
           contrastRatio,
           fontSize: c.fontSize,
           fontWeight: c.fontWeight,

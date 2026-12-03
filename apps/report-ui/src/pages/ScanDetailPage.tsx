@@ -2284,13 +2284,13 @@ export default function ScanDetailPage() {
               <img
                 src={selectedImage}
                 alt="Vision finding screenshot"
-                className="max-w-full max-h-[90vh] rounded-md border border-border shadow-md block"
+                className="max-w-full max-h-[85vh] w-auto h-auto rounded-md border border-border shadow-md block"
                 onClick={(e) => e.stopPropagation()}
                 onError={() => setSelectedImageError(t('scanMonitor.failedLoadScreenshot'))}
               />
               {selectedHighlightBox && (
                 <div
-                  className="absolute border-2 border-red-500 bg-red-500/20 pointer-events-none rounded transition-all"
+                  className="absolute border-2 border-red-600 bg-transparent pointer-events-none rounded-[2px] shadow-[0_0_0_1px_rgba(255,255,255,0.85)] transition-all"
                   style={{
                     left: `${selectedHighlightBox.x}%`,
                     top: `${selectedHighlightBox.y}%`,
@@ -2299,7 +2299,14 @@ export default function ScanDetailPage() {
                   }}
                 >
                   {selectedHighlightBox.label && (
-                    <span className="absolute -top-6 left-0 bg-red-600 text-white text-[11px] font-semibold px-1.5 py-0.5 rounded shadow">
+                    <span
+                      dir="ltr"
+                      className={`absolute ${
+                        selectedHighlightBox.y >= 4 ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
+                      } ${
+                        selectedHighlightBox.x > 75 ? 'right-0' : 'left-0'
+                      } whitespace-nowrap w-max bg-red-600 text-white text-[11px] font-semibold leading-tight px-2 py-0.5 rounded shadow-md`}
+                    >
                       {selectedHighlightBox.label}
                     </span>
                   )}

@@ -1298,3 +1298,19 @@
 - [x] Remediate discovered gaps: sampling budget disclosure (`unified-report-builder.ts`), unique `getSelector` + `getSelectorSegment` / `lookupBbox` matching (`packages/rules/src/wcag-rules.ts`), and `raawix_token` lookup (`FindingsPage.tsx`).
 - [x] Re-run all builds (`@raawi-x/core`, `@raawi-x/rules`, `@raawi-x/scanner`, `@raawi-x/report-ui`) and tests (`39/39` files, `315/315` scanner tests; `13/13` Playwright Axe tests).
 - [x] Assemble `mission-12-4-1-evidence/` and `RAAWI_MISSION_12_4_1_ACCEPTANCE_EVIDENCE_REPORT.md` and push to `origin/feature/semantic-core`.
+
+---
+
+# Tasks — Mission 12.4.2: Bad DOM Accuracy Audit & Visual Annotation Calibration
+
+**Mission ID:** `RAAWI-MISSION-12.4.2`  
+**Branch:** `feature/semantic-core`
+
+- [x] Establish Bad DOM ground-truth inventory from live `https://bad-demo.unifinitylab.com/` source (`D-01`..`D-09`).
+- [x] Audit every reported occurrence (`4.1.2`, `1.1.1`, `1.4.3`, `2.4.7`, `2.4.13`, `2.4.4`) and build occurrence-by-occurrence accuracy matrix.
+- [x] Fix WCAG `2.4.7` Level `AA` across `wcag-metadata.ts`, `wcag-rules.ts`, and `wcag-rule-registry.ts`.
+- [x] Fix contrast alpha-compositing (`compositeOver` in `contrast.ts` and `bgStack` in `computed-styles-capture.ts`, eliminating `#lang-toggle-btn` `1.00:1` false positive -> `14.36:1`).
+- [x] Fix `computed-styles-capture.ts` `getSelector` uniqueness (`29/29` single-match) and focus property detection (`background`, `color`, `borderWidth/Style`, `textDecorationLine`).
+- [x] Fix `wcag2413Rule` conditional evaluation (`na` when zero focus indicators exist).
+- [x] Calibrate screenshot modal pointer (`whitespace-nowrap w-max`, transparent fill, shrink-to-fit `inline-block`, boundary-aware placement) in `ScanDetailPage.tsx` and `FindingsPage.tsx`, and clarify occurrence vs DOM target counts in `UnifiedScanReportView.tsx`.
+- [x] Add 12-case regression suite (`mission-12-4-2-accuracy-regression.test.ts`), verify builds & tests (`40/40` files / `323/323` tests; `13/13` Playwright Axe tests), and push `RAAWI_MISSION_12_4_2_BAD_DOM_ACCURACY_AND_ANNOTATION_REPORT.md` + `mission-12-4-2-evidence/`.

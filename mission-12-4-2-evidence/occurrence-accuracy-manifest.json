@@ -1,0 +1,852 @@
+{
+  "scanId": "scan_bad_demo_m1242",
+  "postFixCounts": {
+    "allRecords": 43,
+    "actionableOccurrences": 29,
+    "uniquePhysicalDomTargetsInActionable": 20,
+    "ruleEvaluationRecords": 26,
+    "wcag247Level": "AA",
+    "wcag2413Status": "na",
+    "wcag2413Occurrences": 0
+  },
+  "langToggleAlphaCompositingVerification": {
+    "selector": "#lang-toggle-btn",
+    "domPath": "#lang-toggle-btn",
+    "tagName": "button",
+    "htmlSnippet": "<button type=\"button\" class=\"btn-lang-toggle\" id=\"lang-toggle-btn\" data-i18n=\"langToggle\">العربية</button>",
+    "text": "العربية",
+    "textColor": "rgb(255, 255, 255)",
+    "backgroundColor": "rgb(34, 42, 59)",
+    "contrastRatio": 14.360394477296659,
+    "fontSize": "14.4px",
+    "fontWeight": "600",
+    "isLargeText": false,
+    "bbox": {
+      "x": 1010.25,
+      "y": 24.88,
+      "width": 61.72,
+      "height": 30,
+      "coordinateSpace": "document-css-pixels",
+      "viewportWidth": 1280,
+      "viewportHeight": 720,
+      "deviceScaleFactor": 1
+    }
+  },
+  "formGroundTruth": [
+    {
+      "selector": "#bad-name-input",
+      "tag": "input",
+      "type": "text",
+      "id": "bad-name-input",
+      "ariaLabel": null,
+      "ariaLabelledby": null,
+      "associatedLabelsCount": 0,
+      "title": null,
+      "placeholder": null
+    },
+    {
+      "selector": "#bad-email-input",
+      "tag": "input",
+      "type": "email",
+      "id": "bad-email-input",
+      "ariaLabel": null,
+      "ariaLabelledby": null,
+      "associatedLabelsCount": 0,
+      "title": null,
+      "placeholder": null
+    },
+    {
+      "selector": "#bad-program-select",
+      "tag": "select",
+      "type": "select",
+      "id": "bad-program-select",
+      "ariaLabel": null,
+      "ariaLabelledby": null,
+      "associatedLabelsCount": 0,
+      "title": null,
+      "placeholder": null
+    },
+    {
+      "selector": "#bad-consent",
+      "tag": "input",
+      "type": "checkbox",
+      "id": "bad-consent",
+      "ariaLabel": null,
+      "ariaLabelledby": null,
+      "associatedLabelsCount": 0,
+      "title": null,
+      "placeholder": null
+    }
+  ],
+  "selectorUniqueness": {
+    "totalChecked": 29,
+    "allUniqueSingleMatch": true,
+    "nonUnique": []
+  },
+  "tabNavigationSampleCount": 19,
+  "tabSequence": [
+    {
+      "tag": "a",
+      "id": null,
+      "text": "Services",
+      "outlineStyle": "none",
+      "outlineWidth": "0px",
+      "boxShadow": "none"
+    },
+    {
+      "tag": "a",
+      "id": null,
+      "text": "Assistance Form",
+      "outlineStyle": "none",
+      "outlineWidth": "0px",
+      "boxShadow": "none"
+    },
+    {
+      "tag": "button",
+      "id": "lang-toggle-btn",
+      "text": "العربية",
+      "outlineStyle": "none",
+      "outlineWidth": "0px",
+      "boxShadow": "none"
+    },
+    {
+      "tag": "a",
+      "id": null,
+      "text": "← Switch to Page A: Good DOM",
+      "outlineStyle": "none",
+      "outlineWidth": "0px",
+      "boxShadow": "none"
+    },
+    {
+      "tag": "a",
+      "id": null,
+      "text": "Click here",
+      "outlineStyle": "none",
+      "outlineWidth": "0px",
+      "boxShadow": "none"
+    },
+    {
+      "tag": "a",
+      "id": null,
+      "text": "Read more",
+      "outlineStyle": "none",
+      "outlineWidth": "0px",
+      "boxShadow": "none"
+    },
+    {
+      "tag": "a",
+      "id": null,
+      "text": "Details",
+      "outlineStyle": "none",
+      "outlineWidth": "0px",
+      "boxShadow": "none"
+    },
+    {
+      "tag": "a",
+      "id": null,
+      "text": "Details",
+      "outlineStyle": "none",
+      "outlineWidth": "0px",
+      "boxShadow": "none"
+    },
+    {
+      "tag": "a",
+      "id": null,
+      "text": "Details",
+      "outlineStyle": "none",
+      "outlineWidth": "0px",
+      "boxShadow": "none"
+    },
+    {
+      "tag": "input",
+      "id": "bad-name-input",
+      "text": "",
+      "outlineStyle": "none",
+      "outlineWidth": "0px",
+      "boxShadow": "none"
+    },
+    {
+      "tag": "input",
+      "id": "bad-email-input",
+      "text": "",
+      "outlineStyle": "none",
+      "outlineWidth": "0px",
+      "boxShadow": "none"
+    },
+    {
+      "tag": "select",
+      "id": "bad-program-select",
+      "text": "-- Choose an assistance track --\n       ",
+      "outlineStyle": "none",
+      "outlineWidth": "0px",
+      "boxShadow": "none"
+    },
+    {
+      "tag": "input",
+      "id": "bad-consent",
+      "text": "",
+      "outlineStyle": "none",
+      "outlineWidth": "0px",
+      "boxShadow": "none"
+    },
+    {
+      "tag": "a",
+      "id": null,
+      "text": "Click here",
+      "outlineStyle": "none",
+      "outlineWidth": "0px",
+      "boxShadow": "none"
+    },
+    {
+      "tag": "a",
+      "id": null,
+      "text": "Privacy",
+      "outlineStyle": "none",
+      "outlineWidth": "0px",
+      "boxShadow": "none"
+    },
+    {
+      "tag": "a",
+      "id": null,
+      "text": "Terms",
+      "outlineStyle": "none",
+      "outlineWidth": "0px",
+      "boxShadow": "none"
+    },
+    {
+      "tag": "a",
+      "id": null,
+      "text": "Feedback",
+      "outlineStyle": "none",
+      "outlineWidth": "0px",
+      "boxShadow": "none"
+    },
+    {
+      "tag": "a",
+      "id": null,
+      "text": "Services",
+      "outlineStyle": "none",
+      "outlineWidth": "0px",
+      "boxShadow": "none"
+    },
+    {
+      "tag": "a",
+      "id": null,
+      "text": "Assistance Form",
+      "outlineStyle": "none",
+      "outlineWidth": "0px",
+      "boxShadow": "none"
+    }
+  ],
+  "actionableOccurrences": [
+    {
+      "occurrenceId": "WC-001-004-OCC-001-2a47cd",
+      "wcagId": "4.1.2",
+      "level": "A",
+      "status": "fail",
+      "selector": "#bad-name-input",
+      "domPath": "#bad-name-input",
+      "diagnostic": "No accessible name found (no label[for=\"bad-name-input\"], no aria-label, no aria-labelledby)",
+      "boundingBox": {
+        "x": 173,
+        "y": 1565.89,
+        "width": 480,
+        "height": 40,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 2429,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "evidenceIds": [
+        "EV-0002"
+      ]
+    },
+    {
+      "occurrenceId": "WC-001-004-OCC-002-cc13b1",
+      "wcagId": "4.1.2",
+      "level": "A",
+      "status": "fail",
+      "selector": "#bad-email-input",
+      "domPath": "#bad-email-input",
+      "diagnostic": "No accessible name found (no label[for=\"bad-email-input\"], no aria-label, no aria-labelledby)",
+      "boundingBox": {
+        "x": 173,
+        "y": 1656.2,
+        "width": 480,
+        "height": 40,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 2429,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "evidenceIds": [
+        "EV-0003"
+      ]
+    },
+    {
+      "occurrenceId": "WC-001-004-OCC-003-48574f",
+      "wcagId": "4.1.2",
+      "level": "A",
+      "status": "fail",
+      "selector": "#bad-program-select",
+      "domPath": "#bad-program-select",
+      "diagnostic": "No accessible name found (no label[for=\"bad-program-select\"], no aria-label, no aria-labelledby)",
+      "boundingBox": {
+        "x": 173,
+        "y": 1774.27,
+        "width": 480,
+        "height": 41,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 2429,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "evidenceIds": [
+        "EV-0004"
+      ]
+    },
+    {
+      "occurrenceId": "WC-001-004-OCC-004-bdf161",
+      "wcagId": "4.1.2",
+      "level": "A",
+      "status": "fail",
+      "selector": "#bad-consent",
+      "domPath": "#bad-consent",
+      "diagnostic": "No accessible name found (no label[for=\"bad-consent\"], no aria-label, no aria-labelledby)",
+      "boundingBox": {
+        "x": 177,
+        "y": 1841.27,
+        "width": 13,
+        "height": 13,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 2429,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "evidenceIds": [
+        "EV-0005"
+      ]
+    },
+    {
+      "occurrenceId": "WC-001-001-OCC-001-e38d6b",
+      "wcagId": "1.1.1",
+      "level": "A",
+      "status": "fail",
+      "selector": "#fix-hero-img",
+      "domPath": "#fix-hero-img",
+      "diagnostic": "Non-decorative image missing alt text",
+      "boundingBox": {
+        "x": 173,
+        "y": 581.45,
+        "width": 720,
+        "height": 361,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 2429,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "evidenceIds": [
+        "EV-0001"
+      ]
+    },
+    {
+      "occurrenceId": "WC-001-009-OCC-001-e7625b",
+      "wcagId": "1.4.3",
+      "level": "AA",
+      "status": "fail",
+      "selector": "body > div.page-container:nth-of-type(2) > div.hero-section:nth-of-type(2) > p.hero-lead",
+      "domPath": "html > body > div.page-container:nth-of-type(2) > div.hero-section:nth-of-type(2) > p.hero-lead",
+      "diagnostic": "Contrast ratio 2.56:1 (below 4.5:1). Text: rgb(148, 163, 184), BG: rgb(255, 255, 255)",
+      "boundingBox": {
+        "x": 173,
+        "y": 401.42,
+        "width": 840,
+        "height": 89.72,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 2429,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "evidenceIds": [
+        "EV-0026"
+      ]
+    },
+    {
+      "occurrenceId": "WC-001-009-OCC-002-1ba6cd",
+      "wcagId": "1.4.3",
+      "level": "AA",
+      "status": "fail",
+      "selector": "div.page-container:nth-of-type(2) > div.hero-section:nth-of-type(2) > div:nth-of-type(1) > a.btn:nth-of-type(1)",
+      "domPath": "html > body > div.page-container:nth-of-type(2) > div.hero-section:nth-of-type(2) > div:nth-of-type(1) > a.btn:nth-of-type(1)",
+      "diagnostic": "Contrast ratio 3.74:1 (below 4.5:1). Text: rgb(255, 255, 255), BG: rgb(13, 148, 136)",
+      "boundingBox": {
+        "x": 173,
+        "y": 511.14,
+        "width": 103.19,
+        "height": 46.31,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 2429,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "evidenceIds": [
+        "EV-0027"
+      ]
+    },
+    {
+      "occurrenceId": "WC-001-009-OCC-003-367010",
+      "wcagId": "1.4.3",
+      "level": "AA",
+      "status": "fail",
+      "selector": "#arabic-block > div > a.btn",
+      "domPath": "#arabic-block > div > a.btn",
+      "diagnostic": "Contrast ratio 3.74:1 (below 4.5:1). Text: rgb(255, 255, 255), BG: rgb(13, 148, 136)",
+      "boundingBox": {
+        "x": 173,
+        "y": 2165.73,
+        "width": 103.19,
+        "height": 44.31,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 2429,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "evidenceIds": [
+        "EV-0028"
+      ]
+    },
+    {
+      "occurrenceId": "WC-001-009-OCC-004-870eeb",
+      "wcagId": "1.4.3",
+      "level": "AA",
+      "status": "fail",
+      "selector": "div.site-footer:nth-of-type(3) > div.footer-content > div:nth-of-type(1) > p:nth-of-type(2)",
+      "domPath": "html > body > div.site-footer:nth-of-type(3) > div.footer-content > div:nth-of-type(1) > p:nth-of-type(2)",
+      "diagnostic": "Contrast ratio 3.75:1 (below 4.5:1). Text: rgb(100, 116, 139), BG: rgb(15, 23, 42)",
+      "boundingBox": {
+        "x": 120,
+        "y": 2375.64,
+        "width": 509.05,
+        "height": 21.75,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 2429,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "evidenceIds": [
+        "EV-0029"
+      ]
+    },
+    {
+      "occurrenceId": "WC-001-006-OCC-001-24c8a3",
+      "wcagId": "2.4.7",
+      "level": "AA",
+      "status": "fail",
+      "selector": "div.main-nav:nth-of-type(2) > ul > li:nth-of-type(1) > a",
+      "domPath": "html > body > div.site-header:nth-of-type(1) > div.main-nav:nth-of-type(2) > ul > li:nth-of-type(1) > a",
+      "diagnostic": "No visible focus indicator detected in browser. Checked for: outline, border, box-shadow",
+      "boundingBox": {
+        "x": 816.38,
+        "y": 30.08,
+        "width": 53.7,
+        "height": 20,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 2429,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "evidenceIds": [
+        "EV-0009"
+      ]
+    },
+    {
+      "occurrenceId": "WC-001-006-OCC-002-46098b",
+      "wcagId": "2.4.7",
+      "level": "AA",
+      "status": "fail",
+      "selector": "div.main-nav:nth-of-type(2) > ul > li:nth-of-type(2) > a",
+      "domPath": "html > body > div.site-header:nth-of-type(1) > div.main-nav:nth-of-type(2) > ul > li:nth-of-type(2) > a",
+      "diagnostic": "No visible focus indicator detected in browser. Checked for: outline, border, box-shadow",
+      "boundingBox": {
+        "x": 886.08,
+        "y": 30.08,
+        "width": 108.17,
+        "height": 20,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 2429,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "evidenceIds": [
+        "EV-0010"
+      ]
+    },
+    {
+      "occurrenceId": "WC-001-006-OCC-003-537d47",
+      "wcagId": "2.4.7",
+      "level": "AA",
+      "status": "fail",
+      "selector": "#lang-toggle-btn",
+      "domPath": "#lang-toggle-btn",
+      "diagnostic": "No visible focus indicator detected in browser. Checked for: outline, border, box-shadow",
+      "boundingBox": {
+        "x": 1010.25,
+        "y": 24.88,
+        "width": 61.72,
+        "height": 30,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 2429,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "evidenceIds": [
+        "EV-0011"
+      ]
+    },
+    {
+      "occurrenceId": "WC-001-006-OCC-004-66a466",
+      "wcagId": "2.4.7",
+      "level": "AA",
+      "status": "fail",
+      "selector": "body > div.page-container:nth-of-type(2) > div.lab-banner:nth-of-type(1) > a.btn-compare",
+      "domPath": "html > body > div.page-container:nth-of-type(2) > div.lab-banner:nth-of-type(1) > a.btn-compare",
+      "diagnostic": "No visible focus indicator detected in browser. Checked for: outline, border, box-shadow",
+      "boundingBox": {
+        "x": 165,
+        "y": 221.98,
+        "width": 239.88,
+        "height": 39.05,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 2429,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "evidenceIds": [
+        "EV-0012"
+      ]
+    },
+    {
+      "occurrenceId": "WC-001-006-OCC-005-5816c6",
+      "wcagId": "2.4.7",
+      "level": "AA",
+      "status": "fail",
+      "selector": "div.page-container:nth-of-type(2) > div.hero-section:nth-of-type(2) > div:nth-of-type(1) > a.btn:nth-of-type(1)",
+      "domPath": "html > body > div.page-container:nth-of-type(2) > div.hero-section:nth-of-type(2) > div:nth-of-type(1) > a.btn:nth-of-type(1)",
+      "diagnostic": "No visible focus indicator detected in browser. Checked for: outline, border, box-shadow",
+      "boundingBox": {
+        "x": 173,
+        "y": 511.14,
+        "width": 103.19,
+        "height": 46.31,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 2429,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "evidenceIds": [
+        "EV-0013"
+      ]
+    },
+    {
+      "occurrenceId": "WC-001-006-OCC-006-599ede",
+      "wcagId": "2.4.7",
+      "level": "AA",
+      "status": "fail",
+      "selector": "div.page-container:nth-of-type(2) > div.hero-section:nth-of-type(2) > div:nth-of-type(1) > a.btn.btn-secondary:nth-of-type(2)",
+      "domPath": "html > body > div.page-container:nth-of-type(2) > div.hero-section:nth-of-type(2) > div:nth-of-type(1) > a.btn.btn-secondary:nth-of-type(2)",
+      "diagnostic": "No visible focus indicator detected in browser. Checked for: outline, border, box-shadow",
+      "boundingBox": {
+        "x": 288.19,
+        "y": 511.14,
+        "width": 112.52,
+        "height": 46.31,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 2429,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "evidenceIds": [
+        "EV-0014"
+      ]
+    },
+    {
+      "occurrenceId": "WC-001-006-OCC-007-5b734c",
+      "wcagId": "2.4.7",
+      "level": "AA",
+      "status": "fail",
+      "selector": "#services-block > div.services-grid > div.service-card:nth-of-type(1) > a.btn.btn-secondary",
+      "domPath": "#services-block > div.services-grid > div.service-card:nth-of-type(1) > a.btn.btn-secondary",
+      "diagnostic": "No visible focus indicator detected in browser. Checked for: outline, border, box-shadow",
+      "boundingBox": {
+        "x": 165,
+        "y": 1291.28,
+        "width": 267.33,
+        "height": 46.31,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 2429,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "evidenceIds": [
+        "EV-0015"
+      ]
+    },
+    {
+      "occurrenceId": "WC-001-006-OCC-008-80b0e0",
+      "wcagId": "2.4.7",
+      "level": "AA",
+      "status": "fail",
+      "selector": "#services-block > div.services-grid > div.service-card:nth-of-type(2) > a.btn.btn-secondary",
+      "domPath": "#services-block > div.services-grid > div.service-card:nth-of-type(2) > a.btn.btn-secondary",
+      "diagnostic": "No visible focus indicator detected in browser. Checked for: outline, border, box-shadow",
+      "boundingBox": {
+        "x": 506.33,
+        "y": 1291.28,
+        "width": 267.33,
+        "height": 46.31,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 2429,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "evidenceIds": [
+        "EV-0016"
+      ]
+    },
+    {
+      "occurrenceId": "WC-001-006-OCC-009-6b9432",
+      "wcagId": "2.4.7",
+      "level": "AA",
+      "status": "fail",
+      "selector": "#services-block > div.services-grid > div.service-card:nth-of-type(3) > a.btn.btn-secondary",
+      "domPath": "#services-block > div.services-grid > div.service-card:nth-of-type(3) > a.btn.btn-secondary",
+      "diagnostic": "No visible focus indicator detected in browser. Checked for: outline, border, box-shadow",
+      "boundingBox": {
+        "x": 847.66,
+        "y": 1291.28,
+        "width": 267.34,
+        "height": 46.31,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 2429,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "evidenceIds": [
+        "EV-0017"
+      ]
+    },
+    {
+      "occurrenceId": "WC-001-006-OCC-010-535c86",
+      "wcagId": "2.4.7",
+      "level": "AA",
+      "status": "fail",
+      "selector": "#bad-name-input",
+      "domPath": "#bad-name-input",
+      "diagnostic": "No visible focus indicator detected in browser. Checked for: outline, border, box-shadow",
+      "boundingBox": {
+        "x": 173,
+        "y": 1565.89,
+        "width": 480,
+        "height": 40,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 2429,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "evidenceIds": [
+        "EV-0018"
+      ]
+    },
+    {
+      "occurrenceId": "WC-001-006-OCC-011-146d93",
+      "wcagId": "2.4.7",
+      "level": "AA",
+      "status": "fail",
+      "selector": "#bad-email-input",
+      "domPath": "#bad-email-input",
+      "diagnostic": "No visible focus indicator detected in browser. Checked for: outline, border, box-shadow",
+      "boundingBox": {
+        "x": 173,
+        "y": 1656.2,
+        "width": 480,
+        "height": 40,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 2429,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "evidenceIds": [
+        "EV-0019"
+      ]
+    },
+    {
+      "occurrenceId": "WC-001-006-OCC-012-2b9b0b",
+      "wcagId": "2.4.7",
+      "level": "AA",
+      "status": "fail",
+      "selector": "#bad-program-select",
+      "domPath": "#bad-program-select",
+      "diagnostic": "No visible focus indicator detected in browser. Checked for: outline, border, box-shadow",
+      "boundingBox": {
+        "x": 173,
+        "y": 1774.27,
+        "width": 480,
+        "height": 41,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 2429,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "evidenceIds": [
+        "EV-0020"
+      ]
+    },
+    {
+      "occurrenceId": "WC-001-006-OCC-013-1d6b0f",
+      "wcagId": "2.4.7",
+      "level": "AA",
+      "status": "fail",
+      "selector": "#bad-consent",
+      "domPath": "#bad-consent",
+      "diagnostic": "No visible focus indicator detected in browser. Checked for: outline, border, box-shadow",
+      "boundingBox": {
+        "x": 177,
+        "y": 1841.27,
+        "width": 13,
+        "height": 13,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 2429,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "evidenceIds": [
+        "EV-0021"
+      ]
+    },
+    {
+      "occurrenceId": "WC-001-006-OCC-014-6b1587",
+      "wcagId": "2.4.7",
+      "level": "AA",
+      "status": "fail",
+      "selector": "#arabic-block > div > a.btn",
+      "domPath": "#arabic-block > div > a.btn",
+      "diagnostic": "No visible focus indicator detected in browser. Checked for: outline, border, box-shadow",
+      "boundingBox": {
+        "x": 173,
+        "y": 2165.73,
+        "width": 103.19,
+        "height": 44.31,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 2429,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "evidenceIds": [
+        "EV-0022"
+      ]
+    },
+    {
+      "occurrenceId": "WC-001-006-OCC-015-862384",
+      "wcagId": "2.4.7",
+      "level": "AA",
+      "status": "fail",
+      "selector": "div.site-footer:nth-of-type(3) > div.footer-content > div.footer-links:nth-of-type(2) > a:nth-of-type(1)",
+      "domPath": "html > body > div.site-footer:nth-of-type(3) > div.footer-content > div.footer-links:nth-of-type(2) > a:nth-of-type(1)",
+      "diagnostic": "No visible focus indicator detected in browser. Checked for: outline, border, box-shadow",
+      "boundingBox": {
+        "x": 969.42,
+        "y": 2361.92,
+        "width": 44.41,
+        "height": 20,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 2429,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "evidenceIds": [
+        "EV-0023"
+      ]
+    },
+    {
+      "occurrenceId": "WC-001-006-OCC-016-fdf454",
+      "wcagId": "2.4.7",
+      "level": "AA",
+      "status": "fail",
+      "selector": "div.site-footer:nth-of-type(3) > div.footer-content > div.footer-links:nth-of-type(2) > a:nth-of-type(2)",
+      "domPath": "html > body > div.site-footer:nth-of-type(3) > div.footer-content > div.footer-links:nth-of-type(2) > a:nth-of-type(2)",
+      "diagnostic": "No visible focus indicator detected in browser. Checked for: outline, border, box-shadow",
+      "boundingBox": {
+        "x": 1038.22,
+        "y": 2361.92,
+        "width": 37.2,
+        "height": 20,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 2429,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "evidenceIds": [
+        "EV-0024"
+      ]
+    },
+    {
+      "occurrenceId": "WC-001-006-OCC-017-7c4d1a",
+      "wcagId": "2.4.7",
+      "level": "AA",
+      "status": "fail",
+      "selector": "div.site-footer:nth-of-type(3) > div.footer-content > div.footer-links:nth-of-type(2) > a:nth-of-type(3)",
+      "domPath": "html > body > div.site-footer:nth-of-type(3) > div.footer-content > div.footer-links:nth-of-type(2) > a:nth-of-type(3)",
+      "diagnostic": "No visible focus indicator detected in browser. Checked for: outline, border, box-shadow",
+      "boundingBox": {
+        "x": 1099.81,
+        "y": 2361.92,
+        "width": 60.19,
+        "height": 20,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 2429,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "evidenceIds": [
+        "EV-0025"
+      ]
+    },
+    {
+      "occurrenceId": "WC-001-005-OCC-001-09c9ae",
+      "wcagId": "2.4.4",
+      "level": "A",
+      "status": "needs_review",
+      "selector": "div.page-container:nth-of-type(2) > div.hero-section:nth-of-type(2) > div:nth-of-type(1) > a.btn:nth-of-type(1)",
+      "domPath": "html > body > div.page-container:nth-of-type(2) > div.hero-section:nth-of-type(2) > div:nth-of-type(1) > a.btn:nth-of-type(1)",
+      "diagnostic": "Generic link text \"Click here\" may lack context. Nearby text: \"Click here\n        Read more\"",
+      "boundingBox": {
+        "x": 173,
+        "y": 511.14,
+        "width": 103.19,
+        "height": 46.31,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 2429,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "evidenceIds": [
+        "EV-0006"
+      ]
+    },
+    {
+      "occurrenceId": "WC-001-005-OCC-002-f05571",
+      "wcagId": "2.4.4",
+      "level": "A",
+      "status": "needs_review",
+      "selector": "div.page-container:nth-of-type(2) > div.hero-section:nth-of-type(2) > div:nth-of-type(1) > a.btn.btn-secondary:nth-of-type(2)",
+      "domPath": "html > body > div.page-container:nth-of-type(2) > div.hero-section:nth-of-type(2) > div:nth-of-type(1) > a.btn.btn-secondary:nth-of-type(2)",
+      "diagnostic": "Generic link text \"Read more\" may lack context. Nearby text: \"Click here\n        Read more\"",
+      "boundingBox": {
+        "x": 288.19,
+        "y": 511.14,
+        "width": 112.52,
+        "height": 46.31,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 2429,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "evidenceIds": [
+        "EV-0007"
+      ]
+    },
+    {
+      "occurrenceId": "WC-001-005-OCC-003-a19185",
+      "wcagId": "2.4.4",
+      "level": "A",
+      "status": "needs_review",
+      "selector": "#arabic-block > div > a.btn",
+      "domPath": "#arabic-block > div > a.btn",
+      "diagnostic": "Generic link text \"Click here\" may lack context. Nearby text: \"Click here\"",
+      "boundingBox": {
+        "x": 173,
+        "y": 2165.73,
+        "width": 103.19,
+        "height": 44.31,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 2429,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "evidenceIds": [
+        "EV-0008"
+      ]
+    }
+  ]
+}

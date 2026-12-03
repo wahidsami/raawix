@@ -523,13 +523,13 @@ function lookupBbox(page: PageArtifact, selector: string, domPath?: string): Evi
 }
 
 /**
- * WCAG 2.4.7 (Level A): Focus Visible
+ * WCAG 2.4.7 (Level AA): Focus Visible
  * Focusable elements must have visible focus indicators
  */
 export const wcag247Rule: Rule = {
   id: 'wcag-2.4.7',
   wcagId: '2.4.7',
-  level: 'A',
+  level: 'AA',
   title: 'Focus Visible',
   description: 'All focusable elements must have visible focus indicators',
   evaluate: async (page: PageArtifact): Promise<RuleResult> => {

@@ -43,7 +43,7 @@ export const wcagRulesMap: Record<string, WCAGRule> = {
     wcagId: '2.4.7',
     title: { en: 'Focus Visible', ar: 'التركيز مرئي' },
     description: { en: 'All focusable elements must have visible focus indicators', ar: 'يجب أن تحتوي جميع العناصر القابلة للتركيز على مؤشرات تركيز مرئية' },
-    level: 'A',
+    level: 'AA',
   },
   '2.1.1': {
     wcagId: '2.1.1',

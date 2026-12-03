@@ -34,13 +34,13 @@ export function getFindingLevel(
   ruleId?: string | null,
   dbLevel?: string | null
 ): 'A' | 'AA' | 'AAA' | 'Heuristic' | 'Review' | null {
-  if (dbLevel && (dbLevel === 'A' || dbLevel === 'AA' || dbLevel === 'AAA')) {
-    return dbLevel as 'A' | 'AA' | 'AAA';
-  }
-
   const ruleMeta = getWCAGRuleMeta(wcagId);
   if (ruleMeta) {
     return ruleMeta.level;
+  }
+
+  if (dbLevel && (dbLevel === 'A' || dbLevel === 'AA' || dbLevel === 'AAA')) {
+    return dbLevel as 'A' | 'AA' | 'AAA';
   }
 
   if (ruleId) {

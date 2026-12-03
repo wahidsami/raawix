@@ -156,6 +156,14 @@ export const UnifiedScanReportView: React.FC<UnifiedScanReportViewProps> = ({
     [allOccurrences]
   );
 
+  const uniqueDomTargetsCount = useMemo(
+    () =>
+      new Set(
+        nonPassOccurrences.map((o) => `${o.pageNumber}::${o.domPath || o.selector || o.occurrenceId}`)
+      ).size,
+    [nonPassOccurrences]
+  );
+
   const visibleOccurrences = useMemo(() => {
     const base = findingFilter === 'non_pass' ? nonPassOccurrences : allOccurrences;
     const q = occSearch.trim().toLowerCase();
@@ -522,6 +530,11 @@ export const UnifiedScanReportView: React.FC<UnifiedScanReportViewProps> = ({
           </div>
         ) : (
           <div className="space-y-4">
+            <div className="text-xs text-muted-foreground bg-muted/30 border border-border rounded-md px-3 py-2">
+              {isRTL
+                ? `عرض ${visibleOccurrences.length} سجل تكرار للمعايير عبر ${uniqueDomTargetsCount} عنصر DOM فريد (${report.counts.ruleEvaluationRecords} تقييم قواعد يشمل الناجحة في "الكل").`
+                : `Showing ${visibleOccurrences.length} criterion occurrence record(s) across ${uniqueDomTargetsCount} unique physical DOM target(s) (${report.counts.ruleEvaluationRecords} rule evaluations incl. passing checks in "All").`}
+            </div>
             {groupedOccurrences.length === 0 ? (
               <div className="p-4 rounded-lg border border-border bg-background text-sm text-muted-foreground">
                 {isRTL ? 'لا توجد تكرارات مطابقة.' : 'No matching finding occurrences.'}
@@ -648,7 +661,7 @@ export const UnifiedScanReportView: React.FC<UnifiedScanReportViewProps> = ({
                                           onInspectScreenshot(
                                             occScreenshotPath,
                                             occBbox,
-                                            `${f.occurrenceId} (${f.wcagId || f.ruleId})`
+                                            `${f.evidenceIds[0] ? `${f.evidenceIds[0]} · ` : ''}${f.wcagId ? `WCAG ${f.wcagId}` : f.ruleId}`
                                           )
                                         }
                                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-border bg-background hover:bg-muted text-xs"
@@ -748,7 +761,7 @@ export const UnifiedScanReportView: React.FC<UnifiedScanReportViewProps> = ({
                       onInspectScreenshot(
                         ev.screenshotPath!,
                         ev.bbox,
-                        `${ev.evidenceId} — ${ev.wcagId || ev.source}`
+                        `${ev.evidenceId} · ${ev.wcagId ? `WCAG ${ev.wcagId}` : ev.source}`
                       )
                     }
                     className="block w-full text-start rounded border border-border overflow-hidden hover:ring-2 hover:ring-primary/50 transition"

@@ -563,7 +563,21 @@ export const wcag2413Rule: Rule = {
     const screenshotMeta = page.computedStyles?.screenshotMetadata;
 
     if (sampledFocus.length > 0) {
-      const targetEvidence: EvidenceItem[] = sampledFocus.map((e) => {
+      const withIndicator = sampledFocus.filter((e) => e.hasVisibleIndicator);
+      if (withIndicator.length === 0) {
+        return {
+          ruleId: 'wcag-2.4.13',
+          wcagId: '2.4.13',
+          level: 'AAA',
+          status: 'na',
+          confidence: 'medium',
+          evidence: [],
+          howToVerify: 'Restore visible focus indicators first (WCAG 2.4.7), then verify >=2px perimeter and 3:1 contrast under WCAG 2.4.13.',
+          message: 'No measurable focus indicator detected on sampled targets (see WCAG 2.4.7); WCAG 2.4.13 appearance measurement is not applicable until a focus indicator is present.',
+        };
+      }
+
+      const targetEvidence: EvidenceItem[] = withIndicator.map((e) => {
         const bbox = e.bbox
           ? {
               ...e.bbox,
@@ -578,9 +592,7 @@ export const wcag2413Rule: Rule = {
           domPath: e.domPath,
           elementTag: e.tagName,
           bbox,
-          description: e.hasVisibleIndicator
-            ? `Focus indicator observed (${e.methods.join(', ') || 'computed style'}); manual review required to verify 3:1 contrast and >=2px perimeter area.`
-            : 'No computed focus outline/box-shadow/border change detected; verify focus appearance (3:1 contrast and 2px thickness) manually.',
+          description: `Focus indicator observed (${e.methods.join(', ') || 'computed style'}); manual review required to verify 3:1 contrast and >=2px perimeter area.`,
           metadata: {
             targetStatus: 'needs_review',
             focusApplied: true,
@@ -591,22 +603,6 @@ export const wcag2413Rule: Rule = {
           },
         };
       });
-
-      if (stripsOutline && !hasAlternativeIndicator && sampledFocus.every((e) => !e.hasVisibleIndicator)) {
-        return {
-          ruleId: 'wcag-2.4.13',
-          wcagId: '2.4.13',
-          level: 'AAA',
-          status: 'fail',
-          confidence: 'medium',
-          evidence: targetEvidence.map((ev) => ({
-            ...ev,
-            metadata: { ...(ev.metadata || {}), targetStatus: 'fail' },
-          })),
-          howToVerify: 'Restore visible focus outline with at least 2px thickness and 3:1 contrast ratio.',
-          message: 'Found outline suppression without alternative focus indicator (violates 2.4.13).',
-        };
-      }
 
       return {
         ruleId: 'wcag-2.4.13',

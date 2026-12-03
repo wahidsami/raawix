@@ -628,11 +628,11 @@ export default function FindingsPage() {
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="relative inline-block w-full bg-muted/30 rounded overflow-hidden">
+            <div className="relative inline-block bg-muted/30 rounded overflow-visible">
               <img
                 src={screenshotModal.url}
                 alt={screenshotModal.finding.selector || 'Screenshot evidence'}
-                className="w-full h-auto block"
+                className="max-w-full max-h-[75vh] w-auto h-auto block rounded"
                 onLoad={(e) => {
                   const img = e.currentTarget;
                   if (img.naturalWidth && img.naturalHeight) {
@@ -651,16 +651,26 @@ export default function FindingsPage() {
                 if (bbox.x < 0 || bbox.y < 0 || bbox.x + bbox.width > refW + 8 || bbox.y + bbox.height > refH + 8) {
                   return null;
                 }
+                const leftPct = Math.max(0, Math.min(95, (bbox.x / refW) * 100));
+                const topPct = Math.max(0, Math.min(95, (bbox.y / refH) * 100));
+                const labelText = `${screenshotModal.finding.wcagId ? `WCAG ${screenshotModal.finding.wcagId}` : screenshotModal.finding.ruleId}`;
                 return (
                   <div
-                    className="pointer-events-none absolute border-[3px] border-red-500 bg-red-500/15 shadow-[0_0_0_2px_rgba(255,255,255,0.8)]"
+                    className="pointer-events-none absolute border-2 border-red-600 bg-transparent rounded-[2px] shadow-[0_0_0_1px_rgba(255,255,255,0.85)]"
                     style={{
-                      left: `${(bbox.x / refW) * 100}%`,
-                      top: `${(bbox.y / refH) * 100}%`,
-                      width: `${(bbox.width / refW) * 100}%`,
-                      height: `${(bbox.height / refH) * 100}%`,
+                      left: `${leftPct}%`,
+                      top: `${topPct}%`,
+                      width: `${Math.max(2, Math.min(100, (bbox.width / refW) * 100))}%`,
+                      height: `${Math.max(2, Math.min(100, (bbox.height / refH) * 100))}%`,
                     }}
-                  />
+                  >
+                    <span
+                      dir="ltr"
+                      className={`absolute ${topPct >= 4 ? 'bottom-full mb-1.5' : 'top-full mt-1.5'} ${leftPct > 75 ? 'right-0' : 'left-0'} whitespace-nowrap w-max bg-red-600 text-white text-[11px] font-semibold leading-tight px-2 py-0.5 rounded shadow-md`}
+                    >
+                      {labelText}
+                    </span>
+                  </div>
                 );
               })()}
             </div>
