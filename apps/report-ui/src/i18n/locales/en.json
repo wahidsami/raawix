@@ -1048,7 +1048,7 @@
     "discoveringTitle": "Discovering pages",
     "discoveringDesc": "Raawi X is discovering pages within the configured crawl scope.",
     "runningTitle": "Accessibility scan in progress",
-    "runningDesc": "The scanner is actively evaluating pages, capturing visual evidence, and building assistive maps. The report will load automatically once completed.",
+    "runningDesc": "Your scan is running. When it finishes, you can choose whether to view the results.",
     "pausedTitle": "Scan paused at manual checkpoint",
     "pausedDesc": "Execution is paused awaiting manual verification input.",
     "failedTitle": "Scan execution failed",

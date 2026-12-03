@@ -86,23 +86,23 @@ function buildRunningDetail(scanId: string, status: string, error?: string) {
       status === 'failed'
         ? []
         : [
-            {
-              pageNumber: 1,
-              url: 'https://bad-demo.unifinitylab.com/',
-              title: 'Home — Bad Demo',
-              screenshotPath: 'pages/1/screenshot.png',
-              layer1: { count: 4 },
-              layer2: { count: 1 },
-            },
-            {
-              pageNumber: 2,
-              url: 'https://bad-demo.unifinitylab.com/contact',
-              title: 'Contact — Bad Demo',
-              screenshotPath: 'pages/2/screenshot.png',
-              layer1: { count: 2 },
-              layer2: { count: 0 },
-            },
-          ],
+          {
+            pageNumber: 1,
+            url: 'https://bad-demo.unifinitylab.com/',
+            title: 'Home — Bad Demo',
+            screenshotPath: 'pages/1/screenshot.png',
+            layer1: { count: 4 },
+            layer2: { count: 1 },
+          },
+          {
+            pageNumber: 2,
+            url: 'https://bad-demo.unifinitylab.com/contact',
+            title: 'Contact — Bad Demo',
+            screenshotPath: 'pages/2/screenshot.png',
+            layer1: { count: 2 },
+            layer2: { count: 0 },
+          },
+        ],
     disclaimer: 'Scores reflect scanned pages and crawl scope; this is not a certification.',
   };
 }
@@ -236,16 +236,20 @@ test.describe('Mission 13.1.4 — Dual-Mode Execution Workspace & Completion Mod
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`http://127.0.0.1:${serverPort}/scans/scan_dual_1`, { waitUntil: 'networkidle' });
 
-    // 1. Default view is Simple View
+    // 1. Default view is Simple View with human-friendly activity & accurate notification
     const simpleTab = page.getByRole('tab', { name: /simple view/i });
     const technicalTab = page.getByRole('tab', { name: /technical view/i });
     await expect(simpleTab).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByText('Your scan is running. When it finishes, you can choose whether to view the results.')).toBeVisible();
+    await expect(page.getByText('Page scanning completed')).toBeVisible();
+    await expect(page.getByText('crawl_discovered')).toHaveCount(0);
     await page.screenshot({ path: join(evidenceDir, 'dual-simple-en.png'), fullPage: false });
 
-    // 2. Switch to Technical View without interrupting scan
+    // 2. Switch to Technical View without interrupting scan — raw SSE identifiers & payloads preserved
     await technicalTab.click();
     await expect(technicalTab).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByText('Page Discovery Tree')).toBeVisible();
+    await expect(page.getByText('crawl_discovered').first()).toBeVisible();
     await expect(page.getByText('https://bad-demo.unifinitylab.com/contact').first()).toBeVisible();
 
     // Authenticated screenshot loaded with Bearer token
@@ -295,10 +299,14 @@ test.describe('Mission 13.1.4 — Dual-Mode Execution Workspace & Completion Mod
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`http://127.0.0.1:${serverPort}/scans/scan_dual_ar`, { waitUntil: 'networkidle' });
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(page.getByText('الفحص جارٍ الآن. عند اكتماله، يمكنك اختيار عرض النتائج أو البقاء في صفحة تفاصيل الفحص.')).toBeVisible();
+    await expect(page.getByText('اكتمل فحص الصفحة')).toBeVisible();
+    await expect(page.getByText('crawl_discovered')).toHaveCount(0);
     await page.screenshot({ path: join(evidenceDir, 'dual-simple-ar.png'), fullPage: false });
 
     await page.getByRole('tab', { name: /العرض التقني/ }).click();
     await expect(page.getByText('شجرة اكتشاف الصفحات')).toBeVisible();
+    await expect(page.getByText('crawl_discovered').first()).toBeVisible();
     await page.screenshot({ path: join(evidenceDir, 'dual-technical-ar.png'), fullPage: false });
 
     // Mobile 390px Technical View

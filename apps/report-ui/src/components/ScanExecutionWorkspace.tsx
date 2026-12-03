@@ -19,6 +19,7 @@ import {
   type PageDiscoveryNode,
   type RawScanEventInput,
 } from '../utils/scan-tree';
+import { formatSimpleActivityEvent } from '../utils/scan-events-i18n';
 import {
   Activity,
   XCircle,
@@ -542,6 +543,13 @@ export function ScanExecutionWorkspace({
 
   const latestEvent = rawEvents.length > 0 ? rawEvents[rawEvents.length - 1] : null;
   const recentTimeline = [...rawEvents].reverse();
+  const pageTitleByUrl = useMemo(() => {
+    const map: Record<string, string | undefined> = {};
+    for (const node of flatNodes) {
+      if (node.title) map[node.url] = node.title;
+    }
+    return map;
+  }, [flatNodes]);
 
   return (
     <PageContainer>
@@ -740,19 +748,29 @@ export function ScanExecutionWorkspace({
               </p>
             ) : (
               <div className="space-y-2 max-h-60 overflow-y-auto">
-                {recentTimeline.slice(0, 12).map((item, idx) => (
-                  <div
-                    key={`${item.timestamp}-${item.type}-${idx}`}
-                    className="flex items-center justify-between gap-3 text-xs p-2 rounded bg-muted/40"
-                  >
-                    <span className="truncate font-mono" dir="ltr">
-                      {item.type} {item.url ? `· ${item.url}` : ''}
-                    </span>
-                    <span className="text-muted-foreground shrink-0">
-                      {formatDateTime(item.timestamp, locale, '')}
-                    </span>
-                  </div>
-                ))}
+                {recentTimeline.slice(0, 12).map((item, idx) => {
+                  const presented = formatSimpleActivityEvent(item, locale, pageTitleByUrl);
+                  return (
+                    <div
+                      key={`${item.timestamp}-${item.type}-${idx}`}
+                      className="flex items-center justify-between gap-3 text-xs p-2.5 rounded bg-muted/40"
+                    >
+                      <div className="min-w-0 flex items-center gap-2">
+                        <span className="font-medium text-foreground shrink-0">
+                          {presented.label}
+                        </span>
+                        {presented.targetDisplay && (
+                          <span className="text-muted-foreground truncate" dir="ltr">
+                            · {presented.targetDisplay}
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-muted-foreground shrink-0">
+                        {formatDateTime(item.timestamp, locale, '')}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
