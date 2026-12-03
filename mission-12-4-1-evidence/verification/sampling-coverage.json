@@ -1,0 +1,188 @@
+{
+  "durationMs": 35660,
+  "contrast": {
+    "totalEligible": 496,
+    "evaluatedCount": 250,
+    "unevaluatedCount": 246,
+    "confirmedFailures": 249
+  },
+  "focus": {
+    "totalEligible": 220,
+    "evaluatedCount": 200,
+    "unevaluatedCount": 20,
+    "confirmedFailures": 200
+  },
+  "limitationsEn": [
+    "Automated DOM and computed-style rules evaluate deterministic WCAG criteria; contextual criteria marked \"Needs Review\" require human inspection.",
+    "AI-assisted Raawi Agent and Vision observations are reported separately and are not included in automated WCAG A/AA/AAA compliance scores.",
+    "Dynamic states behind multi-factor authentication or unvisited user flows are outside automated crawl coverage unless authenticated.",
+    "Sampling budget applied for WCAG 1.4.3: evaluated 250 of 496 eligible targets (246 targets unevaluated).",
+    "Sampling budget applied for WCAG 2.4.7: evaluated 200 of 220 eligible targets (20 targets unevaluated)."
+  ],
+  "limitationsAr": [
+    "تقوم قواعد DOM والأنماط المحسوبة بتقييم معايير WCAG الحتمية؛ وتتطلب المعايير السياقية المصنفة \"يحتاج مراجعة\" فحصاً بشرياً.",
+    "تُعرض ملاحظات وكيل راوي والرؤية الحاسوبية المدعومة بالذكاء الاصطناعي بشكل منفصل ولا تُحتسب ضمن نتائج الامتثال الآلي لـ WCAG.",
+    "الحالات الديناميكية المحمية بمصادقة متعددة العوامل أو المسارات غير المزارة تقع خارج نطاق الزحف الآلي ما لم يتم توثيق الجلسة.",
+    "تم تطبيق حد المعالجة للمعيار 1.4.3: تم تقييم 250 من أصل 496 عنصراً مؤهلاً (246 عنصراً غير مقيم).",
+    "تم تطبيق حد المعالجة للمعيار 2.4.7: تم تقييم 200 من أصل 220 عنصراً مؤهلاً (20 عنصراً غير مقيم)."
+  ],
+  "demonstrationC_fiveContrast": {
+    "ruleStatus": "fail",
+    "occurrences": [
+      {
+        "selector": "p.c1",
+        "bbox": {
+          "x": 49,
+          "y": 123.44,
+          "width": 1182,
+          "height": 18,
+          "coordinateSpace": "document-css-pixels",
+          "viewportWidth": 1280,
+          "viewportHeight": 720,
+          "deviceScaleFactor": 1,
+          "screenshotWidth": 1280,
+          "screenshotHeight": 720
+        },
+        "metadata": {
+          "targetStatus": "fail",
+          "text": "Low contrast notice one: #9ca3af on #ffffff.",
+          "textColor": "rgb(156, 163, 175)",
+          "backgroundColor": "rgb(255, 255, 255)",
+          "contrastRatio": 2.54,
+          "requiredRatio": 4.5,
+          "fontSize": "16px",
+          "fontWeight": "400",
+          "isLargeText": false,
+          "totalEligible": 6,
+          "evaluatedCount": 6,
+          "unevaluatedCount": 0
+        }
+      },
+      {
+        "selector": "p.c2",
+        "bbox": {
+          "x": 49,
+          "y": 223.44,
+          "width": 1182,
+          "height": 18,
+          "coordinateSpace": "document-css-pixels",
+          "viewportWidth": 1280,
+          "viewportHeight": 720,
+          "deviceScaleFactor": 1,
+          "screenshotWidth": 1280,
+          "screenshotHeight": 720
+        },
+        "metadata": {
+          "targetStatus": "fail",
+          "text": "Low contrast notice two: #a3a3a3 on #ffffff.",
+          "textColor": "rgb(163, 163, 163)",
+          "backgroundColor": "rgb(255, 255, 255)",
+          "contrastRatio": 2.52,
+          "requiredRatio": 4.5,
+          "fontSize": "16px",
+          "fontWeight": "400",
+          "isLargeText": false,
+          "totalEligible": 6,
+          "evaluatedCount": 6,
+          "unevaluatedCount": 0
+        }
+      },
+      {
+        "selector": "p.c3",
+        "bbox": {
+          "x": 49,
+          "y": 322.44,
+          "width": 1182,
+          "height": 17,
+          "coordinateSpace": "document-css-pixels",
+          "viewportWidth": 1280,
+          "viewportHeight": 720,
+          "deviceScaleFactor": 1,
+          "screenshotWidth": 1280,
+          "screenshotHeight": 720
+        },
+        "metadata": {
+          "targetStatus": "fail",
+          "text": "Low contrast notice three: #8c8c8c on #f3f4f6.",
+          "textColor": "rgb(140, 140, 140)",
+          "backgroundColor": "rgb(243, 244, 246)",
+          "contrastRatio": 3.06,
+          "requiredRatio": 4.5,
+          "fontSize": "15px",
+          "fontWeight": "400",
+          "isLargeText": false,
+          "totalEligible": 6,
+          "evaluatedCount": 6,
+          "unevaluatedCount": 0
+        }
+      },
+      {
+        "selector": "p.c4",
+        "bbox": {
+          "x": 49,
+          "y": 420.44,
+          "width": 1182,
+          "height": 18,
+          "coordinateSpace": "document-css-pixels",
+          "viewportWidth": 1280,
+          "viewportHeight": 720,
+          "deviceScaleFactor": 1,
+          "screenshotWidth": 1280,
+          "screenshotHeight": 720
+        },
+        "metadata": {
+          "targetStatus": "fail",
+          "text": "Low contrast notice four: #b0b0b0 on #ffffff.",
+          "textColor": "rgb(176, 176, 176)",
+          "backgroundColor": "rgb(255, 255, 255)",
+          "contrastRatio": 2.17,
+          "requiredRatio": 4.5,
+          "fontSize": "16px",
+          "fontWeight": "400",
+          "isLargeText": false,
+          "totalEligible": 6,
+          "evaluatedCount": 6,
+          "unevaluatedCount": 0
+        }
+      },
+      {
+        "selector": "p.c5",
+        "bbox": {
+          "x": 49,
+          "y": 520.44,
+          "width": 1182,
+          "height": 18,
+          "coordinateSpace": "document-css-pixels",
+          "viewportWidth": 1280,
+          "viewportHeight": 720,
+          "deviceScaleFactor": 1,
+          "screenshotWidth": 1280,
+          "screenshotHeight": 720
+        },
+        "metadata": {
+          "targetStatus": "fail",
+          "text": "Low contrast notice five: #8faadc on #eef4fa.",
+          "textColor": "rgb(143, 170, 220)",
+          "backgroundColor": "rgb(238, 244, 250)",
+          "contrastRatio": 2.12,
+          "requiredRatio": 4.5,
+          "fontSize": "16px",
+          "fontWeight": "400",
+          "isLargeText": false,
+          "totalEligible": 6,
+          "evaluatedCount": 6,
+          "unevaluatedCount": 0
+        }
+      }
+    ]
+  },
+  "demonstrationD_focus17": {
+    "sampledTotal": 17,
+    "passedInSample": 11,
+    "failedInSample": 6,
+    "wcag247Status": "needs_review",
+    "wcag247FailedOccurrences": 6,
+    "wcag2413Status": "needs_review",
+    "wcag2413TargetEvaluations": 17
+  }
+}

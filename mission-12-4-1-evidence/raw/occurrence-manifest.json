@@ -1,0 +1,163 @@
+{
+  "scanId": "scan_m1241_four_controls",
+  "ruleEvaluationsFor412": 1,
+  "occurrencesFor412": 4,
+  "occurrences": [
+    {
+      "occurrenceId": "WC-001-004-OCC-001-9d29c9",
+      "identityVersion": "occ-v1",
+      "targetFingerprint": "9d29c9811980",
+      "findingId": "db-finding-4",
+      "findingCode": "WC-001-004",
+      "scanId": "scan_m1241_four_controls",
+      "pageNumber": 1,
+      "pageUrl": "http://127.0.0.1:64881/four-unlabeled-controls.html",
+      "wcagId": "4.1.2",
+      "ruleId": "wcag-4.1.2",
+      "level": "A",
+      "severity": "critical",
+      "status": "fail",
+      "selector": "main > form > div.field-row:nth-of-type(1) > input",
+      "domPath": "html > body > main > form > div.field-row:nth-of-type(1) > input",
+      "elementTag": "input",
+      "accessibleName": null,
+      "domSnippet": "<input type=\"text\" name=\"fullName\" placeholder=\"Enter full name\" style=\"\">",
+      "diagnostic": "No accessible name found (no wrapped label, no aria-label, no aria-labelledby)",
+      "howToVerify": "Add <label> elements, aria-label attributes, or aria-labelledby attributes to all form controls",
+      "recommendedAction": "All form controls must have accessible names via label, aria-label, or aria-labelledby",
+      "boundingBox": {
+        "x": 49,
+        "y": 107.44,
+        "width": 338,
+        "height": 34,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 720,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "metadata": {
+        "controlType": "text",
+        "failureReason": "No accessible name found (no wrapped label, no aria-label, no aria-labelledby)"
+      },
+      "evidenceIds": [
+        "EV-0001"
+      ]
+    },
+    {
+      "occurrenceId": "WC-001-004-OCC-002-ccaa4c",
+      "identityVersion": "occ-v1",
+      "targetFingerprint": "ccaa4cb747e4",
+      "findingId": "db-finding-4",
+      "findingCode": "WC-001-004",
+      "scanId": "scan_m1241_four_controls",
+      "pageNumber": 1,
+      "pageUrl": "http://127.0.0.1:64881/four-unlabeled-controls.html",
+      "wcagId": "4.1.2",
+      "ruleId": "wcag-4.1.2",
+      "level": "A",
+      "severity": "critical",
+      "status": "fail",
+      "selector": "main > form > div.field-row:nth-of-type(2) > select",
+      "domPath": "html > body > main > form > div.field-row:nth-of-type(2) > select",
+      "elementTag": "select",
+      "accessibleName": null,
+      "domSnippet": "<select name=\"department\">\n          <option value=\"eng\">Engineering</option>\n          <option value=\"ops\">Operations</option>\n        </select>",
+      "diagnostic": "No accessible name found (no wrapped label, no aria-label, no aria-labelledby)",
+      "howToVerify": "Add <label> elements, aria-label attributes, or aria-labelledby attributes to all form controls",
+      "recommendedAction": "All form controls must have accessible names via label, aria-label, or aria-labelledby",
+      "boundingBox": {
+        "x": 49,
+        "y": 199.44,
+        "width": 320,
+        "height": 36,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 720,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "metadata": {
+        "controlType": "select",
+        "failureReason": "No accessible name found (no wrapped label, no aria-label, no aria-labelledby)"
+      },
+      "evidenceIds": [
+        "EV-0002"
+      ]
+    },
+    {
+      "occurrenceId": "WC-001-004-OCC-003-7ecec3",
+      "identityVersion": "occ-v1",
+      "targetFingerprint": "7ecec3e499c7",
+      "findingId": "db-finding-4",
+      "findingCode": "WC-001-004",
+      "scanId": "scan_m1241_four_controls",
+      "pageNumber": 1,
+      "pageUrl": "http://127.0.0.1:64881/four-unlabeled-controls.html",
+      "wcagId": "4.1.2",
+      "ruleId": "wcag-4.1.2",
+      "level": "A",
+      "severity": "critical",
+      "status": "fail",
+      "selector": "main > form > div.field-row:nth-of-type(3) > textarea",
+      "domPath": "html > body > main > form > div.field-row:nth-of-type(3) > textarea",
+      "elementTag": "textarea",
+      "accessibleName": null,
+      "domSnippet": "<textarea name=\"notes\" rows=\"3\" placeholder=\"Additional notes\" style=\"\"></textarea>",
+      "diagnostic": "No accessible name found (no wrapped label, no aria-label, no aria-labelledby)",
+      "howToVerify": "Add <label> elements, aria-label attributes, or aria-labelledby attributes to all form controls",
+      "recommendedAction": "All form controls must have accessible names via label, aria-label, or aria-labelledby",
+      "boundingBox": {
+        "x": 49,
+        "y": 293.44,
+        "width": 338,
+        "height": 69,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 720,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "metadata": {
+        "controlType": "textarea",
+        "failureReason": "No accessible name found (no wrapped label, no aria-label, no aria-labelledby)"
+      },
+      "evidenceIds": [
+        "EV-0003"
+      ]
+    },
+    {
+      "occurrenceId": "WC-001-004-OCC-004-58e44b",
+      "identityVersion": "occ-v1",
+      "targetFingerprint": "58e44b0d596f",
+      "findingId": "db-finding-4",
+      "findingCode": "WC-001-004",
+      "scanId": "scan_m1241_four_controls",
+      "pageNumber": 1,
+      "pageUrl": "http://127.0.0.1:64881/four-unlabeled-controls.html",
+      "wcagId": "4.1.2",
+      "ruleId": "wcag-4.1.2",
+      "level": "A",
+      "severity": "critical",
+      "status": "fail",
+      "selector": "main > form > div.field-row:nth-of-type(4) > input",
+      "domPath": "html > body > main > form > div.field-row:nth-of-type(4) > input",
+      "elementTag": "input",
+      "accessibleName": null,
+      "domSnippet": "<input type=\"checkbox\" name=\"acceptTerms\" value=\"yes\" style=\"\">",
+      "diagnostic": "No accessible name found (no wrapped label, no aria-label, no aria-labelledby)",
+      "howToVerify": "Add <label> elements, aria-label attributes, or aria-labelledby attributes to all form controls",
+      "recommendedAction": "All form controls must have accessible names via label, aria-label, or aria-labelledby",
+      "boundingBox": {
+        "x": 53,
+        "y": 427.44,
+        "width": 13,
+        "height": 13,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 720,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "metadata": {
+        "controlType": "checkbox",
+        "failureReason": "No accessible name found (no wrapped label, no aria-label, no aria-labelledby)"
+      },
+      "evidenceIds": [
+        "EV-0004"
+      ]
+    }
+  ]
+}

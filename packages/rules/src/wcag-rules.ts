@@ -451,12 +451,12 @@ export const wcag244Rule: Rule = {
   },
 };
 
-function getSelector(element: Element): string {
+function getSelectorSegment(element: Element): string {
   if (element.id) {
     return `#${element.id}`;
   }
   let base = element.tagName.toLowerCase();
-  if (element.className) {
+  if (element.className && typeof element.className === 'string') {
     const classes = Array.from(element.classList)
       .slice(0, 2)
       .map((c) => `.${c}`)
@@ -473,11 +473,26 @@ function getSelector(element: Element): string {
   return base;
 }
 
+function getSelector(element: Element): string {
+  if (element.id) {
+    return `#${element.id}`;
+  }
+  const parts: string[] = [];
+  let current: Element | null = element;
+  while (current && current.nodeType === 1 && current.tagName.toLowerCase() !== 'html') {
+    const seg = getSelectorSegment(current);
+    parts.unshift(seg);
+    if (current.id || parts.length >= 4 || current.tagName.toLowerCase() === 'body') break;
+    current = current.parentElement;
+  }
+  return parts.join(' > ') || element.tagName.toLowerCase();
+}
+
 function getDomPath(element: Element): string {
   const parts: string[] = [];
   let cur: Element | null = element;
   while (cur && cur.nodeType === 1 && parts.length < 8) {
-    parts.unshift(getSelector(cur));
+    parts.unshift(getSelectorSegment(cur));
     if (cur.id) break;
     cur = cur.parentElement;
   }

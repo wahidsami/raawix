@@ -1284,3 +1284,17 @@
 - [x] Phase 5: Update `ScanDetailPage.tsx`, `UnifiedScanReportView.tsx`, `FindingsPage.tsx`, and `api.ts` (full-page bbox scaling, grouped occurrences, authenticated screenshot inspection).
 - [x] Phase 6: Add Fixtures A–J regression suite (`mission-12-4-occurrence-pipeline.test.ts`) and verify full builds + `pnpm --filter @raawi-x/scanner test -- run` (39/39 files, 315/315 tests) + `pnpm test:report-ui:a11y` (13/13 tests).
 - [x] Phase 7: Write `RAAWI_MISSION_12_4_OCCURRENCE_LEVEL_IMPLEMENTATION_REPORT.md`, commit, and push to `origin/feature/semantic-core`.
+
+---
+
+# Tasks — Mission 12.4.1: Occurrence-Level Acceptance & Evidence Validation
+
+**Mission ID:** `RAAWI-MISSION-12.4.1`  
+**Branch:** `feature/semantic-core`
+
+- [x] Verify Git branch, working tree, and 40-char SHA for baseline commit `10df252611daf575030212f069e1476896629282`.
+- [x] Create isolated local fixtures (`four-unlabeled-controls.html`, `five-contrast-targets.html`, `focus-targets.html`, high-volume, coordinate-cases).
+- [x] Run real `PageCapture`, `@raawi-x/rules`, `UnifiedReportBuilder`, `renderHighlightedThumbnails`, `PDFTemplateRenderer`, `ExcelReportGenerator`, and `report-ui` against fixtures.
+- [x] Remediate discovered gaps: sampling budget disclosure (`unified-report-builder.ts`), unique `getSelector` + `getSelectorSegment` / `lookupBbox` matching (`packages/rules/src/wcag-rules.ts`), and `raawix_token` lookup (`FindingsPage.tsx`).
+- [x] Re-run all builds (`@raawi-x/core`, `@raawi-x/rules`, `@raawi-x/scanner`, `@raawi-x/report-ui`) and tests (`39/39` files, `315/315` scanner tests; `13/13` Playwright Axe tests).
+- [x] Assemble `mission-12-4-1-evidence/` and `RAAWI_MISSION_12_4_1_ACCEPTANCE_EVIDENCE_REPORT.md` and push to `origin/feature/semantic-core`.

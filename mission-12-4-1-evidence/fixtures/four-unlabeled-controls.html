@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fixture A — Four Unlabeled Form Controls</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 32px; background: #ffffff; color: #111827; }
+    main { max-width: 720px; }
+    .field-row { margin-bottom: 24px; padding: 16px; border: 1px solid #d1d5db; border-radius: 6px; }
+    input[type="text"], select, textarea { width: 320px; padding: 8px; border: 1px solid #4b5563; font-size: 14px; }
+    button { padding: 10px 18px; background: #1d4ed8; color: #ffffff; border: none; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>User Registration Fixture</h1>
+    <form action="/submit" method="post">
+      <div class="field-row" data-fixture-control="1">
+        <input type="text" name="fullName" placeholder="Enter full name" />
+      </div>
+      <div class="field-row" data-fixture-control="2">
+        <select name="department">
+          <option value="eng">Engineering</option>
+          <option value="ops">Operations</option>
+        </select>
+      </div>
+      <div class="field-row" data-fixture-control="3">
+        <textarea name="notes" rows="3" placeholder="Additional notes"></textarea>
+      </div>
+      <div class="field-row" data-fixture-control="4">
+        <input type="checkbox" name="acceptTerms" value="yes" />
+      </div>
+      <button type="submit">Submit Form</button>
+    </form>
+  </main>
+</body>
+</html>

@@ -1,0 +1,749 @@
+[
+  {
+    "ruleId": "wcag-1.1.1",
+    "wcagId": "1.1.1",
+    "status": "pass",
+    "confidence": "high",
+    "evidence": [],
+    "howToVerify": "Verify all <img> elements have appropriate alt attributes. Decorative images should have alt=\"\".",
+    "message": "No images found on page"
+  },
+  {
+    "ruleId": "wcag-2.4.2",
+    "wcagId": "2.4.2",
+    "status": "pass",
+    "confidence": "high",
+    "evidence": [
+      {
+        "type": "text",
+        "value": "Fixture A — Four Unlabeled Form Controls",
+        "description": "Page title found"
+      }
+    ],
+    "howToVerify": "Verify the title element contains meaningful, descriptive text",
+    "message": "Page has title: \"Fixture A — Four Unlabeled Form Controls\""
+  },
+  {
+    "ruleId": "wcag-3.1.1",
+    "wcagId": "3.1.1",
+    "status": "pass",
+    "confidence": "high",
+    "evidence": [
+      {
+        "type": "html",
+        "value": "<html lang=\"en\">",
+        "description": "HTML element has lang=\"en\""
+      }
+    ],
+    "howToVerify": "Verify the lang attribute value matches the primary language of the page content",
+    "message": "HTML element has lang=\"en\""
+  },
+  {
+    "ruleId": "wcag-4.1.2",
+    "wcagId": "4.1.2",
+    "status": "fail",
+    "confidence": "high",
+    "evidence": [
+      {
+        "type": "element",
+        "value": "<input type=\"text\" name=\"fullName\" placeholder=\"Enter full name\" style=\"\">",
+        "selector": "main > form > div.field-row:nth-of-type(1) > input",
+        "domPath": "html > body > main > form > div.field-row:nth-of-type(1) > input",
+        "elementTag": "input",
+        "bbox": {
+          "x": 49,
+          "y": 107.44,
+          "width": 338,
+          "height": 34,
+          "coordinateSpace": "document-css-pixels",
+          "viewportWidth": 1280,
+          "viewportHeight": 720,
+          "deviceScaleFactor": 1,
+          "screenshotWidth": 1280,
+          "screenshotHeight": 720
+        },
+        "description": "No accessible name found (no wrapped label, no aria-label, no aria-labelledby)",
+        "metadata": {
+          "controlType": "text",
+          "failureReason": "No accessible name found (no wrapped label, no aria-label, no aria-labelledby)"
+        }
+      },
+      {
+        "type": "element",
+        "value": "<select name=\"department\">\n          <option value=\"eng\">Engineering</option>\n          <option value=\"ops\">Operations</option>\n        </select>",
+        "selector": "main > form > div.field-row:nth-of-type(2) > select",
+        "domPath": "html > body > main > form > div.field-row:nth-of-type(2) > select",
+        "elementTag": "select",
+        "bbox": {
+          "x": 49,
+          "y": 199.44,
+          "width": 320,
+          "height": 36,
+          "coordinateSpace": "document-css-pixels",
+          "viewportWidth": 1280,
+          "viewportHeight": 720,
+          "deviceScaleFactor": 1,
+          "screenshotWidth": 1280,
+          "screenshotHeight": 720
+        },
+        "description": "No accessible name found (no wrapped label, no aria-label, no aria-labelledby)",
+        "metadata": {
+          "controlType": "select",
+          "failureReason": "No accessible name found (no wrapped label, no aria-label, no aria-labelledby)"
+        }
+      },
+      {
+        "type": "element",
+        "value": "<textarea name=\"notes\" rows=\"3\" placeholder=\"Additional notes\" style=\"\"></textarea>",
+        "selector": "main > form > div.field-row:nth-of-type(3) > textarea",
+        "domPath": "html > body > main > form > div.field-row:nth-of-type(3) > textarea",
+        "elementTag": "textarea",
+        "bbox": {
+          "x": 49,
+          "y": 293.44,
+          "width": 338,
+          "height": 69,
+          "coordinateSpace": "document-css-pixels",
+          "viewportWidth": 1280,
+          "viewportHeight": 720,
+          "deviceScaleFactor": 1,
+          "screenshotWidth": 1280,
+          "screenshotHeight": 720
+        },
+        "description": "No accessible name found (no wrapped label, no aria-label, no aria-labelledby)",
+        "metadata": {
+          "controlType": "textarea",
+          "failureReason": "No accessible name found (no wrapped label, no aria-label, no aria-labelledby)"
+        }
+      },
+      {
+        "type": "element",
+        "value": "<input type=\"checkbox\" name=\"acceptTerms\" value=\"yes\" style=\"\">",
+        "selector": "main > form > div.field-row:nth-of-type(4) > input",
+        "domPath": "html > body > main > form > div.field-row:nth-of-type(4) > input",
+        "elementTag": "input",
+        "bbox": {
+          "x": 53,
+          "y": 427.44,
+          "width": 13,
+          "height": 13,
+          "coordinateSpace": "document-css-pixels",
+          "viewportWidth": 1280,
+          "viewportHeight": 720,
+          "deviceScaleFactor": 1,
+          "screenshotWidth": 1280,
+          "screenshotHeight": 720
+        },
+        "description": "No accessible name found (no wrapped label, no aria-label, no aria-labelledby)",
+        "metadata": {
+          "controlType": "checkbox",
+          "failureReason": "No accessible name found (no wrapped label, no aria-label, no aria-labelledby)"
+        }
+      }
+    ],
+    "howToVerify": "Add <label> elements, aria-label attributes, or aria-labelledby attributes to all form controls",
+    "message": "Found 4 form control(s) without accessible names"
+  },
+  {
+    "ruleId": "wcag-2.4.4",
+    "wcagId": "2.4.4",
+    "status": "pass",
+    "confidence": "medium",
+    "evidence": [],
+    "howToVerify": "Verify all links have descriptive text that indicates their purpose",
+    "message": "No links found on page"
+  },
+  {
+    "ruleId": "wcag-2.4.7",
+    "wcagId": "2.4.7",
+    "status": "pass",
+    "confidence": "high",
+    "evidence": [],
+    "howToVerify": "Verify all focusable elements have visible focus indicators (outline, border, or box-shadow)",
+    "message": "5/5 sampled elements have focus indicators"
+  },
+  {
+    "ruleId": "wcag-2.1.1",
+    "wcagId": "2.1.1",
+    "status": "pass",
+    "confidence": "medium",
+    "evidence": [
+      {
+        "type": "text",
+        "value": "Focus sequence: body > main > form > button → main > form > div.field-row:nth-of-type(1) > input → main > form > div.field-row:nth-of-type(4) > input → main > form > div.field-row:nth-of-type(2) > select → main > form > div.field-row:nth-of-type(3) > textarea",
+        "description": "5 focusable elements found"
+      }
+    ],
+    "howToVerify": "Test Tab navigation manually to verify all interactive elements are reachable",
+    "message": "Found 5 focusable element(s)"
+  },
+  {
+    "ruleId": "wcag-2.1.2",
+    "wcagId": "2.1.2",
+    "status": "pass",
+    "confidence": "low",
+    "evidence": [],
+    "howToVerify": "Test keyboard navigation manually, especially in modals and complex regions",
+    "message": "No obvious keyboard traps detected (heuristic check)"
+  },
+  {
+    "ruleId": "wcag-1.4.3",
+    "wcagId": "1.4.3",
+    "status": "pass",
+    "confidence": "high",
+    "evidence": [],
+    "howToVerify": "Verify text contrast using browser DevTools or contrast checker tools",
+    "message": "Checked 2 text element(s) - all meet contrast requirements"
+  },
+  {
+    "ruleId": "wcag-1.4.10",
+    "wcagId": "1.4.10",
+    "status": "pass",
+    "confidence": "low",
+    "evidence": [],
+    "howToVerify": "Test page at 320px viewport width manually or use browser DevTools",
+    "message": "No obvious reflow issues detected (heuristic check)"
+  },
+  {
+    "ruleId": "wcag-2.4.11",
+    "wcagId": "2.4.11",
+    "level": "AA",
+    "status": "pass",
+    "confidence": "high",
+    "evidence": [],
+    "howToVerify": "Check whether focused elements can scroll underneath sticky headers or fixed dialogs.",
+    "message": "No sticky or fixed position overlays detected in rendered styles."
+  },
+  {
+    "ruleId": "wcag-2.4.12",
+    "wcagId": "2.4.12",
+    "level": "AAA",
+    "status": "pass",
+    "confidence": "high",
+    "evidence": [],
+    "howToVerify": "Verify no part of any focused element is obscured by overlapping content.",
+    "message": "No fixed or sticky overlays detected in rendered styles."
+  },
+  {
+    "ruleId": "wcag-2.4.13",
+    "wcagId": "2.4.13",
+    "level": "AAA",
+    "status": "needs_review",
+    "confidence": "low",
+    "evidence": [
+      {
+        "type": "element",
+        "value": "<input type=\"text\" name=\"fullName\" placeholder=\"Enter full name\" style=\"\">",
+        "selector": "input",
+        "domPath": "html > body > main > form > div.field-row:nth-of-type(1) > input",
+        "elementTag": "input",
+        "bbox": {
+          "x": 49,
+          "y": 107.44,
+          "width": 338,
+          "height": 34,
+          "coordinateSpace": "document-css-pixels",
+          "viewportWidth": 1280,
+          "viewportHeight": 720,
+          "deviceScaleFactor": 1,
+          "screenshotWidth": 1280,
+          "screenshotHeight": 720
+        },
+        "description": "Focus indicator observed (outline); manual review required to verify 3:1 contrast and >=2px perimeter area.",
+        "metadata": {
+          "targetStatus": "needs_review",
+          "focusApplied": true,
+          "hasVisibleIndicator": true,
+          "methods": [
+            "outline"
+          ],
+          "styles": {
+            "outlineWidth": "1px",
+            "outlineStyle": "auto",
+            "outlineColor": "rgb(16, 16, 16)",
+            "boxShadow": "none",
+            "borderColor": "rgb(75, 85, 99)"
+          },
+          "deterministicTestable": false
+        }
+      },
+      {
+        "type": "element",
+        "value": "<select name=\"department\">\n          <option value=\"eng\">Engineering</option>\n          <option value=\"ops\">Operations</option>\n        </select>",
+        "selector": "select",
+        "domPath": "html > body > main > form > div.field-row:nth-of-type(2) > select",
+        "elementTag": "select",
+        "bbox": {
+          "x": 49,
+          "y": 199.44,
+          "width": 320,
+          "height": 36,
+          "coordinateSpace": "document-css-pixels",
+          "viewportWidth": 1280,
+          "viewportHeight": 720,
+          "deviceScaleFactor": 1,
+          "screenshotWidth": 1280,
+          "screenshotHeight": 720
+        },
+        "description": "Focus indicator observed (outline); manual review required to verify 3:1 contrast and >=2px perimeter area.",
+        "metadata": {
+          "targetStatus": "needs_review",
+          "focusApplied": true,
+          "hasVisibleIndicator": true,
+          "methods": [
+            "outline"
+          ],
+          "styles": {
+            "outlineWidth": "1px",
+            "outlineStyle": "auto",
+            "outlineColor": "rgb(16, 16, 16)",
+            "boxShadow": "none",
+            "borderColor": "rgb(75, 85, 99)"
+          },
+          "deterministicTestable": false
+        }
+      },
+      {
+        "type": "element",
+        "value": "<textarea name=\"notes\" rows=\"3\" placeholder=\"Additional notes\" style=\"\"></textarea>",
+        "selector": "textarea",
+        "domPath": "html > body > main > form > div.field-row:nth-of-type(3) > textarea",
+        "elementTag": "textarea",
+        "bbox": {
+          "x": 49,
+          "y": 293.44,
+          "width": 338,
+          "height": 69,
+          "coordinateSpace": "document-css-pixels",
+          "viewportWidth": 1280,
+          "viewportHeight": 720,
+          "deviceScaleFactor": 1,
+          "screenshotWidth": 1280,
+          "screenshotHeight": 720
+        },
+        "description": "Focus indicator observed (outline); manual review required to verify 3:1 contrast and >=2px perimeter area.",
+        "metadata": {
+          "targetStatus": "needs_review",
+          "focusApplied": true,
+          "hasVisibleIndicator": true,
+          "methods": [
+            "outline"
+          ],
+          "styles": {
+            "outlineWidth": "1px",
+            "outlineStyle": "auto",
+            "outlineColor": "rgb(16, 16, 16)",
+            "boxShadow": "none",
+            "borderColor": "rgb(75, 85, 99)"
+          },
+          "deterministicTestable": false
+        }
+      },
+      {
+        "type": "element",
+        "value": "<input type=\"checkbox\" name=\"acceptTerms\" value=\"yes\" style=\"\">",
+        "selector": "input",
+        "domPath": "html > body > main > form > div.field-row:nth-of-type(4) > input",
+        "elementTag": "input",
+        "bbox": {
+          "x": 53,
+          "y": 427.44,
+          "width": 13,
+          "height": 13,
+          "coordinateSpace": "document-css-pixels",
+          "viewportWidth": 1280,
+          "viewportHeight": 720,
+          "deviceScaleFactor": 1,
+          "screenshotWidth": 1280,
+          "screenshotHeight": 720
+        },
+        "description": "Focus indicator observed (outline); manual review required to verify 3:1 contrast and >=2px perimeter area.",
+        "metadata": {
+          "targetStatus": "needs_review",
+          "focusApplied": true,
+          "hasVisibleIndicator": true,
+          "methods": [
+            "outline"
+          ],
+          "styles": {
+            "outlineWidth": "1px",
+            "outlineStyle": "auto",
+            "outlineColor": "rgb(16, 16, 16)",
+            "boxShadow": "none",
+            "borderColor": "rgb(0, 0, 0)"
+          },
+          "deterministicTestable": false
+        }
+      },
+      {
+        "type": "element",
+        "value": "<button type=\"submit\">Submit Form</button>",
+        "selector": "button",
+        "domPath": "html > body > main > form > button",
+        "elementTag": "button",
+        "bbox": {
+          "x": 32,
+          "y": 485.44,
+          "width": 112.3,
+          "height": 35,
+          "coordinateSpace": "document-css-pixels",
+          "viewportWidth": 1280,
+          "viewportHeight": 720,
+          "deviceScaleFactor": 1,
+          "screenshotWidth": 1280,
+          "screenshotHeight": 720
+        },
+        "description": "Focus indicator observed (outline); manual review required to verify 3:1 contrast and >=2px perimeter area.",
+        "metadata": {
+          "targetStatus": "needs_review",
+          "focusApplied": true,
+          "hasVisibleIndicator": true,
+          "methods": [
+            "outline"
+          ],
+          "styles": {
+            "outlineWidth": "1px",
+            "outlineStyle": "auto",
+            "outlineColor": "rgb(16, 16, 16)",
+            "boxShadow": "none",
+            "borderColor": "rgb(255, 255, 255)"
+          },
+          "deterministicTestable": false
+        }
+      }
+    ],
+    "howToVerify": "Measure the contrast and area of focus indicators across all states using browser DevTools.",
+    "message": "Focus indicators present; manual review required to verify 3:1 contrast and 2px thickness."
+  },
+  {
+    "ruleId": "wcag-2.5.7",
+    "wcagId": "2.5.7",
+    "level": "AA",
+    "status": "pass",
+    "confidence": "high",
+    "evidence": [],
+    "howToVerify": "Verify that draggable sliders, reorder lists, and canvas tools provide clickable button alternatives.",
+    "message": "No drag-and-drop or draggable interfaces detected on page."
+  },
+  {
+    "ruleId": "wcag-2.5.8",
+    "wcagId": "2.5.8",
+    "level": "AA",
+    "status": "pass",
+    "confidence": "high",
+    "evidence": [],
+    "howToVerify": "Verify that all interactive pointer targets meet minimum 24x24 CSS pixel dimensions or have 24px spacing circles.",
+    "message": "All 5 rendered pointer target(s) meet the minimum 24x24px target size requirements (1 exempt)."
+  },
+  {
+    "ruleId": "wcag-3.2.6",
+    "wcagId": "3.2.6",
+    "level": "A",
+    "status": "pass",
+    "confidence": "high",
+    "evidence": [],
+    "howToVerify": "Criterion is satisfied if no help mechanisms exist or if help mechanisms appear consistently across pages.",
+    "message": "No dedicated help mechanisms present on this page (N/A for single-page; consistent)."
+  },
+  {
+    "ruleId": "wcag-3.3.7",
+    "wcagId": "3.3.7",
+    "level": "A",
+    "status": "pass",
+    "confidence": "high",
+    "evidence": [],
+    "howToVerify": "Verify forms auto-populate or provide selectable choices for previously provided user data.",
+    "message": "No redundant entry violations detected in form fields."
+  },
+  {
+    "ruleId": "wcag-3.3.8",
+    "wcagId": "3.3.8",
+    "level": "AA",
+    "status": "pass",
+    "confidence": "high",
+    "evidence": [],
+    "howToVerify": "Criterion applies to authentication flows with password or cognitive challenges.",
+    "message": "No authentication password fields detected on page."
+  },
+  {
+    "ruleId": "wcag-3.3.9",
+    "wcagId": "3.3.9",
+    "level": "AAA",
+    "status": "pass",
+    "confidence": "high",
+    "evidence": [],
+    "howToVerify": "Verify authentication process does not rely on cognitive tests.",
+    "message": "No authentication process detected on page."
+  },
+  {
+    "ruleId": "wcag-2.4.11",
+    "wcagId": "2.4.11",
+    "level": "AA",
+    "status": "pass",
+    "confidence": "high",
+    "evidence": [],
+    "howToVerify": "Check whether focused elements can scroll underneath sticky headers or fixed dialogs.",
+    "message": "No sticky or fixed position overlays detected in rendered styles."
+  },
+  {
+    "ruleId": "wcag-2.4.12",
+    "wcagId": "2.4.12",
+    "level": "AAA",
+    "status": "pass",
+    "confidence": "high",
+    "evidence": [],
+    "howToVerify": "Verify no part of any focused element is obscured by overlapping content.",
+    "message": "No fixed or sticky overlays detected in rendered styles."
+  },
+  {
+    "ruleId": "wcag-2.4.13",
+    "wcagId": "2.4.13",
+    "level": "AAA",
+    "status": "needs_review",
+    "confidence": "low",
+    "evidence": [
+      {
+        "type": "element",
+        "value": "<input type=\"text\" name=\"fullName\" placeholder=\"Enter full name\" style=\"\">",
+        "selector": "input",
+        "domPath": "html > body > main > form > div.field-row:nth-of-type(1) > input",
+        "elementTag": "input",
+        "bbox": {
+          "x": 49,
+          "y": 107.44,
+          "width": 338,
+          "height": 34,
+          "coordinateSpace": "document-css-pixels",
+          "viewportWidth": 1280,
+          "viewportHeight": 720,
+          "deviceScaleFactor": 1,
+          "screenshotWidth": 1280,
+          "screenshotHeight": 720
+        },
+        "description": "Focus indicator observed (outline); manual review required to verify 3:1 contrast and >=2px perimeter area.",
+        "metadata": {
+          "targetStatus": "needs_review",
+          "focusApplied": true,
+          "hasVisibleIndicator": true,
+          "methods": [
+            "outline"
+          ],
+          "styles": {
+            "outlineWidth": "1px",
+            "outlineStyle": "auto",
+            "outlineColor": "rgb(16, 16, 16)",
+            "boxShadow": "none",
+            "borderColor": "rgb(75, 85, 99)"
+          },
+          "deterministicTestable": false
+        }
+      },
+      {
+        "type": "element",
+        "value": "<select name=\"department\">\n          <option value=\"eng\">Engineering</option>\n          <option value=\"ops\">Operations</option>\n        </select>",
+        "selector": "select",
+        "domPath": "html > body > main > form > div.field-row:nth-of-type(2) > select",
+        "elementTag": "select",
+        "bbox": {
+          "x": 49,
+          "y": 199.44,
+          "width": 320,
+          "height": 36,
+          "coordinateSpace": "document-css-pixels",
+          "viewportWidth": 1280,
+          "viewportHeight": 720,
+          "deviceScaleFactor": 1,
+          "screenshotWidth": 1280,
+          "screenshotHeight": 720
+        },
+        "description": "Focus indicator observed (outline); manual review required to verify 3:1 contrast and >=2px perimeter area.",
+        "metadata": {
+          "targetStatus": "needs_review",
+          "focusApplied": true,
+          "hasVisibleIndicator": true,
+          "methods": [
+            "outline"
+          ],
+          "styles": {
+            "outlineWidth": "1px",
+            "outlineStyle": "auto",
+            "outlineColor": "rgb(16, 16, 16)",
+            "boxShadow": "none",
+            "borderColor": "rgb(75, 85, 99)"
+          },
+          "deterministicTestable": false
+        }
+      },
+      {
+        "type": "element",
+        "value": "<textarea name=\"notes\" rows=\"3\" placeholder=\"Additional notes\" style=\"\"></textarea>",
+        "selector": "textarea",
+        "domPath": "html > body > main > form > div.field-row:nth-of-type(3) > textarea",
+        "elementTag": "textarea",
+        "bbox": {
+          "x": 49,
+          "y": 293.44,
+          "width": 338,
+          "height": 69,
+          "coordinateSpace": "document-css-pixels",
+          "viewportWidth": 1280,
+          "viewportHeight": 720,
+          "deviceScaleFactor": 1,
+          "screenshotWidth": 1280,
+          "screenshotHeight": 720
+        },
+        "description": "Focus indicator observed (outline); manual review required to verify 3:1 contrast and >=2px perimeter area.",
+        "metadata": {
+          "targetStatus": "needs_review",
+          "focusApplied": true,
+          "hasVisibleIndicator": true,
+          "methods": [
+            "outline"
+          ],
+          "styles": {
+            "outlineWidth": "1px",
+            "outlineStyle": "auto",
+            "outlineColor": "rgb(16, 16, 16)",
+            "boxShadow": "none",
+            "borderColor": "rgb(75, 85, 99)"
+          },
+          "deterministicTestable": false
+        }
+      },
+      {
+        "type": "element",
+        "value": "<input type=\"checkbox\" name=\"acceptTerms\" value=\"yes\" style=\"\">",
+        "selector": "input",
+        "domPath": "html > body > main > form > div.field-row:nth-of-type(4) > input",
+        "elementTag": "input",
+        "bbox": {
+          "x": 53,
+          "y": 427.44,
+          "width": 13,
+          "height": 13,
+          "coordinateSpace": "document-css-pixels",
+          "viewportWidth": 1280,
+          "viewportHeight": 720,
+          "deviceScaleFactor": 1,
+          "screenshotWidth": 1280,
+          "screenshotHeight": 720
+        },
+        "description": "Focus indicator observed (outline); manual review required to verify 3:1 contrast and >=2px perimeter area.",
+        "metadata": {
+          "targetStatus": "needs_review",
+          "focusApplied": true,
+          "hasVisibleIndicator": true,
+          "methods": [
+            "outline"
+          ],
+          "styles": {
+            "outlineWidth": "1px",
+            "outlineStyle": "auto",
+            "outlineColor": "rgb(16, 16, 16)",
+            "boxShadow": "none",
+            "borderColor": "rgb(0, 0, 0)"
+          },
+          "deterministicTestable": false
+        }
+      },
+      {
+        "type": "element",
+        "value": "<button type=\"submit\">Submit Form</button>",
+        "selector": "button",
+        "domPath": "html > body > main > form > button",
+        "elementTag": "button",
+        "bbox": {
+          "x": 32,
+          "y": 485.44,
+          "width": 112.3,
+          "height": 35,
+          "coordinateSpace": "document-css-pixels",
+          "viewportWidth": 1280,
+          "viewportHeight": 720,
+          "deviceScaleFactor": 1,
+          "screenshotWidth": 1280,
+          "screenshotHeight": 720
+        },
+        "description": "Focus indicator observed (outline); manual review required to verify 3:1 contrast and >=2px perimeter area.",
+        "metadata": {
+          "targetStatus": "needs_review",
+          "focusApplied": true,
+          "hasVisibleIndicator": true,
+          "methods": [
+            "outline"
+          ],
+          "styles": {
+            "outlineWidth": "1px",
+            "outlineStyle": "auto",
+            "outlineColor": "rgb(16, 16, 16)",
+            "boxShadow": "none",
+            "borderColor": "rgb(255, 255, 255)"
+          },
+          "deterministicTestable": false
+        }
+      }
+    ],
+    "howToVerify": "Measure the contrast and area of focus indicators across all states using browser DevTools.",
+    "message": "Focus indicators present; manual review required to verify 3:1 contrast and 2px thickness."
+  },
+  {
+    "ruleId": "wcag-2.5.7",
+    "wcagId": "2.5.7",
+    "level": "AA",
+    "status": "pass",
+    "confidence": "high",
+    "evidence": [],
+    "howToVerify": "Verify that draggable sliders, reorder lists, and canvas tools provide clickable button alternatives.",
+    "message": "No drag-and-drop or draggable interfaces detected on page."
+  },
+  {
+    "ruleId": "wcag-2.5.8",
+    "wcagId": "2.5.8",
+    "level": "AA",
+    "status": "pass",
+    "confidence": "high",
+    "evidence": [],
+    "howToVerify": "Verify that all interactive pointer targets meet minimum 24x24 CSS pixel dimensions or have 24px spacing circles.",
+    "message": "All 5 rendered pointer target(s) meet the minimum 24x24px target size requirements (1 exempt)."
+  },
+  {
+    "ruleId": "wcag-3.2.6",
+    "wcagId": "3.2.6",
+    "level": "A",
+    "status": "pass",
+    "confidence": "high",
+    "evidence": [],
+    "howToVerify": "Criterion is satisfied if no help mechanisms exist or if help mechanisms appear consistently across pages.",
+    "message": "No dedicated help mechanisms present on this page (N/A for single-page; consistent)."
+  },
+  {
+    "ruleId": "wcag-3.3.7",
+    "wcagId": "3.3.7",
+    "level": "A",
+    "status": "pass",
+    "confidence": "high",
+    "evidence": [],
+    "howToVerify": "Verify forms auto-populate or provide selectable choices for previously provided user data.",
+    "message": "No redundant entry violations detected in form fields."
+  },
+  {
+    "ruleId": "wcag-3.3.8",
+    "wcagId": "3.3.8",
+    "level": "AA",
+    "status": "pass",
+    "confidence": "high",
+    "evidence": [],
+    "howToVerify": "Criterion applies to authentication flows with password or cognitive challenges.",
+    "message": "No authentication password fields detected on page."
+  },
+  {
+    "ruleId": "wcag-3.3.9",
+    "wcagId": "3.3.9",
+    "level": "AAA",
+    "status": "pass",
+    "confidence": "high",
+    "evidence": [],
+    "howToVerify": "Verify authentication process does not rely on cognitive tests.",
+    "message": "No authentication process detected on page."
+  }
+]

@@ -550,7 +550,7 @@ export default function FindingsPage() {
                         const rawUrl = rel.startsWith('http')
                           ? rel
                           : `${apiUrl}/api/scan/${encodeURIComponent(scanId)}/artifact/${subPath}`;
-                        const token = localStorage.getItem('token');
+                        const token = localStorage.getItem('raawix_token') || localStorage.getItem('token');
                         const resp = await fetch(rawUrl, {
                           headers: token ? { Authorization: `Bearer ${token}` } : {},
                         }).catch(() => null);

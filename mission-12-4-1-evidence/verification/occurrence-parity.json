@@ -1,0 +1,180 @@
+{
+  "scanId": "scan_m1241_four_controls",
+  "wcagCriterion": "4.1.2",
+  "rawRuleResult": {
+    "ruleEvaluations": 1,
+    "status": "fail",
+    "evidenceCount": 4,
+    "selectors": [
+      "main > form > div.field-row:nth-of-type(1) > input",
+      "main > form > div.field-row:nth-of-type(2) > select",
+      "main > form > div.field-row:nth-of-type(3) > textarea",
+      "main > form > div.field-row:nth-of-type(4) > input"
+    ]
+  },
+  "unifiedScanReport": {
+    "ruleEvaluations": 1,
+    "findingOccurrences": 4,
+    "failedOccurrences": 4,
+    "uniqueOccurrenceIds": 4,
+    "occurrencesWithSelectors": 4,
+    "occurrencesWithBbox": 4,
+    "occurrencesWithValidEvidence": 4,
+    "occurrenceIds": [
+      "WC-001-004-OCC-001-9d29c9",
+      "WC-001-004-OCC-002-ccaa4c",
+      "WC-001-004-OCC-003-7ecec3",
+      "WC-001-004-OCC-004-58e44b"
+    ]
+  },
+  "dashboardTechnicalView": {
+    "occurrenceIdsVisible": [
+      "WC-001-004-OCC-001-9d29c9",
+      "WC-001-004-OCC-002-ccaa4c",
+      "WC-001-004-OCC-003-7ecec3",
+      "WC-001-004-OCC-004-58e44b"
+    ],
+    "searchFilterSelectMatchedCount": 3
+  },
+  "findingsWorkspaceApi": {
+    "returnedCount": 4,
+    "occurrenceIds": [
+      "db-finding-4-OCC-001-9d29c9",
+      "db-finding-4-OCC-002-ccaa4c",
+      "db-finding-4-OCC-003-7ecec3",
+      "db-finding-4-OCC-004-58e44b"
+    ],
+    "selectors": [
+      "main > form > div.field-row:nth-of-type(1) > input",
+      "main > form > div.field-row:nth-of-type(2) > select",
+      "main > form > div.field-row:nth-of-type(3) > textarea",
+      "main > form > div.field-row:nth-of-type(4) > input"
+    ]
+  },
+  "pdfExports": {
+    "en": {
+      "pdfBytes": 201959,
+      "occurrenceIdsFoundInHtml": [
+        "WC-001-004-OCC-001-9d29c9",
+        "WC-001-004-OCC-002-ccaa4c",
+        "WC-001-004-OCC-003-7ecec3",
+        "WC-001-004-OCC-004-58e44b"
+      ],
+      "selectorsFoundInHtml": [
+        "main > form > div.field-row:nth-of-type(1) > input",
+        "main > form > div.field-row:nth-of-type(2) > select",
+        "main > form > div.field-row:nth-of-type(3) > textarea",
+        "main > form > div.field-row:nth-of-type(4) > input"
+      ]
+    },
+    "ar": {
+      "pdfBytes": 298887,
+      "occurrenceIdsFoundInHtml": [
+        "WC-001-004-OCC-001-9d29c9",
+        "WC-001-004-OCC-002-ccaa4c",
+        "WC-001-004-OCC-003-7ecec3",
+        "WC-001-004-OCC-004-58e44b"
+      ],
+      "selectorsFoundInHtml": [
+        "main > form > div.field-row:nth-of-type(1) > input",
+        "main > form > div.field-row:nth-of-type(2) > select",
+        "main > form > div.field-row:nth-of-type(3) > textarea",
+        "main > form > div.field-row:nth-of-type(4) > input"
+      ]
+    }
+  },
+  "excelExports": {
+    "englishFindingOccurrences412Rows": [
+      {
+        "occurrenceId": "WC-001-004-OCC-001-9d29c9",
+        "selector": "main > form > div.field-row:nth-of-type(1) > input",
+        "status": "Fail",
+        "evidenceId": "EV-0001"
+      },
+      {
+        "occurrenceId": "WC-001-004-OCC-002-ccaa4c",
+        "selector": "main > form > div.field-row:nth-of-type(2) > select",
+        "status": "Fail",
+        "evidenceId": "EV-0002"
+      },
+      {
+        "occurrenceId": "WC-001-004-OCC-003-7ecec3",
+        "selector": "main > form > div.field-row:nth-of-type(3) > textarea",
+        "status": "Fail",
+        "evidenceId": "EV-0003"
+      },
+      {
+        "occurrenceId": "WC-001-004-OCC-004-58e44b",
+        "selector": "main > form > div.field-row:nth-of-type(4) > input",
+        "status": "Fail",
+        "evidenceId": "EV-0004"
+      }
+    ]
+  },
+  "coordinateValidation": {
+    "fullPage": {
+      "screenshotWidth": 1280,
+      "screenshotHeight": 2621,
+      "captureMode": "full",
+      "elements": [
+        {
+          "selector": "input.sticky-input",
+          "bbox": {
+            "x": 1068,
+            "y": 8,
+            "width": 188,
+            "height": 34,
+            "coordinateSpace": "document-css-pixels",
+            "viewportWidth": 1280,
+            "viewportHeight": 720,
+            "deviceScaleFactor": 1
+          }
+        },
+        {
+          "selector": "input.top-input:nth-of-type(1)",
+          "bbox": {
+            "x": 40,
+            "y": 111.44,
+            "width": 248,
+            "height": 38,
+            "coordinateSpace": "document-css-pixels",
+            "viewportWidth": 1280,
+            "viewportHeight": 720,
+            "deviceScaleFactor": 1
+          }
+        },
+        {
+          "selector": "input.scrolled-input:nth-of-type(2)",
+          "bbox": {
+            "x": 60,
+            "y": 1871.44,
+            "width": 268,
+            "height": 40,
+            "coordinateSpace": "document-css-pixels",
+            "viewportWidth": 1280,
+            "viewportHeight": 720,
+            "deviceScaleFactor": 1
+          }
+        },
+        {
+          "selector": "input.edge-input:nth-of-type(3)",
+          "bbox": {
+            "x": 1000,
+            "y": 2471.44,
+            "width": 248,
+            "height": 38,
+            "coordinateSpace": "document-css-pixels",
+            "viewportWidth": 1280,
+            "viewportHeight": 720,
+            "deviceScaleFactor": 1
+          }
+        }
+      ]
+    },
+    "viewport": {
+      "screenshotWidth": 1280,
+      "screenshotHeight": 720,
+      "captureMode": "viewport"
+    }
+  }
+}

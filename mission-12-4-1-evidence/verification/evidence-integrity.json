@@ -1,0 +1,100 @@
+{
+  "sourceScreenshot": {
+    "file": "evidence/source-page.png",
+    "valid": true,
+    "width": 1280,
+    "height": 720,
+    "sha256": "5890d0a0aa67593b82e46fed45450a4044d9ed55bc514147ecb1473ba2eb0de9"
+  },
+  "distinctHighlightedHashes": 4,
+  "occurrences": [
+    {
+      "occurrenceId": "WC-001-004-OCC-001-9d29c9",
+      "evidenceIds": [
+        "EV-0001"
+      ],
+      "selector": "main > form > div.field-row:nth-of-type(1) > input",
+      "boundingBox": {
+        "x": 49,
+        "y": 107.44,
+        "width": 338,
+        "height": 34,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 720,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "file": "evidence/occurrence-001.png",
+      "valid": true,
+      "width": 320,
+      "height": 180,
+      "sha256": "4cebd8b9197221eb1a5e2d75bbc26fc5c57533c221ba3749b1d41628a1fcc88d",
+      "withinSourceBounds": true
+    },
+    {
+      "occurrenceId": "WC-001-004-OCC-002-ccaa4c",
+      "evidenceIds": [
+        "EV-0002"
+      ],
+      "selector": "main > form > div.field-row:nth-of-type(2) > select",
+      "boundingBox": {
+        "x": 49,
+        "y": 199.44,
+        "width": 320,
+        "height": 36,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 720,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "file": "evidence/occurrence-002.png",
+      "valid": true,
+      "width": 320,
+      "height": 180,
+      "sha256": "276016f62c6f4b6a6295df7104d1931d4809da7cdc9e95293ab983fc237bb22a",
+      "withinSourceBounds": true
+    },
+    {
+      "occurrenceId": "WC-001-004-OCC-003-7ecec3",
+      "evidenceIds": [
+        "EV-0003"
+      ],
+      "selector": "main > form > div.field-row:nth-of-type(3) > textarea",
+      "boundingBox": {
+        "x": 49,
+        "y": 293.44,
+        "width": 338,
+        "height": 69,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 720,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "file": "evidence/occurrence-003.png",
+      "valid": true,
+      "width": 320,
+      "height": 180,
+      "sha256": "15a64c4749cb1641ea3d66f8c3b7b0c559bcd4a07f3a6be94fd6fe7c1575c6d7",
+      "withinSourceBounds": true
+    },
+    {
+      "occurrenceId": "WC-001-004-OCC-004-58e44b",
+      "evidenceIds": [
+        "EV-0004"
+      ],
+      "selector": "main > form > div.field-row:nth-of-type(4) > input",
+      "boundingBox": {
+        "x": 53,
+        "y": 427.44,
+        "width": 13,
+        "height": 13,
+        "screenshotWidth": 1280,
+        "screenshotHeight": 720,
+        "coordinateSpace": "document-css-pixels"
+      },
+      "file": "evidence/occurrence-004.png",
+      "valid": true,
+      "width": 320,
+      "height": 180,
+      "sha256": "28c7371e6da1db551aea9becacf4d526862185211ef29bea55a74a8b5089e1e1",
+      "withinSourceBounds": true
+    }
+  ]
+}

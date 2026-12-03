@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fixture D — 17 Focusable Elements</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 32px; background: #ffffff; color: #111827; }
+    .grid { display: flex; flex-wrap: wrap; gap: 12px; max-width: 800px; }
+    .pass-focus { padding: 8px 14px; background: #ffffff; border: 1px solid #374151; }
+    .pass-focus:focus { outline: 3px solid #1d4ed8; outline-offset: 2px; }
+    .shadow-focus { padding: 8px 14px; background: #ffffff; border: 1px solid #374151; }
+    .shadow-focus:focus { outline: none; box-shadow: 0 0 0 3px #059669; }
+    .no-focus { padding: 8px 14px; background: #ffffff; border: 1px solid #374151; }
+    .no-focus:focus { outline: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Focus Visibility &amp; Appearance Fixture (17 Controls)</h1>
+    <div class="grid">
+      <button type="button" class="pass-focus">Control 01</button>
+      <button type="button" class="pass-focus">Control 02</button>
+      <button type="button" class="pass-focus">Control 03</button>
+      <button type="button" class="pass-focus">Control 04</button>
+      <button type="button" class="pass-focus">Control 05</button>
+      <button type="button" class="pass-focus">Control 06</button>
+      <button type="button" class="shadow-focus">Control 07</button>
+      <button type="button" class="shadow-focus">Control 08</button>
+      <button type="button" class="shadow-focus">Control 09</button>
+      <a href="#s1" class="pass-focus">Link 10</a>
+      <a href="#s2" class="pass-focus">Link 11</a>
+      <a href="#s3" class="no-focus">Link 12 (No Focus)</a>
+      <button type="button" class="no-focus">Control 13 (No Focus)</button>
+      <button type="button" class="no-focus">Control 14 (No Focus)</button>
+      <button type="button" class="no-focus">Control 15 (No Focus)</button>
+      <button type="button" class="no-focus">Control 16 (No Focus)</button>
+      <button type="button" class="no-focus">Control 17 (No Focus)</button>
+    </div>
+  </main>
+</body>
+</html>

@@ -1,0 +1,370 @@
+
+> @raawi-x/scanner@0.1.0 test D:\Waheed\RaawiX\apps\scanner
+> vitest "run"
+
+
+[7m[1m[36m RUN [39m[22m[27m [36mv1.6.1[39m [90mD:/Waheed/RaawiX/apps/scanner[39m
+
+ [32m✓[39m src/api/__tests__/mission-05-3.test.ts [2m ([22m[2m12 tests[22m[2m)[22m[90m 15[2mms[22m[39m
+ [32m✓[39m src/middleware/validation.test.ts [2m ([22m[2m15 tests[22m[2m)[22m[90m 44[2mms[22m[39m
+[90mstdout[2m | src/vision/openai-vision-provider.test.ts[2m > [22m[2mMission 02 — OpenAI Vision Provider & AI Provider Harmonization[2m > [22m[2mChat Completions API Fallback Contract[2m > [22m[2mfalls back to chat.completions.create when responses.create throws API error[22m[39m
+{"timestamp":"2026-12-03T00:01:32.987Z","level":"info","scanId":"scan-fallback-err","message":"OpenAI Responses API endpoint unavailable; falling back to Chat Completions API"}
+
+ [32m✓[39m src/vision/openai-vision-provider.test.ts [2m ([22m[2m16 tests[22m[2m)[22m[90m 137[2mms[22m[39m
+ [32m✓[39m src/api/__tests__/mission-05-1.test.ts [2m ([22m[2m14 tests[22m[2m)[22m[90m 73[2mms[22m[39m
+ [32m✓[39m src/security/cors.test.ts [2m ([22m[2m12 tests[22m[2m)[22m[90m 133[2mms[22m[39m
+ [32m✓[39m src/agent/telemetry.test.ts [2m ([22m[2m3 tests[22m[2m)[22m[90m 20[2mms[22m[39m
+ [32m✓[39m src/security/ssrf.test.ts [2m ([22m[2m17 tests[22m[2m)[22m[90m 83[2mms[22m[39m
+ [32m✓[39m src/agent/page-understanding.test.ts [2m ([22m[2m2 tests[22m[2m)[22m[90m 11[2mms[22m[39m
+ [32m✓[39m src/scan-pipeline.test.ts [2m ([22m[2m14 tests[22m[2m)[22m[90m 9[2mms[22m[39m
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 1: allows image cropping when Gemini is enabled and OpenAI is disabled[22m[39m
+{"timestamp":"2026-12-03T00:01:34.072Z","level":"info","message":"Image cache cleared"}
+{"timestamp":"2026-12-03T00:01:34.075Z","level":"info","scanId":"test-scan-crop-gemini","message":"Gemini Vision provider enabled (legacy fallback)"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 1: allows image cropping when Gemini is enabled and OpenAI is disabled[22m[39m
+{"timestamp":"2026-12-03T00:01:34.086Z","level":"info","scanId":"test-scan-crop-gemini","message":"Image cropped for assistive map","pageNumber":1,"selector":"#recipe-img","cropPath":"D:\\Waheed\\RaawiX\\apps\\scanner\\scratch\\test-phase7b5k-output\\pages\\1\\vision\\images\\img-src-af334c5f3f77b77b.png"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 2: preserves image cropping when OpenAI is enabled and Gemini is disabled[22m[39m
+{"timestamp":"2026-12-03T00:01:34.110Z","level":"info","message":"Image cache cleared"}
+{"timestamp":"2026-12-03T00:01:34.113Z","level":"info","scanId":"test-scan-crop-openai","message":"OpenAI Vision provider enabled (legacy fallback)"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 2: preserves image cropping when OpenAI is enabled and Gemini is disabled[22m[39m
+{"timestamp":"2026-12-03T00:01:34.120Z","level":"info","scanId":"test-scan-crop-openai","message":"Image cropped for assistive map","pageNumber":1,"selector":"#btn-img","cropPath":"D:\\Waheed\\RaawiX\\apps\\scanner\\scratch\\test-phase7b5k-output\\pages\\1\\vision\\images\\img-src-2be1a63cedbc49fa.png"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 3: safely skips image cropping when both providers are disabled[22m[39m
+{"timestamp":"2026-12-03T00:01:34.147Z","level":"info","message":"Image cache cleared"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 4: captures sanitized HTTP failure telemetry without exposing raw error bodies or secrets[22m[39m
+{"timestamp":"2026-12-03T00:01:34.150Z","level":"info","message":"Image cache cleared"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 5: distinguishes empty provider response from provider-not-enabled[22m[39m
+{"timestamp":"2026-12-03T00:01:34.156Z","level":"info","message":"Image cache cleared"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 6: successfully incorporates description and establishes provenance[22m[39m
+{"timestamp":"2026-12-03T00:01:34.166Z","level":"info","message":"Image cache cleared"}
+
+ [32m✓[39m src/api/__tests__/mission-05-10-c.test.ts [2m ([22m[2m9 tests[22m[2m)[22m[90m 11[2mms[22m[39m
+[90mstdout[2m | src/vision/vision-telemetry.test.ts[2m > [22m[2mVision Analyzer Telemetry & Artifacts[2m > [22m[2mrethrows error when page interaction fails catastrophically instead of silently swallowing[22m[39m
+{"timestamp":"2026-12-03T00:01:34.298Z","level":"info","scanId":"test-scan","message":"Starting vision analysis","pageNumber":1,"url":"https://example.com"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 6: successfully incorporates description and establishes provenance[22m[39m
+{"timestamp":"2026-12-03T00:01:34.289Z","level":"info","message":"Image cache miss or expired","visualHash":"ceed17d9c8ee4f99300047f6be3339ce424b9fd1fc42abec049c3a94ee1dc20e"}
+{"timestamp":"2026-12-03T00:01:34.289Z","level":"info","message":"Image description cached","visualHash":"ceed17d9c8ee4f99300047f6be3339ce424b9fd1fc42abec049c3a94ee1dc20e"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 7: guarantees zero credential, authorization header, or image bytes in telemetry[22m[39m
+{"timestamp":"2026-12-03T00:01:34.308Z","level":"info","message":"Image cache cleared"}
+
+ [32m✓[39m src/services/excel-localization.test.ts [2m ([22m[2m6 tests[22m[2m)[22m[90m 259[2mms[22m[39m
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 8: distinguishes cropped image from full viewport fallback in AssistiveMap[22m[39m
+{"timestamp":"2026-12-03T00:01:34.344Z","level":"info","message":"Image cache cleared"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 8: distinguishes cropped image from full viewport fallback in AssistiveMap[22m[39m
+{"timestamp":"2026-12-03T00:01:34.369Z","level":"info","message":"Image cache miss or expired","visualHash":"371aa63411a082c3eca59420f3063b9e5aae55d6f4bdb4b541f62a49311de4d3"}
+{"timestamp":"2026-12-03T00:01:34.370Z","level":"info","message":"Image description cached","visualHash":"371aa63411a082c3eca59420f3063b9e5aae55d6f4bdb4b541f62a49311de4d3"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 9: VisionAnalyzer.analyzeCandidate records sanitized telemetry on HTTP failure and avoids false Gemini attribution[22m[39m
+{"timestamp":"2026-12-03T00:01:34.390Z","level":"info","message":"Image cache cleared"}
+{"timestamp":"2026-12-03T00:01:34.391Z","level":"info","scanId":"test-scan-candidate-fail","message":"Gemini Vision provider enabled (legacy fallback)"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 10: VisionAnalyzer.analyzeCandidate records provider_disabled when no provider is configured[22m[39m
+{"timestamp":"2026-12-03T00:01:34.417Z","level":"info","message":"Image cache cleared"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 11: resolves default model to gemini-3.8-flash[22m[39m
+{"timestamp":"2026-12-03T00:01:34.433Z","level":"info","message":"Image cache cleared"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 12: respects valid explicit GEMINI_MODEL override[22m[39m
+{"timestamp":"2026-12-03T00:01:34.438Z","level":"info","message":"Image cache cleared"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 13: constructs valid generateContent API URL with default model[22m[39m
+{"timestamp":"2026-12-03T00:01:34.439Z","level":"info","message":"Image cache cleared"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 14: remains disabled unless GEMINI_ENABLED equals true and a non-empty key is configured[22m[39m
+{"timestamp":"2026-12-03T00:01:34.441Z","level":"info","message":"Image cache cleared"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 15: excludes parts marked thought: true and extracts only final answer text[22m[39m
+{"timestamp":"2026-12-03T00:01:34.443Z","level":"info","message":"Image cache cleared"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 16: returns null when response contains only thought parts[22m[39m
+{"timestamp":"2026-12-03T00:01:34.445Z","level":"info","message":"Image cache cleared"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 17: preserves and cleanly joins multiple ordinary text parts[22m[39m
+{"timestamp":"2026-12-03T00:01:34.452Z","level":"info","message":"Image cache cleared"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 18: operates first-sentence extraction strictly on non-thought answer[22m[39m
+{"timestamp":"2026-12-03T00:01:34.459Z","level":"info","message":"Image cache cleared"}
+
+ [32m✓[39m src/vision/vision-telemetry.test.ts [2m ([22m[2m4 tests[22m[2m)[22m[90m 179[2mms[22m[39m
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 19: guarantees thought text cannot leak into AssistiveMap or evidenceJson[22m[39m
+{"timestamp":"2026-12-03T00:01:34.462Z","level":"info","message":"Image cache cleared"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 19: guarantees thought text cannot leak into AssistiveMap or evidenceJson[22m[39m
+{"timestamp":"2026-12-03T00:01:34.492Z","level":"info","message":"Image cache miss or expired","visualHash":"ceed17d9c8ee4f99300047f6be3339ce424b9fd1fc42abec049c3a94ee1dc20e"}
+{"timestamp":"2026-12-03T00:01:34.497Z","level":"info","message":"Image description cached","visualHash":"ceed17d9c8ee4f99300047f6be3339ce424b9fd1fc42abec049c3a94ee1dc20e"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 20: safely handles empty, missing, and malformed candidates or parts[22m[39m
+{"timestamp":"2026-12-03T00:01:34.503Z","level":"info","message":"Image cache cleared"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 21: strips parts marked thought: true in sanitizeRawResponse[22m[39m
+{"timestamp":"2026-12-03T00:01:34.512Z","level":"info","message":"Image cache cleared"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 22: HTTP 429 triggers bounded backoff and respects retry ceiling[22m[39m
+{"timestamp":"2026-12-03T00:01:34.563Z","level":"info","message":"Image cache cleared"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 22: HTTP 429 triggers bounded backoff and respects retry ceiling[22m[39m
+{"timestamp":"2026-12-03T00:01:34.628Z","level":"info","scanId":"scan-sc22","message":"Gemini rate limited (429); backing off","attempt":1,"delay":50,"latencyMs":0}
+{"timestamp":"2026-12-03T00:01:34.629Z","level":"info","scanId":"scan-sc22","message":"Gemini rate limited (429); backing off","attempt":2,"delay":50,"latencyMs":0}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 23: HTTP 503 follows separate retry policy and bounds[22m[39m
+{"timestamp":"2026-12-03T00:01:34.631Z","level":"info","message":"Image cache cleared"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 23: HTTP 503 follows separate retry policy and bounds[22m[39m
+{"timestamp":"2026-12-03T00:01:34.634Z","level":"info","scanId":"scan-sc23","message":"Gemini service unavailable (503); backing off","attempt":1,"delay":44,"latencyMs":0}
+{"timestamp":"2026-12-03T00:01:34.634Z","level":"info","scanId":"scan-sc23","message":"Gemini service unavailable (503); backing off","attempt":2,"delay":81,"latencyMs":0}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 24: respects valid Retry-After header up to budget ceiling[22m[39m
+{"timestamp":"2026-12-03T00:01:34.637Z","level":"info","message":"Image cache cleared"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 24: respects valid Retry-After header up to budget ceiling[22m[39m
+{"timestamp":"2026-12-03T00:01:34.642Z","level":"info","scanId":"scan-sc24","message":"Gemini rate limited (429); backing off","attempt":1,"delay":3000,"latencyMs":1}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 25: stops further provider calls immediately when request budget is exhausted[22m[39m
+{"timestamp":"2026-12-03T00:01:34.645Z","level":"info","message":"Image cache cleared"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 25: stops further provider calls immediately when request budget is exhausted[22m[39m
+<empty line>
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 26: preserves successful Layer 2 descriptions when subsequent calls fail[22m[39m
+{"timestamp":"2026-12-03T00:01:34.650Z","level":"info","message":"Image cache cleared"}
+{"timestamp":"2026-12-03T00:01:34.650Z","level":"info","scanId":"scan-sc26","message":"Gemini Vision provider enabled (legacy fallback)"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 27: Layer 3 safely falls back to DOM/heuristic output when AI calls fail[22m[39m
+{"timestamp":"2026-12-03T00:01:34.659Z","level":"info","message":"Image cache cleared"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 27: Layer 3 safely falls back to DOM/heuristic output when AI calls fail[22m[39m
+{"timestamp":"2026-12-03T00:01:34.687Z","level":"info","message":"Image cache miss or expired","visualHash":"ceed17d9c8ee4f99300047f6be3339ce424b9fd1fc42abec049c3a94ee1dc20e"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 28: Layer 3 safely reuses Layer 2 description when identity and provenance match[22m[39m
+{"timestamp":"2026-12-03T00:01:34.712Z","level":"info","message":"Image cache cleared"}
+
+ [32m✓[39m src/assistive/bad-dom-assistive-map.test.ts [2m ([22m[2m2 tests[22m[2m)[22m[33m 381[2mms[22m[39m
+[90mstdout[2m | src/assistive/bad-dom-assistive-map.test.ts[2m > [22m[2mMission 05.10-B: Bad DOM AssistiveMap & FormAssistExtractor Verification[2m > [22m[2mbridges form field candidate labels into AssistiveMap.labelOverrides with high confidence[22m[39m
+{"timestamp":"2026-12-03T00:01:34.727Z","level":"info","scanId":"test-scan-bridge","message":"Form Assist Plan extracted","formsCount":1,"totalFields":4,"totalUploads":0,"totalActions":0}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 28: Layer 3 safely reuses Layer 2 description when identity and provenance match[22m[39m
+{"timestamp":"2026-12-03T00:01:34.733Z","level":"info","scanId":"scan-sc28","message":"Reusing Layer 2 Gemini description for label override","selector":"#edit-pencil","label":"A black pencil icon inside a circular button."}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 29: Layer 3 rejects reuse when selector/element identity mismatches[22m[39m
+{"timestamp":"2026-12-03T00:01:34.752Z","level":"info","message":"Image cache cleared"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 30: maintains exact provider telemetry counters across retries, failures, and budget exhaustion[22m[39m
+{"timestamp":"2026-12-03T00:01:34.773Z","level":"info","message":"Image cache cleared"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 30: maintains exact provider telemetry counters across retries, failures, and budget exhaustion[22m[39m
+{"timestamp":"2026-12-03T00:01:34.791Z","level":"info","message":"Image cache miss or expired","visualHash":"0c3bc74b3a1792cd2910b32f1230ad7b6f2bc800045ce73070c04cbcb9ba60f6"}
+{"timestamp":"2026-12-03T00:01:34.791Z","level":"info","message":"Image description cached","visualHash":"0c3bc74b3a1792cd2910b32f1230ad7b6f2bc800045ce73070c04cbcb9ba60f6"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 30: maintains exact provider telemetry counters across retries, failures, and budget exhaustion[22m[39m
+{"timestamp":"2026-12-03T00:01:34.792Z","level":"info","message":"Image cache miss or expired","visualHash":"c441ebe4f52ae6ceaced58e641d0ea21663eb80a2880d0e5072d4556f9801773"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 31: guarantees zero secrets, keys, or raw error bodies in diagnostics and evidenceJson[22m[39m
+{"timestamp":"2026-12-03T00:01:34.797Z","level":"info","message":"Image cache cleared"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 32: records every outbound dispatch including retries against scan and process budgets[22m[39m
+{"timestamp":"2026-12-03T00:01:34.798Z","level":"info","message":"Image cache cleared"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 32: records every outbound dispatch including retries against scan and process budgets[22m[39m
+{"timestamp":"2026-12-03T00:01:34.800Z","level":"info","scanId":"scan-sc32","message":"Gemini service unavailable (503); backing off","attempt":1,"delay":1008,"latencyMs":0}
+{"timestamp":"2026-12-03T00:01:34.800Z","level":"info","scanId":"scan-sc32","message":"Gemini service unavailable (503); backing off","attempt":2,"delay":2036,"latencyMs":0}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 33: paces concurrent requests without race conditions using a rolling 60s window[22m[39m
+{"timestamp":"2026-12-03T00:01:34.802Z","level":"info","message":"Image cache cleared"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 34: shares the process-level limit across multiple concurrent scans[22m[39m
+{"timestamp":"2026-12-03T00:01:34.808Z","level":"info","message":"Image cache cleared"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 35: stops subsequent requests process-wide upon confirmed quota exhaustion[22m[39m
+{"timestamp":"2026-12-03T00:01:34.810Z","level":"info","message":"Image cache cleared"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 35: stops subsequent requests process-wide upon confirmed quota exhaustion[22m[39m
+<empty line>
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 36: bounds HTTP 503 retries and records physical attempts[22m[39m
+{"timestamp":"2026-12-03T00:01:34.814Z","level":"info","message":"Image cache cleared"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 36: bounds HTTP 503 retries and records physical attempts[22m[39m
+{"timestamp":"2026-12-03T00:01:34.816Z","level":"info","scanId":"scan-503-bound","message":"Gemini service unavailable (503); backing off","attempt":1,"delay":40,"latencyMs":0}
+{"timestamp":"2026-12-03T00:01:34.816Z","level":"info","scanId":"scan-503-bound","message":"Gemini service unavailable (503); backing off","attempt":2,"delay":32,"latencyMs":0}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 37: stops outbound dispatches when per-scan budget is exhausted[22m[39m
+{"timestamp":"2026-12-03T00:01:34.818Z","level":"info","message":"Image cache cleared"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 37: stops outbound dispatches when per-scan budget is exhausted[22m[39m
+<empty line>
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 38: isolates un-keyed scans and defers cleanup safely while requests are in-flight[22m[39m
+{"timestamp":"2026-12-03T00:01:34.822Z","level":"info","message":"Image cache cleared"}
+{"timestamp":"2026-12-03T00:01:34.823Z","level":"info","scanId":"scan-idle","message":"Scan state cleaned up"}
+{"timestamp":"2026-12-03T00:01:34.823Z","level":"info","scanId":"scan-in-flight","message":"Scan state marked for deferred cleanup after in-flight requests finish"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 39: aborts stalled fetch at configured requestTimeoutMs[22m[39m
+{"timestamp":"2026-12-03T00:01:34.824Z","level":"info","message":"Image cache cleared"}
+
+ [32m✓[39m src/agent/raawi-execution-slice.test.ts [2m ([22m[2m1 test[22m[2m)[22m[90m 23[2mms[22m[39m
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 40: records sanitized timeout diagnostics with latencyMs and zero secret leakage[22m[39m
+{"timestamp":"2026-12-03T00:01:34.894Z","level":"info","message":"Image cache cleared"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 41: releases dispatch slot upon timeout so subsequent dispatches proceed[22m[39m
+{"timestamp":"2026-12-03T00:01:34.897Z","level":"info","message":"Image cache cleared"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 42: bounds retries on timeout, consuming a physical dispatch slot per attempt[22m[39m
+{"timestamp":"2026-12-03T00:01:34.908Z","level":"info","message":"Image cache cleared"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 42: bounds retries on timeout, consuming a physical dispatch slot per attempt[22m[39m
+<empty line>
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 43: propagates scanId from PageCapture through VisionAnalyzer to Gemini provider[22m[39m
+{"timestamp":"2026-12-03T00:01:34.918Z","level":"info","message":"Image cache cleared"}
+{"timestamp":"2026-12-03T00:01:34.918Z","level":"info","scanId":"scan_test_propagation_123","message":"Gemini Vision provider enabled (legacy fallback)"}
+
+ [32m✓[39m src/api/__tests__/mission-05-10-c1-5.test.ts [2m ([22m[2m6 tests[22m[2m)[22m[90m 7[2mms[22m[39m
+ [32m✓[39m src/queue/__tests__/queue.test.ts [2m ([22m[2m6 tests[22m[2m)[22m[90m 17[2mms[22m[39m
+[90mstdout[2m | src/assistive/assistive-map.test.ts[2m > [22m[2mVision AI Provider Selection & Provenance in AssistiveMapGenerator[2m > [22m[2mexplicit AI_PROVIDER=openai selects OpenAIVisionProvider and ignores Gemini even if configured[22m[39m
+{"timestamp":"2026-12-03T00:01:35.101Z","level":"info","scanId":"test-scan-openai-explicit","message":"OpenAI Vision provider explicitly selected for AssistiveMapGenerator"}
+
+[90mstdout[2m | src/assistive/assistive-map.test.ts[2m > [22m[2mVision AI Provider Selection & Provenance in AssistiveMapGenerator[2m > [22m[2mexplicit AI_PROVIDER=gemini selects GeminiVisionProvider and ignores OpenAI even if configured[22m[39m
+{"timestamp":"2026-12-03T00:01:35.102Z","level":"info","scanId":"test-scan-gemini-explicit","message":"Gemini Vision provider explicitly selected for AssistiveMapGenerator"}
+
+[90mstdout[2m | src/assistive/assistive-map.test.ts[2m > [22m[2mVision AI Provider Selection & Provenance in AssistiveMapGenerator[2m > [22m[2mVisionAnalyzer respects explicit AI_PROVIDER=openai and AI_PROVIDER=gemini[22m[39m
+{"timestamp":"2026-12-03T00:01:35.107Z","level":"info","message":"Image cache cleared"}
+{"timestamp":"2026-12-03T00:01:35.108Z","level":"info","scanId":"test-scan-analyzer-openai","message":"OpenAI Vision provider enabled via explicit AI_PROVIDER=openai"}
+{"timestamp":"2026-12-03T00:01:35.108Z","level":"info","scanId":"test-scan-analyzer-gemini","message":"Gemini Vision provider enabled via explicit AI_PROVIDER=gemini"}
+
+[90mstdout[2m | src/assistive/assistive-map.test.ts[2m > [22m[2mVision AI Provider Selection & Provenance in AssistiveMapGenerator[2m > [22m[2mpreserves OpenAI provenance in generated AssistiveMap imageDescriptions and telemetry[22m[39m
+{"timestamp":"2026-12-03T00:01:35.125Z","level":"info","message":"Image cache miss or expired","visualHash":"ceed17d9c8ee4f99300047f6be3339ce424b9fd1fc42abec049c3a94ee1dc20e"}
+{"timestamp":"2026-12-03T00:01:35.126Z","level":"info","message":"Image description cached","visualHash":"ceed17d9c8ee4f99300047f6be3339ce424b9fd1fc42abec049c3a94ee1dc20e"}
+
+[90mstdout[2m | src/assistive/assistive-map.test.ts[2m > [22m[2mVision AI Provider Selection & Provenance in AssistiveMapGenerator[2m > [22m[2mpreserves OpenAI provenance in labelOverrides when Layer 2 evidence is from OpenAI[22m[39m
+{"timestamp":"2026-12-03T00:01:35.151Z","level":"info","scanId":"test-scan-prov-l2","message":"Reusing Layer 2 OpenAI description for label override","selector":"#icon-search-btn","label":"Search catalog"}
+
+[90mstdout[2m | src/assistive/assistive-map.test.ts[2m > [22m[2mVision AI Provider Selection & Provenance in AssistiveMapGenerator[2m > [22m[2mgenerates image alt text with OpenAI when AI_PROVIDER=openai[22m[39m
+{"timestamp":"2026-12-03T00:01:35.162Z","level":"info","message":"Image cache cleared"}
+
+[90mstdout[2m | src/assistive/assistive-map.test.ts[2m > [22m[2mVision AI Provider Selection & Provenance in AssistiveMapGenerator[2m > [22m[2mgenerates image alt text with OpenAI when AI_PROVIDER=openai[22m[39m
+{"timestamp":"2026-12-03T00:01:35.187Z","level":"info","message":"Image cache miss or expired","visualHash":"ceed17d9c8ee4f99300047f6be3339ce424b9fd1fc42abec049c3a94ee1dc20e"}
+{"timestamp":"2026-12-03T00:01:35.188Z","level":"info","message":"Image description cached","visualHash":"ceed17d9c8ee4f99300047f6be3339ce424b9fd1fc42abec049c3a94ee1dc20e"}
+
+ [32m✓[39m src/assistive/assistive-map.test.ts [2m ([22m[2m25 tests[22m[2m)[22m[90m 287[2mms[22m[39m
+ [32m✓[39m src/services/__tests__/mission-12-4-occurrence-pipeline.test.ts [2m ([22m[2m7 tests[22m[2m)[22m[90m 146[2mms[22m[39m
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 43: propagates scanId from PageCapture through VisionAnalyzer to Gemini provider[22m[39m
+{"timestamp":"2026-12-03T00:01:35.596Z","level":"info","message":"Gemini Vision provider enabled (legacy fallback)"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 44: maintains instant quota circuit breaker tripping and blocks subsequent calls without timeout delay[22m[39m
+{"timestamp":"2026-12-03T00:01:35.598Z","level":"info","message":"Image cache cleared"}
+
+[90mstdout[2m | src/vision/gemini-telemetry-regression.test.ts[2m > [22m[2mPhase 7B.5K & 7B.5N — Gemini-Compatible Image Processing, Rate-Limit & Safe Telemetry Regression Suite[2m > [22m[2mScenario 44: maintains instant quota circuit breaker tripping and blocks subsequent calls without timeout delay[22m[39m
+<empty line>
+ [32m✓[39m src/vision/gemini-telemetry-regression.test.ts [2m ([22m[2m44 tests[22m[2m)[22m[33m 1531[2mms[22m[39m
+ [32m✓[39m src/terminal-failure.test.ts [2m ([22m[2m3 tests[22m[2m)[22m[90m 9[2mms[22m[39m
+ [32m✓[39m src/assistive/label-sanitizer.test.ts [2m ([22m[2m9 tests[22m[2m)[22m[90m 10[2mms[22m[39m
+ [32m✓[39m src/utils/regex-sanitizer.test.ts [2m ([22m[2m7 tests[22m[2m)[22m[90m 7[2mms[22m[39m
+ [32m✓[39m src/middleware/legacy-api.test.ts [2m ([22m[2m2 tests[22m[2m)[22m[90m 12[2mms[22m[39m
+ [32m✓[39m src/security/url-policy.test.ts [2m ([22m[2m8 tests[22m[2m)[22m[33m 344[2mms[22m[39m
+ [32m✓[39m src/services/excel-report-generator.test.ts [2m ([22m[2m2 tests[22m[2m)[22m[90m 17[2mms[22m[39m
+ [32m✓[39m src/shutdown.test.ts [2m ([22m[2m2 tests[22m[2m)[22m[90m 28[2mms[22m[39m
+[90mstdout[2m | src/e2e-acceptance.test.ts[2m > [22m[2mMission 04: Scanner & Cross-Layer End-to-End Acceptance[2m > [22m[2mPhase C: Good DOM End-to-End Acceptance (Scanner Pipeline)[2m > [22m[2mgenerates AssistiveMap on Good DOM and confirms zero unnecessary label/image overrides[22m[39m
+{"timestamp":"2026-12-03T00:01:35.551Z","level":"info","scanId":"scan-good-dom","message":"Skipping image candidate","selector":"#fix-hero-img","reason":"Has meaningful alt text"}
+{"timestamp":"2026-12-03T00:01:35.614Z","level":"info","scanId":"scan-good-dom","message":"Form Assist Plan extracted","formsCount":1,"totalFields":4,"totalUploads":0,"totalActions":1}
+
+[90mstdout[2m | src/e2e-acceptance.test.ts[2m > [22m[2mMission 04: Scanner & Cross-Layer End-to-End Acceptance[2m > [22m[2mPhase D: Bad DOM End-to-End Acceptance (Scanner Pipeline)[2m > [22m[2msynthesizes Vision evidence into AssistiveMap and verifies DomRemediator repair application & revert[22m[39m
+{"timestamp":"2026-12-03T00:01:36.272Z","level":"info","scanId":"scan-bad-dom","message":"Form Assist Plan extracted","formsCount":1,"totalFields":4,"totalUploads":0,"totalActions":0}
+
+ [32m✓[39m src/e2e-acceptance.test.ts [2m ([22m[2m8 tests[22m[2m)[22m[33m 2144[2mms[22m[39m
+ [32m✓[39m src/rules/hidden-input.test.ts [2m ([22m[2m4 tests[22m[2m)[22m[90m 154[2mms[22m[39m
+[90mstdout[2m | src/assistive/image-remediation-fixture.test.ts[2m > [22m[2mMission 04: Image Alternative Text Remediation Fixture[2m > [22m[2m3. Generates AssistiveMap entry for #fix-hero-img with OpenAI provenance from mocked Vision provider[22m[39m
+{"timestamp":"2026-12-03T00:01:36.203Z","level":"info","message":"Image cache miss or expired","visualHash":"ceed17d9c8ee4f99300047f6be3339ce424b9fd1fc42abec049c3a94ee1dc20e"}
+{"timestamp":"2026-12-03T00:01:36.204Z","level":"info","message":"Image description cached","visualHash":"ceed17d9c8ee4f99300047f6be3339ce424b9fd1fc42abec049c3a94ee1dc20e"}
+{"timestamp":"2026-12-03T00:01:36.309Z","level":"info","scanId":"test-scan-mission04","message":"Form Assist Plan extracted","formsCount":1,"totalFields":4,"totalUploads":0,"totalActions":0}
+
+[90mstdout[2m | src/assistive/image-remediation-fixture.test.ts[2m > [22m[2mMission 04: Image Alternative Text Remediation Fixture[2m > [22m[2m4. Does NOT generate AssistiveMap image description for Good DOM authored alt image[22m[39m
+{"timestamp":"2026-12-03T00:01:36.350Z","level":"info","scanId":"test-scan-mission04-good","message":"Skipping image candidate","selector":"#fix-hero-img","reason":"Has meaningful alt text"}
+{"timestamp":"2026-12-03T00:01:36.400Z","level":"info","scanId":"test-scan-mission04-good","message":"Form Assist Plan extracted","formsCount":1,"totalFields":4,"totalUploads":0,"totalActions":1}
+
+ [32m✓[39m src/assistive/image-remediation-fixture.test.ts [2m ([22m[2m4 tests[22m[2m)[22m[33m 566[2mms[22m[39m
+ [32m✓[39m src/agent/raawi-calibration.test.ts [2m ([22m[2m1 test[22m[2m)[22m[90m 5[2mms[22m[39m
+ [32m✓[39m src/security/auth-secret-crypto.test.ts [2m ([22m[2m3 tests[22m[2m)[22m[90m 6[2mms[22m[39m
+ [32m✓[39m src/utils/normalized-issue.test.ts [2m ([22m[2m1 test[22m[2m)[22m[90m 4[2mms[22m[39m
+[90mstdout[2m | src/pipeline-integration.test.ts[2m > [22m[2mPhase 7B.4: End-to-End Pipeline Integration Verification[2m > [22m[2mStage 2: Layer 2 Vision Analysis & Candidate Identification[2m > [22m[2manalyzes live rendered page and identifies unlabeled interactive controls or skips gracefully when vision disabled[22m[39m
+{"timestamp":"2026-12-03T00:01:37.147Z","level":"info","scanId":"test-scan-e2e","message":"Starting vision analysis","pageNumber":1,"url":"https://fixture.internal/test"}
+
+ [32m✓[39m src/runner/report-generator.test.ts [2m ([22m[2m1 test[22m[2m)[22m[90m 3[2mms[22m[39m
+[90mstdout[2m | src/pipeline-integration.test.ts[2m > [22m[2mPhase 7B.4: End-to-End Pipeline Integration Verification[2m > [22m[2mStage 2: Layer 2 Vision Analysis & Candidate Identification[2m > [22m[2manalyzes live rendered page and identifies unlabeled interactive controls or skips gracefully when vision disabled[22m[39m
+{"timestamp":"2026-12-03T00:01:37.229Z","level":"info","scanId":"test-scan-e2e","message":"Collected interactive candidates","pageNumber":1,"count":5,"analyzedCount":5,"maxCandidatesPerPage":80}
+
+[90mstdout[2m | src/pipeline-integration.test.ts[2m > [22m[2mPhase 7B.4: End-to-End Pipeline Integration Verification[2m > [22m[2mStage 2: Layer 2 Vision Analysis & Candidate Identification[2m > [22m[2manalyzes live rendered page and identifies unlabeled interactive controls or skips gracefully when vision disabled[22m[39m
+{"timestamp":"2026-12-03T00:01:37.534Z","level":"info","scanId":"test-scan-e2e","message":"Vision analysis complete","pageNumber":1,"findingsCount":1}
+
+[90mstdout[2m | src/pipeline-integration.test.ts[2m > [22m[2mPhase 7B.4: End-to-End Pipeline Integration Verification[2m > [22m[2mStage 2: Layer 2 Vision Analysis & Candidate Identification[2m > [22m[2mhonestly represents vision failures without fabricating false success[22m[39m
+{"timestamp":"2026-12-03T00:01:37.655Z","level":"info","scanId":"test-scan-fail","message":"Starting vision analysis","pageNumber":1,"url":"https://dead.internal"}
+
+[90mstdout[2m | src/pipeline-integration.test.ts[2m > [22m[2mPhase 7B.4: End-to-End Pipeline Integration Verification[2m > [22m[2mStage 2: Layer 2 Vision Analysis & Candidate Identification[2m > [22m[2mhonestly represents vision failures without fabricating false success[22m[39m
+<empty line>
+ [32m✓[39m src/rules/computed-styles.test.ts [2m ([22m[2m8 tests[22m[2m)[22m[33m 3224[2mms[22m[39m
+[90mstdout[2m | src/job-queue.test.ts[2m > [22m[2mJobQueue[2m > [22m[2mConcurrency[2m > [22m[2mshould respect maxConcurrentScans limit[22m[39m
+{"timestamp":"2026-12-03T00:01:38.019Z","level":"info","scanId":"scan_1796256098017_k5gyf2t","message":"Scan job created","seedUrl":"https://example1.com","maxPages":1,"maxDepth":2,"auditMode":"classic"}
+
+[90mstdout[2m | src/job-queue.test.ts[2m > [22m[2mJobQueue[2m > [22m[2mConcurrency[2m > [22m[2mshould respect maxConcurrentScans limit[22m[39m
+{"timestamp":"2026-12-03T00:01:38.022Z","level":"info","scanId":"scan_1796256098021_x9z1ieh","message":"Scan job created","seedUrl":"https://example2.com","maxPages":1,"maxDepth":2,"auditMode":"classic"}
+{"timestamp":"2026-12-03T00:01:38.022Z","level":"info","scanId":"scan_1796256098022_lvroaqa","message":"Scan job created","seedUrl":"https://example3.com","maxPages":1,"maxDepth":2,"auditMode":"classic"}
+{"timestamp":"2026-12-03T00:01:38.023Z","level":"info","scanId":"scan_1796256098023_whfoplu","message":"Scan job created","seedUrl":"https://example0.com","maxPages":1,"maxDepth":2,"auditMode":"classic"}
+{"timestamp":"2026-12-03T00:01:38.023Z","level":"info","scanId":"scan_1796256098023_kgrojhc","message":"Scan job created","seedUrl":"https://example4.com","maxPages":1,"maxDepth":2,"auditMode":"classic"}
+{"timestamp":"2026-12-03T00:01:38.024Z","level":"info","scanId":"scan_1796256098024_9q0zvul","message":"Scan job created","seedUrl":"https://example5.com","maxPages":1,"maxDepth":2,"auditMode":"classic"}
+{"timestamp":"2026-12-03T00:01:38.024Z","level":"info","scanId":"scan_1796256098024_i3hnkfs","message":"Scan job created","seedUrl":"https://example7.com","maxPages":1,"maxDepth":2,"auditMode":"classic"}
+
+[90mstdout[2m | src/job-queue.test.ts[2m > [22m[2mJobQueue[2m > [22m[2mConcurrency[2m > [22m[2mshould respect maxConcurrentScans limit[22m[39m
+{"timestamp":"2026-12-03T00:01:38.084Z","level":"info","scanId":"scan_1796256098084_6mkgwlt","message":"Scan job created","seedUrl":"https://example6.com","maxPages":1,"maxDepth":2,"auditMode":"classic"}
+
+[90mstdout[2m | src/job-queue.test.ts[2m > [22m[2mJobQueue[2m > [22m[2mConcurrency[2m > [22m[2mshould respect maxConcurrentScans limit[22m[39m
+<empty line>
+ [32m✓[39m src/utils/__tests__/mission-12-2-artifact-pipeline.test.ts [2m ([22m[2m4 tests[22m[2m)[22m[33m 4991[2mms[22m[39m
+[90mstdout[2m | src/job-queue.test.ts[2m > [22m[2mJobQueue[2m > [22m[2mQuotas[2m > [22m[2mshould enforce maxPages hard limit[22m[39m
+{"timestamp":"2026-12-03T00:01:38.200Z","level":"info","scanId":"scan_1796256098200_0hi1mb6","message":"Scan job created","seedUrl":"https://example.com","maxPages":500,"maxDepth":2,"auditMode":"classic"}
+
+[90mstdout[2m | src/job-queue.test.ts[2m > [22m[2mJobQueue[2m > [22m[2mQuotas[2m > [22m[2mshould accept maxPages within limit[22m[39m
+{"timestamp":"2026-12-03T00:01:38.202Z","level":"info","scanId":"scan_1796256098202_9x02b5d","message":"Scan job created","seedUrl":"https://example.com","maxPages":50,"maxDepth":2,"auditMode":"classic"}
+
+[90mstdout[2m | src/job-queue.test.ts[2m > [22m[2mJobQueue[2m > [22m[2mDry Run[2m > [22m[2mshould complete immediately in dry run mode[22m[39m
+{"timestamp":"2026-12-03T00:01:38.205Z","level":"info","scanId":"scan_1796256098205_ybazf3r","message":"Scan job created","seedUrl":"https://example.com","maxPages":10,"maxDepth":2,"auditMode":"classic"}
+{"timestamp":"2026-12-03T00:01:38.205Z","level":"info","scanId":"scan_1796256098205_ybazf3r","message":"State transition","oldStatus":"queued","newStatus":"completed"}
+
+ [32m✓[39m src/job-queue.test.ts [2m ([22m[2m4 tests[22m[2m)[22m[33m 578[2mms[22m[39m
+[90mstdout[2m | src/pipeline-integration.test.ts[2m > [22m[2mPhase 7B.4: End-to-End Pipeline Integration Verification[2m > [22m[2mStage 4: AssistiveMap Generation from Upstream Multi-Layer Evidence[2m > [22m[2msynthesizes L1, L2, and L3 evidence into a structured AssistiveMap conforming to widget contract[22m[39m
+{"timestamp":"2026-12-03T00:01:38.341Z","level":"info","scanId":"test-scan-e2e","message":"Skipping image candidate","selector":"#fix-logo-img","reason":"Has meaningful alt text"}
+{"timestamp":"2026-12-03T00:01:38.342Z","level":"info","scanId":"test-scan-e2e","message":"Skipping image candidate","selector":"#fix-decorative-img","reason":"Empty alt with decorative filename"}
+
+ [32m✓[39m src/pipeline-integration.test.ts [2m ([22m[2m9 tests[22m[2m)[22m[33m 4076[2mms[22m[39m
+ [32m✓[39m src/agent/interaction-agent.test.ts [2m ([22m[2m16 tests[22m[2m)[22m[33m 6452[2mms[22m[39m
+ [32m✓[39m src/services/__tests__/mission-12-1-unified-reporting.test.ts [2m ([22m[2m4 tests[22m[2m)[22m[33m 9711[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m39 passed[39m[22m[90m (39)[39m
+[2m      Tests [22m [1m[32m315 passed[39m[22m[90m (315)[39m
+[2m   Start at [22m 02:01:31
+[2m   Duration [22m 11.97s[2m (transform 4.30s, setup 8ms, collect 31.38s, tests 35.71s, environment 11ms, prepare 10.78s)[22m
+
+
+> raawi-x@0.1.0 test:report-ui:a11y D:\Waheed\RaawiX
+> playwright test --config tests/report-ui-e2e/playwright.config.ts
+
+
+Running 13 tests using 1 worker
+
+  ok  1 tests\report-ui-e2e\report-ui-axe.spec.ts:189:7 › DGA-01: Report UI Automated Axe Accessibility Audit › Overview landing page: 0 automated Axe-core critical violations detected under WCAG 2.1 & 2.2 AA rule tags (1.2s)
+  ok  2 tests\report-ui-e2e\report-ui-axe.spec.ts:204:7 › DGA-01: Report UI Automated Axe Accessibility Audit › Entities page (/entities): 0 automated Axe-core critical violations detected under WCAG AA rule tags (1.0s)
+  ok  3 tests\report-ui-e2e\report-ui-axe.spec.ts:219:7 › DGA-01: Report UI Automated Axe Accessibility Audit › Websites page (/sites): 0 automated Axe-core critical violations detected under WCAG AA rule tags (1.1s)
+  ok  4 tests\report-ui-e2e\report-ui-axe.spec.ts:234:7 › DGA-01: Report UI Automated Axe Accessibility Audit › Scans list page (/scans): 0 automated Axe-core critical violations detected under WCAG AA rule tags (1.0s)
+  ok  5 tests\report-ui-e2e\report-ui-axe.spec.ts:249:7 › DGA-01: Report UI Automated Axe Accessibility Audit › Findings page (/findings): 0 automated Axe-core critical violations detected under WCAG AA rule tags (841ms)
+  ok  6 tests\report-ui-e2e\report-ui-axe.spec.ts:264:7 › DGA-01: Report UI Automated Axe Accessibility Audit › Arabic mode preserves accessible document structure with 0 automated Axe-core critical violations detected (1.2s)
+  ok  7 tests\report-ui-e2e\report-ui-axe.spec.ts:285:7 › DGA-01: Report UI Automated Axe Accessibility Audit › Scan Detail view (/scans/:id): 0 automated Axe-core critical violations detected under WCAG AA rule tags (995ms)
+  ok  8 tests\report-ui-e2e\report-ui-axe.spec.ts:300:7 › DGA-01: Report UI Automated Axe Accessibility Audit › DGA-16: Add Entity modal operates at 320px viewport with dialog semantics and Escape key dismissal (811ms)
+  ok  9 tests\report-ui-e2e\report-ui-axe.spec.ts:328:7 › DGA-01: Report UI Automated Axe Accessibility Audit › DGA-17: Scan-to-Results navigation deep links with scanId filter (570ms)
+  ok 10 tests\report-ui-e2e\report-ui-axe.spec.ts:341:7 › DGA-01: Report UI Automated Axe Accessibility Audit › GAP-06: LoginPage provides main landmark, skip link, live alert error focus, bilingual labels, and 0 Axe critical/serious violations (1.4s)
+  ok 11 tests\report-ui-e2e\report-ui-axe.spec.ts:386:7 › DGA-01: Report UI Automated Axe Accessibility Audit › DGA-02: SiteComparePage renders history, comparison summary, filters, detail modal, Arabic RTL, and captures screenshots (2.4s)
+  ok 12 tests\report-ui-e2e\report-ui-axe.spec.ts:572:7 › DGA-01: Report UI Automated Axe Accessibility Audit › Mission 12.1: Unified Scan Report renders Executive & Technical views, EN/AR, mobile/desktop, 0 Axe critical violations, and captures screenshots (3.6s)
+  ok 13 tests\report-ui-e2e\report-ui-axe.spec.ts:648:7 › DGA-01: Report UI Automated Axe Accessibility Audit › Mission 12.2: Dashboard normalizes container screenshot paths, sends Bearer auth, renders thumbnails + modal, and handles 404 in EN/AR (1.1s)
+
+  13 passed (19.2s)

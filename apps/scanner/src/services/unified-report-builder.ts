@@ -807,6 +807,35 @@ export function buildUnifiedScanReport(
 
   const authCtx = options.authContext;
 
+  const samplingDisclosures = new Map<string, { wcag: string; evaluated: number; totalEligible: number; unevaluated: number }>();
+  for (const occ of occurrences) {
+    const meta = occ.metadata as Record<string, unknown> | undefined;
+    if (!meta) continue;
+    const totalEligible = Number(meta.totalEligible);
+    const evaluatedCount = Number(meta.evaluatedCount);
+    const unevaluatedCount = Number(meta.unevaluatedCount);
+    if (Number.isFinite(unevaluatedCount) && unevaluatedCount > 0 && Number.isFinite(totalEligible) && Number.isFinite(evaluatedCount)) {
+      const wcag = occ.wcagId || occ.ruleId;
+      const existing = samplingDisclosures.get(wcag);
+      if (!existing || unevaluatedCount > existing.unevaluated) {
+        samplingDisclosures.set(wcag, {
+          wcag,
+          evaluated: evaluatedCount,
+          totalEligible,
+          unevaluated: unevaluatedCount,
+        });
+      }
+    }
+  }
+  const samplingLimitationsEn = Array.from(samplingDisclosures.values()).map(
+    (d) =>
+      `Sampling budget applied for WCAG ${d.wcag}: evaluated ${d.evaluated} of ${d.totalEligible} eligible targets (${d.unevaluated} targets unevaluated).`
+  );
+  const samplingLimitationsAr = Array.from(samplingDisclosures.values()).map(
+    (d) =>
+      `تم تطبيق حد المعالجة للمعيار ${d.wcag}: تم تقييم ${d.evaluated} من أصل ${d.totalEligible} عنصراً مؤهلاً (${d.unevaluated} عنصراً غير مقيم).`
+  );
+
   return {
     schemaVersion: '1.0',
     scanId: scan.scanId,
@@ -885,11 +914,13 @@ export function buildUnifiedScanReport(
         'Automated DOM and computed-style rules evaluate deterministic WCAG criteria; contextual criteria marked "Needs Review" require human inspection.',
         'AI-assisted Raawi Agent and Vision observations are reported separately and are not included in automated WCAG A/AA/AAA compliance scores.',
         'Dynamic states behind multi-factor authentication or unvisited user flows are outside automated crawl coverage unless authenticated.',
+        ...samplingLimitationsEn,
       ],
       limitationsAr: [
         'تقوم قواعد DOM والأنماط المحسوبة بتقييم معايير WCAG الحتمية؛ وتتطلب المعايير السياقية المصنفة "يحتاج مراجعة" فحصاً بشرياً.',
         'تُعرض ملاحظات وكيل راوي والرؤية الحاسوبية المدعومة بالذكاء الاصطناعي بشكل منفصل ولا تُحتسب ضمن نتائج الامتثال الآلي لـ WCAG.',
         'الحالات الديناميكية المحمية بمصادقة متعددة العوامل أو المسارات غير المزارة تقع خارج نطاق الزحف الآلي ما لم يتم توثيق الجلسة.',
+        ...samplingLimitationsAr,
       ],
     },
     localization: {

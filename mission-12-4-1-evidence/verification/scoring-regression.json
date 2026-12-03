@@ -1,0 +1,61 @@
+{
+  "preMission124RuleLevelScores": {
+    "scoreA": 91.67,
+    "scoreAA": 100,
+    "scoreAAA": 83.33,
+    "needsReviewRate": 7.14,
+    "totalRules": 28,
+    "passedRules": 25,
+    "failedRules": 1,
+    "needsReviewRules": 2,
+    "aCounts": {
+      "passed": 11,
+      "failed": 1,
+      "needsReview": 0,
+      "total": 12
+    },
+    "aaCounts": {
+      "passed": 10,
+      "failed": 0,
+      "needsReview": 0,
+      "total": 10
+    },
+    "aaaCounts": {
+      "passed": 4,
+      "failed": 0,
+      "needsReview": 2,
+      "total": 6
+    }
+  },
+  "postMission124UnifiedScores": {
+    "scoreA": 91.67,
+    "scoreAA": 100,
+    "scoreAAA": 83.33,
+    "needsReviewRate": 7.14,
+    "totalRules": 28,
+    "passedRules": 25,
+    "failedRules": 1,
+    "needsReviewRules": 2,
+    "aCounts": {
+      "passed": 11,
+      "failed": 1,
+      "needsReview": 0,
+      "total": 12
+    },
+    "aaCounts": {
+      "passed": 10,
+      "failed": 0,
+      "needsReview": 0,
+      "total": 10
+    },
+    "aaaCounts": {
+      "passed": 4,
+      "failed": 0,
+      "needsReview": 2,
+      "total": 6
+    }
+  },
+  "exactMatch": true,
+  "ruleEvaluationDenominatorUnchanged": true,
+  "fourOccurrencesNotCountedAsFourDenominatorEntries": false
+}
