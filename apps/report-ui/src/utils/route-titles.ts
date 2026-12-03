@@ -5,14 +5,18 @@ export const routeTitles: Record<string, { en: string; ar: string }> = {
   '/': { en: 'Overview', ar: 'نظرة عامة' },
   '/entities': { en: 'Entities', ar: 'الكيانات' },
   '/entities/:id': { en: 'Entity Details', ar: 'تفاصيل الكيان' },
-  '/scans': { en: 'Scans', ar: 'المسوحات' },
+  '/scans': { en: 'All Scans', ar: 'كل المسوحات' },
+  '/scans/new': { en: 'New Scan', ar: 'فحص جديد' },
   '/scans/:id': { en: 'Scan Details', ar: 'تفاصيل المسح' },
   '/sites': { en: 'Websites', ar: 'المواقع الإلكترونية' },
+  '/sites/:siteId': { en: 'Website Details', ar: 'تفاصيل الموقع' },
   '/sites/:siteId/compare': { en: 'Scan Comparison', ar: 'مقارنة المسوحات' },
-  '/findings': { en: 'Findings', ar: 'النتائج' },
+  '/findings': { en: 'Findings Workspace', ar: 'مساحة عمل النتائج' },
+  '/reports': { en: 'Reports Center', ar: 'مركز التقارير' },
   '/assistive-maps': { en: 'Assistive Maps', ar: 'خرائط المساعدة' },
   '/widget-analytics': { en: 'Widget Analytics', ar: 'تحليلات الويدجت' },
-  '/settings': { en: 'Settings', ar: 'الإعدادات' },
+  '/users': { en: 'Team & Permissions', ar: 'الفريق والصلاحيات' },
+  '/settings': { en: 'Organization Settings', ar: 'إعدادات المؤسسة' },
 };
 
 /**

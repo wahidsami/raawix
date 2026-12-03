@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useLanguage } from '../../hooks/useLanguage';
@@ -12,104 +13,274 @@ import {
   Building2,
   Globe,
   Users,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRightClose,
+  PanelRightOpen,
+  X,
 } from 'lucide-react';
 
-interface SidebarItem {
+export interface SidebarItem {
   path: string;
   icon: React.ComponentType<{ className?: string }>;
   labelKey: string;
   adminOnly?: boolean;
+  end?: boolean;
 }
 
-interface NavSection {
+export interface NavSection {
   labelKey: string;
   items: SidebarItem[];
 }
 
-export default function Sidebar() {
+interface SidebarProps {
+  collapsed: boolean;
+  onToggleCollapse: () => void;
+  mobileOpen: boolean;
+  onCloseMobile: () => void;
+  enableNewScanNav?: boolean;
+  enableReportsNav?: boolean;
+}
+
+export default function Sidebar({
+  collapsed,
+  onToggleCollapse,
+  mobileOpen,
+  onCloseMobile,
+}: SidebarProps) {
   const { t } = useTranslation();
   const { isRTL } = useLanguage();
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+
+  // Close mobile drawer on Escape and manage initial focus
+  useEffect(() => {
+    if (!mobileOpen) return;
+    closeButtonRef.current?.focus();
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onCloseMobile();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [mobileOpen, onCloseMobile]);
 
   const filterItems = (items: SidebarItem[]) =>
     items.filter((item) => !item.adminOnly || isAdmin);
 
+  // Working baseline navigation architecture (only genuinely functional routes)
   const sections: NavSection[] = [
     {
-      labelKey: 'nav.sectionPortfolio',
+      labelKey: 'nav.sectionCore',
       items: filterItems([
-        { path: '/', icon: LayoutDashboard, labelKey: 'nav.overview' },
-        { path: '/widget-analytics', icon: BarChart3, labelKey: 'nav.widgetAnalytics' },
+        { path: '/', icon: LayoutDashboard, labelKey: 'nav.overview', end: true },
       ]),
     },
     {
-      labelKey: 'nav.sectionWork',
-      items: filterItems([{ path: '/entities', icon: Building2, labelKey: 'nav.entities' }]),
+      labelKey: 'nav.sectionWorkspace',
+      items: filterItems([
+        { path: '/sites', icon: Globe, labelKey: 'nav.websites' },
+        { path: '/entities', icon: Building2, labelKey: 'nav.entities' },
+      ]),
     },
     {
-      labelKey: 'nav.sectionAllData',
+      labelKey: 'nav.sectionScanning',
       items: filterItems([
         { path: '/scans', icon: ScanSearch, labelKey: 'nav.scans' },
+      ]),
+    },
+    {
+      labelKey: 'nav.sectionAccessibility',
+      items: filterItems([
         { path: '/findings', icon: AlertTriangle, labelKey: 'nav.findings' },
-        { path: '/sites', icon: Globe, labelKey: 'nav.sites' },
+      ]),
+    },
+    {
+      labelKey: 'nav.sectionInsightsTools',
+      items: filterItems([
+        { path: '/widget-analytics', icon: BarChart3, labelKey: 'nav.widgetAnalytics' },
         { path: '/assistive-maps', icon: Map, labelKey: 'nav.assistiveMaps' },
       ]),
     },
     {
-      labelKey: 'nav.sectionSystem',
+      labelKey: 'nav.sectionAdministration',
       items: filterItems([
-        { path: '/settings', icon: Settings, labelKey: 'nav.settings' },
         { path: '/users', icon: Users, labelKey: 'nav.users', adminOnly: true },
+        { path: '/settings', icon: Settings, labelKey: 'nav.settings' },
       ]),
     },
   ];
 
-  return (
-    <aside
-      className={`w-64 bg-card border-r border-border h-screen hidden md:flex flex-col shrink-0 ${isRTL ? 'border-l border-r-0' : ''
-        }`}
-    >
-      <div className="app-header-h flex items-center justify-center border-b border-border">
-        <img
-          src="/dashboardlogo.svg"
-          alt="Raawi X Logo"
-          className="h-10 w-auto"
-        />
-      </div>
+  const CollapseIcon = collapsed
+    ? isRTL
+      ? PanelRightOpen
+      : PanelLeftOpen
+    : isRTL
+      ? PanelRightClose
+      : PanelLeftClose;
 
-      <nav className="flex-1 overflow-y-auto p-4 space-y-6">
-        {sections.map((section) => {
-          if (section.items.length === 0) return null;
-          return (
-            <div key={section.labelKey}>
-              <p className="px-4 mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+  const renderNavLinks = (isCollapsedMode: boolean, isMobileDrawer: boolean) => (
+    <nav
+      aria-label={t('nav.sectionCore')}
+      className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-4 space-y-5"
+    >
+      {sections.map((section) => {
+        if (section.items.length === 0) return null;
+        return (
+          <div key={section.labelKey}>
+            {!isCollapsedMode ? (
+              <p className="px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground truncate">
                 {t(section.labelKey)}
               </p>
-              <div className="space-y-1">
-                {section.items.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <NavLink
-                      key={item.path}
-                      to={item.path}
-                      className={({ isActive }) =>
-                        `flex items-center gap-3 px-4 py-2.5 rounded-md transition-colors ${isActive
+            ) : (
+              <div className="my-2 mx-2 border-t border-border/60" aria-hidden="true" />
+            )}
+            <div className="space-y-1">
+              {section.items.map((item) => {
+                const Icon = item.icon;
+                const label = t(item.labelKey);
+                return (
+                  <NavLink
+                    key={item.path}
+                    to={item.path}
+                    end={item.end}
+                    onClick={() => {
+                      if (isMobileDrawer) onCloseMobile();
+                    }}
+                    title={isCollapsedMode ? label : undefined}
+                    aria-label={label}
+                    className={({ isActive }) =>
+                      `group relative flex items-center ${
+                        isCollapsedMode ? 'justify-center px-2' : 'gap-3 px-3'
+                      } py-2.5 rounded-md text-sm font-medium transition-colors ${
+                        isActive
                           ? 'bg-primary text-primary-foreground shadow-sm'
                           : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                        }`
-                      }
-                    >
-                      <Icon className="w-5 h-5 flex-shrink-0" />
-                      <span>{t(item.labelKey)}</span>
-                    </NavLink>
-                  );
-                })}
-              </div>
+                      }`
+                    }
+                  >
+                    <Icon className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
+                    {!isCollapsedMode && <span className="truncate">{label}</span>}
+                    {isCollapsedMode && (
+                      <span
+                        role="tooltip"
+                        className={`pointer-events-none absolute top-1/2 -translate-y-1/2 z-50 whitespace-nowrap rounded-md bg-popover px-2.5 py-1 text-xs font-medium text-popover-foreground shadow-md border border-border opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity ${
+                          isRTL ? 'right-full mr-2' : 'left-full ml-2'
+                        }`}
+                      >
+                        {label}
+                      </span>
+                    )}
+                  </NavLink>
+                );
+              })}
             </div>
-          );
-        })}
-      </nav>
-    </aside>
+          </div>
+        );
+      })}
+    </nav>
+  );
+
+  return (
+    <>
+      {/* Desktop / Tablet Collapsible Sidebar */}
+      <aside
+        className={`hidden md:flex flex-col shrink-0 h-screen sticky top-0 bg-card border-border ${
+          isRTL ? 'border-l' : 'border-r'
+        } transition-all duration-200 ease-in-out z-30 ${collapsed ? 'w-[72px]' : 'w-64'}`}
+      >
+        <div className="app-header-h flex items-center justify-between px-3 border-b border-border shrink-0">
+          {!collapsed ? (
+            <NavLink to="/" className="flex items-center gap-2 min-w-0 px-1">
+              <img src="/dashboardlogo.svg" alt={t('auth.logoAlt')} className="h-9 w-auto" />
+            </NavLink>
+          ) : (
+            <NavLink
+              to="/"
+              title="Raawi X"
+              aria-label="Raawi X"
+              className="mx-auto flex items-center justify-center w-9 h-9 rounded-lg bg-primary/10 text-primary font-bold text-sm"
+            >
+              RX
+            </NavLink>
+          )}
+
+          {!collapsed && (
+            <button
+              type="button"
+              onClick={onToggleCollapse}
+              aria-label={t('shell.collapseSidebar')}
+              title={t('shell.collapseSidebar')}
+              className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+            >
+              <CollapseIcon className="w-4 h-4" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+
+        {collapsed && (
+          <div className="flex justify-center pt-2">
+            <button
+              type="button"
+              onClick={onToggleCollapse}
+              aria-label={t('shell.expandSidebar')}
+              title={t('shell.expandSidebar')}
+              className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+            >
+              <CollapseIcon className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
+        {renderNavLinks(collapsed, false)}
+      </aside>
+
+      {/* Mobile Slide-Over Drawer */}
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 z-50 md:hidden flex"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t('shell.openNavigation')}
+        >
+          {/* Backdrop */}
+          <div
+            className="fixed inset-0 bg-black/50 transition-opacity"
+            onClick={onCloseMobile}
+            aria-hidden="true"
+          />
+
+          {/* Drawer Panel */}
+          <aside
+            className={`relative z-10 flex flex-col w-72 max-w-[85vw] h-full bg-card border-border shadow-xl ${
+              isRTL ? 'ms-auto border-r' : 'me-auto border-l-0 border-r'
+            }`}
+          >
+            <div className="app-header-h flex items-center justify-between px-4 border-b border-border shrink-0">
+              <NavLink
+                to="/"
+                onClick={onCloseMobile}
+                className="flex items-center gap-2 min-w-0"
+              >
+                <img src="/dashboardlogo.svg" alt={t('auth.logoAlt')} className="h-9 w-auto" />
+              </NavLink>
+              <button
+                ref={closeButtonRef}
+                type="button"
+                onClick={onCloseMobile}
+                aria-label={t('shell.closeNavigation')}
+                className="p-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+              >
+                <X className="w-5 h-5" aria-hidden="true" />
+              </button>
+            </div>
+
+            {renderNavLinks(false, true)}
+          </aside>
+        </div>
+      )}
+    </>
   );
 }
