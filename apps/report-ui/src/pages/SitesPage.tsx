@@ -11,6 +11,8 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { DataTable, type DataTableColumn } from '../components/ui/DataTable';
 import { TableToolbar } from '../components/ui/TableToolbar';
 import { StatusBadge } from '../components/ui/StatusBadge';
+import { useLanguage } from '../hooks/useLanguage';
+import { formatDate } from '../utils/date-format';
 
 interface Site {
   id: string;
@@ -33,6 +35,8 @@ interface Site {
 
 export default function SitesPage() {
   const { t } = useTranslation();
+  const { language } = useLanguage();
+  const locale = language === 'ar' ? 'ar' : 'en';
   const navigate = useNavigate();
   const [sites, setSites] = useState<Site[]>([]);
   const [loading, setLoading] = useState(true);
@@ -107,7 +111,7 @@ export default function SitesPage() {
         site.lastScan ? (
           <div className="text-sm text-muted-foreground">
             <div className="text-foreground">
-              {new Date(site.lastScan.completedAt).toLocaleDateString()}
+              {formatDate(site.lastScan.completedAt, locale, t('common.dateUnavailable'))}
             </div>
             <div className="text-xs">
               {site.lastScan.totalPages} {t('scans.pages')}

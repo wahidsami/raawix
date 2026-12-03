@@ -49,7 +49,8 @@
     "skipToContent": "انتقل إلى المحتوى الرئيسي",
     "retry": "إعادة المحاولة",
     "noResults": "لم يتم العثور على نتائج",
-    "tryAdjustingFilters": "جرّب تعديل معايير البحث أو التصفية."
+    "tryAdjustingFilters": "جرّب تعديل معايير البحث أو التصفية.",
+    "dateUnavailable": "التاريخ غير متاح"
   },
   "severity": {
     "critical": "حرج",
@@ -226,6 +227,7 @@
       "canceled": "ملغى"
     },
     "partial": "جزئي",
+    "startTimeUnavailable": "وقت البدء غير متاح",
     "partialReportBanner": "لم يكتمل هذا المسح. الأرقام أدناه تعكس فقط الصفحات والنتائج المحفوظة حتى لحظة الإيقاف أو الفشل.",
     "noScans": "لم يتم العثور على مسوحات",
     "scanDetails": "تفاصيل المسح",

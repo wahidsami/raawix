@@ -13,6 +13,8 @@ import { FilterBar, FilterSelect, FilterDateInput } from '../components/ui/Filte
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { Modal } from '../components/ui/Modal';
 import { Tabs } from '../components/ui/Tabs';
+import { useLanguage } from '../hooks/useLanguage';
+import { formatDateTime } from '../utils/date-format';
 
 interface Scan {
   scanId: string;
@@ -31,6 +33,8 @@ interface Scan {
 
 export default function ScansPage() {
   const { t } = useTranslation();
+  const { language } = useLanguage();
+  const locale = language === 'ar' ? 'ar' : 'en';
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -220,7 +224,7 @@ export default function ScansPage() {
       hideOnMobile: true,
       accessor: (scan) => (
         <span className="text-sm text-muted-foreground whitespace-nowrap">
-          {new Date(scan.startedAt).toLocaleString()}
+          {formatDateTime(scan.startedAt, locale, t('scans.startTimeUnavailable'))}
         </span>
       ),
     },
@@ -230,7 +234,7 @@ export default function ScansPage() {
       hideOnMobile: true,
       accessor: (scan) => (
         <span className="text-sm text-muted-foreground whitespace-nowrap">
-          {scan.completedAt ? new Date(scan.completedAt).toLocaleString() : '-'}
+          {scan.completedAt ? formatDateTime(scan.completedAt, locale, '-') : '-'}
         </span>
       ),
     },

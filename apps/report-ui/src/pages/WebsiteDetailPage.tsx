@@ -15,6 +15,7 @@ import { LoadingSkeleton } from '../components/ui/LoadingSkeleton';
 import { AlertBanner } from '../components/ui/AlertBanner';
 import { useToast } from '../components/ui/Toast';
 import { useLanguage } from '../hooks/useLanguage';
+import { formatDate, formatDateTime } from '../utils/date-format';
 import {
   Globe,
   GitCompare,
@@ -212,7 +213,11 @@ export default function WebsiteDetailPage() {
       header: t('scans.startedAt'),
       accessor: (row) => (
         <span className="text-sm text-muted-foreground">
-          {new Date(row.startedAt).toLocaleString()}
+          {formatDateTime(
+            row.startedAt,
+            language === 'ar' ? 'ar' : 'en',
+            t('scans.startTimeUnavailable')
+          )}
         </span>
       ),
     },
@@ -365,7 +370,13 @@ export default function WebsiteDetailPage() {
             <div className="bg-card border border-border rounded-lg p-5">
               <div className="text-sm text-muted-foreground">{t('websiteDetail.latestScanStatus')}</div>
               <div className="text-base font-semibold mt-1">
-                {site.lastScan ? new Date(site.lastScan.completedAt).toLocaleDateString() : '-'}
+                {site.lastScan
+                  ? formatDate(
+                      site.lastScan.completedAt,
+                      language === 'ar' ? 'ar' : 'en',
+                      t('common.dateUnavailable')
+                    )
+                  : '-'}
               </div>
               {site.lastScan ? (
                 <div className="text-xs text-muted-foreground mt-1">
@@ -421,7 +432,11 @@ export default function WebsiteDetailPage() {
                           {scan.scanId}
                         </code>
                         <div className="text-xs text-muted-foreground mt-1">
-                          {new Date(scan.startedAt).toLocaleString()}
+                          {formatDateTime(
+                            scan.startedAt,
+                            language === 'ar' ? 'ar' : 'en',
+                            t('scans.startTimeUnavailable')
+                          )}
                           {scan.summary ? ` · ${scan.summary.totalPages} ${t('scans.pages')}` : ''}
                         </div>
                       </div>
@@ -558,7 +573,11 @@ export default function WebsiteDetailPage() {
                     <code className="bg-muted px-2 py-0.5 rounded me-2" dir="ltr">
                       {completedScans[0].scanId}
                     </code>
-                    {new Date(completedScans[0].completedAt || completedScans[0].startedAt).toLocaleString()}
+                    {formatDateTime(
+                      completedScans[0].completedAt || completedScans[0].startedAt,
+                      language === 'ar' ? 'ar' : 'en',
+                      t('scans.startTimeUnavailable')
+                    )}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <button
@@ -632,7 +651,11 @@ export default function WebsiteDetailPage() {
                       {scan.scanId}
                     </code>
                     <div className="text-xs text-muted-foreground mt-1">
-                      {new Date(scan.completedAt || scan.startedAt).toLocaleString()}
+                      {formatDateTime(
+                        scan.completedAt || scan.startedAt,
+                        language === 'ar' ? 'ar' : 'en',
+                        t('scans.startTimeUnavailable')
+                      )}
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -683,7 +706,11 @@ export default function WebsiteDetailPage() {
                     {m.canonicalUrl || m.url || m.domain}
                   </div>
                   <div className="text-xs text-muted-foreground">
-                    {new Date(m.generatedAt || m.createdAt).toLocaleString()}
+                    {formatDateTime(
+                      m.generatedAt || m.createdAt,
+                      language === 'ar' ? 'ar' : 'en',
+                      t('common.dateUnavailable')
+                    )}
                   </div>
                 </div>
                 <button

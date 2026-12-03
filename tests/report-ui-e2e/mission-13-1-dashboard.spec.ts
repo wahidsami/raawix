@@ -170,8 +170,17 @@ async function setupMockApiAndAuth(
               hostname: 'staging.example.gov.sa',
               seedUrl: 'https://staging.example.gov.sa',
               status: 'running',
-              completedAt: '2026-12-03T08:05:00Z',
+              startedAt: '2026-12-03T08:00:00+02:00',
               summary: { totalPages: 4, aFailures: 1, aaFailures: 0 },
+            },
+            {
+              scanId: 'scan_queued_003',
+              name: 'Queued Check',
+              hostname: 'queued.example.gov.sa',
+              seedUrl: 'https://queued.example.gov.sa',
+              status: 'queued',
+              startedAt: null,
+              summary: { totalPages: 0, aFailures: 0, aaFailures: 0 },
             },
           ],
           total: 2,
@@ -301,6 +310,8 @@ test.describe('Mission 13.1 — Dashboard Foundation Functional & Responsive Ver
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`http://127.0.0.1:${serverPort}/`, { waitUntil: 'networkidle' });
 
+    await expect(page.getByText('Invalid Date')).toHaveCount(0);
+    await expect(page.getByText('Start time unavailable')).toBeVisible();
     await page.screenshot({ path: join(evidenceDir, 'sidebar-desktop-expanded-en.png'), fullPage: false });
     await page.screenshot({ path: join(evidenceDir, 'overview-en-1440.png'), fullPage: false });
 
@@ -349,6 +360,8 @@ test.describe('Mission 13.1 — Dashboard Foundation Functional & Responsive Ver
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`http://127.0.0.1:${serverPort}/`, { waitUntil: 'networkidle' });
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(page.getByText('Invalid Date')).toHaveCount(0);
+    await expect(page.getByText('وقت البدء غير متاح')).toBeVisible();
     await page.screenshot({ path: join(evidenceDir, 'sidebar-desktop-expanded-ar.png'), fullPage: false });
     await page.screenshot({ path: join(evidenceDir, 'overview-ar-1440.png'), fullPage: false });
 

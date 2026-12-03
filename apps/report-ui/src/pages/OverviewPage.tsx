@@ -34,6 +34,7 @@ import { LoadingSkeleton } from '../components/ui/LoadingSkeleton';
 import { AlertBanner } from '../components/ui/AlertBanner';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { EmptyState } from '../components/ui/EmptyState';
+import { formatDateTime } from '../utils/date-format';
 
 interface RecentScanItem {
   scanId: string;
@@ -50,7 +51,8 @@ interface RecentScanItem {
 
 export default function OverviewPage() {
   const { t } = useTranslation();
-  const { isRTL } = useLanguage();
+  const { isRTL, language } = useLanguage();
+  const locale = language === 'ar' ? 'ar' : 'en';
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -261,7 +263,7 @@ export default function OverviewPage() {
                       {scan.hostname || scan.seedUrl}
                     </div>
                     <div className="text-xs text-muted-foreground">
-                      {new Date(scan.startedAt).toLocaleString()}
+                      {formatDateTime(scan.startedAt, locale, t('scans.startTimeUnavailable'))}
                       {scan.summary ? ` · ${scan.summary.totalPages} ${t('scans.pages')}` : ''}
                     </div>
                   </div>

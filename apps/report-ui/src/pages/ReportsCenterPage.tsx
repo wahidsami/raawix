@@ -11,6 +11,7 @@ import { TableToolbar } from '../components/ui/TableToolbar';
 import { FilterBar, FilterSelect } from '../components/ui/FilterBar';
 import { AlertBanner } from '../components/ui/AlertBanner';
 import { useToast } from '../components/ui/Toast';
+import { formatDateTime } from '../utils/date-format';
 import { FileText, FileSpreadsheet, Download, Loader2 } from 'lucide-react';
 
 interface CompletedScanRow {
@@ -161,7 +162,11 @@ export default function ReportsCenterPage() {
       hideOnMobile: true,
       accessor: (scan) => (
         <span className="text-sm text-muted-foreground whitespace-nowrap">
-          {new Date(scan.completedAt || scan.startedAt).toLocaleString()}
+          {formatDateTime(
+            scan.completedAt || scan.startedAt,
+            language === 'ar' ? 'ar' : 'en',
+            t('scans.startTimeUnavailable')
+          )}
         </span>
       ),
     },
