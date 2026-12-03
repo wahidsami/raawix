@@ -1379,3 +1379,14 @@
 - [x] **Phase 1:** Add parameterized Arabic localizations for WCAG 2.4.13 / W3C F78 (rule-group & occurrence) and 4.1.2 / 1.1.1 / 2.4.7 / 2.4.4 per-occurrence diagnostics in `packages/core/src/localization.ts`, preserving technical identifiers (`WCAG 2.4.13`, `W3C F78`, `CSS`, `0px`, selectors, ARIA attributes).
 - [x] **Phase 2:** Add regression tests in `apps/scanner/src/services/__tests__/mission-12-5-1-quality-gate.test.ts` verifying WCAG 2.4.13 Arabic summary, `17`-target parameter preservation, `W3C F78`, English parity, and bounded scan of Arabic PDFs for English diagnostic fallbacks.
 - [x] **Phase 3:** Rebuild `@raawi-x/core` & `@raawi-x/scanner`, run Vitest suite, regenerate EN/AR Executive & Complete Technical PDFs for `scan_bad_demo_m125_demo`, visually inspect `preview-prod-executive-ar.png` & `preview-prod-technical-ar.png`, write `RAAWI_MISSION_12_5_3_FINAL_ARABIC_DIAGNOSTIC_LOCALIZATION_REPORT.md`, commit & push to `origin/feature/semantic-core`.
+
+---
+
+# Tasks — Mission 12.5.3.1: Final PDF Asset & Pagination Polish
+
+**Branch:** `feature/semantic-core`  
+**Baseline SHA:** `873028af54d6eb454774f6742a09dfbaa714fd75`
+
+- [x] **Phase 1 (PDF Branding Assets):** Verify `logo-loader.ts` (`loadLogoAsDataUrl`, `loadPoweredByLogoAsDataUrl`), wire real embedded data-URI logos into PDF generation, and visually verify all 4 PDF covers (no broken image placeholders).
+- [x] **Phase 2 (Executive Pagination Polish):** Prevent orphaned trailing page 7 in Executive EN/AR PDFs by tightening `.section-block` / appendix spacing and keeping the limitations list attached to its table without dropping any content.
+- [x] **Phase 3 (Exact Page-Count Metadata & Visual Verification):** Compute exact page counts via `pdf-lib` (`PDFDocument.load(buf).getPageCount()`), regenerate all 4 PDFs for `scan_bad_demo_m125_demo`, render & visually inspect covers + last pages of Executive PDFs, run `@raawi-x/scanner` build + PDF tests, write `RAAWI_MISSION_12_5_3_1_FINAL_PDF_POLISH_REPORT.md`, commit & push to `origin/feature/semantic-core`.

@@ -155,7 +155,7 @@ export function buildUnifiedPdfTemplateData(
   const modeOverviewHtml = `
     <div class="section-block" style="margin-top: 16px;">
       <h3>${isRTL ? 'نطاق التقييم والمنهجية' : 'Evaluation Scope & Methodology'}</h3>
-      <table class="findings-table">
+      <table class="findings-table" style="font-size:10.5px;">
         <tbody>
           <tr>
             <th style="width: 30%;">${isRTL ? 'معيار التقييم' : 'Evaluation Standard'}</th>
@@ -216,7 +216,7 @@ export function buildUnifiedPdfTemplateData(
     ? `
       <div class="section-block">
         <h3>${isRTL ? 'توصيات المعالجة ذات الأولوية' : 'Prioritized Remediation Recommendations'}</h3>
-        <table class="findings-table">
+        <table class="findings-table" style="font-size:10.5px;">
           <thead>
             <tr>
               <th style="width: 10%;">${isRTL ? 'الأولوية' : 'Priority'}</th>
@@ -431,7 +431,7 @@ export function buildUnifiedPdfTemplateData(
         <h3>${isRTL ? 'ملخص مجموعات القواعد ذات الأولوية' : 'Priority Rule Groups Summary'}</h3>
         <p style="font-size: 12px; color: #4b5563; margin-bottom: 10px;">${escapeHtml(reportContent.keyFindings)}</p>
         ${executiveSummaryGridHtml}
-        <table class="findings-table">
+        <table class="findings-table" style="font-size:10.5px;">
           <thead>
             <tr>
               <th style="width:14%;">${isRTL ? 'المعيار' : 'Criterion'}</th>
@@ -557,7 +557,7 @@ export function buildUnifiedPdfTemplateData(
   const appendixHtml = `
     <div class="section-block">
       <h3>${isRTL ? 'الملحق التقني: تعريفات العد والقيود المنهجية' : 'Technical Appendix: Count Definitions & Methodology Limitations'}</h3>
-      <table class="findings-table">
+      <table class="findings-table" style="font-size:10.5px;">
         <thead>
           <tr>
             <th style="width:28%;">${isRTL ? 'المقياس' : 'Metric'}</th>
@@ -578,9 +578,9 @@ export function buildUnifiedPdfTemplateData(
             .join('')}
         </tbody>
       </table>
-      <ul style="margin-top:12px;padding-inline-start:20px;font-size:11px;color:#4b5563;">
+      <ul style="margin-top:6px;padding-inline-start:18px;font-size:10.5px;color:#4b5563;break-inside:avoid;">
         ${(isRTL ? report.methodology.limitationsAr : report.methodology.limitationsEn)
-          .map((lim) => `<li style="margin-bottom:4px;">${escapeHtml(lim)}</li>`)
+          .map((lim) => `<li style="margin-bottom:2px;">${escapeHtml(lim)}</li>`)
           .join('')}
       </ul>
     </div>
