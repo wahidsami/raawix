@@ -128,7 +128,11 @@ export class ExcelReportGenerator {
   async generateExcelReportFromUnified(
     report: UnifiedScanReport,
     locale: 'en' | 'ar' = 'en',
-    options: { outputDir?: string; maxEmbeddedThumbnails?: number } = {}
+    options: {
+      outputDir?: string;
+      maxEmbeddedThumbnails?: number;
+      screenshotBuffers?: Map<string, Buffer>;
+    } = {}
   ): Promise<ExcelJS.Workbook> {
     const isRTL = locale === 'ar';
     const workbook = new ExcelJS.Workbook();
@@ -238,11 +242,11 @@ export class ExcelReportGenerator {
       ],
       [isRTL ? 'الصفحات المقيمة' : 'Pages Evaluated', report.coverage.pagesEvaluated, pagesWithFailuresNote],
       [isRTL ? 'التكرارات الفردية القابلة للإجراء' : 'Actionable Element Occurrences', report.occurrenceCounts?.actionableOccurrences ?? report.counts.actionableFindings, report.occurrenceCounts ? `${report.occurrenceCounts.failedOccurrences} ${isRTL ? 'فشل' : 'fail'} + ${report.occurrenceCounts.needsReviewOccurrences} ${isRTL ? 'مراجعة' : 'needs review'}` : ''],
-      [isRTL ? 'تقييمات القواعد القابلة للإجراء' : 'Actionable Rule Evaluations', report.counts.actionableFindings, `${report.counts.failedRuleInstances} ${isRTL ? 'فشل' : 'fail'} + ${report.counts.needsReviewResults} ${isRTL ? 'مراجعة' : 'needs review'}`],
+      [isRTL ? 'مجموعات القواعد القابلة للإجراء' : 'Actionable Rule Groups', report.counts.actionableFindings, `${report.counts.failedRuleInstances} ${isRTL ? 'فشل' : 'fail'} + ${report.counts.needsReviewResults} ${isRTL ? 'مراجعة' : 'needs review'}`],
       [isRTL ? 'سجلات تقييم القواعد (باستثناء N/A)' : 'Rule Evaluation Records (excl. N/A)', report.counts.ruleEvaluationRecords, isRTL ? 'فشل + يحتاج مراجعة + ناجح' : 'Fail + Needs Review + Pass'],
       [isRTL ? 'أنواع النتائج الفريدة' : 'Unique Finding Types', report.counts.uniqueFindingTypes, isRTL ? 'تركيبات فريدة من القاعدة والحالة' : 'Distinct (rule/WCAG criterion + status) combinations'],
       [isRTL ? 'إجمالي سجلات التقييم (شاملاً N/A)' : 'Total Evaluation Records (incl. N/A)', report.counts.findingOccurrences, isRTL ? 'جميع سجلات التقييم الآلية المسجلة' : 'All automated rule evaluation rows recorded'],
-      [isRTL ? 'حالات فشل القواعد' : 'Failed Rule Instances', report.counts.failedRuleInstances, isRTL ? 'تقييمات آلية بحالة فشل' : 'Automated rule evaluations with status fail'],
+      [isRTL ? 'تقييمات القواعد الفاشلة' : 'Failed Rule Evaluations', report.counts.failedRuleInstances, isRTL ? 'تقييمات آلية بحالة فشل' : 'Automated rule evaluations with status fail'],
       [isRTL ? 'النتائج غير المنطبقة (N/A)' : 'Non-Applicable Checks (N/A)', report.counts.naRuleInstances, isRTL ? 'مستبعدة من المقام' : 'Excluded from scoring denominator'],
       [isRTL ? 'ملاحظات وكيل الذكاء الاصطناعي' : 'AI Agent Observations', report.counts.aiAgentObservations, isRTL ? 'مفصولة عن درجات WCAG' : 'Isolated from WCAG scores'],
       [isRTL ? 'شدة حرج (DGA-18)' : 'Severity: Critical', report.counts.severityBreakdown.critical, isRTL ? 'نتائج قابلة للإجراء ذات أثر حرج' : 'Actionable findings with critical user impact'],
@@ -602,7 +606,11 @@ export class ExcelReportGenerator {
     report: UnifiedScanReport,
     locale: 'en' | 'ar',
     isRTL: boolean,
-    options: { outputDir?: string; maxEmbeddedThumbnails?: number }
+    options: {
+      outputDir?: string;
+      maxEmbeddedThumbnails?: number;
+      screenshotBuffers?: Map<string, Buffer>;
+    }
   ): Promise<void> {
     const sheet = workbook.addWorksheet(isRTL ? 'الأدلة المرئية' : 'Visual Evidence', {
       views: [{ state: 'frozen', ySplit: 1, rightToLeft: isRTL }],
@@ -635,9 +643,7 @@ export class ExcelReportGenerator {
     ]);
     styleHeaderRow(header);
 
-    const outputRoot = options.outputDir ? resolve(options.outputDir) : null;
-    const scanOutputDir = outputRoot && report.scanId ? join(outputRoot, report.scanId) : null;
-    const maxThumbnails = options.maxEmbeddedThumbnails ?? 12;
+    const maxThumbnails = options.maxEmbeddedThumbnails ?? Math.max(60, report.visualEvidence.length);
 
     // 1. Validate source screenshots and build individual finding-specific highlight requests
     const sourceBufferCache = new Map<string, { buffer: Buffer; format: 'png' | 'jpeg'; width: number; height: number } | null>();
@@ -645,24 +651,37 @@ export class ExcelReportGenerator {
     const keyByEvidenceId = new Map<string, string>();
 
     for (const ev of report.visualEvidence) {
-      if (!ev.available || !ev.screenshotPath || !options.outputDir || !report.scanId) continue;
+      if (!ev.available || !ev.screenshotPath) continue;
       if (!sourceBufferCache.has(ev.screenshotPath)) {
         let parsedSource: { buffer: Buffer; format: 'png' | 'jpeg'; width: number; height: number } | null = null;
-        const resolved = resolveScanArtifactFile(options.outputDir, report.scanId, ev.screenshotPath);
-        if (resolved) {
-          try {
-            const buffer = await readFile(resolved.resolvedPath);
-            const validation = validateEvidenceImageBuffer(buffer);
-            if (validation.valid && validation.format && validation.width && validation.height) {
-              parsedSource = {
-                buffer,
-                format: validation.format,
-                width: validation.width,
-                height: validation.height,
-              };
+        const directBuffer = options.screenshotBuffers?.get(ev.screenshotPath);
+        if (directBuffer) {
+          const validation = validateEvidenceImageBuffer(directBuffer);
+          if (validation.valid && validation.format && validation.width && validation.height) {
+            parsedSource = {
+              buffer: directBuffer,
+              format: validation.format,
+              width: validation.width,
+              height: validation.height,
+            };
+          }
+        } else if (options.outputDir && report.scanId) {
+          const resolved = resolveScanArtifactFile(options.outputDir, report.scanId, ev.screenshotPath);
+          if (resolved) {
+            try {
+              const buffer = await readFile(resolved.resolvedPath);
+              const validation = validateEvidenceImageBuffer(buffer);
+              if (validation.valid && validation.format && validation.width && validation.height) {
+                parsedSource = {
+                  buffer,
+                  format: validation.format,
+                  width: validation.width,
+                  height: validation.height,
+                };
+              }
+            } catch {
+              parsedSource = null;
             }
-          } catch {
-            parsedSource = null;
           }
         }
         sourceBufferCache.set(ev.screenshotPath, parsedSource);

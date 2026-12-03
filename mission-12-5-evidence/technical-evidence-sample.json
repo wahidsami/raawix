@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T01:32:59.520Z",
+  "generatedAt": "2026-12-03T01:45:47.001Z",
   "scanId": "scan_bad_demo_m125_demo",
   "targetUrl": "https://bad-demo.unifinitylab.com/",
   "totalOccurrences": 60,
@@ -19,7 +19,7 @@
         "findingId": "finding_4",
         "scanId": "scan_bad_demo_m125_demo",
         "pageId": "page-1",
-        "capturedAt": "2026-12-03T01:32:59.459Z",
+        "capturedAt": "2026-12-03T01:45:46.984Z",
         "captureContext": {
           "pageUrl": "https://bad-demo.unifinitylab.com/"
         },
@@ -37,7 +37,7 @@
             "style": ""
           },
           "sourceType": "runtime-dom",
-          "captureTimestamp": "2026-12-03T01:32:59.459Z"
+          "captureTimestamp": "2026-12-03T01:45:46.984Z"
         },
         "accessibilityEvidence": {
           "role": "textbox",
@@ -65,7 +65,7 @@
               "observed": "(empty) — no label or ARIA name found",
               "result": "fail",
               "screenshotEvidenceId": "EV-0002",
-              "timestamp": "2026-12-03T01:32:59.459Z"
+              "timestamp": "2026-12-03T01:45:46.984Z"
             }
           ]
         },
@@ -143,7 +143,7 @@
         "findingId": "finding_1",
         "scanId": "scan_bad_demo_m125_demo",
         "pageId": "page-1",
-        "capturedAt": "2026-12-03T01:32:59.459Z",
+        "capturedAt": "2026-12-03T01:45:46.984Z",
         "captureContext": {
           "pageUrl": "https://bad-demo.unifinitylab.com/"
         },
@@ -160,7 +160,7 @@
             "style": "width: 100%; max-width: 720px; height: auto; border-radius: 8px; border: 1px solid var(--border); display: block;"
           },
           "sourceType": "runtime-dom",
-          "captureTimestamp": "2026-12-03T01:32:59.459Z"
+          "captureTimestamp": "2026-12-03T01:45:46.984Z"
         },
         "accessibilityEvidence": {
           "role": "img",
@@ -242,7 +242,7 @@
         "findingId": "finding_9",
         "scanId": "scan_bad_demo_m125_demo",
         "pageId": "page-1",
-        "capturedAt": "2026-12-03T01:32:59.459Z",
+        "capturedAt": "2026-12-03T01:45:46.984Z",
         "captureContext": {
           "pageUrl": "https://bad-demo.unifinitylab.com/"
         },
@@ -256,7 +256,7 @@
             "data-i18n": "heroLead"
           },
           "sourceType": "runtime-dom",
-          "captureTimestamp": "2026-12-03T01:32:59.459Z"
+          "captureTimestamp": "2026-12-03T01:45:46.984Z"
         },
         "computedStyleEvidence": {
           "properties": [
@@ -388,7 +388,7 @@
         "findingId": "finding_6",
         "scanId": "scan_bad_demo_m125_demo",
         "pageId": "page-1",
-        "capturedAt": "2026-12-03T01:32:59.459Z",
+        "capturedAt": "2026-12-03T01:45:46.984Z",
         "captureContext": {
           "pageUrl": "https://bad-demo.unifinitylab.com/"
         },
@@ -402,7 +402,7 @@
             "data-i18n": "navServices"
           },
           "sourceType": "runtime-dom",
-          "captureTimestamp": "2026-12-03T01:32:59.459Z"
+          "captureTimestamp": "2026-12-03T01:45:46.984Z"
         },
         "computedStyleEvidence": {
           "properties": [
@@ -463,7 +463,7 @@
               "observed": "No computed focus indicator change observed",
               "result": "fail",
               "screenshotEvidenceId": "EV-0009",
-              "timestamp": "2026-12-03T01:32:59.459Z"
+              "timestamp": "2026-12-03T01:45:46.984Z"
             }
           ]
         },
@@ -537,7 +537,7 @@
         "findingId": "finding_13",
         "scanId": "scan_bad_demo_m125_demo",
         "pageId": "page-1",
-        "capturedAt": "2026-12-03T01:32:59.459Z",
+        "capturedAt": "2026-12-03T01:45:46.984Z",
         "captureContext": {
           "pageUrl": "https://bad-demo.unifinitylab.com/"
         },
@@ -551,7 +551,7 @@
             "data-i18n": "navServices"
           },
           "sourceType": "runtime-dom",
-          "captureTimestamp": "2026-12-03T01:32:59.459Z"
+          "captureTimestamp": "2026-12-03T01:45:46.984Z"
         },
         "computedStyleEvidence": {
           "properties": [
@@ -612,7 +612,7 @@
               "observed": "outline: none/0 author suppression; 0px visible focus indicator (W3C F78)",
               "result": "fail",
               "screenshotEvidenceId": "EV-0031",
-              "timestamp": "2026-12-03T01:32:59.459Z"
+              "timestamp": "2026-12-03T01:45:46.984Z"
             }
           ]
         },
@@ -686,7 +686,7 @@
         "findingId": "finding_5",
         "scanId": "scan_bad_demo_m125_demo",
         "pageId": "page-1",
-        "capturedAt": "2026-12-03T01:32:59.459Z",
+        "capturedAt": "2026-12-03T01:45:46.984Z",
         "captureContext": {
           "pageUrl": "https://bad-demo.unifinitylab.com/"
         },
@@ -704,7 +704,7 @@
             "relevantText": "Click here\n        Read more"
           },
           "sourceType": "runtime-dom",
-          "captureTimestamp": "2026-12-03T01:32:59.459Z"
+          "captureTimestamp": "2026-12-03T01:45:46.984Z"
         },
         "accessibilityEvidence": {
           "role": "link",

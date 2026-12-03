@@ -335,7 +335,7 @@ export function buildUnifiedPdfTemplateData(
               return `
               <div class="visual-evidence-card">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-                  <strong>${ltrSpan(ev.evidenceId)} (${ltrSpan(ev.findingCode)})</strong>
+                  <strong dir="ltr" class="ltr-inline">${escapeHtml(ev.evidenceId)} (${escapeHtml(ev.findingCode)})</strong>
                   <span class="severity-badge severity-${ev.severity}">${escapeHtml(localizeSeverity(ev.severity, locale))}</span>
                 </div>
                 <div style="font-size:11px;color:#4b5563;margin-bottom:4px;">
@@ -491,8 +491,8 @@ export function buildUnifiedPdfTemplateData(
     needsReviewDetail: reviewItemsLabel,
     scanStatisticsTitle: isRTL ? 'إحصائيات الفحص الموحدة' : 'Unified Scan Statistics',
     totalPagesLabel: isRTL ? 'الصفحات المقيمة' : 'Pages Evaluated',
-    totalFindingsLabel: isRTL ? 'النتائج القابلة للإجراء' : 'Actionable Findings',
-    failedRulesLabel: isRTL ? 'حالات الفشل' : 'Failed Instances',
+    totalFindingsLabel: isRTL ? 'مجموعات القواعد القابلة للإجراء' : 'Actionable Rule Groups',
+    failedRulesLabel: isRTL ? 'تقييمات القواعد الفاشلة' : 'Failed Rule Evaluations',
     needsReviewRulesLabel: isRTL ? 'سجلات التقييم (باستثناء N/A)' : 'Rule Evaluations (excl. N/A)',
     totalPages: String(report.coverage.pagesEvaluated),
     totalFindings: String(report.counts.actionableFindings),

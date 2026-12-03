@@ -251,12 +251,49 @@ describe('Mission 12.5.1 — Technical Evidence Quality Gate', () => {
     expect(pdfSerialized).not.toContain('Sara Al-Mansoor');
     expect(pdfSerialized).not.toContain('sara.invalid-email');
     expect(pdfSerialized).not.toContain('source-mapped');
+    expect(pdfData.totalFindingsLabel).toBe('Actionable Rule Groups');
+    expect(pdfData.failedRulesLabel).toBe('Failed Rule Evaluations');
+    expect(pdfSerialized).toContain('dir=\\"ltr\\" class=\\"ltr-inline\\"');
     for (const occ of report.occurrences) {
       expect(pdfSerialized).toContain(occ.occurrenceId);
     }
 
+    // Minimal valid 64x64 RGBA PNG (>= 32x32 required by validateEvidenceImageBuffer)
+    const { deflateSync } = await import('node:zlib');
+    const mkChunk = (type: string, data: Buffer) => {
+      const len = Buffer.alloc(4);
+      len.writeUInt32BE(data.length, 0);
+      const t = Buffer.from(type, 'ascii');
+      const crcBuf = Buffer.concat([t, data]);
+      let c = 0xffffffff;
+      for (let i = 0; i < crcBuf.length; i++) {
+        c ^= crcBuf[i];
+        for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (c & 1 ? 0xedb88320 : 0);
+      }
+      const crc = Buffer.alloc(4);
+      crc.writeUInt32BE((c ^ 0xffffffff) >>> 0, 0);
+      return Buffer.concat([len, t, data, crc]);
+    };
+    const ihdr = Buffer.alloc(13);
+    ihdr.writeUInt32BE(64, 0);
+    ihdr.writeUInt32BE(64, 4);
+    ihdr[8] = 8;
+    ihdr[9] = 6;
+    const raw = Buffer.alloc(64 * (1 + 64 * 4), 255);
+    for (let y = 0; y < 64; y++) raw[y * (1 + 64 * 4)] = 0;
+    const valid64Png = Buffer.concat([
+      Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+      mkChunk('IHDR', ihdr),
+      mkChunk('IDAT', deflateSync(raw)),
+      mkChunk('IEND', Buffer.alloc(0)),
+    ]);
     const excelGen = new ExcelReportGenerator();
-    const wb = await excelGen.generateExcelReportFromUnified(report, 'en');
+    const wb = await excelGen.generateExcelReportFromUnified(report, 'en', {
+      screenshotBuffers: new Map([['pages/1/screenshot.png', valid64Png]]),
+    });
+    const visSheet = wb.getWorksheet('Visual Evidence');
+    expect(visSheet).toBeDefined();
+    expect(visSheet!.getImages().length).toBe(2);
     const techSheet = wb.getWorksheet('Technical Evidence');
     expect(techSheet).toBeDefined();
     const rowsText: string[] = [];
