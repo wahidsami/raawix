@@ -1,4 +1,5 @@
 import {
+  buildTechnicalEvidenceBundle,
   compareFindingsSeverity,
   deduplicateOccurrences,
   deriveRuleSeverity,
@@ -7,6 +8,7 @@ import {
   getWCAGRuleDescription,
   getWCAGRuleTitle,
   OCCURRENCE_IDENTITY_VERSION,
+  redactSensitiveHtmlSnippet,
   UNIFIED_COUNT_DEFINITIONS,
   type AuthScanContext,
   type ScanRunSummary,
@@ -409,6 +411,31 @@ export function buildUnifiedScanReport(
             ...(unavailableReason ? { unavailableReason } : {}),
           });
 
+          const safeDomSnippet = redactSensitiveHtmlSnippet(rec.domSnippet);
+          const technicalEvidence = buildTechnicalEvidenceBundle({
+            occurrenceId,
+            findingId: f.id,
+            scanId: scan.scanId,
+            pageNumber: page.pageNumber,
+            pageUrl: page.url,
+            wcagId: f.wcagId || null,
+            ruleId: f.ruleId,
+            status,
+            selector: occSelector,
+            domPath: rec.domPath,
+            elementTag: rec.elementTag,
+            accessibleName: rec.accessibleName,
+            domSnippet: safeDomSnippet,
+            diagnostic: occDiagnostic,
+            howToVerify: f.howToVerify || '',
+            recommendedAction: defaultRecommendation,
+            boundingBox: rec.bbox,
+            evidenceIds: [occVisualEvidenceId],
+            metadata: rec.metadata || undefined,
+            capturedAt: toIsoString(scan.completedAt) || toIsoString(scan.startedAt),
+            isHistoricalFallback,
+          });
+
           rawOccurrences.push({
             occurrenceId,
             identityVersion: OCCURRENCE_IDENTITY_VERSION,
@@ -427,7 +454,7 @@ export function buildUnifiedScanReport(
             domPath: rec.domPath,
             elementTag: rec.elementTag,
             accessibleName: rec.accessibleName,
-            domSnippet: rec.domSnippet,
+            domSnippet: safeDomSnippet,
             diagnostic: occDiagnostic,
             howToVerify: f.howToVerify || '',
             recommendedAction: defaultRecommendation,
@@ -435,6 +462,7 @@ export function buildUnifiedScanReport(
             ...(rec.metadata ? { metadata: rec.metadata } : {}),
             evidenceIds: [occVisualEvidenceId],
             ...(isHistoricalFallback ? { isHistoricalFallback: true } : {}),
+            technicalEvidence,
           });
         });
       } else {

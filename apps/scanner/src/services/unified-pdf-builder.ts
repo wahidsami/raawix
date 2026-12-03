@@ -232,13 +232,32 @@ export function buildUnifiedPdfTemplateData(
                     const displayCode = 'occurrenceId' in f ? f.occurrenceId : f.findingCode;
                     const evidenceId =
                       'visualEvidenceId' in f ? f.visualEvidenceId : f.evidenceIds?.[0] || null;
+                    const te = 'technicalEvidence' in f ? f.technicalEvidence : null;
+                    const domSnippetHtml = te?.domEvidence?.renderedHtmlSnippet
+                      ? `<br/><small style="color:#6b7280;">${isRTL ? 'DOM المرصود:' : 'Rendered DOM:'}</small> <code class="ltr-inline" style="font-size:9px;color:#1f2937;">${escapeHtml(te.domEvidence.renderedHtmlSnippet.slice(0, 140))}</code>`
+                      : '';
+                    const a11yHtml = te?.accessibilityEvidence
+                      ? `<br/><small style="color:#374151;">${isRTL ? 'إمكانية الوصول:' : 'A11y:'} role=${ltrSpan(te.accessibilityEvidence.role || '—')}, name=${ltrSpan(te.accessibilityEvidence.accessibleName || '(empty)')}</small>`
+                      : '';
+                    const measHtml = te?.measurementEvidence?.actualValue !== undefined
+                      ? `<br/><small style="color:#374151;">${isRTL ? 'القياس:' : 'Measured:'} ${ltrSpan(`${te.measurementEvidence.actualValue}${te.measurementEvidence.unit || ''}`)} (${isRTL ? 'المطلوب' : 'req'} ${ltrSpan(`${te.measurementEvidence.requiredValue ?? ''}${te.measurementEvidence.unit || ''}`)})</small>`
+                      : '';
+                    const remHtml = te?.remediation?.recommendedApproach
+                      ? `<br/><small style="color:#065f46;"><strong>${isRTL ? 'توصية مقترحة:' : 'Illustrative Fix:'}</strong> ${escapeHtml(te.remediation.recommendedApproach.slice(0, 140))}</small>`
+                      : '';
+                    const provLabels = te?.provenance?.length
+                      ? Array.from(new Set(te.provenance.map((p) => p.category))).join(', ')
+                      : '';
+                    const provHtml = provLabels
+                      ? `<br/><small style="color:#6b7280;">${isRTL ? 'المصدر:' : 'Provenance:'} ${ltrSpan(provLabels)}</small>`
+                      : '';
                     return `
                     <tr>
                       <td>${ltrSpan(displayCode)}${evidenceId ? `<br/><small>${ltrSpan(evidenceId)}</small>` : ''}</td>
                       <td><span class="severity-badge severity-${f.severity}">${escapeHtml(localizeSeverity(f.severity, locale))}</span></td>
                       <td>${ltrSpan(f.wcagId || f.ruleId)}<br/><small>${ltrSpan(f.level || 'N/A')}</small>${wcagTitle ? `<br/><small>${escapeHtml(wcagTitle)}</small>` : ''}</td>
                       <td>${escapeHtml(localizeStatus(f.status, locale))}</td>
-                      <td>${escapeHtml(localizedMsg)}${f.selector ? `<br/><code class="ltr-inline" style="font-size:10px;color:#374151;">${escapeHtml(f.selector)}</code>` : ''}</td>
+                      <td>${escapeHtml(localizedMsg)}${f.selector ? `<br/><code class="ltr-inline" style="font-size:10px;color:#374151;">${escapeHtml(f.selector)}</code>` : ''}${domSnippetHtml}${a11yHtml}${measHtml}${remHtml}${provHtml}</td>
                       <td>#${f.pageNumber} ${ltrSpan(f.pageUrl)}</td>
                     </tr>`;
                   })

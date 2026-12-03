@@ -5,6 +5,8 @@
  * PDF Export, and Excel Export.
  */
 
+import type { TechnicalEvidenceBundle } from './technical-evidence.js';
+
 export interface UnifiedComplianceScores {
   scoreA: number | null;
   scoreAA: number | null;
@@ -253,6 +255,7 @@ export interface UnifiedFindingOccurrence {
   metadata?: Record<string, unknown>;
   evidenceIds: string[];
   isHistoricalFallback?: boolean;
+  technicalEvidence?: TechnicalEvidenceBundle | null;
 }
 
 export interface UnifiedOccurrenceCounts {

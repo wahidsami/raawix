@@ -1,5 +1,5 @@
 import type { Page } from 'playwright';
-import type { ComputedStyleData, ComputedContrastEvidence } from '@raawi-x/core';
+import { redactSensitiveHtmlSnippet, type ComputedStyleData, type ComputedContrastEvidence } from '@raawi-x/core';
 import { parseColor, compositeOver, getContrastRatio } from '@raawi-x/rules';
 
 export async function captureComputedStyles(page: Page): Promise<ComputedStyleData> {
@@ -423,7 +423,10 @@ export async function captureComputedStyles(page: Page): Promise<ComputedStyleDa
     result.elementGeometry = rawData.elementGeometry;
 
     result.focus = {
-      sampledElements: rawData.focus,
+      sampledElements: rawData.focus.map((f: any) => ({
+        ...f,
+        htmlSnippet: redactSensitiveHtmlSnippet(f.htmlSnippet) || f.htmlSnippet,
+      })),
       totalEligible: rawData.focusTotalEligible,
       evaluatedCount: rawData.focus.length,
     };
@@ -470,7 +473,7 @@ export async function captureComputedStyles(page: Page): Promise<ComputedStyleDa
           selector: c.selector,
           domPath: c.domPath,
           tagName: c.tagName,
-          htmlSnippet: c.htmlSnippet,
+          htmlSnippet: redactSensitiveHtmlSnippet(c.htmlSnippet) || c.htmlSnippet,
           text: c.text,
           textColor: effectiveTextStr,
           backgroundColor: effectiveBgStr,

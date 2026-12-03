@@ -1314,3 +1314,18 @@
 - [x] Fix `wcag2413Rule` conditional evaluation (`na` when zero focus indicators exist).
 - [x] Calibrate screenshot modal pointer (`whitespace-nowrap w-max`, transparent fill, shrink-to-fit `inline-block`, boundary-aware placement) in `ScanDetailPage.tsx` and `FindingsPage.tsx`, and clarify occurrence vs DOM target counts in `UnifiedScanReportView.tsx`.
 - [x] Add 12-case regression suite (`mission-12-4-2-accuracy-regression.test.ts`), verify builds & tests (`40/40` files / `323/323` tests; `13/13` Playwright Axe tests), and push `RAAWI_MISSION_12_4_2_BAD_DOM_ACCURACY_AND_ANNOTATION_REPORT.md` + `mission-12-4-2-evidence/`.
+
+---
+
+# Tasks — Mission 12.5: Technical Evidence & Developer Diagnostics Layer
+
+**Mission ID:** `RAAWI-MISSION-12.5`  
+**Branch:** `feature/semantic-core`  
+**Baseline SHA:** `87af9eb09e338c9120ec131c71481f4b393292ef`
+
+- [x] Phase 1–2: Define `TechnicalEvidenceBundle`, `DOMEvidence`, `AccessibilityEvidence`, `ComputedStyleEvidence`, `MeasurementEvidence`, `InteractionTrace`, `RemediationEvidence`, `EvidenceProvenance`, `redactSensitiveHtmlSnippet`, and `buildTechnicalEvidenceBundle` in `@raawi-x/core`.
+- [x] Phase 3: Enrich `@raawi-x/rules` (`4.1.2`, `1.1.1`, `1.4.3`, `2.4.7`, `2.4.13`, `2.4.4`) & `computed-styles-capture.ts` with sensitive-value redaction and diagnostic metadata.
+- [x] Phase 4: Populate `technicalEvidence` in `unified-report-builder.ts` and `GET /api/findings` (`dashboard.ts`), including honest historical fallback.
+- [x] Phase 5: Extend `unified-pdf-builder.ts` and `excel-report-generator.ts` (`Technical Evidence` / `الأدلة التقنية` worksheet).
+- [x] Phase 6: Build shared `TechnicalEvidencePanel.tsx` in `@raawi-x/report-ui` and integrate into `UnifiedScanReportView.tsx` and `FindingsPage.tsx` (EN/AR, LTR code blocks, copy actions).
+- [x] Phase 7: Add Fixtures A–L regression suite, run all builds & test suites, capture Bad DOM evidence screenshots & exports, write `RAAWI_MISSION_12_5_TECHNICAL_EVIDENCE_IMPLEMENTATION_REPORT.md`, and push to `origin/feature/semantic-core`.

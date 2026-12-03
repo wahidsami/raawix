@@ -8,6 +8,7 @@ import {
   ChevronDown,
   ChevronRight,
   ClipboardCopy,
+  Code2,
   Eye,
   FileCheck2,
   Info,
@@ -26,6 +27,7 @@ import {
   type UnifiedScanReport,
   type UnifiedSeverity,
 } from '@raawi-x/core';
+import { TechnicalEvidencePanel } from './TechnicalEvidencePanel';
 
 export interface UnifiedScanReportViewProps {
   report: UnifiedScanReport;
@@ -74,6 +76,7 @@ export const UnifiedScanReportView: React.FC<UnifiedScanReportViewProps> = ({
   const [occSearch, setOccSearch] = useState('');
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const [allExpanded, setAllExpanded] = useState(true);
+  const [expandedDiag, setExpandedDiag] = useState<Record<string, boolean>>({});
 
   const copyText = async (key: string, text: string) => {
     try {
@@ -602,8 +605,10 @@ export const UnifiedScanReportView: React.FC<UnifiedScanReportViewProps> = ({
                                 const occScreenshotPath =
                                   evItem?.screenshotPath ?? pageScreenshotByNumber.get(f.pageNumber) ?? null;
                                 const occBbox = evItem?.bbox ?? f.boundingBox ?? null;
+                                const isDiagOpen = Boolean(expandedDiag[f.occurrenceId]);
                                 return (
-                                <tr key={f.occurrenceId} className="hover:bg-muted/30 align-top">
+                                <React.Fragment key={f.occurrenceId}>
+                                <tr className="hover:bg-muted/30 align-top">
                                   <td className="py-3 px-3 font-mono text-xs whitespace-nowrap" dir="ltr">
                                     <div>{f.occurrenceId}</div>
                                     <button
@@ -654,26 +659,66 @@ export const UnifiedScanReportView: React.FC<UnifiedScanReportViewProps> = ({
                                     </div>
                                   </td>
                                   <td className="py-3 px-3 whitespace-nowrap">
-                                    {occScreenshotPath ? (
+                                    <div className="flex flex-col gap-1.5 items-start">
+                                      {occScreenshotPath ? (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            onInspectScreenshot(
+                                              occScreenshotPath,
+                                              occBbox,
+                                              `${f.evidenceIds[0] ? `${f.evidenceIds[0]} · ` : ''}${f.wcagId ? `WCAG ${f.wcagId}` : f.ruleId}`
+                                            )
+                                          }
+                                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-border bg-background hover:bg-muted text-xs"
+                                        >
+                                          <Camera className="w-3.5 h-3.5" />
+                                          {t('unifiedReport.inspectScreenshot')}
+                                        </button>
+                                      ) : (
+                                        <span className="text-xs text-muted-foreground">—</span>
+                                      )}
                                       <button
                                         type="button"
+                                        aria-expanded={isDiagOpen}
                                         onClick={() =>
-                                          onInspectScreenshot(
-                                            occScreenshotPath,
-                                            occBbox,
-                                            `${f.evidenceIds[0] ? `${f.evidenceIds[0]} · ` : ''}${f.wcagId ? `WCAG ${f.wcagId}` : f.ruleId}`
-                                          )
+                                          setExpandedDiag((prev) => ({
+                                            ...prev,
+                                            [f.occurrenceId]: !prev[f.occurrenceId],
+                                          }))
                                         }
-                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-border bg-background hover:bg-muted text-xs"
+                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-primary/30 bg-primary/5 hover:bg-primary/15 text-xs text-primary font-medium"
                                       >
-                                        <Camera className="w-3.5 h-3.5" />
-                                        {t('unifiedReport.inspectScreenshot')}
+                                        <Code2 className="w-3.5 h-3.5" />
+                                        {isRTL ? 'الأدلة التقنية' : 'Diagnostics'}
                                       </button>
-                                    ) : (
-                                      <span className="text-xs text-muted-foreground">—</span>
-                                    )}
+                                    </div>
                                   </td>
                                 </tr>
+                                {isDiagOpen && (
+                                  <tr>
+                                    <td colSpan={7} className="p-3 bg-muted/10">
+                                      <TechnicalEvidencePanel
+                                        occurrenceId={f.occurrenceId}
+                                        parentFindingId={f.findingId}
+                                        wcagId={f.wcagId}
+                                        ruleId={f.ruleId}
+                                        severity={f.severity}
+                                        status={f.status}
+                                        pageUrl={f.pageUrl}
+                                        selector={f.selector}
+                                        diagnostic={getLocalizedFindingMessage(f.diagnostic, locale)}
+                                        screenshotPath={occScreenshotPath}
+                                        bbox={occBbox}
+                                        evidenceId={f.evidenceIds[0] || null}
+                                        bundle={f.technicalEvidence}
+                                        locale={locale}
+                                        onInspectScreenshot={onInspectScreenshot}
+                                      />
+                                    </td>
+                                  </tr>
+                                )}
+                                </React.Fragment>
                                 );
                               })}
                             </tbody>

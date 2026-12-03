@@ -1,0 +1,767 @@
+{
+  "generatedAt": "2026-12-03T01:05:18.596Z",
+  "targetUrl": "https://bad-demo.unifinitylab.com/",
+  "totalOccurrences": 60,
+  "sampleCount": 6,
+  "samples": [
+    {
+      "occurrenceId": "WC-001-004-OCC-001-2a47cd",
+      "wcagId": "4.1.2",
+      "ruleId": "wcag-4.1.2",
+      "status": "fail",
+      "severity": "critical",
+      "selector": "#bad-name-input",
+      "technicalEvidence": {
+        "evidenceBundleId": "TEB-WC-001-004-OCC-001-2a47cd",
+        "occurrenceId": "WC-001-004-OCC-001-2a47cd",
+        "findingId": "finding_4",
+        "scanId": "scan_bad_demo_m125_demo",
+        "pageId": "page-1",
+        "capturedAt": "2026-12-03T01:05:18.581Z",
+        "captureContext": {
+          "pageUrl": "https://bad-demo.unifinitylab.com/"
+        },
+        "domEvidence": {
+          "targetSelector": "#bad-name-input",
+          "domPath": "#bad-name-input",
+          "elementTag": "input",
+          "renderedHtmlSnippet": "<input type=\"text\" id=\"bad-name-input\" name=\"fullName\" class=\"form-control\" value=\"Sara Al-Mansoor\" style=\"\">",
+          "attributes": {
+            "type": "text",
+            "id": "bad-name-input",
+            "name": "fullName",
+            "class": "form-control",
+            "value": "Sara Al-Mansoor",
+            "style": ""
+          },
+          "sourceType": "runtime-dom",
+          "captureTimestamp": "2026-12-03T01:05:18.581Z"
+        },
+        "accessibilityEvidence": {
+          "role": "textbox",
+          "accessibleName": "",
+          "focusable": true,
+          "namingMechanism": "none",
+          "evaluatedMechanisms": [
+            "label[for]",
+            "wrapping <label>",
+            "aria-label",
+            "aria-labelledby"
+          ],
+          "computedBy": "computed-dom",
+          "verificationStatus": "partial"
+        },
+        "interactionTrace": {
+          "traceId": "trace-WC-001-004-OCC-001-2a47cd",
+          "steps": [
+            {
+              "order": 1,
+              "action": "Inspect accessible name & label associations",
+              "targetSelector": "#bad-name-input",
+              "expected": "Non-empty accessible name via label, aria-label, or aria-labelledby",
+              "observed": "(empty) — no label or ARIA name found",
+              "result": "fail",
+              "screenshotEvidenceId": "EV-0002",
+              "timestamp": "2026-12-03T01:05:18.581Z"
+            }
+          ]
+        },
+        "remediation": {
+          "explanation": "Screen readers and assistive technologies rely on a programmatically determinable accessible name to announce what a form control does.",
+          "recommendedApproach": "Associate a visible <label for=\"...\"> element with the control, wrap the control inside a <label>, or provide aria-label / aria-labelledby when a visible label is not feasible.",
+          "exampleCode": {
+            "language": "html",
+            "code": "<label for=\"bad-name-input\">Descriptive Field Label</label>\n<input id=\"bad-name-input\" type=\"text\" />",
+            "exampleType": "illustrative-fix",
+            "disclaimer": "Illustrative remediation example — not original website source code."
+          },
+          "applicableConditions": [
+            "Prefer native HTML <label for=\"...\"> whenever a visible text label exists.",
+            "Use aria-label only when no visible text label can be displayed."
+          ],
+          "verificationSteps": [
+            "Inspect the control in Chrome DevTools → Accessibility pane.",
+            "Confirm Computed Properties → Name is non-empty and matches the visible label."
+          ]
+        },
+        "sourceMapping": {
+          "available": false,
+          "reason": "Original application source mapping unavailable"
+        },
+        "provenance": [
+          {
+            "section": "visual",
+            "category": "observed",
+            "method": "Playwright page screenshot with document-css-pixels bounding box"
+          },
+          {
+            "section": "dom",
+            "category": "observed",
+            "method": "Live runtime browser DOM snapshot (not original source code)"
+          },
+          {
+            "section": "accessibility",
+            "category": "computed",
+            "method": "Accessible-name computation (computed-dom)"
+          },
+          {
+            "section": "interaction",
+            "category": "computed",
+            "method": "Rule evaluation trace"
+          },
+          {
+            "section": "remediation",
+            "category": "recommended",
+            "method": "Rule-based illustrative remediation guidance (not original site code)"
+          },
+          {
+            "section": "source-mapping",
+            "category": "source-mapped",
+            "method": "Unavailable (public/runtime DOM scan without verified repository source map)"
+          }
+        ],
+        "completeness": {
+          "status": "complete",
+          "unavailableReasons": []
+        }
+      }
+    },
+    {
+      "occurrenceId": "WC-001-001-OCC-001-e38d6b",
+      "wcagId": "1.1.1",
+      "ruleId": "wcag-1.1.1",
+      "status": "fail",
+      "severity": "high",
+      "selector": "#fix-hero-img",
+      "technicalEvidence": {
+        "evidenceBundleId": "TEB-WC-001-001-OCC-001-e38d6b",
+        "occurrenceId": "WC-001-001-OCC-001-e38d6b",
+        "findingId": "finding_1",
+        "scanId": "scan_bad_demo_m125_demo",
+        "pageId": "page-1",
+        "capturedAt": "2026-12-03T01:05:18.581Z",
+        "captureContext": {
+          "pageUrl": "https://bad-demo.unifinitylab.com/"
+        },
+        "domEvidence": {
+          "targetSelector": "#fix-hero-img",
+          "domPath": "#fix-hero-img",
+          "elementTag": "img",
+          "renderedHtmlSnippet": "<img id=\"fix-hero-img\" src=\"/hero-service.png\" width=\"720\" height=\"360\" style=\"width: 100%; max-width: 720px; height: auto; border-radius: 8px; border: 1px solid var(--border); display: block;\">",
+          "attributes": {
+            "id": "fix-hero-img",
+            "src": "/hero-service.png",
+            "width": "720",
+            "height": "360",
+            "style": "width: 100%; max-width: 720px; height: auto; border-radius: 8px; border: 1px solid var(--border); display: block;"
+          },
+          "sourceType": "runtime-dom",
+          "captureTimestamp": "2026-12-03T01:05:18.581Z"
+        },
+        "accessibilityEvidence": {
+          "role": "img",
+          "accessibleName": "",
+          "properties": {
+            "altState": "missing",
+            "decorative": false,
+            "src": "/hero-service.png"
+          },
+          "computedBy": "computed-dom",
+          "verificationStatus": "verified"
+        },
+        "remediation": {
+          "explanation": "Informative images must provide a concise text alternative so non-visual users receive equivalent information.",
+          "recommendedApproach": "Add a meaningful alt=\"...\" attribute describing the purpose or content of the image, or alt=\"\" if the image is purely decorative.",
+          "exampleCode": {
+            "language": "html",
+            "code": "<img src=\"...\" alt=\"Concise description of the image's information or purpose\" />",
+            "exampleType": "illustrative-fix",
+            "disclaimer": "Illustrative remediation example — not original website source code."
+          },
+          "applicableConditions": [
+            "Use alt=\"\" (empty string) only for purely decorative images.",
+            "If the image is inside a link or button, describe the action/destination."
+          ],
+          "verificationSteps": [
+            "Verify the <img> element has an explicit alt attribute matching its role in context."
+          ]
+        },
+        "sourceMapping": {
+          "available": false,
+          "reason": "Original application source mapping unavailable"
+        },
+        "provenance": [
+          {
+            "section": "visual",
+            "category": "observed",
+            "method": "Playwright page screenshot with document-css-pixels bounding box"
+          },
+          {
+            "section": "dom",
+            "category": "observed",
+            "method": "Live runtime browser DOM snapshot (not original source code)"
+          },
+          {
+            "section": "accessibility",
+            "category": "computed",
+            "method": "DOM image alternative attribute & context inspection"
+          },
+          {
+            "section": "remediation",
+            "category": "recommended",
+            "method": "Rule-based illustrative remediation guidance (not original site code)"
+          },
+          {
+            "section": "source-mapping",
+            "category": "source-mapped",
+            "method": "Unavailable (public/runtime DOM scan without verified repository source map)"
+          }
+        ],
+        "completeness": {
+          "status": "complete",
+          "unavailableReasons": []
+        }
+      }
+    },
+    {
+      "occurrenceId": "WC-001-009-OCC-001-e7625b",
+      "wcagId": "1.4.3",
+      "ruleId": "wcag-1.4.3",
+      "status": "fail",
+      "severity": "high",
+      "selector": "body > div.page-container:nth-of-type(2) > div.hero-section:nth-of-type(2) > p.hero-lead",
+      "technicalEvidence": {
+        "evidenceBundleId": "TEB-WC-001-009-OCC-001-e7625b",
+        "occurrenceId": "WC-001-009-OCC-001-e7625b",
+        "findingId": "finding_9",
+        "scanId": "scan_bad_demo_m125_demo",
+        "pageId": "page-1",
+        "capturedAt": "2026-12-03T01:05:18.581Z",
+        "captureContext": {
+          "pageUrl": "https://bad-demo.unifinitylab.com/"
+        },
+        "domEvidence": {
+          "targetSelector": "body > div.page-container:nth-of-type(2) > div.hero-section:nth-of-type(2) > p.hero-lead",
+          "domPath": "html > body > div.page-container:nth-of-type(2) > div.hero-section:nth-of-type(2) > p.hero-lead",
+          "elementTag": "p",
+          "renderedHtmlSnippet": "<p class=\"hero-lead\" data-i18n=\"heroLead\">\n        Welcome to the public accessibility portal. This defective test page illustrates common DOM pitfalls encountered in web applications. Activate the Raawi X accessibility widget at the bottom right corner to observe how its features handle non-semanti",
+          "attributes": {
+            "class": "hero-lead",
+            "data-i18n": "heroLead"
+          },
+          "sourceType": "runtime-dom",
+          "captureTimestamp": "2026-12-03T01:05:18.581Z"
+        },
+        "computedStyleEvidence": {
+          "properties": [
+            {
+              "property": "color",
+              "value": "rgb(148, 163, 184)",
+              "source": {
+                "sourceType": "computed-only"
+              }
+            },
+            {
+              "property": "background-color (composited)",
+              "value": "rgb(255, 255, 255)",
+              "source": {
+                "sourceType": "computed-only"
+              }
+            },
+            {
+              "property": "font-size",
+              "value": "17.6px",
+              "source": {
+                "sourceType": "computed-only"
+              }
+            },
+            {
+              "property": "font-weight",
+              "value": "400",
+              "source": {
+                "sourceType": "computed-only"
+              }
+            }
+          ],
+          "foregroundColor": "rgb(148, 163, 184)",
+          "backgroundColor": "rgb(255, 255, 255)",
+          "effectiveBackgroundColor": "rgb(255, 255, 255)",
+          "fontSize": "17.6px",
+          "fontWeight": "400",
+          "boundingBox": {
+            "x": 173,
+            "y": 401.42,
+            "width": 840,
+            "height": 89.72,
+            "screenshotWidth": 1280,
+            "screenshotHeight": 2552,
+            "coordinateSpace": "document-css-pixels"
+          }
+        },
+        "measurementEvidence": {
+          "metric": "WCAG 2.x Contrast Ratio",
+          "actualValue": 2.56,
+          "requiredValue": 4.5,
+          "unit": ":1",
+          "comparison": "below",
+          "calculationMethod": "WCAG relative luminance ratio (L1 + 0.05) / (L2 + 0.05) over alpha-composited background",
+          "inputValues": {
+            "foregroundColor": "rgb(148, 163, 184)",
+            "effectiveBackgroundColor": "rgb(255, 255, 255)",
+            "isLargeText": 0
+          },
+          "result": "fail"
+        },
+        "remediation": {
+          "explanation": "Text contrast below 4.5:1 reduces legibility for users with low vision or color vision deficiency.",
+          "recommendedApproach": "Adjust the foreground text color or background color so the effective contrast ratio is at least 4.5:1 (4.5:1 for normal text, 3.0:1 for large text).",
+          "exampleCode": {
+            "language": "css",
+            "code": "/* Ensure effective foreground/background contrast >= 4.5:1 */\nbody > div.page-container:nth-of-type(2) > div.hero-section:nth-of-type(2) > p.hero-lead {\n  color: #0f172a; /* High-contrast dark slate on light surface */\n}",
+            "exampleType": "illustrative-fix",
+            "disclaimer": "Illustrative remediation example — not original website source code."
+          },
+          "applicableConditions": [
+            "Normal text requires >= 4.5:1; large text (>= 24px or >= 18.66px bold) requires >= 3.0:1."
+          ],
+          "verificationSteps": [
+            "Verify the composited foreground and background colors in DevTools CSS Overview / Color Picker."
+          ]
+        },
+        "sourceMapping": {
+          "available": false,
+          "reason": "Original application source mapping unavailable"
+        },
+        "provenance": [
+          {
+            "section": "visual",
+            "category": "observed",
+            "method": "Playwright page screenshot with document-css-pixels bounding box"
+          },
+          {
+            "section": "dom",
+            "category": "observed",
+            "method": "Live runtime browser DOM snapshot (not original source code)"
+          },
+          {
+            "section": "computed-style",
+            "category": "computed",
+            "method": "window.getComputedStyle with ancestor alpha compositing"
+          },
+          {
+            "section": "measurement",
+            "category": "measured",
+            "method": "Relative luminance contrast calculation"
+          },
+          {
+            "section": "remediation",
+            "category": "recommended",
+            "method": "Rule-based illustrative remediation guidance (not original site code)"
+          },
+          {
+            "section": "source-mapping",
+            "category": "source-mapped",
+            "method": "Unavailable (public/runtime DOM scan without verified repository source map)"
+          }
+        ],
+        "completeness": {
+          "status": "complete",
+          "unavailableReasons": []
+        }
+      }
+    },
+    {
+      "occurrenceId": "WC-001-006-OCC-001-24c8a3",
+      "wcagId": "2.4.7",
+      "ruleId": "wcag-2.4.7",
+      "status": "fail",
+      "severity": "high",
+      "selector": "div.main-nav:nth-of-type(2) > ul > li:nth-of-type(1) > a",
+      "technicalEvidence": {
+        "evidenceBundleId": "TEB-WC-001-006-OCC-001-24c8a3",
+        "occurrenceId": "WC-001-006-OCC-001-24c8a3",
+        "findingId": "finding_6",
+        "scanId": "scan_bad_demo_m125_demo",
+        "pageId": "page-1",
+        "capturedAt": "2026-12-03T01:05:18.581Z",
+        "captureContext": {
+          "pageUrl": "https://bad-demo.unifinitylab.com/"
+        },
+        "domEvidence": {
+          "targetSelector": "div.main-nav:nth-of-type(2) > ul > li:nth-of-type(1) > a",
+          "domPath": "html > body > div.site-header:nth-of-type(1) > div.main-nav:nth-of-type(2) > ul > li:nth-of-type(1) > a",
+          "elementTag": "a",
+          "renderedHtmlSnippet": "<a href=\"#services-block\" data-i18n=\"navServices\">Services</a>",
+          "attributes": {
+            "href": "#services-block",
+            "data-i18n": "navServices"
+          },
+          "sourceType": "runtime-dom",
+          "captureTimestamp": "2026-12-03T01:05:18.581Z"
+        },
+        "computedStyleEvidence": {
+          "properties": [
+            {
+              "property": "outlineWidth",
+              "value": "0px",
+              "source": {
+                "sourceType": "computed-only"
+              }
+            },
+            {
+              "property": "outlineStyle",
+              "value": "none",
+              "source": {
+                "sourceType": "computed-only"
+              }
+            },
+            {
+              "property": "outlineColor",
+              "value": "rgb(203, 213, 225)",
+              "source": {
+                "sourceType": "computed-only"
+              }
+            },
+            {
+              "property": "boxShadow",
+              "value": "none",
+              "source": {
+                "sourceType": "computed-only"
+              }
+            },
+            {
+              "property": "borderColor",
+              "value": "rgb(203, 213, 225)",
+              "source": {
+                "sourceType": "computed-only"
+              }
+            }
+          ],
+          "boundingBox": {
+            "x": 816.38,
+            "y": 30.08,
+            "width": 53.7,
+            "height": 20,
+            "screenshotWidth": 1280,
+            "screenshotHeight": 2552,
+            "coordinateSpace": "document-css-pixels"
+          }
+        },
+        "interactionTrace": {
+          "traceId": "trace-WC-001-006-OCC-001-24c8a3",
+          "steps": [
+            {
+              "order": 1,
+              "action": "Focus target control in Playwright Chromium",
+              "targetSelector": "div.main-nav:nth-of-type(2) > ul > li:nth-of-type(1) > a",
+              "expected": "Visible focus indicator (outline, box-shadow, border, background, or color change)",
+              "observed": "No computed focus indicator change observed",
+              "result": "fail",
+              "screenshotEvidenceId": "EV-0009",
+              "timestamp": "2026-12-03T01:05:18.581Z"
+            }
+          ]
+        },
+        "remediation": {
+          "explanation": "Keyboard-only users rely on a visible focus indicator (WCAG 2.4.7) to track which interactive control currently has focus.",
+          "recommendedApproach": "Remove outline: none / outline: 0 suppression and provide a clear :focus-visible outline with >= 2px thickness and >= 3:1 contrast.",
+          "exampleCode": {
+            "language": "css",
+            "code": "div.main-nav:nth-of-type(2) > ul > li:nth-of-type(1) > a {\n  outline: 2px solid #1d4ed8;\n  outline-offset: 2px;\n}",
+            "exampleType": "illustrative-fix",
+            "disclaimer": "Illustrative remediation example — not original website source code."
+          },
+          "applicableConditions": [
+            "Use :focus-visible to show clear keyboard focus without altering pointer click aesthetics."
+          ],
+          "verificationSteps": [
+            "Navigate to the control using the Tab key and confirm the indicator remains visible."
+          ]
+        },
+        "sourceMapping": {
+          "available": false,
+          "reason": "Original application source mapping unavailable"
+        },
+        "provenance": [
+          {
+            "section": "visual",
+            "category": "observed",
+            "method": "Playwright page screenshot with document-css-pixels bounding box"
+          },
+          {
+            "section": "dom",
+            "category": "observed",
+            "method": "Live runtime browser DOM snapshot (not original source code)"
+          },
+          {
+            "section": "computed-style",
+            "category": "computed",
+            "method": "Unfocused vs focused window.getComputedStyle comparison"
+          },
+          {
+            "section": "interaction",
+            "category": "interaction-tested",
+            "method": "Playwright element.focus() & computed style diff"
+          },
+          {
+            "section": "remediation",
+            "category": "recommended",
+            "method": "Rule-based illustrative remediation guidance (not original site code)"
+          },
+          {
+            "section": "source-mapping",
+            "category": "source-mapped",
+            "method": "Unavailable (public/runtime DOM scan without verified repository source map)"
+          }
+        ],
+        "completeness": {
+          "status": "complete",
+          "unavailableReasons": []
+        }
+      }
+    },
+    {
+      "occurrenceId": "WC-001-013-OCC-001-559f30",
+      "wcagId": "2.4.13",
+      "ruleId": "wcag-2.4.13",
+      "status": "fail",
+      "severity": "high",
+      "selector": "div.main-nav:nth-of-type(2) > ul > li:nth-of-type(1) > a",
+      "technicalEvidence": {
+        "evidenceBundleId": "TEB-WC-001-013-OCC-001-559f30",
+        "occurrenceId": "WC-001-013-OCC-001-559f30",
+        "findingId": "finding_13",
+        "scanId": "scan_bad_demo_m125_demo",
+        "pageId": "page-1",
+        "capturedAt": "2026-12-03T01:05:18.581Z",
+        "captureContext": {
+          "pageUrl": "https://bad-demo.unifinitylab.com/"
+        },
+        "domEvidence": {
+          "targetSelector": "div.main-nav:nth-of-type(2) > ul > li:nth-of-type(1) > a",
+          "domPath": "html > body > div.site-header:nth-of-type(1) > div.main-nav:nth-of-type(2) > ul > li:nth-of-type(1) > a",
+          "elementTag": "a",
+          "renderedHtmlSnippet": "<a href=\"#services-block\" data-i18n=\"navServices\">Services</a>",
+          "attributes": {
+            "href": "#services-block",
+            "data-i18n": "navServices"
+          },
+          "sourceType": "runtime-dom",
+          "captureTimestamp": "2026-12-03T01:05:18.581Z"
+        },
+        "computedStyleEvidence": {
+          "properties": [
+            {
+              "property": "outlineWidth",
+              "value": "0px",
+              "source": {
+                "sourceType": "computed-only"
+              }
+            },
+            {
+              "property": "outlineStyle",
+              "value": "none",
+              "source": {
+                "sourceType": "computed-only"
+              }
+            },
+            {
+              "property": "outlineColor",
+              "value": "rgb(203, 213, 225)",
+              "source": {
+                "sourceType": "computed-only"
+              }
+            },
+            {
+              "property": "boxShadow",
+              "value": "none",
+              "source": {
+                "sourceType": "computed-only"
+              }
+            },
+            {
+              "property": "borderColor",
+              "value": "rgb(203, 213, 225)",
+              "source": {
+                "sourceType": "computed-only"
+              }
+            }
+          ],
+          "boundingBox": {
+            "x": 816.38,
+            "y": 30.08,
+            "width": 53.7,
+            "height": 20,
+            "screenshotWidth": 1280,
+            "screenshotHeight": 2552,
+            "coordinateSpace": "document-css-pixels"
+          }
+        },
+        "interactionTrace": {
+          "traceId": "trace-WC-001-013-OCC-001-559f30",
+          "steps": [
+            {
+              "order": 1,
+              "action": "Focus target control in Playwright Chromium",
+              "targetSelector": "div.main-nav:nth-of-type(2) > ul > li:nth-of-type(1) > a",
+              "expected": "Visible focus indicator (outline, box-shadow, border, background, or color change)",
+              "observed": "outline: none/0 author suppression; 0px visible focus indicator (W3C F78)",
+              "result": "fail",
+              "screenshotEvidenceId": "EV-0031",
+              "timestamp": "2026-12-03T01:05:18.581Z"
+            }
+          ]
+        },
+        "remediation": {
+          "explanation": "WCAG 2.4.13 (and W3C F78 when author CSS suppresses focus outlines) requires a visible focus indicator with >= 2px perimeter thickness and >= 3:1 contrast.",
+          "recommendedApproach": "Remove outline: none / outline: 0 suppression and provide a clear :focus-visible outline with >= 2px thickness and >= 3:1 contrast.",
+          "exampleCode": {
+            "language": "css",
+            "code": "div.main-nav:nth-of-type(2) > ul > li:nth-of-type(1) > a {\n  outline: 2px solid #1d4ed8;\n  outline-offset: 2px;\n}",
+            "exampleType": "illustrative-fix",
+            "disclaimer": "Illustrative remediation example — not original website source code."
+          },
+          "applicableConditions": [
+            "Use :focus-visible to show clear keyboard focus without altering pointer click aesthetics."
+          ],
+          "verificationSteps": [
+            "Navigate to the control using the Tab key and confirm the indicator remains visible."
+          ]
+        },
+        "sourceMapping": {
+          "available": false,
+          "reason": "Original application source mapping unavailable"
+        },
+        "provenance": [
+          {
+            "section": "visual",
+            "category": "observed",
+            "method": "Playwright page screenshot with document-css-pixels bounding box"
+          },
+          {
+            "section": "dom",
+            "category": "observed",
+            "method": "Live runtime browser DOM snapshot (not original source code)"
+          },
+          {
+            "section": "computed-style",
+            "category": "computed",
+            "method": "Unfocused vs focused window.getComputedStyle comparison"
+          },
+          {
+            "section": "interaction",
+            "category": "interaction-tested",
+            "method": "Playwright element.focus() & computed style diff"
+          },
+          {
+            "section": "remediation",
+            "category": "recommended",
+            "method": "Rule-based illustrative remediation guidance (not original site code)"
+          },
+          {
+            "section": "source-mapping",
+            "category": "source-mapped",
+            "method": "Unavailable (public/runtime DOM scan without verified repository source map)"
+          }
+        ],
+        "completeness": {
+          "status": "complete",
+          "unavailableReasons": []
+        }
+      }
+    },
+    {
+      "occurrenceId": "WC-001-005-OCC-001-09c9ae",
+      "wcagId": "2.4.4",
+      "ruleId": "wcag-2.4.4",
+      "status": "needs_review",
+      "severity": "low",
+      "selector": "div.page-container:nth-of-type(2) > div.hero-section:nth-of-type(2) > div:nth-of-type(1) > a.btn:nth-of-type(1)",
+      "technicalEvidence": {
+        "evidenceBundleId": "TEB-WC-001-005-OCC-001-09c9ae",
+        "occurrenceId": "WC-001-005-OCC-001-09c9ae",
+        "findingId": "finding_5",
+        "scanId": "scan_bad_demo_m125_demo",
+        "pageId": "page-1",
+        "capturedAt": "2026-12-03T01:05:18.581Z",
+        "captureContext": {
+          "pageUrl": "https://bad-demo.unifinitylab.com/"
+        },
+        "domEvidence": {
+          "targetSelector": "div.page-container:nth-of-type(2) > div.hero-section:nth-of-type(2) > div:nth-of-type(1) > a.btn:nth-of-type(1)",
+          "domPath": "html > body > div.page-container:nth-of-type(2) > div.hero-section:nth-of-type(2) > div:nth-of-type(1) > a.btn:nth-of-type(1)",
+          "elementTag": "a",
+          "renderedHtmlSnippet": "<a href=\"#assistance-block\" class=\"btn\" data-i18n=\"heroCtaPrimary\">Click here</a>",
+          "attributes": {
+            "href": "#assistance-block",
+            "class": "btn",
+            "data-i18n": "heroCtaPrimary"
+          },
+          "parentContext": {
+            "relevantText": "Click here\n        Read more"
+          },
+          "sourceType": "runtime-dom",
+          "captureTimestamp": "2026-12-03T01:05:18.581Z"
+        },
+        "accessibilityEvidence": {
+          "role": "link",
+          "accessibleName": "Click here",
+          "properties": {
+            "href": "#assistance-block",
+            "nearbyText": "Click here\n        Read more"
+          },
+          "computedBy": "computed-dom",
+          "verificationStatus": "verified"
+        },
+        "remediation": {
+          "explanation": "Generic link text such as \"Click here\" or \"Read more\" does not convey link purpose when read out of context by screen readers.",
+          "recommendedApproach": "Replace generic link text with descriptive wording or add aria-label / visually hidden context describing the destination.",
+          "exampleCode": {
+            "language": "html",
+            "code": "<a href=\"...\" aria-label=\"Read more about Citizen Assistance Programs\">Read more</a>",
+            "exampleType": "illustrative-fix",
+            "disclaimer": "Illustrative remediation example — not original website source code."
+          },
+          "verificationSteps": [
+            "Confirm the link accessible name uniquely identifies its destination or action."
+          ]
+        },
+        "sourceMapping": {
+          "available": false,
+          "reason": "Original application source mapping unavailable"
+        },
+        "provenance": [
+          {
+            "section": "visual",
+            "category": "observed",
+            "method": "Playwright page screenshot with document-css-pixels bounding box"
+          },
+          {
+            "section": "dom",
+            "category": "observed",
+            "method": "Live runtime browser DOM snapshot (not original source code)"
+          },
+          {
+            "section": "accessibility",
+            "category": "computed",
+            "method": "Anchor text, aria-label, and enclosing parent text extraction"
+          },
+          {
+            "section": "remediation",
+            "category": "recommended",
+            "method": "Rule-based illustrative remediation guidance (not original site code)"
+          },
+          {
+            "section": "source-mapping",
+            "category": "source-mapped",
+            "method": "Unavailable (public/runtime DOM scan without verified repository source map)"
+          }
+        ],
+        "completeness": {
+          "status": "complete",
+          "unavailableReasons": []
+        }
+      }
+    }
+  ]
+}

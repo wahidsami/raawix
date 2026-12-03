@@ -1,4 +1,4 @@
-import type { PageArtifact, RuleResult, EvidenceItem } from '@raawi-x/core';
+import { redactSensitiveHtmlSnippet, type PageArtifact, type RuleResult, type EvidenceItem } from '@raawi-x/core';
 import type { Rule } from './rule-engine.js';
 import { JSDOM } from 'jsdom';
 import { getFocusableElements, hasFocusIndicator } from './utils/focus.js';
@@ -305,15 +305,35 @@ export const wcag412Rule: Rule = {
         const sel = getSelector(control);
         const domPath = getDomPath(control);
         const bbox = lookupBbox(page, sel, domPath);
+        const controlTag = control.tagName.toLowerCase();
+        const controlType = control.getAttribute('type') || controlTag;
+        const computedRole =
+          control.getAttribute('role') ||
+          (controlTag === 'select'
+            ? 'combobox'
+            : controlType === 'checkbox'
+              ? 'checkbox'
+              : controlType === 'radio'
+                ? 'radio'
+                : controlTag === 'button'
+                  ? 'button'
+                  : 'textbox');
         violations.push({
           type: 'element',
-          value: control.outerHTML.substring(0, 300),
+          value: redactSensitiveHtmlSnippet(control.outerHTML.substring(0, 350)) || control.outerHTML.substring(0, 300),
           selector: sel,
           domPath,
-          elementTag: control.tagName.toLowerCase(),
+          elementTag: controlTag,
           bbox,
           description: reason,
-          metadata: { controlType: control.getAttribute('type') || control.tagName.toLowerCase(), failureReason: reason },
+          metadata: {
+            controlType,
+            computedRole,
+            namingMechanism: 'none',
+            evaluatedMechanisms: ['label[for]', 'wrapping <label>', 'aria-label', 'aria-labelledby'],
+            computedBy: 'computed-dom',
+            failureReason: reason,
+          },
         });
       }
     });

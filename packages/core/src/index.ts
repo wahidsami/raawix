@@ -487,4 +487,5 @@ export interface Journey {
 
 export * from './wcag-metadata.js';
 export * from './localization.js';
+export * from './technical-evidence.js';
 export * from './unified-report.js';

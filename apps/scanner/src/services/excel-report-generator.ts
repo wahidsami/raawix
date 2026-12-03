@@ -142,6 +142,7 @@ export class ExcelReportGenerator {
 
     this.addExecutiveSummarySheet(workbook, report, locale, isRTL);
     this.addOccurrencesSheet(workbook, report, locale, isRTL);
+    this.addTechnicalEvidenceSheet(workbook, report, locale, isRTL);
     this.addFindingsSheet(workbook, report, locale, isRTL);
 
     if (report.agentAnalysis.enabled || report.agentAnalysis.observationCount > 0) {
@@ -344,6 +345,112 @@ export class ExcelReportGenerator {
       sheet.autoFilter = {
         from: 'A1',
         to: `O${rowsSource.length + 1}`,
+      };
+    }
+  }
+
+  private addTechnicalEvidenceSheet(
+    workbook: ExcelJS.Workbook,
+    report: UnifiedScanReport,
+    locale: 'en' | 'ar',
+    isRTL: boolean
+  ): void {
+    const sheet = workbook.addWorksheet(isRTL ? 'الأدلة التقنية' : 'Technical Evidence', {
+      views: [{ state: 'frozen', ySplit: 1, rightToLeft: isRTL }],
+    });
+
+    sheet.columns = [
+      { key: 'occurrenceId', width: 22 },
+      { key: 'findingId', width: 18 },
+      { key: 'scanId', width: 22 },
+      { key: 'pageNumber', width: 9 },
+      { key: 'pageUrl', width: 32 },
+      { key: 'wcagId', width: 11 },
+      { key: 'status', width: 13 },
+      { key: 'severity', width: 12 },
+      { key: 'selector', width: 32 },
+      { key: 'renderedDom', width: 42 },
+      { key: 'computedRole', width: 16 },
+      { key: 'computedName', width: 24 },
+      { key: 'styleMeas', width: 32 },
+      { key: 'contrastRatio', width: 14 },
+      { key: 'evidenceId', width: 14 },
+      { key: 'provenance', width: 28 },
+      { key: 'remediation', width: 40 },
+      { key: 'verification', width: 34 },
+    ];
+
+    const header = sheet.addRow([
+      isRTL ? 'معرف التكرار' : 'Occurrence ID',
+      isRTL ? 'معرف النتيجة الأم' : 'Parent Finding ID',
+      isRTL ? 'معرف الفحص' : 'Scan ID',
+      isRTL ? 'الصفحة' : 'Page #',
+      isRTL ? 'رابط الصفحة' : 'URL',
+      isRTL ? 'معيار WCAG' : 'WCAG ID',
+      isRTL ? 'الحالة' : 'Status',
+      isRTL ? 'الشدة' : 'Severity',
+      isRTL ? 'محدد العنصر' : 'CSS Selector',
+      isRTL ? 'مقتطف DOM المرصود (وقت التشغيل)' : 'Rendered DOM Excerpt (Runtime)',
+      isRTL ? 'الدور المحسوب' : 'Computed Role',
+      isRTL ? 'الاسم الميسر المحسوب' : 'Computed Accessible Name',
+      isRTL ? 'قياسات الأنماط' : 'Style / Interaction Summary',
+      isRTL ? 'نسبة التباين' : 'Contrast Ratio',
+      isRTL ? 'معرف الدليل المرئي' : 'Visual Evidence ID',
+      isRTL ? 'مصدر الدليل (Provenance)' : 'Provenance',
+      isRTL ? 'التصحيح التوضيحي المقترح' : 'Illustrative Remediation',
+      isRTL ? 'خطوات التحقق' : 'Verification Instructions',
+    ]);
+    styleHeaderRow(header);
+
+    const actionable = (report.occurrences || []).filter((o) => o.status === 'fail' || o.status === 'needs_review');
+    for (const occ of actionable) {
+      const te = occ.technicalEvidence;
+      const domSnippet = te?.domEvidence?.renderedHtmlSnippet || occ.domSnippet || '—';
+      const role = te?.accessibilityEvidence?.role || '—';
+      const accName =
+        te?.accessibilityEvidence !== undefined
+          ? te.accessibilityEvidence.accessibleName || '(empty)'
+          : occ.accessibleName || '—';
+      const styleMeas = te?.computedStyleEvidence?.properties?.length
+        ? te.computedStyleEvidence.properties.map((p) => `${p.property}: ${p.value}`).join('; ').slice(0, 200)
+        : te?.interactionTrace?.steps?.[0]?.observed || '—';
+      const contrastRatio =
+        te?.measurementEvidence?.actualValue !== undefined
+          ? `${te.measurementEvidence.actualValue}${te.measurementEvidence.unit || ':1'}`
+          : '—';
+      const provenanceStr = te?.provenance?.length
+        ? Array.from(new Set(te.provenance.map((p) => p.category))).join(', ')
+        : '—';
+      const remStr = te?.remediation?.recommendedApproach || occ.recommendedAction || '—';
+      const verStr = te?.remediation?.verificationSteps?.join(' | ') || occ.howToVerify || '—';
+
+      const row = sheet.addRow([
+        occ.occurrenceId,
+        occ.findingId,
+        report.scanId,
+        occ.pageNumber,
+        occ.pageUrl,
+        occ.wcagId || occ.ruleId,
+        localizeStatus(occ.status, locale),
+        localizeSeverity(occ.severity, locale),
+        occ.selector || '—',
+        domSnippet,
+        role,
+        accName,
+        styleMeas,
+        contrastRatio,
+        occ.evidenceIds[0] || '—',
+        provenanceStr,
+        remStr,
+        verStr,
+      ]);
+      row.alignment = { vertical: 'top', wrapText: true };
+    }
+
+    if (actionable.length > 0) {
+      sheet.autoFilter = {
+        from: 'A1',
+        to: `R${actionable.length + 1}`,
       };
     }
   }

@@ -1,8 +1,10 @@
 import { Router, Request, Response } from 'express';
 import {
+  buildTechnicalEvidenceBundle,
   deriveRuleSeverity,
   generateOccurrenceId,
   generateTargetFingerprint,
+  redactSensitiveHtmlSnippet,
 } from '@raawi-x/core';
 import { getPrismaClient } from '../db/client.js';
 import { requireAuth } from '../middleware/auth.js';
@@ -345,6 +347,30 @@ export function expandFindingToWorkspaceOccurrences(finding: any): Array<Record<
         scanId
       ) || pageScreenshot;
 
+    const safeSnippet = redactSensitiveHtmlSnippet(domSnippet);
+    const technicalEvidence = buildTechnicalEvidenceBundle({
+      occurrenceId,
+      findingId: finding.id,
+      scanId,
+      pageNumber,
+      pageUrl,
+      wcagId: finding.wcagId || null,
+      ruleId: finding.ruleId,
+      status: finding.status,
+      selector,
+      domPath: typeof ev.domPath === 'string' ? ev.domPath : null,
+      elementTag: typeof ev.elementTag === 'string' ? ev.elementTag : null,
+      accessibleName: typeof ev.accessibleName === 'string' ? ev.accessibleName : null,
+      domSnippet: safeSnippet,
+      diagnostic: (typeof ev.description === 'string' && ev.description.trim()) || finding.message || finding.ruleId,
+      howToVerify: finding.howToVerify || '',
+      recommendedAction: finding.howToVerify || 'Remediate according to WCAG 2.2 criteria.',
+      boundingBox: bbox,
+      evidenceIds: [],
+      metadata: ev.metadata && typeof ev.metadata === 'object' ? ev.metadata : undefined,
+      isHistoricalFallback: false,
+    });
+
     return {
       id: occurrenceId,
       occurrenceId,
@@ -366,6 +392,7 @@ export function expandFindingToWorkspaceOccurrences(finding: any): Array<Record<
       metadata: ev.metadata && typeof ev.metadata === 'object' ? ev.metadata : null,
       screenshotPath: occScreenshot,
       evidence: [ev],
+      technicalEvidence,
       site: finding.scan?.hostname,
       scanId,
       pageUrl,

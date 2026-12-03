@@ -4,11 +4,12 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { apiClient } from '../lib/api';
 import { Search, ExternalLink, AlertTriangle, X, FileText, Camera } from 'lucide-react';
 import GlobalEntityScopeBanner from '../components/GlobalEntityScopeBanner';
-import { getWCAGRuleDescription } from '@raawi-x/core';
+import { getWCAGRuleDescription, type TechnicalEvidenceBundle } from '@raawi-x/core';
 import { getLocalizedIssueTitle, getLocalizedIssueMessage } from '../utils/localization-helpers';
 import { useClientPagination } from '../hooks/useClientPagination';
 import TablePagination from '../components/TablePagination';
 import { compareFindingsSeverity } from '../utils/finding-sorting';
+import { TechnicalEvidencePanel } from '../components/TechnicalEvidencePanel';
 
 interface Finding {
   id: string;
@@ -40,6 +41,7 @@ interface Finding {
   evidence?: any[];
   metadata?: Record<string, unknown> | null;
   isHistoricalFallback?: boolean;
+  technicalEvidence?: TechnicalEvidenceBundle | null;
   rule?: {
     name?: string;
     description?: string;
@@ -594,6 +596,27 @@ export default function FindingsPage() {
                   </div>
                 </div>
               )}
+
+              <div className="pt-4 border-t border-border">
+                <h3 className="font-medium mb-2">
+                  {currentLanguage === 'ar' ? 'الأدلة التقنية وتشخيص المطور' : 'Technical Evidence & Developer Diagnostics'}
+                </h3>
+                <TechnicalEvidencePanel
+                  occurrenceId={selectedFinding.occurrenceId || selectedFinding.id}
+                  parentFindingId={selectedFinding.parentFindingId}
+                  wcagId={selectedFinding.wcagId}
+                  ruleId={selectedFinding.ruleId}
+                  severity={selectedFinding.severity}
+                  status={selectedFinding.status}
+                  pageUrl={selectedFinding.pageUrl || ''}
+                  selector={selectedFinding.selector}
+                  diagnostic={selectedFinding.message || selectedFinding.ruleId}
+                  screenshotPath={selectedFinding.screenshotPath}
+                  bbox={selectedFinding.bbox}
+                  bundle={selectedFinding.technicalEvidence}
+                  locale={currentLanguage}
+                />
+              </div>
             </dl>
           </div>
         )}

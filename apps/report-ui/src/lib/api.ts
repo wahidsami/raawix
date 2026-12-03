@@ -428,6 +428,7 @@ class ApiClient {
       }>;
       metadata?: Record<string, unknown> | null;
       isHistoricalFallback?: boolean;
+      technicalEvidence?: import('@raawi-x/core').TechnicalEvidenceBundle | null;
       site?: string;
       scanId?: string;
       pageUrl?: string;
