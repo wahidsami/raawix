@@ -23,6 +23,7 @@ export default function NewScanPage() {
 
   const [entityId, setEntityId] = useState(initialEntityId);
   const [propertyId, setPropertyId] = useState('');
+  const [scanName, setScanName] = useState('');
   const [seedUrl, setSeedUrl] = useState(
     initialDomain ? (initialDomain.startsWith('http') ? initialDomain : `https://${initialDomain}`) : ''
   );
@@ -63,6 +64,7 @@ export default function NewScanPage() {
       setSubmitting(true);
       setError(null);
       const res = await apiClient.startScan({
+        name: scanName.trim() || undefined,
         entityId: entityId || undefined,
         propertyId: propertyId || undefined,
         seedUrl,
@@ -165,6 +167,21 @@ export default function NewScanPage() {
               onChange={(e) => setSeedUrl(e.target.value)}
               placeholder="https://example.com"
               dir="ltr"
+              className="w-full px-3 py-2 border border-input rounded-md bg-background text-sm"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="wizard-scan-name" className="block text-sm font-medium mb-1">
+              {t('newScanWizard.scanNameOptional')}
+            </label>
+            <input
+              id="wizard-scan-name"
+              type="text"
+              maxLength={160}
+              value={scanName}
+              onChange={(e) => setScanName(e.target.value)}
+              placeholder={t('newScanWizard.scanNamePlaceholder')}
               className="w-full px-3 py-2 border border-input rounded-md bg-background text-sm"
             />
           </div>

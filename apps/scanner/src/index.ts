@@ -248,6 +248,9 @@ app.post('/api/scans/start', requireAuth, validateScanRequest, async (req, res) 
           data: {
             status: 'queued',
             auditMode: requestBody.auditMode === 'raawi-agent' ? 'raawi-agent' : 'classic',
+            ...(typeof requestBody.name === 'string' && requestBody.name.trim()
+              ? { name: requestBody.name.trim() }
+              : {}),
             updatedAt: new Date(),
           },
         });

@@ -12,6 +12,7 @@ import { FilterBar, FilterSelect } from '../components/ui/FilterBar';
 import { AlertBanner } from '../components/ui/AlertBanner';
 import { useToast } from '../components/ui/Toast';
 import { formatDateTime } from '../utils/date-format';
+import { getScanDisplayName } from '../utils/scan-display';
 import { FileText, FileSpreadsheet, Download, Loader2 } from 'lucide-react';
 
 interface CompletedScanRow {
@@ -123,17 +124,15 @@ export default function ReportsCenterPage() {
       header: t('reportsCenter.colScan'),
       accessor: (scan) => (
         <div className="flex flex-col gap-1 min-w-0">
-          {scan.name && (
-            <span className="font-semibold text-sm text-foreground truncate max-w-xs">
-              {scan.name}
-            </span>
-          )}
+          <span className="font-semibold text-sm text-foreground truncate max-w-xs">
+            {getScanDisplayName(scan, language === 'ar' ? 'ar' : 'en')}
+          </span>
           <button
             type="button"
             onClick={() => navigate(`/scans/${scan.scanId}`)}
             className="text-start"
           >
-            <code className="text-xs bg-muted px-2 py-0.5 rounded hover:text-primary" dir="ltr">
+            <code className="text-[11px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded hover:text-primary" dir="ltr">
               {scan.scanId}
             </code>
           </button>

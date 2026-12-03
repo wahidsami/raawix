@@ -16,6 +16,7 @@ import { AlertBanner } from '../components/ui/AlertBanner';
 import { useToast } from '../components/ui/Toast';
 import { useLanguage } from '../hooks/useLanguage';
 import { formatDate, formatDateTime } from '../utils/date-format';
+import { getScanDisplayName } from '../utils/scan-display';
 import {
   Globe,
   GitCompare,
@@ -201,11 +202,19 @@ export default function WebsiteDetailPage() {
     },
     {
       id: 'scanId',
-      header: 'Scan ID',
+      header: t('reportsCenter.colScan'),
       accessor: (row) => (
-        <code className="text-xs bg-muted px-2 py-0.5 rounded" dir="ltr">
-          {row.scanId}
-        </code>
+        <div className="flex flex-col gap-0.5 min-w-0">
+          <span className="font-medium text-sm text-foreground truncate max-w-xs">
+            {getScanDisplayName(
+              { ...row, hostname: row.hostname || site.domain },
+              language === 'ar' ? 'ar' : 'en'
+            )}
+          </span>
+          <code className="text-[11px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded w-fit" dir="ltr">
+            {row.scanId}
+          </code>
+        </div>
       ),
     },
     {
@@ -428,10 +437,13 @@ export default function WebsiteDetailPage() {
                       className="py-3 flex items-center justify-between gap-3 cursor-pointer hover:bg-muted/40 px-2 rounded transition-colors"
                     >
                       <div className="min-w-0">
-                        <code className="text-xs bg-muted px-2 py-0.5 rounded" dir="ltr">
-                          {scan.scanId}
-                        </code>
-                        <div className="text-xs text-muted-foreground mt-1">
+                        <div className="font-medium text-sm text-foreground truncate">
+                          {getScanDisplayName(
+                            { ...scan, hostname: scan.hostname || site.domain },
+                            language === 'ar' ? 'ar' : 'en'
+                          )}
+                        </div>
+                        <div className="text-xs text-muted-foreground mt-0.5">
                           {formatDateTime(
                             scan.startedAt,
                             language === 'ar' ? 'ar' : 'en',

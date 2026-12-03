@@ -35,6 +35,7 @@ import { AlertBanner } from '../components/ui/AlertBanner';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { EmptyState } from '../components/ui/EmptyState';
 import { formatDateTime } from '../utils/date-format';
+import { getScanDisplayName } from '../utils/scan-display';
 
 interface RecentScanItem {
   scanId: string;
@@ -259,8 +260,8 @@ export default function OverviewPage() {
                   className="flex items-center justify-between gap-3 p-3 rounded-md bg-muted/40 hover:bg-muted transition-colors cursor-pointer"
                 >
                   <div className="min-w-0">
-                    <div className="font-medium text-sm text-foreground truncate" dir="ltr">
-                      {scan.hostname || scan.seedUrl}
+                    <div className="font-medium text-sm text-foreground truncate">
+                      {getScanDisplayName(scan, locale)}
                     </div>
                     <div className="text-xs text-muted-foreground">
                       {formatDateTime(scan.startedAt, locale, t('scans.startTimeUnavailable'))}

@@ -1448,3 +1448,19 @@
 - [x] **Refinement 2 (Website Details Overview Tab):** Enrich `WebsiteDetailPage.tsx` Overview tab with real, API-backed sections (Accessibility Health Summary, Recent Scan Activity, Priority Findings, Latest Scan Changes via `compareScans` when >= 2 completed scans, Scan & Assistive Map Coverage, Available Reports) with proper empty states and zero mock data.
 - [x] **Verification 3 (6 Sidebar Visual Acceptance Screenshots & Keyboard/Tooltip Checks):** Generate & visually inspect Desktop Expanded EN, Desktop Collapsed EN (+ tooltip), Desktop Expanded AR RTL, Desktop Collapsed AR RTL, Mobile Drawer EN (left), Mobile Drawer AR (right).
 - [x] **Verification 4 & 5 (Builds, Playwright/Axe, Report, Git):** Run `type-check`, `build`, `pnpm test:report-ui:a11y`, write `RAAWI_MISSION_13_1_1_DASHBOARD_FOUNDATION_REFINEMENT_REPORT.md`, commit and push to `origin/feature/semantic-core`.
+
+
+---
+
+# Tasks — Mission 13.1.3: Dashboard Scan Identity, Execution Monitoring & Public Assessment Workflow Separation
+
+**Mission ID:** `RAAWI-MISSION-13.1.3`  
+**Repository:** `d:\Waheed\RaawiX`  
+**Branch:** `feature/semantic-core`  
+**Starting Baseline:** `0dcf039f950ea1332a64e5591614ceea7ba6f8a9`  
+**Deployment / DB Migration Authorization:** NOT GRANTED
+
+- [x] **Part A — Pipeline Investigation:** Trace `NewScanPage -> POST /api/scans/start -> jobQueue -> Scanner -> Persistence -> GET /api/scans/:scanId/detail -> ScanDetailPage` and SSE `/api/scans/:scanId/events`; identify root causes of `"Untitled Scan"` and immediate `N/A` completed report rendering.
+- [x] **Part B — Scan Identity & Naming:** Support optional `name` in `validateScanRequest` + `jobQueue.addJob` (reusing existing `Scan.name` column, zero Prisma migration); implement `getScanDisplayName` in `apps/report-ui/src/utils/scan-display.ts` + `NewScanPage` optional scan name input; eliminate `"Untitled Scan"` across `SiteComparePage`, `OverviewPage`, `ScansPage`, `WebsiteDetailPage`, `ReportsCenterPage`, `ScanDetailPage`.
+- [x] **Part C & D — Execution Workspace & Live Monitoring:** Build `ScanExecutionWorkspace.tsx` and wire it into `ScanDetailPage.tsx` for `queued`, `discovering`, `running`, `paused`, `failed`, `canceled` states with SSE (`/api/scans/:scanId/events`) + `SmartPolling` (`GET /api/scans/:scanId/detail`), genuine progress/stage/activity display, transient error resilience, cancellation support, and automatic transition to `UnifiedScanReportView` on `completed`.
+- [x] **Part E, G & H — Tests, Public Boundary Architecture, Report & Git:** Add unit tests (`scan-display.test.ts`), Playwright E2E lifecycle/naming/error-resilience tests (`mission-13-1-dashboard.spec.ts`), capture EN/AR execution screenshots, run `@raawi-x/scanner` & `@raawi-x/report-ui` builds and tests, write `RAAWI_MISSION_13_1_3_SCAN_IDENTITY_AND_EXECUTION_EXPERIENCE_REPORT.md`, commit and push to `origin/feature/semantic-core`.

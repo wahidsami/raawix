@@ -860,6 +860,7 @@ class ApiClient {
   }
 
   async startScan(data: {
+    name?: string;
     entityId?: string;
     propertyId?: string;
     authProfileId?: string;

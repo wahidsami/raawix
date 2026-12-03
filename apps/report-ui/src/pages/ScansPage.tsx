@@ -15,6 +15,7 @@ import { Modal } from '../components/ui/Modal';
 import { Tabs } from '../components/ui/Tabs';
 import { useLanguage } from '../hooks/useLanguage';
 import { formatDateTime } from '../utils/date-format';
+import { getScanDisplayName } from '../utils/scan-display';
 
 interface Scan {
   scanId: string;
@@ -190,13 +191,13 @@ export default function ScansPage() {
     },
     {
       id: 'scanId',
-      header: 'Scan ID',
+      header: t('reportsCenter.colScan'),
       accessor: (scan) => (
         <div className="flex flex-col gap-1 min-w-0">
-          {scan.name && (
-            <span className="font-semibold text-sm text-foreground truncate max-w-xs">{scan.name}</span>
-          )}
-          <code className="text-xs bg-muted px-2 py-0.5 rounded w-fit" dir="ltr">
+          <span className="font-semibold text-sm text-foreground truncate max-w-xs">
+            {getScanDisplayName(scan, locale)}
+          </span>
+          <code className="text-[11px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded w-fit" dir="ltr">
             {scan.scanId}
           </code>
         </div>

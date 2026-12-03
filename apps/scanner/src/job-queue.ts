@@ -386,6 +386,11 @@ export class JobQueue {
     const entityId = (request as any).entityId;
     const propertyId = (request as any).propertyId;
 
+    const customName =
+      typeof (request as any).name === 'string' && (request as any).name.trim().length > 0
+        ? (request as any).name.trim()
+        : undefined;
+
     // Create scan record in database BEFORE submitting to BullMQ.
     // This guarantees the record exists when the worker picks it up and updates status to 'running'.
     await scanRepository.createScan(
@@ -396,7 +401,8 @@ export class JobQueue {
       hostname,
       entityId,
       propertyId,
-      normalizedRequest.auditMode
+      normalizedRequest.auditMode,
+      customName ? { name: customName } : undefined
     );
 
     // Submit to BullMQ

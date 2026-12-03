@@ -18,6 +18,7 @@ export const scanPipelineSchema = z
 
 export const scanRequestSchema = z.object({
   // New format
+  name: z.string().trim().max(160, 'Scan name must be 160 characters or fewer').optional(),
   seedUrl: z.string().url('Invalid seedUrl format').optional(),
   maxPages: z.number().int().positive().max(config.quotas.maxPagesHardLimit).optional(),
   maxDepth: z.number().int().nonnegative().max(config.quotas.maxDepthHardLimit).optional(),

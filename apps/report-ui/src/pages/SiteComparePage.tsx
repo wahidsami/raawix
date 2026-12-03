@@ -28,6 +28,8 @@ import {
   getLocalizedSeverity,
   getLocalizedRemediation,
 } from '../utils/localization-helpers';
+import { getScanDisplayName } from '../utils/scan-display';
+import { formatDateTime } from '../utils/date-format';
 
 interface SiteScanItem {
   scanId: string;
@@ -352,12 +354,17 @@ export default function SiteComparePage() {
                   <tr key={scan.scanId} className="hover:bg-muted/40">
                     <td className="px-4 py-3 font-medium">
                       <Link to={`/scans/${scan.scanId}`} className="text-primary hover:underline">
-                        {scan.name || t('compare.unnamedScan')}
+                        {getScanDisplayName(
+                          { ...scan, hostname: siteDomain || scan.hostname },
+                          locale === 'ar' ? 'ar' : 'en'
+                        )}
                       </Link>
                     </td>
                     <td className="px-4 py-3 text-muted-foreground">
-                      {new Date(scan.completedAt || scan.startedAt).toLocaleString(
-                        locale === 'ar' ? 'ar-SA' : 'en-US'
+                      {formatDateTime(
+                        scan.completedAt || scan.startedAt,
+                        locale === 'ar' ? 'ar' : 'en',
+                        t('scans.startTimeUnavailable')
                       )}
                     </td>
                     <td className="px-4 py-3">
@@ -429,9 +436,9 @@ export default function SiteComparePage() {
               >
                 {completedScans.map((s) => (
                   <option key={s.scanId} value={s.scanId}>
-                    {(s.name || t('compare.unnamedScan'))} —{' '}
-                    {new Date(s.completedAt || s.startedAt).toLocaleString(
-                      locale === 'ar' ? 'ar-SA' : 'en-US'
+                    {getScanDisplayName(
+                      { ...s, hostname: siteDomain || s.hostname },
+                      locale === 'ar' ? 'ar' : 'en'
                     )}
                   </option>
                 ))}
@@ -450,9 +457,9 @@ export default function SiteComparePage() {
               >
                 {completedScans.map((s) => (
                   <option key={s.scanId} value={s.scanId}>
-                    {(s.name || t('compare.unnamedScan'))} —{' '}
-                    {new Date(s.completedAt || s.startedAt).toLocaleString(
-                      locale === 'ar' ? 'ar-SA' : 'en-US'
+                    {getScanDisplayName(
+                      { ...s, hostname: siteDomain || s.hostname },
+                      locale === 'ar' ? 'ar' : 'en'
                     )}
                   </option>
                 ))}

@@ -35,6 +35,9 @@ import ErrorBoundary from '../components/ErrorBoundary';
 import { getWCAGRuleTitle, type UnifiedBoundingBox, type UnifiedScanReport } from '@raawi-x/core';
 import { AgentTraceTimelineScrubber } from '../components/AgentTraceTimelineScrubber';
 import { UnifiedScanReportView } from '../components/UnifiedScanReportView';
+import { ScanExecutionWorkspace } from '../components/ScanExecutionWorkspace';
+import { SmartPolling } from '../utils/polling-strategy';
+import { getScanDisplayName } from '../utils/scan-display';
 
 // Component for loading and displaying vision finding images with auth
 function VisionFindingImage({
@@ -279,11 +282,14 @@ type AuthScanContext = {
 
 interface ScanDetail {
   scanId: string;
+  name?: string | null;
+  hostname?: string | null;
   seedUrl: string;
   auditMode?: 'classic' | 'raawi-agent';
   status: string;
   startedAt: string;
   completedAt?: string;
+  error?: string | null;
   entity?: {
     id: string;
     code: string;
@@ -439,6 +445,7 @@ export default function ScanDetailPage() {
   const [loading, setLoading] = useState(true);
   const [isExporting, setIsExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pollWarning, setPollWarning] = useState(false);
   const [selectedPage, setSelectedPage] = useState<number | null>(null);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [selectedImageError, setSelectedImageError] = useState<string | null>(null);
@@ -521,6 +528,41 @@ export default function ScanDetailPage() {
     }
   }, [scanId]);
 
+  const refreshScanDetailSilently = async () => {
+    if (!scanId) return;
+    try {
+      const data = await apiClient.getScanDetail(scanId);
+      setScanDetail(data);
+      setPollWarning(false);
+    } catch {
+      // Transient status error: show warning, let SmartPolling back off, NEVER mark scan failed
+      setPollWarning(true);
+      throw new Error('Transient status poll error');
+    }
+  };
+
+  useEffect(() => {
+    if (!scanId || !scanDetail) return;
+    const st = (scanDetail.status || '').toLowerCase();
+    const isActive = ['queued', 'discovering', 'running', 'paused'].includes(st);
+    if (!isActive) return;
+
+    const poller = new SmartPolling({
+      baseInterval: 3500,
+      maxInterval: 15000,
+      backoffMultiplier: 1.5,
+      resetAfterSuccess: true,
+    });
+
+    poller.start(async () => {
+      await refreshScanDetailSilently();
+    });
+
+    return () => {
+      poller.stop();
+    };
+  }, [scanId, scanDetail?.status]);
+
   const fetchScanDetail = async () => {
     try {
       setLoading(true);
@@ -590,6 +632,27 @@ export default function ScanDetailPage() {
           {error || 'Scan not found'}
         </div>
       </div>
+    );
+  }
+
+  // Show Execution Workspace for non-completed scans (queued, discovering, running, paused, failed, canceled)
+  if ((scanDetail.status || '').toLowerCase() !== 'completed') {
+    return (
+      <ScanExecutionWorkspace
+        scanDetail={scanDetail}
+        pollWarning={pollWarning}
+        onRefreshDetail={async () => {
+          try {
+            await refreshScanDetailSilently();
+          } catch {
+            // Poll warning already set
+          }
+        }}
+        onCancelScan={async () => {
+          await apiClient.cancelScan(scanDetail.scanId);
+          await fetchScanDetail();
+        }}
+      />
     );
   }
 
@@ -801,7 +864,7 @@ export default function ScanDetailPage() {
           </button>
           <div className="min-w-0">
             <h1 className="text-xl font-bold tracking-tight break-all">
-              {(scanDetail as any).name || scanDetail.seedUrl || scanDetail.scanId}
+              {getScanDisplayName(scanDetail, i18n.language === 'ar' ? 'ar' : 'en')}
             </h1>
             <p className="text-muted-foreground text-sm mt-0.5 break-all">
               {(scanDetail as any).name ? `${scanDetail.scanId} • ${scanDetail.seedUrl}` : scanDetail.scanId}
