@@ -1390,3 +1390,14 @@
 - [x] **Phase 1 (PDF Branding Assets):** Verify `logo-loader.ts` (`loadLogoAsDataUrl`, `loadPoweredByLogoAsDataUrl`), wire real embedded data-URI logos into PDF generation, and visually verify all 4 PDF covers (no broken image placeholders).
 - [x] **Phase 2 (Executive Pagination Polish):** Prevent orphaned trailing page 7 in Executive EN/AR PDFs by tightening `.section-block` / appendix spacing and keeping the limitations list attached to its table without dropping any content.
 - [x] **Phase 3 (Exact Page-Count Metadata & Visual Verification):** Compute exact page counts via `pdf-lib` (`PDFDocument.load(buf).getPageCount()`), regenerate all 4 PDFs for `scan_bad_demo_m125_demo`, render & visually inspect covers + last pages of Executive PDFs, run `@raawi-x/scanner` build + PDF tests, write `RAAWI_MISSION_12_5_3_1_FINAL_PDF_POLISH_REPORT.md`, commit & push to `origin/feature/semantic-core`.
+
+---
+
+# Tasks — Mission 12.5.3.2: Final WCAG 2.4.4 Arabic Localization & PDF Manifest Correction
+
+**Branch:** `feature/semantic-core`  
+**Baseline SHA:** `cd7b5fa342a1f202f1ab4fd7766891faba02a621`
+
+- [x] **Phase 1:** Add parameterized Arabic localization in `packages/core/src/localization.ts` (`getLocalizedFindingMessage`) for `"Generic link text \"...\" may lack context. Nearby text: \"...\""` (and without `Nearby text`), preserving captured website link labels and nearby text verbatim.
+- [x] **Phase 2:** Update `production-two-profile-pdf-report.json` manifest schema to distinguish Executive (`representativeEvidenceCount`, `allActionableOccurrencesDetailed: false`) vs Technical (`detailedOccurrencesCount`, `allActionableOccurrencesDetailed: true`), and add WCAG 2.4.4 regression tests in `mission-12-5-1-quality-gate.test.ts`.
+- [x] **Phase 3:** Rebuild `@raawi-x/core` & `@raawi-x/scanner`, run Vitest suite, regenerate all 4 PDFs for `scan_bad_demo_m125_demo`, scan Arabic PDFs for any remaining English Raawi-generated diagnostics, write `RAAWI_MISSION_12_5_3_2_FINAL_LOCALIZATION_CLOSEOUT_REPORT.md`, commit & push to `origin/feature/semantic-core`.

@@ -1,26 +1,36 @@
 {
   "executive-en": {
     "file": "report-executive-en.pdf",
-    "bytes": 1632114,
+    "profile": "executive",
+    "bytes": 1632131,
     "pages": 6,
-    "allActionableOccurrencesPresent": true
+    "representativeEvidenceCount": 6,
+    "allActionableOccurrencesDetailed": false,
+    "actionableOccurrencesSummaryTotal": 47
   },
   "executive-ar": {
     "file": "report-executive-ar.pdf",
-    "bytes": 1712159,
+    "profile": "executive",
+    "bytes": 1712491,
     "pages": 6,
-    "allActionableOccurrencesPresent": true
+    "representativeEvidenceCount": 6,
+    "allActionableOccurrencesDetailed": false,
+    "actionableOccurrencesSummaryTotal": 47
   },
   "technical-en": {
     "file": "report-technical-en.pdf",
-    "bytes": 2248757,
+    "profile": "technical",
+    "bytes": 2248784,
     "pages": 34,
-    "allActionableOccurrencesPresent": true
+    "detailedOccurrencesCount": 47,
+    "allActionableOccurrencesDetailed": true
   },
   "technical-ar": {
     "file": "report-technical-ar.pdf",
-    "bytes": 2463808,
+    "profile": "technical",
+    "bytes": 2463756,
     "pages": 27,
-    "allActionableOccurrencesPresent": true
+    "detailedOccurrencesCount": 47,
+    "allActionableOccurrencesDetailed": true
   }
 }

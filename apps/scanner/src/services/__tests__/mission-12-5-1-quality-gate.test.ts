@@ -176,6 +176,15 @@ describe('Mission 12.5.1 — Technical Evidence Quality Gate', () => {
   });
 
   it('P1: maintains single-scan occurrence parity and redaction across UnifiedScanReport, PDF, and Excel', async () => {
+    const linkDiag = 'Generic link text "Click here" may lack context. Nearby text: "Click here Read more"';
+    expect(getLocalizedFindingMessage(linkDiag, 'en')).toBe(linkDiag);
+    const arLinkDiag = getLocalizedFindingMessage(linkDiag, 'ar');
+    expect(arLinkDiag).toBe(
+      'قد لا يوضح نص الرابط العام «Click here» وجهة الرابط بمفرده. النصوص المجاورة: «Click here Read more».'
+    );
+    expect(arLinkDiag).toContain('«Click here»');
+    expect(arLinkDiag).toContain('«Click here Read more»');
+
     const sourceScan: UnifiedReportSourceScan = {
       scanId: 'scan_parity_1251',
       seedUrl: 'https://bad-demo.unifinitylab.com/',
@@ -322,6 +331,15 @@ describe('Mission 12.5.1 — Technical Evidence Quality Gate', () => {
     expect(arSummary).toContain('WCAG 2.4.13');
     expect(arSummary).toContain('W3C');
     expect(arSummary).toContain('F78');
+
+    const linkDiag = 'Generic link text "Click here" may lack context. Nearby text: "Click here Read more"';
+    expect(getLocalizedFindingMessage(linkDiag, 'en')).toBe(linkDiag);
+    const arLinkDiag = getLocalizedFindingMessage(linkDiag, 'ar');
+    expect(arLinkDiag).toBe(
+      'قد لا يوضح نص الرابط العام «Click here» وجهة الرابط بمفرده. النصوص المجاورة: «Click here Read more».'
+    );
+    expect(arLinkDiag).toContain('«Click here»');
+    expect(arLinkDiag).toContain('«Click here Read more»');
 
     const sourceScan: UnifiedReportSourceScan = {
       scanId: 'scan_m1253_loc',

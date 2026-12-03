@@ -402,6 +402,14 @@ export function getLocalizedFindingMessage(
   if (match) {
     return `لم يتم رصد مؤشر تركيز مرئي في المتصفح. تم الفحص عبر: ${match[1]}`;
   }
+  match = message.match(/^Generic link text "([^"]+)" may lack context\. Nearby text: "([^"]*)"$/);
+  if (match) {
+    return `قد لا يوضح نص الرابط العام «${match[1]}» وجهة الرابط بمفرده. النصوص المجاورة: «${match[2]}».`;
+  }
+  match = message.match(/^Generic link text "([^"]+)" may lack context\.?$/);
+  if (match) {
+    return `قد لا يوضح نص الرابط العام «${match[1]}» وجهة الرابط بمفرده.`;
+  }
   match = message.match(/^Link text "([^"]+)" (?:is generic|may be too generic)/i);
   if (match) {
     return `نص الرابط "${match[1]}" عام وقد لا يوضح وجهة الرابط بمفرده`;
