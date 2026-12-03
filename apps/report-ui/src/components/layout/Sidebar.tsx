@@ -20,6 +20,7 @@ import {
   X,
   PlusCircle,
   Clock,
+  FileSpreadsheet,
 } from 'lucide-react';
 
 export interface SidebarItem {
@@ -99,6 +100,12 @@ export default function Sidebar({
       items: filterItems([
         { path: '/findings', icon: AlertTriangle, labelKey: 'nav.findings', end: true },
         { path: '/findings?status=needs_review', icon: Clock, labelKey: 'nav.needsReview' },
+      ]),
+    },
+    {
+      labelKey: 'nav.sectionDeliverables',
+      items: filterItems([
+        { path: '/reports', icon: FileSpreadsheet, labelKey: 'nav.reportsCenter' },
       ]),
     },
     {

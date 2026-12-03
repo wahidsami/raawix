@@ -19,6 +19,7 @@ import SitesPage from './pages/SitesPage';
 import WebsiteDetailPage from './pages/WebsiteDetailPage';
 import SiteComparePage from './pages/SiteComparePage';
 import NewScanPage from './pages/NewScanPage';
+import ReportsCenterPage from './pages/ReportsCenterPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import UsersPage from './pages/UsersPage';
@@ -57,6 +58,7 @@ function App() {
           <Route path="scans/new" element={<NewScanPage />} />
           <Route path="scans/:scanId" element={<ScanDetailPage />} />
           <Route path="findings" element={<FindingsPage />} />
+          <Route path="reports" element={<ReportsCenterPage />} />
           <Route path="assistive-maps" element={<AssistiveMapsPage />} />
           <Route path="widget-analytics" element={<WidgetAnalyticsPage />} />
           <Route path="sites" element={<SitesPage />} />
