@@ -1,0 +1,26 @@
+{
+  "executive-en": {
+    "file": "report-executive-en.pdf",
+    "bytes": 1619165,
+    "pages": 0,
+    "allActionableOccurrencesPresent": true
+  },
+  "executive-ar": {
+    "file": "report-executive-ar.pdf",
+    "bytes": 1700245,
+    "pages": 0,
+    "allActionableOccurrencesPresent": true
+  },
+  "technical-en": {
+    "file": "report-technical-en.pdf",
+    "bytes": 2233245,
+    "pages": 0,
+    "allActionableOccurrencesPresent": true
+  },
+  "technical-ar": {
+    "file": "report-technical-ar.pdf",
+    "bytes": 2458284,
+    "pages": 0,
+    "allActionableOccurrencesPresent": true
+  }
+}

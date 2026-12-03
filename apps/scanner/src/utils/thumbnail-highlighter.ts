@@ -89,3 +89,85 @@ export async function renderHighlightedThumbnails(
 
   return results;
 }
+
+/**
+ * Render readable target close-up crops (520x240 PNG) centered around each occurrence's
+ * bounding box with a crisp red highlight rectangle, for Profile B Complete Technical PDFs.
+ */
+export async function renderTargetCropThumbnails(
+  requests: ThumbnailHighlightRequest[]
+): Promise<Map<string, Buffer>> {
+  const results = new Map<string, Buffer>();
+  if (requests.length === 0) return results;
+
+  const validReqs = requests.filter((r) => r.bbox && r.bbox.width > 0 && r.bbox.height > 0);
+  if (validReqs.length === 0) return results;
+
+  let browser: Awaited<ReturnType<typeof launchChromium>> | null = null;
+  try {
+    browser = await launchChromium();
+    const outW = 520;
+    const outH = 240;
+    const page = await browser.newPage({ viewport: { width: outW, height: outH } });
+
+    const dataUrlCache = new Map<Buffer, string>();
+    for (const req of validReqs) {
+      const bbox = req.bbox!;
+      const baseW = req.width || bbox.screenshotWidth || 1280;
+      const baseH = req.height || bbox.screenshotHeight || 720;
+
+      let dataUrl = dataUrlCache.get(req.imageBuffer);
+      if (!dataUrl) {
+        const mime = req.format === 'jpeg' ? 'image/jpeg' : 'image/png';
+        dataUrl = `data:${mime};base64,${req.imageBuffer.toString('base64')}`;
+        dataUrlCache.set(req.imageBuffer, dataUrl);
+      }
+
+      // Compute close-up crop window around target with comfortable context
+      const cropW = Math.min(baseW, Math.max(bbox.width + 200, outW));
+      const cropH = Math.min(baseH, Math.max(bbox.height + 120, outH));
+      const centerX = bbox.x + bbox.width / 2;
+      const centerY = bbox.y + bbox.height / 2;
+      const cropX = Math.max(0, Math.min(baseW - cropW, centerX - cropW / 2));
+      const cropY = Math.max(0, Math.min(baseH - cropH, centerY - cropH / 2));
+
+      const scale = Math.min(outW / cropW, outH / cropH);
+      const dispW = cropW * scale;
+      const dispH = cropH * scale;
+      const offsetX = (outW - dispW) / 2;
+      const offsetY = (outH - dispH) / 2;
+
+      const imgLeft = offsetX - cropX * scale;
+      const imgTop = offsetY - cropY * scale;
+      const imgW = baseW * scale;
+      const imgH = baseH * scale;
+
+      const boxLeft = offsetX + (bbox.x - cropX) * scale;
+      const boxTop = offsetY + (bbox.y - cropY) * scale;
+      const boxW = Math.max(8, bbox.width * scale);
+      const boxH = Math.max(8, bbox.height * scale);
+
+      await page.setContent(
+        `<!DOCTYPE html>
+        <html>
+          <body style="margin:0;padding:0;background:#f8fafc;width:${outW}px;height:${outH}px;overflow:hidden;position:relative;">
+            <img src="${dataUrl}" style="position:absolute;left:${imgLeft.toFixed(2)}px;top:${imgTop.toFixed(2)}px;width:${imgW.toFixed(2)}px;height:${imgH.toFixed(2)}px;max-width:none;" />
+            <div style="position:absolute;left:${boxLeft.toFixed(2)}px;top:${boxTop.toFixed(2)}px;width:${boxW.toFixed(2)}px;height:${boxH.toFixed(2)}px;border:3px solid #dc2626;background:rgba(220,38,38,0.14);box-sizing:border-box;"></div>
+          </body>
+        </html>`,
+        { waitUntil: 'domcontentloaded' }
+      );
+
+      const pngBuf = await page.screenshot({ type: 'png' });
+      results.set(req.key, Buffer.from(pngBuf));
+    }
+  } catch {
+    // Fallback gracefully without crashing export
+  } finally {
+    if (browser) {
+      await browser.close().catch(() => undefined);
+    }
+  }
+
+  return results;
+}

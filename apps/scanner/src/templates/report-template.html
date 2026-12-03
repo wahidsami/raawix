@@ -333,7 +333,23 @@
 
     [dir="rtl"] .cover-info { text-align: right; }
     .page:last-of-type { page-break-after: auto; }
-    .ltr-inline { direction: ltr; unicode-bidi: isolate; overflow-wrap: anywhere; word-break: break-all; max-width: 100%; }
+    .ltr-inline { direction: ltr; unicode-bidi: isolate; overflow-wrap: break-word; word-break: normal; max-width: 100%; display: inline-block; }
+    .code-block { direction: ltr; unicode-bidi: isolate; text-align: left; font-family: 'Noto Sans Mono', ui-monospace, monospace; font-size: 9.5px; background: #f3f4f6; border: 1px solid #e5e7eb; border-radius: 4px; padding: 6px 8px; margin: 4px 0; white-space: pre-wrap; overflow-wrap: break-word; word-break: normal; }
+    .occ-card { border: 1px solid #d1d5db; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; background: #ffffff; break-inside: avoid; }
+    .occ-head { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e5e7eb; padding-bottom: 6px; margin-bottom: 8px; gap: 8px; }
+    .occ-body { display: grid; grid-template-columns: 1fr 220px; gap: 12px; align-items: start; }
+    .occ-visual-col { display: flex; flex-direction: column; gap: 6px; }
+    .occ-crop-box { border: 1px solid #cbd5e1; border-radius: 4px; background: #f8fafc; overflow: hidden; }
+    .occ-crop-box img { display: block; width: 100%; height: auto; }
+    .occ-locator-row { display: flex; align-items: center; gap: 6px; font-size: 9px; color: #4b5563; }
+    .occ-locator-thumb { position: relative; display: inline-block; line-height: 0; border: 1px solid #cbd5e1; border-radius: 3px; background: #f9fafb; flex-shrink: 0; }
+    .occ-locator-thumb img { display: block; width: auto; height: auto; max-width: 48px; max-height: 64px; }
+    .occ-kv { font-size: 10.5px; margin: 3px 0; line-height: 1.45; }
+    .prov-line { font-size: 9.5px; color: #6b7280; margin-top: 6px; padding-top: 4px; border-top: 1px dashed #e5e7eb; }
+    .exec-kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 12px 0; break-inside: avoid; }
+    .exec-kpi-card { border: 1px solid #e5e7eb; border-radius: 6px; padding: 8px 10px; background: #f9fafb; }
+    .exec-kpi-val { font-size: 18px; font-weight: 700; color: #059669; }
+    .exec-kpi-lbl { font-size: 10px; color: #4b5563; }
     .severity-badge { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 10px; font-weight: bold; text-transform: uppercase; }
     .severity-critical { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
     .severity-high { background: #ffedd5; color: #9a3412; border: 1px solid #fed7aa; }

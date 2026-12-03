@@ -89,6 +89,7 @@ const exportSchema = z.object({
   format: z.enum(['pdf']).default('pdf'),
   locale: z.enum(['en', 'ar']).default('en'),
   includeScreenshots: z.boolean().default(true),
+  profile: z.enum(['executive', 'technical']).default('technical'),
 });
 
 /**
@@ -105,7 +106,7 @@ router.post('/export', requireAuth, async (req: Request, res: Response) => {
     }
 
     const data = exportSchema.parse(req.body);
-    const { scanId, locale, includeScreenshots } = data;
+    const { scanId, locale, includeScreenshots, profile } = data;
 
     // Get scan with all relations
     const scan = await prisma.scan.findUnique({
@@ -1104,35 +1105,65 @@ router.post('/export', requireAuth, async (req: Request, res: Response) => {
       });
 
       const screenshotDataUrls = new Map<string, string>();
+      const targetCropDataUrls = new Map<string, string>();
       if (includeScreenshots) {
         const uniquePaths = new Set(
           unifiedReport.visualEvidence
             .filter((ev) => ev.available && ev.screenshotPath)
-            .slice(0, 24)
             .map((ev) => ev.screenshotPath!)
         );
+        const sourceBuffers = new Map<string, { buf: Buffer; format: 'png' | 'jpeg'; width: number; height: number }>();
         for (const relPath of uniquePaths) {
           const resolved = resolveScanArtifactFile(config.outputDir, scanId, relPath);
           if (!resolved) continue;
           try {
             const buf = await readFile(resolved.resolvedPath);
             const validation = validateEvidenceImageBuffer(buf);
-            if (!validation.valid) continue;
+            if (!validation.valid || !validation.format) continue;
             const mime = validation.format === 'jpeg' ? 'image/jpeg' : 'image/png';
             screenshotDataUrls.set(relPath, `data:${mime};base64,${buf.toString('base64')}`);
+            sourceBuffers.set(relPath, {
+              buf,
+              format: validation.format,
+              width: validation.width || 1280,
+              height: validation.height || 720,
+            });
           } catch {
             // Skip unreadable screenshot file without failing PDF generation
           }
+        }
+
+        const { renderTargetCropThumbnails } = await import('../utils/thumbnail-highlighter.js');
+        const cropReqs = unifiedReport.visualEvidence
+          .filter((ev) => ev.available && ev.screenshotPath && ev.bbox && sourceBuffers.has(ev.screenshotPath))
+          .slice(0, profile === 'executive' ? 12 : 100)
+          .map((ev) => {
+            const src = sourceBuffers.get(ev.screenshotPath!)!;
+            return {
+              key: ev.occurrenceId || ev.evidenceId,
+              imageBuffer: src.buf,
+              format: src.format,
+              width: src.width,
+              height: src.height,
+              bbox: ev.bbox!,
+              label: ev.occurrenceId || ev.evidenceId,
+            };
+          });
+        const renderedCrops = await renderTargetCropThumbnails(cropReqs);
+        for (const [k, buf] of renderedCrops.entries()) {
+          targetCropDataUrls.set(k, `data:image/png;base64,${buf.toString('base64')}`);
         }
       }
 
       const unifiedTemplateData = buildUnifiedPdfTemplateData(unifiedReport, {
         locale,
+        profile,
         reportContent,
         logoDataUrl,
         poweredByLogoDataUrl,
         entityLogoDataUrl,
         screenshotDataUrls,
+        targetCropDataUrls,
         includeScreenshots,
         isPartialExport,
         inFlight,

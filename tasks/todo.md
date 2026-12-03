@@ -1356,3 +1356,15 @@
 - [x] **Phase 2 (PDF Architecture Investigation):** Audit `unified-pdf-builder.ts`, `pdf-export.ts`, `report-template.html`, and `pdf-template-renderer.ts`; document evidence-to-PDF mapping, screenshot reuse/crop architecture, pagination, and Executive vs Complete Technical PDF profiles.
 - [x] **Phase 3 (Local PDF Prototypes & Visual Verification):** Generate local prototypes (`executive-assessment-prototype-en/ar.pdf`, `complete-technical-prototype-en/ar.pdf`) from `scan_bad_demo_m125_demo` with target-cropped visual evidence, compact criterion-aware occurrence cards, and all 47 actionable occurrences; capture EN/AR Dashboard & PDF previews.
 - [x] **Phase 4 (Tests, Report, & Git):** Add localization & PDF prototype verification tests; run builds & test suites; write `RAAWI_MISSION_12_5_2_TECHNICAL_EVIDENCE_LOCALIZATION_AND_PDF_ARCHITECTURE_REPORT.md` + `mission-12-5-2-evidence/` verification JSONs; commit & push to `origin/feature/semantic-core`.
+
+---
+
+# Tasks — Two-Profile Production PDF Architecture (PO Approved)
+
+**Branch:** `feature/semantic-core`  
+**Baseline SHA:** `88536876116c8280819af6470d500ed11cf5c453`
+
+- [x] **Phase 1 (True Target Close-Up Crop + Page Locator):** Enhance `thumbnail-highlighter.ts` with `renderTargetCropThumbnails` (cropping a readable close-up around `bbox` with red target rectangle + small full-page locator thumbnail).
+- [x] **Phase 2 (Arabic PDF Localization & Clean Code Wrapping):** Add complete Arabic diagnostic/trace/remediation/provenance/completeness translations in `unified-pdf-builder.ts` (preserving LTR code/selectors/IDs), clean token-boundary truncation (`... [truncated]` / `... [مقتطع]`), and `overflow-wrap: break-word` CSS in `report-template.html`.
+- [x] **Phase 3 (Production Two-Profile PDF Exporter):** Implement `profile: 'executive' | 'technical'` (default `'technical'` or query-selectable `?profile=executive|technical`) in `unified-pdf-builder.ts` and `pdf-export.ts`, including full WCAG A/AA/AAA + Needs Review + Severity + Rule Groups + Actionable Occurrences in Executive Summary, and all actionable occurrences with close-up crops + page locators in Complete Technical PDF.
+- [x] **Phase 4 (Verification, Builds, Tests, & Git):** Generate final EN/AR Executive & Complete Technical PDFs for `scan_bad_demo_m125_demo`, visually inspect rendered pages, run `@raawi-x/scanner` build + Vitest suite, commit & push to `origin/feature/semantic-core`.
