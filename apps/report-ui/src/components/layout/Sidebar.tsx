@@ -18,6 +18,8 @@ import {
   PanelRightClose,
   PanelRightOpen,
   X,
+  PlusCircle,
+  Clock,
 } from 'lucide-react';
 
 export interface SidebarItem {
@@ -88,13 +90,15 @@ export default function Sidebar({
     {
       labelKey: 'nav.sectionScanning',
       items: filterItems([
-        { path: '/scans', icon: ScanSearch, labelKey: 'nav.scans' },
+        { path: '/scans', icon: ScanSearch, labelKey: 'nav.scans', end: true },
+        { path: '/scans/new', icon: PlusCircle, labelKey: 'nav.newScan' },
       ]),
     },
     {
       labelKey: 'nav.sectionAccessibility',
       items: filterItems([
-        { path: '/findings', icon: AlertTriangle, labelKey: 'nav.findings' },
+        { path: '/findings', icon: AlertTriangle, labelKey: 'nav.findings', end: true },
+        { path: '/findings?status=needs_review', icon: Clock, labelKey: 'nav.needsReview' },
       ]),
     },
     {

@@ -1,0 +1,460 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { apiClient } from '../lib/api';
+import { PageContainer } from '../components/ui/PageContainer';
+import { PageHeader } from '../components/ui/PageHeader';
+import { Tabs } from '../components/ui/Tabs';
+import { DataTable, type DataTableColumn } from '../components/ui/DataTable';
+import { StatusBadge } from '../components/ui/StatusBadge';
+import { SeverityBadge } from '../components/ui/SeverityBadge';
+import { EmptyState } from '../components/ui/EmptyState';
+import { LoadingSkeleton } from '../components/ui/LoadingSkeleton';
+import { AlertBanner } from '../components/ui/AlertBanner';
+import { useToast } from '../components/ui/Toast';
+import { useLanguage } from '../hooks/useLanguage';
+import {
+  Globe,
+  GitCompare,
+  PlusCircle,
+  ScanSearch,
+  AlertTriangle,
+  FileText,
+  Map as MapIcon,
+  Download,
+} from 'lucide-react';
+
+interface SiteDetailRecord {
+  id: string;
+  domain: string;
+  createdAt: string;
+  lastScan?: {
+    scanId: string;
+    completedAt: string;
+    totalPages: number;
+    aFailures: number;
+    aaFailures: number;
+  };
+  totalScans: number;
+  issueSummary: {
+    total: number;
+    critical: number;
+    important: number;
+  };
+}
+
+export default function WebsiteDetailPage() {
+  const { siteId } = useParams<{ siteId: string }>();
+  const { t } = useTranslation();
+  const { language } = useLanguage();
+  const navigate = useNavigate();
+  const { showToast } = useToast();
+
+  const [site, setSite] = useState<SiteDetailRecord | null>(null);
+  const [scans, setScans] = useState<any[]>([]);
+  const [findings, setFindings] = useState<any[]>([]);
+  const [maps, setMaps] = useState<any[]>([]);
+  const [activeTab, setActiveTab] = useState<string>('overview');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [exportingKey, setExportingKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    loadWebsiteData();
+  }, [siteId]);
+
+  const loadWebsiteData = async () => {
+    try {
+      setLoading(true);
+      const sitesRes = await apiClient.getSites();
+      const matched = sitesRes.sites.find((s) => s.id === siteId) || null;
+      setSite(matched);
+
+      if (matched) {
+        const [scansRes, findingsRes, mapsRes] = await Promise.all([
+          apiClient.getScans({ hostname: matched.domain, limit: 50 }).catch(() => ({ scans: [] })),
+          apiClient.getFindings({ site: matched.domain, limit: 50 }).catch(() => ({ findings: [] })),
+          apiClient.getAssistiveMaps().catch(() => ({ maps: [] })),
+        ]);
+        setScans(scansRes.scans || []);
+        setFindings(findingsRes.findings || []);
+        setMaps(
+          (mapsRes.maps || []).filter((m: any) =>
+            (m.url || '').toLowerCase().includes(matched.domain.toLowerCase())
+          )
+        );
+      }
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load website details');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const completedScans = useMemo(
+    () => scans.filter((s) => s.status === 'completed'),
+    [scans]
+  );
+
+  const triggerDownload = (blob: Blob, filename: string) => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleExport = async (
+    scanId: string,
+    kind: 'executive' | 'technical' | 'excel'
+  ) => {
+    const key = `${scanId}-${kind}`;
+    try {
+      setExportingKey(key);
+      const locale = language === 'ar' ? 'ar' : 'en';
+      if (kind === 'excel') {
+        const blob = await apiClient.exportExcel(scanId, locale);
+        triggerDownload(blob, `raawi-report-${scanId}-${locale}.xlsx`);
+      } else {
+        const blob = await apiClient.exportPDF(scanId, locale, kind);
+        triggerDownload(blob, `raawi-${kind}-${scanId}-${locale}.pdf`);
+      }
+      showToast(t('reportsCenter.downloadSuccess'), 'success');
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : t('reportsCenter.downloadError'),
+        'error'
+      );
+    } finally {
+      setExportingKey(null);
+    }
+  };
+
+  if (loading) {
+    return (
+      <PageContainer>
+        <LoadingSkeleton variant="detail" rows={6} />
+      </PageContainer>
+    );
+  }
+
+  if (error) {
+    return (
+      <PageContainer>
+        <AlertBanner variant="error" message={error} />
+      </PageContainer>
+    );
+  }
+
+  if (!site) {
+    return (
+      <PageContainer>
+        <EmptyState
+          icon={Globe}
+          title={t('websiteDetail.notFound')}
+          description={t('websiteDetail.notFoundDesc')}
+          action={
+            <button
+              type="button"
+              onClick={() => navigate('/sites')}
+              className="px-4 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium"
+            >
+              {t('websiteDetail.backToWebsites')}
+            </button>
+          }
+        />
+      </PageContainer>
+    );
+  }
+
+  const scanColumns: DataTableColumn<any>[] = [
+    {
+      id: 'status',
+      header: t('scans.status'),
+      accessor: (row) => <StatusBadge status={row.status} />,
+    },
+    {
+      id: 'scanId',
+      header: 'Scan ID',
+      accessor: (row) => (
+        <code className="text-xs bg-muted px-2 py-0.5 rounded" dir="ltr">
+          {row.scanId}
+        </code>
+      ),
+    },
+    {
+      id: 'startedAt',
+      header: t('scans.startedAt'),
+      accessor: (row) => (
+        <span className="text-sm text-muted-foreground">
+          {new Date(row.startedAt).toLocaleString()}
+        </span>
+      ),
+    },
+    {
+      id: 'pages',
+      header: t('scans.pages'),
+      align: 'center',
+      accessor: (row) => <span>{row.summary?.totalPages ?? '-'}</span>,
+    },
+    {
+      id: 'actions',
+      header: t('common.actions'),
+      align: 'end',
+      accessor: (row) => (
+        <div className="flex items-center justify-end gap-3">
+          <button
+            type="button"
+            onClick={() => navigate(`/scans/${row.scanId}`)}
+            className="text-primary hover:underline text-sm font-medium"
+          >
+            {t('common.view')}
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate(`/findings?scanId=${row.scanId}`)}
+            className="text-primary hover:underline text-sm"
+          >
+            {t('findings.title')}
+          </button>
+        </div>
+      ),
+    },
+  ];
+
+  const findingColumns: DataTableColumn<any>[] = [
+    {
+      id: 'severity',
+      header: t('findings.severity') || 'Severity',
+      accessor: (row) => <SeverityBadge severity={row.severity || 'moderate'} />,
+    },
+    {
+      id: 'status',
+      header: t('common.status'),
+      accessor: (row) => <StatusBadge status={row.status} />,
+    },
+    {
+      id: 'wcag',
+      header: 'WCAG',
+      accessor: (row) => (
+        <span className="text-xs font-mono" dir="ltr">
+          {row.wcagId || row.ruleId} {row.level ? `(${row.level})` : ''}
+        </span>
+      ),
+    },
+    {
+      id: 'message',
+      header: t('findings.description') || 'Issue',
+      accessor: (row) => (
+        <span className="text-sm text-foreground line-clamp-2 max-w-md">
+          {row.message || row.ruleId}
+        </span>
+      ),
+    },
+    {
+      id: 'actions',
+      header: t('common.actions'),
+      align: 'end',
+      accessor: (row) => (
+        <button
+          type="button"
+          onClick={() =>
+            navigate(
+              `/findings?site=${encodeURIComponent(site.domain)}${
+                row.scanId ? `&scanId=${encodeURIComponent(row.scanId)}` : ''
+              }`
+            )
+          }
+          className="text-primary hover:underline text-sm font-medium"
+        >
+          {t('common.details')}
+        </button>
+      ),
+    },
+  ];
+
+  return (
+    <PageContainer>
+      <PageHeader
+        title={site.domain}
+        description={t('sites.subtitle')}
+        breadcrumbs={[
+          { label: t('nav.overview'), to: '/' },
+          { label: t('nav.websites'), to: '/sites' },
+          { label: site.domain },
+        ]}
+        secondaryActions={
+          <button
+            type="button"
+            onClick={() => navigate(`/sites/${site.id}/compare`)}
+            className="px-3.5 py-2 rounded-md border border-border bg-card text-sm font-medium text-foreground hover:bg-muted inline-flex items-center gap-2"
+          >
+            <GitCompare className="w-4 h-4" aria-hidden="true" />
+            <span>{t('compare.compareScans')}</span>
+          </button>
+        }
+        actions={
+          <button
+            type="button"
+            onClick={() => navigate(`/scans/new?domain=${encodeURIComponent(site.domain)}`)}
+            className="bg-primary text-primary-foreground px-4 py-2 rounded-md hover:bg-primary/90 inline-flex items-center gap-2 text-sm font-medium"
+          >
+            <PlusCircle className="w-4 h-4" aria-hidden="true" />
+            <span>{t('websiteDetail.startScan')}</span>
+          </button>
+        }
+        tabs={
+          <Tabs
+            activeId={activeTab}
+            onChange={setActiveTab}
+            items={[
+              { id: 'overview', label: t('websiteDetail.overviewTab'), icon: Globe },
+              { id: 'scans', label: t('websiteDetail.scansTab'), count: scans.length, icon: ScanSearch },
+              { id: 'findings', label: t('websiteDetail.findingsTab'), count: findings.length, icon: AlertTriangle },
+              { id: 'reports', label: t('websiteDetail.reportsTab'), count: completedScans.length, icon: FileText },
+              { id: 'assistiveMaps', label: t('websiteDetail.assistiveMapsTab'), count: maps.length, icon: MapIcon },
+            ]}
+          />
+        }
+      />
+
+      {activeTab === 'overview' && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="bg-card border border-border rounded-lg p-5">
+            <div className="text-sm text-muted-foreground">{t('sites.totalScans')}</div>
+            <div className="text-2xl font-bold mt-1">{site.totalScans}</div>
+          </div>
+          <div className="bg-card border border-border rounded-lg p-5">
+            <div className="text-sm text-muted-foreground">{t('sites.issueSummary')}</div>
+            <div className="text-2xl font-bold mt-1">{site.issueSummary.total}</div>
+            <div className="text-xs text-destructive mt-1">
+              {site.issueSummary.critical} {t('unifiedReport.severityCritical')}
+            </div>
+          </div>
+          <div className="bg-card border border-border rounded-lg p-5">
+            <div className="text-sm text-muted-foreground">{t('websiteDetail.latestScanStatus')}</div>
+            <div className="text-base font-semibold mt-1">
+              {site.lastScan ? new Date(site.lastScan.completedAt).toLocaleDateString() : '-'}
+            </div>
+            {site.lastScan && (
+              <div className="text-xs text-muted-foreground mt-1">
+                {site.lastScan.totalPages} {t('scans.pages')}
+              </div>
+            )}
+          </div>
+          <div className="bg-card border border-border rounded-lg p-5">
+            <div className="text-sm text-muted-foreground">{t('websiteDetail.assistiveMapsTab')}</div>
+            <div className="text-2xl font-bold mt-1">{maps.length}</div>
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'scans' && (
+        <DataTable
+          data={scans}
+          columns={scanColumns}
+          rowKey={(row) => row.scanId}
+          onRowClick={(row) => navigate(`/scans/${row.scanId}`)}
+          emptyState={{ icon: ScanSearch, title: t('websiteDetail.noScansYet') }}
+        />
+      )}
+
+      {activeTab === 'findings' && (
+        <DataTable
+          data={findings}
+          columns={findingColumns}
+          rowKey={(row) => row.occurrenceId || row.id}
+          emptyState={{ icon: AlertTriangle, title: t('websiteDetail.noFindingsYet') }}
+        />
+      )}
+
+      {activeTab === 'reports' && (
+        completedScans.length === 0 ? (
+          <EmptyState icon={FileText} title={t('reportsCenter.noCompletedScans')} />
+        ) : (
+          <div className="space-y-3">
+            <AlertBanner variant="info" message={t('reportsCenter.onDemandNotice')} />
+            <div className="bg-card border border-border rounded-lg divide-y divide-border">
+              {completedScans.map((scan) => (
+                <div
+                  key={scan.scanId}
+                  className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div>
+                    <code className="text-xs bg-muted px-2 py-0.5 rounded" dir="ltr">
+                      {scan.scanId}
+                    </code>
+                    <div className="text-xs text-muted-foreground mt-1">
+                      {new Date(scan.completedAt || scan.startedAt).toLocaleString()}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={exportingKey === `${scan.scanId}-executive`}
+                      onClick={() => handleExport(scan.scanId, 'executive')}
+                      className="px-3 py-1.5 rounded-md border border-border text-xs font-medium hover:bg-muted inline-flex items-center gap-1.5 disabled:opacity-50"
+                    >
+                      <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{t('reportsCenter.executivePdf')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={exportingKey === `${scan.scanId}-technical`}
+                      onClick={() => handleExport(scan.scanId, 'technical')}
+                      className="px-3 py-1.5 rounded-md border border-border text-xs font-medium hover:bg-muted inline-flex items-center gap-1.5 disabled:opacity-50"
+                    >
+                      <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{t('reportsCenter.technicalPdf')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={exportingKey === `${scan.scanId}-excel`}
+                      onClick={() => handleExport(scan.scanId, 'excel')}
+                      className="px-3 py-1.5 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 inline-flex items-center gap-1.5 disabled:opacity-50"
+                    >
+                      <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{t('reportsCenter.excelWorkbook')}</span>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )
+      )}
+
+      {activeTab === 'assistiveMaps' && (
+        maps.length === 0 ? (
+          <EmptyState icon={MapIcon} title={t('websiteDetail.noMapsYet')} />
+        ) : (
+          <div className="bg-card border border-border rounded-lg divide-y divide-border">
+            {maps.map((m: any) => (
+              <div key={m.id} className="p-4 flex items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <div className="text-sm font-medium truncate" dir="ltr">
+                    {m.url}
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    {new Date(m.createdAt).toLocaleString()}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate('/assistive-maps')}
+                  className="text-primary hover:underline text-sm font-medium shrink-0"
+                >
+                  {t('common.view')}
+                </button>
+              </div>
+            ))}
+          </div>
+        )
+      )}
+    </PageContainer>
+  );
+}

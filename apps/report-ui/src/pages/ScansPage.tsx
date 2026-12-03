@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { apiClient } from '../lib/api';
-import { ScanSearch } from 'lucide-react';
+import { ScanSearch, PlusCircle } from 'lucide-react';
 import GlobalEntityScopeBanner from '../components/GlobalEntityScopeBanner';
 import { useClientPagination } from '../hooks/useClientPagination';
 import { PageContainer } from '../components/ui/PageContainer';
@@ -12,6 +12,7 @@ import { TableToolbar } from '../components/ui/TableToolbar';
 import { FilterBar, FilterSelect, FilterDateInput } from '../components/ui/FilterBar';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { Modal } from '../components/ui/Modal';
+import { Tabs } from '../components/ui/Tabs';
 
 interface Scan {
   scanId: string;
@@ -71,7 +72,22 @@ export default function ScansPage() {
     fetchScans();
   }, [filters]);
 
-  const scansPaginationKey = useMemo(() => JSON.stringify(filters), [filters]);
+  const [statusTab, setStatusTab] = useState<'all' | 'active' | 'completed' | 'failed'>('all');
+
+  const tabFilteredScans = useMemo(() => {
+    if (statusTab === 'all') return scans;
+    if (statusTab === 'active') {
+      return scans.filter((s) =>
+        ['queued', 'discovering', 'running', 'paused'].includes(s.status)
+      );
+    }
+    return scans.filter((s) => s.status === statusTab);
+  }, [scans, statusTab]);
+
+  const scansPaginationKey = useMemo(
+    () => `${statusTab}-${JSON.stringify(filters)}`,
+    [statusTab, filters]
+  );
   const {
     page: scanPage,
     setPage: setScanPage,
@@ -80,7 +96,7 @@ export default function ScansPage() {
     totalPages: scanTotalPages,
     total: scanListTotal,
     pageItems: pagedScans,
-  } = useClientPagination(scans, scansPaginationKey);
+  } = useClientPagination(tabFilteredScans, scansPaginationKey);
 
   useEffect(() => {
     if (showStartScanModal) {
@@ -286,12 +302,38 @@ export default function ScansPage() {
         actions={
           <button
             type="button"
-            onClick={() => navigate('/entities')}
+            onClick={() => navigate('/scans/new')}
             className="bg-primary text-primary-foreground px-4 py-2 rounded-md hover:bg-primary/90 inline-flex items-center gap-2 text-sm font-medium"
           >
-            <ScanSearch className="w-4 h-4" aria-hidden="true" />
-            <span>{t('scans.startFromEntity')}</span>
+            <PlusCircle className="w-4 h-4" aria-hidden="true" />
+            <span>{t('dashboard.newScan')}</span>
           </button>
+        }
+        tabs={
+          <Tabs
+            activeId={statusTab}
+            onChange={(id) => setStatusTab(id as typeof statusTab)}
+            items={[
+              { id: 'all', label: t('nav.scans'), count: scans.length },
+              {
+                id: 'active',
+                label: t('scans.running'),
+                count: scans.filter((s) =>
+                  ['queued', 'discovering', 'running', 'paused'].includes(s.status)
+                ).length,
+              },
+              {
+                id: 'completed',
+                label: t('scans.completed'),
+                count: scans.filter((s) => s.status === 'completed').length,
+              },
+              {
+                id: 'failed',
+                label: t('scans.failed'),
+                count: scans.filter((s) => s.status === 'failed').length,
+              },
+            ]}
+          />
         }
       />
 

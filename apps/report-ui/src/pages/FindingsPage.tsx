@@ -10,6 +10,10 @@ import { useClientPagination } from '../hooks/useClientPagination';
 import TablePagination from '../components/TablePagination';
 import { compareFindingsSeverity } from '../utils/finding-sorting';
 import { TechnicalEvidencePanel } from '../components/TechnicalEvidencePanel';
+import { PageContainer } from '../components/ui/PageContainer';
+import { PageHeader } from '../components/ui/PageHeader';
+import { LoadingSkeleton } from '../components/ui/LoadingSkeleton';
+import { AlertBanner } from '../components/ui/AlertBanner';
 
 interface Finding {
   id: string;
@@ -67,13 +71,44 @@ export default function FindingsPage() {
     Array<{ scanId: string; hostname: string; startedAt: string }>
   >([]);
   const [filters, setFilters] = useState({
-    site: '',
+    site: searchParams.get('site') || '',
     scan: searchParams.get('scanId') || '',
-    wcagId: '',
-    status: '',
-    confidence: '',
-    search: '',
+    wcagId: searchParams.get('wcagId') || '',
+    status: searchParams.get('status') || '',
+    severity: searchParams.get('severity') || searchParams.get('level') || '',
+    confidence: searchParams.get('confidence') || '',
+    search: searchParams.get('q') || '',
   });
+
+  useEffect(() => {
+    const nextScan = searchParams.get('scanId') || '';
+    const nextSite = searchParams.get('site') || '';
+    const nextWcag = searchParams.get('wcagId') || '';
+    const nextStatus = searchParams.get('status') || '';
+    const nextSeverity = searchParams.get('severity') || searchParams.get('level') || '';
+    const nextQ = searchParams.get('q') || '';
+    setFilters((prev) => {
+      if (
+        prev.scan === nextScan &&
+        prev.site === nextSite &&
+        prev.wcagId === nextWcag &&
+        prev.status === nextStatus &&
+        prev.severity === nextSeverity &&
+        prev.search === nextQ
+      ) {
+        return prev;
+      }
+      return {
+        ...prev,
+        scan: nextScan,
+        site: nextSite,
+        wcagId: nextWcag,
+        status: nextStatus,
+        severity: nextSeverity,
+        search: nextQ,
+      };
+    });
+  }, [searchParams]);
 
   useEffect(() => {
     fetchFindings();
@@ -136,12 +171,27 @@ export default function FindingsPage() {
         offset: 0,
       });
 
-      // Filter by search term if provided
+      // Filter by severity/level if provided
       let filteredFindings = response.findings;
+      if (filters.severity) {
+        const sevLower = filters.severity.toLowerCase();
+        filteredFindings = filteredFindings.filter((f) => {
+          const fSev = (f.severity || '').toLowerCase();
+          const fLevel = (f.level || '').toLowerCase();
+          if (sevLower === 'critical') return fSev === 'critical';
+          if (sevLower === 'serious' || sevLower === 'important') {
+            return fSev === 'serious' || fSev === 'important' || fSev === 'high';
+          }
+          return fSev === sevLower || fLevel === sevLower;
+        });
+      }
+
+      // Filter by search term if provided
       if (filters.search) {
         const searchLower = filters.search.toLowerCase();
         filteredFindings = filteredFindings.filter(
           (f) =>
+            f.occurrenceId?.toLowerCase().includes(searchLower) ||
             f.message?.toLowerCase().includes(searchLower) ||
             f.wcagId?.toLowerCase().includes(searchLower) ||
             f.ruleId.toLowerCase().includes(searchLower) ||
@@ -189,28 +239,52 @@ export default function FindingsPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <div className="text-muted-foreground">{t('common.loading')}</div>
-      </div>
+      <PageContainer>
+        <PageHeader
+          title={t('unifiedReport.findingsWorkspaceTitle')}
+          description={t('unifiedReport.findingsWorkspaceSubtitle')}
+        />
+        <LoadingSkeleton variant="table" rows={6} />
+      </PageContainer>
     );
   }
 
   if (error) {
     return (
-      <div className="bg-destructive/10 text-destructive p-4 rounded-md">
-        {error}
-      </div>
+      <PageContainer>
+        <PageHeader
+          title={t('unifiedReport.findingsWorkspaceTitle')}
+          description={t('unifiedReport.findingsWorkspaceSubtitle')}
+        />
+        <AlertBanner
+          variant="error"
+          message={error}
+          action={
+            <button
+              type="button"
+              onClick={fetchFindings}
+              className="px-3 py-1.5 rounded-md bg-background border border-border text-xs font-medium text-foreground hover:bg-muted"
+            >
+              {t('common.retry')}
+            </button>
+          }
+        />
+      </PageContainer>
     );
   }
 
   return (
-    <div className="space-y-6">
-      <GlobalEntityScopeBanner />
+    <PageContainer>
+      <PageHeader
+        title={t('unifiedReport.findingsWorkspaceTitle')}
+        description={t('unifiedReport.findingsWorkspaceSubtitle')}
+        breadcrumbs={[
+          { label: t('nav.overview'), to: '/' },
+          { label: t('nav.findings') },
+        ]}
+      />
 
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">{t('unifiedReport.findingsWorkspaceTitle')}</h1>
-        <p className="text-sm text-muted-foreground mt-1">{t('unifiedReport.findingsWorkspaceSubtitle')}</p>
-      </div>
+      <GlobalEntityScopeBanner />
 
       {/* Filters */}
       <div className="bg-card border border-border rounded-lg p-4 space-y-4">
@@ -270,6 +344,20 @@ export default function FindingsPage() {
               <option value="fail">{t('scans.failed')}</option>
               <option value="pass">{t('common.success')}</option>
               <option value="needs_review">{t('overview.needsReview')}</option>
+            </select>
+          </div>
+          <div>
+            <select
+              aria-label={t('findings.severity') || 'Severity'}
+              value={filters.severity}
+              onChange={(e) => setFilters({ ...filters, severity: e.target.value })}
+              className="px-3 py-2 border border-input rounded-md bg-background"
+            >
+              <option value="">{t('findings.severity') || 'Severity'}</option>
+              <option value="critical">{t('severity.critical')}</option>
+              <option value="serious">{t('severity.serious')}</option>
+              <option value="moderate">{t('severity.moderate')}</option>
+              <option value="minor">{t('severity.minor')}</option>
             </select>
           </div>
           <div>
@@ -703,7 +791,7 @@ export default function FindingsPage() {
           </div>
         </div>
       )}
-    </div>
+    </PageContainer>
   );
 }
 

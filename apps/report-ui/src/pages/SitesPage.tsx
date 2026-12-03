@@ -154,6 +154,16 @@ export default function SitesPage() {
             type="button"
             onClick={(e) => {
               e.stopPropagation();
+              navigate(`/sites/${site.id}`);
+            }}
+            className="text-primary hover:underline text-sm font-medium whitespace-nowrap"
+          >
+            {t('sites.openDetails')}
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
               navigate(`/sites/${site.id}/compare`);
             }}
             className="text-primary hover:underline text-sm inline-flex items-center gap-1 font-medium whitespace-nowrap"
@@ -194,6 +204,7 @@ export default function SitesPage() {
         loading={loading}
         error={error}
         onRetry={fetchSites}
+        onRowClick={(site) => navigate(`/sites/${site.id}`)}
         sortField={sortField}
         sortDirection={sortDirection}
         onSort={handleSort}

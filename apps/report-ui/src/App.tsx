@@ -16,7 +16,9 @@ import WidgetAnalyticsPage from './pages/WidgetAnalyticsPage';
 import SettingsPage from './pages/SettingsPage';
 import AssistiveMapsPage from './pages/AssistiveMapsPage';
 import SitesPage from './pages/SitesPage';
+import WebsiteDetailPage from './pages/WebsiteDetailPage';
 import SiteComparePage from './pages/SiteComparePage';
+import NewScanPage from './pages/NewScanPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import UsersPage from './pages/UsersPage';
@@ -52,11 +54,13 @@ function App() {
           <Route path="entities" element={<EntitiesPage />} />
           <Route path="entities/:id" element={<EntityDetailPage />} />
           <Route path="scans" element={<ScansPage />} />
+          <Route path="scans/new" element={<NewScanPage />} />
           <Route path="scans/:scanId" element={<ScanDetailPage />} />
           <Route path="findings" element={<FindingsPage />} />
           <Route path="assistive-maps" element={<AssistiveMapsPage />} />
           <Route path="widget-analytics" element={<WidgetAnalyticsPage />} />
           <Route path="sites" element={<SitesPage />} />
+          <Route path="sites/:siteId" element={<WebsiteDetailPage />} />
           <Route path="sites/:siteId/compare" element={<SiteComparePage />} />
           <Route path="users" element={<UsersPage />} />
           <Route path="settings" element={<SettingsPage />} />

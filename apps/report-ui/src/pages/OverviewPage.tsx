@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useLanguage } from '../hooks/useLanguage';
 import { apiClient } from '../lib/api';
@@ -15,26 +15,60 @@ import {
   Legend,
   ResponsiveContainer,
 } from 'recharts';
-import { Globe, ScanSearch, FileText, AlertTriangle, Eye, Clock, Building2 } from 'lucide-react';
+import {
+  Globe,
+  ScanSearch,
+  FileText,
+  AlertTriangle,
+  Eye,
+  Clock,
+  Building2,
+  PlusCircle,
+  FileSpreadsheet,
+  ArrowRight,
+  ArrowLeft,
+} from 'lucide-react';
+import { PageContainer } from '../components/ui/PageContainer';
+import { PageHeader } from '../components/ui/PageHeader';
+import { SectionHeader } from '../components/ui/SectionHeader';
+import { LoadingSkeleton } from '../components/ui/LoadingSkeleton';
+import { AlertBanner } from '../components/ui/AlertBanner';
+import { StatusBadge } from '../components/ui/StatusBadge';
+import { EmptyState } from '../components/ui/EmptyState';
+
+interface RecentScanItem {
+  scanId: string;
+  hostname: string;
+  seedUrl: string;
+  status: string;
+  startedAt: string;
+  summary?: {
+    totalPages: number;
+    aFailures: number;
+    aaFailures: number;
+  };
+}
 
 export default function OverviewPage() {
   const { t } = useTranslation();
   const { isRTL } = useLanguage();
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [kpis, setKpis] = useState([
-    { label: 'overview.totalSites', value: '0', icon: Globe, color: 'text-sky-400' },
-    { label: 'overview.totalScans', value: '0', icon: ScanSearch, color: 'text-emerald-400' },
-    { label: 'overview.pagesScanned', value: '0', icon: FileText, color: 'text-violet-400' },
-    { label: 'overview.wcagAFailures', value: '0', icon: AlertTriangle, color: 'text-red-400' },
-    { label: 'overview.wcagAAFailures', value: '0', icon: AlertTriangle, color: 'text-orange-400' },
-    { label: 'overview.needsReview', value: '0', icon: Clock, color: 'text-amber-300' },
-    { label: 'overview.visionFindings', value: '0', icon: Eye, color: 'text-indigo-400' },
+    { label: 'overview.totalSites', value: '0', icon: Globe, color: 'text-sky-500' },
+    { label: 'overview.totalScans', value: '0', icon: ScanSearch, color: 'text-emerald-500' },
+    { label: 'overview.pagesScanned', value: '0', icon: FileText, color: 'text-violet-500' },
+    { label: 'overview.wcagAFailures', value: '0', icon: AlertTriangle, color: 'text-red-500' },
+    { label: 'overview.wcagAAFailures', value: '0', icon: AlertTriangle, color: 'text-orange-500' },
+    { label: 'overview.needsReview', value: '0', icon: Clock, color: 'text-amber-500' },
+    { label: 'overview.visionFindings', value: '0', icon: Eye, color: 'text-indigo-500' },
   ]);
   const [scansOverTime, setScansOverTime] = useState<Array<{ date: string; count: number }>>([]);
   const [failuresByLevel, setFailuresByLevel] = useState<Array<{ level: string; failures: number }>>([]);
   const [topFailingRules, setTopFailingRules] = useState<Array<{ rule: string; failures: number }>>([]);
   const [topAffectedSites, setTopAffectedSites] = useState<Array<{ domain: string; issues: number }>>([]);
+  const [recentScans, setRecentScans] = useState<RecentScanItem[]>([]);
   const [domainToLogoMap, setDomainToLogoMap] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -44,38 +78,38 @@ export default function OverviewPage() {
   const fetchOverview = async () => {
     try {
       setLoading(true);
-      const [data, entitiesResponse] = await Promise.all([
+      const [data, entitiesResponse, scansResponse] = await Promise.all([
         apiClient.getOverview(),
-        apiClient.getEntities().catch(() => ({ entities: [] }))
+        apiClient.getEntities().catch(() => ({ entities: [] })),
+        apiClient.getScans({ limit: 6, offset: 0 }).catch(() => ({ scans: [] })),
       ]);
 
       const logoMap: Record<string, string> = {};
-      entitiesResponse.entities.forEach(entity => {
+      entitiesResponse.entities.forEach((entity) => {
         const logoPath = (entity as any).logoPath;
         if (logoPath && entity.properties) {
-          entity.properties.forEach(prop => {
+          entity.properties.forEach((prop) => {
             logoMap[prop.domain] = logoPath;
           });
         }
       });
       setDomainToLogoMap(logoMap);
 
-      // Update KPIs
       setKpis([
-        { label: 'overview.totalSites', value: data.kpis.totalSites.toLocaleString(), icon: Globe, color: 'text-sky-400' },
-        { label: 'overview.totalScans', value: data.kpis.totalScans.toLocaleString(), icon: ScanSearch, color: 'text-emerald-400' },
-        { label: 'overview.pagesScanned', value: data.kpis.pagesScanned.toLocaleString(), icon: FileText, color: 'text-violet-400' },
-        { label: 'overview.wcagAFailures', value: data.kpis.wcagAFailures.toLocaleString(), icon: AlertTriangle, color: 'text-red-400' },
-        { label: 'overview.wcagAAFailures', value: data.kpis.wcagAAFailures.toLocaleString(), icon: AlertTriangle, color: 'text-orange-400' },
-        { label: 'overview.needsReview', value: data.kpis.needsReview.toLocaleString(), icon: Clock, color: 'text-amber-300' },
-        { label: 'overview.visionFindings', value: data.kpis.visionFindings.toLocaleString(), icon: Eye, color: 'text-indigo-400' },
+        { label: 'overview.totalSites', value: data.kpis.totalSites.toLocaleString(), icon: Globe, color: 'text-sky-500' },
+        { label: 'overview.totalScans', value: data.kpis.totalScans.toLocaleString(), icon: ScanSearch, color: 'text-emerald-500' },
+        { label: 'overview.pagesScanned', value: data.kpis.pagesScanned.toLocaleString(), icon: FileText, color: 'text-violet-500' },
+        { label: 'overview.wcagAFailures', value: data.kpis.wcagAFailures.toLocaleString(), icon: AlertTriangle, color: 'text-red-500' },
+        { label: 'overview.wcagAAFailures', value: data.kpis.wcagAAFailures.toLocaleString(), icon: AlertTriangle, color: 'text-orange-500' },
+        { label: 'overview.needsReview', value: data.kpis.needsReview.toLocaleString(), icon: Clock, color: 'text-amber-500' },
+        { label: 'overview.visionFindings', value: data.kpis.visionFindings.toLocaleString(), icon: Eye, color: 'text-indigo-500' },
       ]);
 
-      // Update charts
       setScansOverTime(data.charts.scansOverTime);
       setFailuresByLevel(data.charts.failuresByLevel);
       setTopFailingRules(data.charts.topFailingRules);
       setTopAffectedSites(data.charts.topAffectedSites);
+      setRecentScans((scansResponse.scans || []) as RecentScanItem[]);
 
       setError(null);
     } catch (err) {
@@ -85,86 +119,220 @@ export default function OverviewPage() {
     }
   };
 
+  const ArrowIcon = isRTL ? ArrowLeft : ArrowRight;
+
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <div className="text-muted-foreground">{t('common.loading')}</div>
-      </div>
+      <PageContainer>
+        <PageHeader title={t('overview.title')} description={t('dashboard.subtitle')} />
+        <LoadingSkeleton variant="cards" rows={4} />
+        <LoadingSkeleton variant="table" rows={5} />
+      </PageContainer>
     );
   }
 
   if (error) {
     return (
-      <div className="bg-destructive/10 text-destructive p-4 rounded-md">
-        {error}
-      </div>
+      <PageContainer>
+        <PageHeader title={t('overview.title')} description={t('dashboard.subtitle')} />
+        <AlertBanner
+          variant="error"
+          message={error}
+          action={
+            <button
+              type="button"
+              onClick={fetchOverview}
+              className="px-3 py-1.5 rounded-md bg-background border border-border text-xs font-medium text-foreground hover:bg-muted"
+            >
+              {t('common.retry')}
+            </button>
+          }
+        />
+      </PageContainer>
     );
   }
 
   return (
-    <div className="space-y-6">
-      {/* Quick Actions */}
-      <div className="bg-card border border-border rounded-lg p-6">
-        <h2 className="text-lg font-semibold mb-4">{t('overview.quickActions') || 'Quick Actions'}</h2>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <Link
-            to="/entities"
-            className="flex flex-col items-center justify-center p-4 border border-input rounded-md hover:bg-muted/50 transition-colors gap-2 text-center"
-            aria-label={t('overview.newScan') || 'New Scan (Select Entity)'}
+    <PageContainer>
+      <PageHeader
+        title={t('overview.title')}
+        description={t('dashboard.subtitle')}
+        secondaryActions={
+          <button
+            type="button"
+            onClick={() => navigate('/reports')}
+            className="px-3.5 py-2 rounded-md border border-border bg-card text-sm font-medium text-foreground hover:bg-muted inline-flex items-center gap-2 transition-colors"
           >
-            <ScanSearch className="w-6 h-6 text-emerald-500" />
-            <span className="text-sm font-medium">{t('overview.newScan') || 'New Scan'}</span>
+            <FileSpreadsheet className="w-4 h-4" aria-hidden="true" />
+            <span>{t('nav.reportsCenter')}</span>
+          </button>
+        }
+        actions={
+          <button
+            type="button"
+            onClick={() => navigate('/scans/new')}
+            className="bg-primary text-primary-foreground px-4 py-2 rounded-md hover:bg-primary/90 inline-flex items-center gap-2 text-sm font-medium transition-colors"
+          >
+            <PlusCircle className="w-4 h-4" aria-hidden="true" />
+            <span>{t('overview.newScan')}</span>
+          </button>
+        }
+      />
+
+      {/* Quick Actions */}
+      <div className="bg-card border border-border rounded-lg p-5">
+        <SectionHeader title={t('overview.quickActions')} className="mb-4" />
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <Link
+            to="/scans/new"
+            className="flex flex-col items-center justify-center p-4 border border-input rounded-md hover:bg-muted/50 transition-colors gap-2 text-center"
+          >
+            <ScanSearch className="w-6 h-6 text-emerald-500" aria-hidden="true" />
+            <span className="text-sm font-medium">{t('overview.newScan')}</span>
           </Link>
           <Link
             to="/findings?level=critical"
             className="flex flex-col items-center justify-center p-4 border border-input rounded-md hover:bg-muted/50 transition-colors gap-2 text-center"
-            aria-label={t('overview.criticalIssues') || 'Critical Issues'}
           >
-            <AlertTriangle className="w-6 h-6 text-destructive" />
-            <span className="text-sm font-medium">{t('overview.criticalIssues') || 'Critical Issues'}</span>
+            <AlertTriangle className="w-6 h-6 text-destructive" aria-hidden="true" />
+            <span className="text-sm font-medium">{t('overview.criticalIssues')}</span>
           </Link>
           <Link
-            to="/scans"
+            to="/findings?status=needs_review"
             className="flex flex-col items-center justify-center p-4 border border-input rounded-md hover:bg-muted/50 transition-colors gap-2 text-center"
-            aria-label={t('unifiedReport.scanHistoryLabel') || 'Scan History'}
           >
-            <FileText className="w-6 h-6 text-violet-500" />
-            <span className="text-sm font-medium">{t('unifiedReport.scanHistoryLabel') || 'Scan History'}</span>
+            <Clock className="w-6 h-6 text-amber-500" aria-hidden="true" />
+            <span className="text-sm font-medium">{t('overview.needsReview')}</span>
           </Link>
           <Link
             to="/entities"
             className="flex flex-col items-center justify-center p-4 border border-input rounded-md hover:bg-muted/50 transition-colors gap-2 text-center"
-            aria-label={t('overview.manageEntities') || 'Manage Entities'}
           >
-            <Building2 className="w-6 h-6 text-sky-500" />
-            <span className="text-sm font-medium">{t('overview.manageEntities') || 'Manage Entities'}</span>
+            <Building2 className="w-6 h-6 text-sky-500" aria-hidden="true" />
+            <span className="text-sm font-medium">{t('overview.manageEntities')}</span>
           </Link>
         </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* KPIs Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {kpis.map((kpi) => {
           const Icon = kpi.icon;
           return (
-            <div key={kpi.label} className="bg-card border border-border rounded-lg p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-muted-foreground mb-1">{t(kpi.label as any)}</p>
-                  <p className="text-2xl font-bold">{kpi.value}</p>
-                </div>
-                <Icon className={`w-8 h-8 ${kpi.color}`} />
+            <div key={kpi.label} className="bg-card border border-border rounded-lg p-5">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-sm text-muted-foreground">{t(kpi.label)}</span>
+                <Icon className={`w-5 h-5 ${kpi.color}`} aria-hidden="true" />
               </div>
+              <div className="text-2xl font-bold text-foreground">{kpi.value}</div>
             </div>
           );
         })}
+      </div>
+
+      {/* Recent Scans & Top Affected Sites */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Recent Scans Activity */}
+        <div className="bg-card border border-border rounded-lg p-5">
+          <SectionHeader
+            title={t('scans.title')}
+            className="mb-4"
+            actions={
+              <Link
+                to="/scans"
+                className="text-xs font-medium text-primary hover:underline inline-flex items-center gap-1"
+              >
+                <span>{t('common.view')}</span>
+                <ArrowIcon className="w-3.5 h-3.5" aria-hidden="true" />
+              </Link>
+            }
+          />
+          {recentScans.length === 0 ? (
+            <EmptyState icon={ScanSearch} title={t('scans.noScans')} className="border-0 p-6" />
+          ) : (
+            <div className="space-y-2.5">
+              {recentScans.map((scan) => (
+                <div
+                  key={scan.scanId}
+                  onClick={() => navigate(`/scans/${scan.scanId}`)}
+                  className="flex items-center justify-between gap-3 p-3 rounded-md bg-muted/40 hover:bg-muted transition-colors cursor-pointer"
+                >
+                  <div className="min-w-0">
+                    <div className="font-medium text-sm text-foreground truncate" dir="ltr">
+                      {scan.hostname || scan.seedUrl}
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      {new Date(scan.startedAt).toLocaleString()}
+                      {scan.summary ? ` · ${scan.summary.totalPages} ${t('scans.pages')}` : ''}
+                    </div>
+                  </div>
+                  <StatusBadge status={scan.status} />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Top Affected Sites */}
+        <div className="bg-card border border-border rounded-lg p-5">
+          <SectionHeader
+            title={t('overview.topAffectedSites')}
+            className="mb-4"
+            actions={
+              <Link
+                to="/sites"
+                className="text-xs font-medium text-primary hover:underline inline-flex items-center gap-1"
+              >
+                <span>{t('nav.websites')}</span>
+                <ArrowIcon className="w-3.5 h-3.5" aria-hidden="true" />
+              </Link>
+            }
+          />
+          <div className="space-y-2.5">
+            {topAffectedSites.length === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-8">{t('overview.chartNoSites')}</p>
+            ) : (
+              topAffectedSites.map((site, index) => {
+                const logoPath = domainToLogoMap[site.domain];
+                return (
+                  <div
+                    key={index}
+                    onClick={() => navigate(`/scans?hostname=${encodeURIComponent(site.domain)}`)}
+                    className="flex items-center justify-between p-3 bg-muted/40 hover:bg-muted rounded-md cursor-pointer transition-colors"
+                  >
+                    <div className="flex items-center gap-3 overflow-hidden pe-2">
+                      <div className="w-8 h-8 shrink-0 bg-background border border-border rounded-md flex items-center justify-center overflow-hidden">
+                        {logoPath ? (
+                          <img
+                            src={`${import.meta.env.VITE_API_URL || 'http://localhost:3001'}/${logoPath}`}
+                            alt=""
+                            className="w-full h-full object-contain"
+                            onError={(e) => {
+                              (e.target as HTMLImageElement).style.display = 'none';
+                              e.currentTarget.parentElement?.querySelector('svg')?.classList.remove('hidden');
+                            }}
+                          />
+                        ) : null}
+                        <Globe className={`w-4 h-4 text-muted-foreground ${logoPath ? 'hidden' : ''}`} />
+                      </div>
+                      <span className="font-medium truncate">{site.domain}</span>
+                    </div>
+                    <span className="text-sm text-muted-foreground shrink-0">
+                      {site.issues} {t('overview.chartIssues').toLowerCase()}
+                    </span>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
       </div>
 
       {/* Charts Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Scans Over Time */}
         <div className="bg-card border border-border rounded-lg p-6">
-          <h2 className="text-lg font-semibold mb-1">{t('overview.scansOverTime')}</h2>
+          <SectionHeader title={t('overview.scansOverTime')} className="mb-3" />
           {!scansOverTime.some((d) => d.count > 0) ? (
             <p className="text-sm text-muted-foreground py-12 text-center">{t('overview.chartNoScansInRange')}</p>
           ) : (
@@ -204,8 +372,11 @@ export default function OverviewPage() {
 
         {/* Open issues by WCAG level */}
         <div className="bg-card border border-border rounded-lg p-6">
-          <h2 className="text-lg font-semibold mb-1">{t('overview.failuresByLevel')}</h2>
-          <p className="text-xs text-muted-foreground mb-3">{t('overview.failuresByLevelHint')}</p>
+          <SectionHeader
+            title={t('overview.failuresByLevel')}
+            description={t('overview.failuresByLevelHint')}
+            className="mb-3"
+          />
           {!failuresByLevel.some((d) => d.failures > 0) ? (
             <p className="text-sm text-muted-foreground py-12 text-center">{t('overview.chartNoIssuesByLevel')}</p>
           ) : (
@@ -234,12 +405,12 @@ export default function OverviewPage() {
         </div>
 
         {/* Top rules */}
-        <div className="bg-card border border-border rounded-lg p-6">
-          <h2 className="text-lg font-semibold mb-4">{t('overview.topFailingRules')}</h2>
+        <div className="bg-card border border-border rounded-lg p-6 lg:col-span-2">
+          <SectionHeader title={t('overview.topFailingRules')} className="mb-4" />
           {topFailingRules.length === 0 ? (
             <p className="text-sm text-muted-foreground py-12 text-center">{t('overview.chartNoRules')}</p>
           ) : (
-            <ResponsiveContainer width="100%" height={Math.max(280, topFailingRules.length * 36)}>
+            <ResponsiveContainer width="100%" height={Math.max(260, topFailingRules.length * 36)}>
               <BarChart
                 layout="vertical"
                 data={topFailingRules}
@@ -250,8 +421,8 @@ export default function OverviewPage() {
                 <YAxis
                   type="category"
                   dataKey="rule"
-                  width={isRTL ? 100 : 140}
-                  tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 10 }}
+                  width={isRTL ? 110 : 160}
+                  tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }}
                 />
                 <Tooltip
                   contentStyle={{
@@ -266,46 +437,7 @@ export default function OverviewPage() {
             </ResponsiveContainer>
           )}
         </div>
-
-        {/* Top Affected Sites */}
-        <div className="bg-card border border-border rounded-lg p-6">
-          <h2 className="text-lg font-semibold mb-4">{t('overview.topAffectedSites')}</h2>
-          <div className="space-y-3">
-            {topAffectedSites.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-8">{t('overview.chartNoSites')}</p>
-            ) : (
-              topAffectedSites.map((site, index) => {
-                const logoPath = domainToLogoMap[site.domain];
-                return (
-                  <div key={index} className="flex items-center justify-between p-3 bg-muted rounded-md">
-                    <div className="flex items-center gap-3 overflow-hidden pr-2">
-                      <div className="w-8 h-8 shrink-0 bg-background border border-border rounded-md flex items-center justify-center overflow-hidden">
-                        {logoPath ? (
-                          <img 
-                            src={`${import.meta.env.VITE_API_URL || 'http://localhost:3001'}/${logoPath}`}
-                            alt="" 
-                            className="w-full h-full object-contain"
-                            onError={(e) => {
-                              (e.target as HTMLImageElement).style.display = 'none';
-                              e.currentTarget.parentElement?.querySelector('svg')?.classList.remove('hidden');
-                            }}
-                          />
-                        ) : null}
-                        <Globe className={`w-4 h-4 text-muted-foreground ${logoPath ? 'hidden' : ''}`} />
-                      </div>
-                      <span className="font-medium truncate">{site.domain}</span>
-                    </div>
-                    <span className="text-sm text-muted-foreground shrink-0">
-                      {site.issues} {t('overview.chartIssues').toLowerCase()}
-                    </span>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </div>
       </div>
-    </div>
+    </PageContainer>
   );
 }
-

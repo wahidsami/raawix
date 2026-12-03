@@ -313,7 +313,11 @@ class ApiClient {
     });
   }
 
-  async exportPDF(scanId: string, locale: 'en' | 'ar' = 'en'): Promise<Blob> {
+  async exportPDF(
+    scanId: string,
+    locale: 'en' | 'ar' = 'en',
+    profile: 'executive' | 'technical' = 'technical'
+  ): Promise<Blob> {
     const token = this.getToken();
     const headers: HeadersInit = {
       'Content-Type': 'application/json',
@@ -326,7 +330,7 @@ class ApiClient {
     const response = await fetch(`${API_URL}/api/reports/export`, {
       method: 'POST',
       headers,
-      body: JSON.stringify({ scanId, format: 'pdf', locale, includeScreenshots: true }),
+      body: JSON.stringify({ scanId, format: 'pdf', locale, includeScreenshots: true, profile }),
     });
 
     if (!response.ok) {
