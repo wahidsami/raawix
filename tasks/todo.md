@@ -1343,3 +1343,16 @@
 - [x] **Phase 3 (P1 — PDF Visual Evidence Positioning):** Fix `.evidence-img-wrap` shrink-to-fit CSS in `apps/scanner/src/templates/report-template.html` (removing `width: 100%` + `object-fit: contain` distortion) and extract/test `computePdfOverlayStyle` in `unified-pdf-builder.ts` to match `report-ui` coordinate contract.
 - [x] **Phase 4 (P1 — Single-Scan Consistency & Metrics):** Ensure unambiguous metric labels across `UnifiedScanReportView.tsx`, `unified-pdf-builder.ts`, and `excel-report-generator.ts` derived from the same `UnifiedScanReport` (`scan_bad_demo_m125_demo`).
 - [x] **Phase 5 (Tests, Artifacts, Report, & Git):** Add regression tests for redaction, masking, provenance, PDF overlay math, and parity; run all 4 builds, scanner Vitest suite, and Playwright/Axe suite; generate all Mission 12.5.1 artifacts (`mission-12-5-evidence/` + verification JSONs + PDF page previews); write `RAAWI_MISSION_12_5_1_FINAL_TECHNICAL_EVIDENCE_QUALITY_REPORT.md`; commit & push to `origin/feature/semantic-core`.
+
+---
+
+# Tasks — Mission 12.5.2: Technical Evidence Localization & PDF Architecture Investigation
+
+**Mission ID:** `RAAWI-MISSION-12.5.2`  
+**Branch:** `feature/semantic-core`  
+**Baseline SHA:** `922a13b2d72e80c72601066f795a4677a15163c5`
+
+- [x] **Phase 1 (Localization Audit & Complete Arabic Localization):** Audit `TechnicalEvidencePanel.tsx`, `technical-evidence.ts`, `en.json`, and `ar.json`; localize all 5 tabs' titles, field labels, section explanations, provenance/completeness/source-mapping notices, interaction trace steps, remediation guidance/disclaimers, and copy states while keeping code/selectors/IDs LTR.
+- [x] **Phase 2 (PDF Architecture Investigation):** Audit `unified-pdf-builder.ts`, `pdf-export.ts`, `report-template.html`, and `pdf-template-renderer.ts`; document evidence-to-PDF mapping, screenshot reuse/crop architecture, pagination, and Executive vs Complete Technical PDF profiles.
+- [x] **Phase 3 (Local PDF Prototypes & Visual Verification):** Generate local prototypes (`executive-assessment-prototype-en/ar.pdf`, `complete-technical-prototype-en/ar.pdf`) from `scan_bad_demo_m125_demo` with target-cropped visual evidence, compact criterion-aware occurrence cards, and all 47 actionable occurrences; capture EN/AR Dashboard & PDF previews.
+- [x] **Phase 4 (Tests, Report, & Git):** Add localization & PDF prototype verification tests; run builds & test suites; write `RAAWI_MISSION_12_5_2_TECHNICAL_EVIDENCE_LOCALIZATION_AND_PDF_ARCHITECTURE_REPORT.md` + `mission-12-5-2-evidence/` verification JSONs; commit & push to `origin/feature/semantic-core`.

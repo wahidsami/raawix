@@ -1,0 +1,15 @@
+{
+  "generatedAt": "2026-12-03T02:10:46.916Z",
+  "scanId": "scan_bad_demo_m125_demo",
+  "actionableOccurrencesIncluded": 47,
+  "croppedThumbnailsGenerated": 47,
+  "breakdownByCriterion": {
+    "4.1.2": 4,
+    "1.1.1": 1,
+    "1.4.3": 5,
+    "2.4.7": 17,
+    "2.4.13": 17,
+    "2.4.4": 3
+  },
+  "all47Preserved": true
+}

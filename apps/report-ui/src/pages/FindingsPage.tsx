@@ -610,7 +610,10 @@ export default function FindingsPage() {
                   status={selectedFinding.status}
                   pageUrl={selectedFinding.pageUrl || ''}
                   selector={selectedFinding.selector}
-                  diagnostic={selectedFinding.message || selectedFinding.ruleId}
+                  diagnostic={getLocalizedIssueMessage(
+                    selectedFinding.message || selectedFinding.ruleId,
+                    t
+                  )}
                   screenshotPath={selectedFinding.screenshotPath}
                   bbox={selectedFinding.bbox}
                   bundle={selectedFinding.technicalEvidence}

@@ -1,0 +1,63 @@
+{
+  "generatedAt": "2026-12-03T02:10:46.914Z",
+  "component": "apps/report-ui/src/components/TechnicalEvidencePanel.tsx",
+  "helper": "apps/report-ui/src/lib/technicalEvidenceI18n.ts",
+  "areas": [
+    {
+      "area": "Diagnosis",
+      "english": "Complete",
+      "arabic": "Complete",
+      "status": "Verified"
+    },
+    {
+      "area": "Rendered DOM",
+      "english": "Complete",
+      "arabic": "Complete",
+      "status": "Verified"
+    },
+    {
+      "area": "Browser Accessibility",
+      "english": "Complete",
+      "arabic": "Complete",
+      "status": "Verified"
+    },
+    {
+      "area": "Styles & Measurements",
+      "english": "Complete",
+      "arabic": "Complete",
+      "status": "Verified"
+    },
+    {
+      "area": "Interaction Trace",
+      "english": "Complete",
+      "arabic": "Complete",
+      "status": "Verified"
+    },
+    {
+      "area": "Suggested Remediation",
+      "english": "Complete",
+      "arabic": "Complete",
+      "status": "Verified"
+    },
+    {
+      "area": "Provenance",
+      "english": "Complete",
+      "arabic": "Complete",
+      "status": "Verified"
+    },
+    {
+      "area": "Completeness",
+      "english": "Complete",
+      "arabic": "Complete",
+      "status": "Verified"
+    },
+    {
+      "area": "Error and unavailable states",
+      "english": "Complete",
+      "arabic": "Complete",
+      "status": "Verified"
+    }
+  ],
+  "sectionExplanationsAdded": 5,
+  "technicalCodePreservedLtr": true
+}

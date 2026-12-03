@@ -12,10 +12,23 @@ import {
   Wrench,
 } from 'lucide-react';
 import type {
-  EvidenceProvenanceCategory,
   TechnicalEvidenceBundle,
   UnifiedBoundingBox,
 } from '@raawi-x/core';
+import {
+  localizeComputedBy,
+  localizeMeasurementMetric,
+  localizeNamingMechanism,
+  localizeProvenanceBadge,
+  localizeRemediationText,
+  localizeSectionDescription,
+  localizeSeverityLabel,
+  localizeSourceMappingReason,
+  localizeStatusLabel,
+  localizeTraceStep,
+  localizeUnavailableReason,
+  localizeVerificationNote,
+} from '../lib/technicalEvidenceI18n';
 
 export interface TechnicalEvidencePanelProps {
   occurrenceId: string;
@@ -35,42 +48,7 @@ export interface TechnicalEvidencePanelProps {
   onInspectScreenshot?: (screenshotPath: string, bbox: UnifiedBoundingBox | null, label?: string) => void;
 }
 
-function provenanceBadgeLabel(cat: EvidenceProvenanceCategory, isRTL: boolean): string {
-  if (!isRTL) {
-    switch (cat) {
-      case 'observed':
-        return 'Observed';
-      case 'computed':
-        return 'Computed';
-      case 'measured':
-        return 'Measured';
-      case 'interaction-tested':
-        return 'Interaction-tested';
-      case 'inferred':
-        return 'Inferred';
-      case 'recommended':
-        return 'Recommended';
-      case 'source-mapped':
-        return 'Source-mapped';
-    }
-  }
-  switch (cat) {
-    case 'observed':
-      return 'مرصود';
-    case 'computed':
-      return 'محسوب';
-    case 'measured':
-      return 'مُقاس';
-    case 'interaction-tested':
-      return 'مختبر تفاعلياً';
-    case 'inferred':
-      return 'مستنتج';
-    case 'recommended':
-      return 'توصية مقترحة';
-    case 'source-mapped':
-      return 'مربوط بالمصدر';
-  }
-}
+const provenanceBadgeLabel = localizeProvenanceBadge;
 
 export const TechnicalEvidencePanel: React.FC<TechnicalEvidencePanelProps> = ({
   occurrenceId,
@@ -145,15 +123,15 @@ export const TechnicalEvidencePanel: React.FC<TechnicalEvidencePanelProps> = ({
           </span>
           <CopyBtn idKey="occ-id" val={occurrenceId} label={isRTL ? 'نسخ المعرف' : 'Copy ID'} />
           {parentFindingId && (
-            <span className="text-muted-foreground" dir="ltr">
-              Parent: {parentFindingId}
+            <span className="text-muted-foreground">
+              {isRTL ? 'الأصل:' : 'Parent:'} <span dir="ltr" className="font-mono">{parentFindingId}</span>
             </span>
           )}
           <span className="rounded bg-primary/10 px-2 py-0.5 font-mono text-primary" dir="ltr">
             {wcagId ? `WCAG ${wcagId}` : ruleId}
           </span>
-          {severity && <span className="uppercase font-semibold">{severity}</span>}
-          <span className="text-muted-foreground">{status}</span>
+          {severity && <span className="uppercase font-semibold">{localizeSeverityLabel(severity, isRTL)}</span>}
+          <span className="text-muted-foreground">{localizeStatusLabel(status, isRTL)}</span>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
@@ -223,7 +201,9 @@ export const TechnicalEvidencePanel: React.FC<TechnicalEvidencePanelProps> = ({
                     : 'Partial Verification — DOM-Derived Computation'}
               :
             </strong>{' '}
-            {bundle.completeness.unavailableReasons.join(' • ')}
+            {bundle.completeness.unavailableReasons
+              .map((r) => localizeUnavailableReason(r, isRTL))
+              .join(' • ')}
           </div>
         </div>
       )}
@@ -250,81 +230,94 @@ export const TechnicalEvidencePanel: React.FC<TechnicalEvidencePanelProps> = ({
 
       {/* Tab Content */}
       {activeTab === 'overview' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div className="rounded border border-border bg-background p-3 space-y-1.5">
-            <div className="font-semibold flex items-center gap-1.5">
-              <Info className="w-3.5 h-3.5 text-primary" />
-              {isRTL ? 'التشخيص' : 'Diagnosis'}
-            </div>
-            <p className="text-foreground leading-relaxed">{diagnostic}</p>
-            <div className="pt-1 text-[11px] text-muted-foreground">
-              {bundle?.sourceMapping?.reason ||
-                (isRTL ? 'خريطة الكود المصدري الأصلي غير متوفرة' : 'Original application source mapping unavailable')}
-            </div>
-          </div>
-
-          <div className="rounded border border-border bg-background p-3 space-y-1.5">
-            <div className="font-semibold flex items-center justify-between">
-              <span className="flex items-center gap-1.5">
-                <Eye className="w-3.5 h-3.5 text-primary" />
-                {bundle?.accessibilityEvidence?.computedBy === 'browser-accessibility-tree'
-                  ? isRTL
-                    ? 'شجرة إمكانية الوصول في المتصفح'
-                    : 'Browser Accessibility Tree'
-                  : isRTL
-                    ? 'خصائص إمكانية الوصول (مشتقة من DOM)'
-                    : 'Accessibility Properties (DOM-Derived)'}
-              </span>
-              <span className="text-[10px] text-muted-foreground">
-                {bundle?.accessibilityEvidence
-                  ? provenanceBadgeLabel('computed', isRTL)
-                  : isRTL
-                    ? 'غير متوفر'
-                    : 'Unavailable'}
-              </span>
-            </div>
-            {bundle?.accessibilityEvidence ? (
-              <dl className="grid grid-cols-2 gap-x-2 gap-y-1 text-[11px]">
-                <dt className="text-muted-foreground">{isRTL ? 'الدور المحسوب:' : 'Computed Role:'}</dt>
-                <dd className="font-mono" dir="ltr">{bundle.accessibilityEvidence.role || '—'}</dd>
-                <dt className="text-muted-foreground">{isRTL ? 'الاسم الميسر:' : 'Accessible Name:'}</dt>
-                <dd className="font-mono" dir="ltr">
-                  {bundle.accessibilityEvidence.accessibleName
-                    ? `"${bundle.accessibilityEvidence.accessibleName}"`
-                    : '(empty)'}
-                </dd>
-                <dt className="text-muted-foreground">{isRTL ? 'آلية التسمية:' : 'Naming Mechanism:'}</dt>
-                <dd className="font-mono" dir="ltr">{bundle.accessibilityEvidence.namingMechanism || '—'}</dd>
-                <dt className="text-muted-foreground">{isRTL ? 'طريقة الحساب:' : 'Computed By:'}</dt>
-                <dd className="font-mono" dir="ltr">{bundle.accessibilityEvidence.computedBy}</dd>
-                <dt className="text-muted-foreground">{isRTL ? 'حالة التحقق:' : 'Verification:'}</dt>
-                <dd className="text-foreground">
-                  {bundle.accessibilityEvidence.verificationNote ||
-                    (bundle.accessibilityEvidence.computedBy === 'computed-dom'
-                      ? isRTL
-                        ? 'حساب الاسم الميسر مشتق من DOM — تحقق جزئي'
-                        : 'DOM-derived accessible-name computation — partial verification'
-                      : bundle.accessibilityEvidence.verificationStatus)}
-                </dd>
-              </dl>
-            ) : (
-              <p className="text-muted-foreground">
-                {isRTL
-                  ? 'بيانات شجرة إمكانية الوصول غير متوفرة لهذه النتيجة.'
-                  : 'Browser accessibility properties not applicable or unavailable for this finding.'}
-              </p>
+        <div className="space-y-3">
+          <p className="rounded bg-muted/40 px-3 py-1.5 text-[11px] text-muted-foreground">
+            {localizeSectionDescription(
+              'overview',
+              isRTL,
+              bundle?.accessibilityEvidence?.computedBy !== 'browser-accessibility-tree'
             )}
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="rounded border border-border bg-background p-3 space-y-1.5">
+              <div className="font-semibold flex items-center gap-1.5">
+                <Info className="w-3.5 h-3.5 text-primary" />
+                {isRTL ? 'التشخيص' : 'Diagnosis'}
+              </div>
+              <p className="text-foreground leading-relaxed">{diagnostic}</p>
+              <div className="pt-1 text-[11px] text-muted-foreground">
+                {localizeSourceMappingReason(bundle?.sourceMapping?.reason, isRTL)}
+              </div>
+            </div>
+
+            <div className="rounded border border-border bg-background p-3 space-y-1.5">
+              <div className="font-semibold flex items-center justify-between">
+                <span className="flex items-center gap-1.5">
+                  <Eye className="w-3.5 h-3.5 text-primary" />
+                  {bundle?.accessibilityEvidence?.computedBy === 'browser-accessibility-tree'
+                    ? isRTL
+                      ? 'شجرة إمكانية الوصول في المتصفح'
+                      : 'Browser Accessibility Tree'
+                    : isRTL
+                      ? 'خصائص إمكانية الوصول (مشتقة من DOM)'
+                      : 'Accessibility Properties (DOM-Derived)'}
+                </span>
+                <span className="text-[10px] text-muted-foreground">
+                  {bundle?.accessibilityEvidence
+                    ? provenanceBadgeLabel('computed', isRTL)
+                    : isRTL
+                      ? 'غير متوفر'
+                      : 'Unavailable'}
+                </span>
+              </div>
+              {bundle?.accessibilityEvidence ? (
+                <dl className="grid grid-cols-2 gap-x-2 gap-y-1 text-[11px]">
+                  <dt className="text-muted-foreground">{isRTL ? 'الدور المحسوب:' : 'Computed Role:'}</dt>
+                  <dd className="font-mono" dir="ltr">{bundle.accessibilityEvidence.role || '—'}</dd>
+                  <dt className="text-muted-foreground">{isRTL ? 'الاسم المتاح:' : 'Accessible Name:'}</dt>
+                  <dd className={bundle.accessibilityEvidence.accessibleName ? 'font-mono' : 'text-muted-foreground'} dir={bundle.accessibilityEvidence.accessibleName ? 'ltr' : undefined}>
+                    {bundle.accessibilityEvidence.accessibleName
+                      ? `"${bundle.accessibilityEvidence.accessibleName}"`
+                      : isRTL
+                        ? '(فارغ)'
+                        : '(empty)'}
+                  </dd>
+                  <dt className="text-muted-foreground">{isRTL ? 'آلية تحديد الاسم:' : 'Naming Mechanism:'}</dt>
+                  <dd>{localizeNamingMechanism(bundle.accessibilityEvidence.namingMechanism, isRTL)}</dd>
+                  <dt className="text-muted-foreground">{isRTL ? 'طريقة الحساب:' : 'Computed By:'}</dt>
+                  <dd>{localizeComputedBy(bundle.accessibilityEvidence.computedBy, isRTL)}</dd>
+                  <dt className="text-muted-foreground">{isRTL ? 'حالة التحقق:' : 'Verification:'}</dt>
+                  <dd className="text-foreground">
+                    {localizeVerificationNote(
+                      bundle.accessibilityEvidence.verificationNote,
+                      bundle.accessibilityEvidence.verificationStatus,
+                      bundle.accessibilityEvidence.computedBy,
+                      isRTL
+                    )}
+                  </dd>
+                </dl>
+              ) : (
+                <p className="text-muted-foreground">
+                  {isRTL
+                    ? 'بيانات خصائص إمكانية الوصول غير متوفرة لهذه النتيجة.'
+                    : 'Browser accessibility properties not applicable or unavailable for this finding.'}
+                </p>
+              )}
+            </div>
           </div>
         </div>
       )}
 
       {activeTab === 'dom' && (
         <div className="rounded border border-border bg-background p-3 space-y-2">
+          <p className="rounded bg-muted/40 px-3 py-1.5 text-[11px] text-muted-foreground">
+            {localizeSectionDescription('dom', isRTL)}
+          </p>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-semibold flex items-center gap-1.5">
               <Code2 className="w-3.5 h-3.5 text-primary" />
               {isRTL
-                ? 'أدلة DOM المرصودة (وقت تشغيل المتصفح — وليس الكود المصدري الأصلي)'
+                ? 'كود HTML المعروض في المتصفح (وقت التشغيل — وليس الكود المصدري الأصلي)'
                 : 'Rendered DOM Evidence (Runtime Browser DOM — Not Original Application Source)'}
             </span>
             <div className="flex items-center gap-2">
@@ -351,8 +344,9 @@ export const TechnicalEvidencePanel: React.FC<TechnicalEvidencePanelProps> = ({
             </p>
           )}
           {bundle?.domEvidence?.domPath && (
-            <div className="text-[11px] text-muted-foreground" dir="ltr">
-              DOM Path: <code className="font-mono">{bundle.domEvidence.domPath}</code>
+            <div className="text-[11px] text-muted-foreground">
+              {isRTL ? 'مسار DOM:' : 'DOM Path:'}{' '}
+              <code dir="ltr" className="font-mono">{bundle.domEvidence.domPath}</code>
             </div>
           )}
         </div>
@@ -360,6 +354,9 @@ export const TechnicalEvidencePanel: React.FC<TechnicalEvidencePanelProps> = ({
 
       {activeTab === 'styles' && (
         <div className="rounded border border-border bg-background p-3 space-y-2">
+          <p className="rounded bg-muted/40 px-3 py-1.5 text-[11px] text-muted-foreground">
+            {localizeSectionDescription('styles', isRTL)}
+          </p>
           <div className="flex items-center justify-between">
             <span className="font-semibold flex items-center gap-1.5">
               <Palette className="w-3.5 h-3.5 text-primary" />
@@ -371,14 +368,16 @@ export const TechnicalEvidencePanel: React.FC<TechnicalEvidencePanelProps> = ({
             <div className="rounded border border-border bg-muted/30 p-2.5 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
               <div>
                 <div className="text-muted-foreground">{isRTL ? 'المقياس' : 'Metric'}</div>
-                <div className="font-semibold">{bundle.measurementEvidence.metric}</div>
+                <div className="font-semibold">{localizeMeasurementMetric(bundle.measurementEvidence.metric, isRTL)}</div>
               </div>
               <div>
                 <div className="text-muted-foreground">{isRTL ? 'القيمة المقاسة' : 'Measured'}</div>
-                <div className="font-mono font-bold" dir="ltr">
+                <div className="font-mono font-bold" dir={bundle.measurementEvidence.actualValue !== undefined ? 'ltr' : undefined}>
                   {bundle.measurementEvidence.actualValue !== undefined
                     ? `${bundle.measurementEvidence.actualValue}${bundle.measurementEvidence.unit || ''}`
-                    : 'Undetermined'}
+                    : isRTL
+                      ? 'غير محدد'
+                      : 'Undetermined'}
                 </div>
               </div>
               <div>
@@ -391,7 +390,9 @@ export const TechnicalEvidencePanel: React.FC<TechnicalEvidencePanelProps> = ({
               </div>
               <div>
                 <div className="text-muted-foreground">{isRTL ? 'النتيجة' : 'Result'}</div>
-                <div className="font-semibold uppercase">{bundle.measurementEvidence.result}</div>
+                <div className="font-semibold uppercase">
+                  {localizeStatusLabel(bundle.measurementEvidence.result, isRTL)}
+                </div>
               </div>
             </div>
           )}
@@ -416,10 +417,13 @@ export const TechnicalEvidencePanel: React.FC<TechnicalEvidencePanelProps> = ({
 
       {activeTab === 'trace' && (
         <div className="rounded border border-border bg-background p-3 space-y-2">
+          <p className="rounded bg-muted/40 px-3 py-1.5 text-[11px] text-muted-foreground">
+            {localizeSectionDescription('trace', isRTL)}
+          </p>
           <div className="flex items-center justify-between">
             <span className="font-semibold flex items-center gap-1.5">
               <Activity className="w-3.5 h-3.5 text-primary" />
-              {isRTL ? 'سجل التفاعل والتقييم الفعلي' : 'Interaction & Evaluation Trace'}
+              {isRTL ? 'سجل خطوات التقييم والتفاعل' : 'Interaction & Evaluation Trace'}
             </span>
             <span className="text-[10px] text-muted-foreground">
               {provenanceBadgeLabel('interaction-tested', isRTL)}
@@ -427,26 +431,29 @@ export const TechnicalEvidencePanel: React.FC<TechnicalEvidencePanelProps> = ({
           </div>
           {bundle?.interactionTrace?.steps?.length ? (
             <ol className="space-y-2">
-              {bundle.interactionTrace.steps.map((s) => (
-                <li key={s.order} className="rounded border border-border bg-muted/20 p-2 space-y-1 text-[11px]">
-                  <div className="flex items-center justify-between font-semibold">
-                    <span>
-                      #{s.order} — {s.action}
-                    </span>
-                    <span className="uppercase">{s.result}</span>
-                  </div>
-                  {s.expected && (
-                    <div className="text-muted-foreground">
-                      <strong>{isRTL ? 'المتوقع:' : 'Expected:'}</strong> {s.expected}
+              {bundle.interactionTrace.steps.map((s) => {
+                const locStep = localizeTraceStep(s, isRTL);
+                return (
+                  <li key={s.order} className="rounded border border-border bg-muted/20 p-2 space-y-1 text-[11px]">
+                    <div className="flex items-center justify-between font-semibold">
+                      <span>
+                        #{s.order} — {locStep.action}
+                      </span>
+                      <span className="uppercase">{locStep.resultLabel}</span>
                     </div>
-                  )}
-                  {s.observed && (
-                    <div>
-                      <strong>{isRTL ? 'المرصود:' : 'Observed:'}</strong> {s.observed}
-                    </div>
-                  )}
-                </li>
-              ))}
+                    {locStep.expected && (
+                      <div className="text-muted-foreground">
+                        <strong>{isRTL ? 'المتوقع:' : 'Expected:'}</strong> {locStep.expected}
+                      </div>
+                    )}
+                    {locStep.observed && (
+                      <div>
+                        <strong>{isRTL ? 'المرصود:' : 'Observed:'}</strong> {locStep.observed}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
             </ol>
           ) : (
             <p className="text-muted-foreground">
@@ -456,8 +463,15 @@ export const TechnicalEvidencePanel: React.FC<TechnicalEvidencePanelProps> = ({
         </div>
       )}
 
-      {activeTab === 'remediation' && (
+      {activeTab === 'remediation' && (() => {
+        const locRem = bundle?.remediation
+          ? localizeRemediationText(bundle.remediation, wcagId, isRTL)
+          : null;
+        return (
         <div className="rounded border border-border bg-background p-3 space-y-2">
+          <p className="rounded bg-muted/40 px-3 py-1.5 text-[11px] text-muted-foreground">
+            {localizeSectionDescription('remediation', isRTL)}
+          </p>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-semibold flex items-center gap-1.5">
               <Wrench className="w-3.5 h-3.5 text-emerald-600" />
@@ -467,12 +481,12 @@ export const TechnicalEvidencePanel: React.FC<TechnicalEvidencePanelProps> = ({
               {provenanceBadgeLabel('recommended', isRTL)}
             </span>
           </div>
-          {bundle?.remediation ? (
+          {bundle?.remediation && locRem ? (
             <div className="space-y-2 text-[11px]">
-              <p>{bundle.remediation.explanation}</p>
+              <p>{locRem.explanation}</p>
               <p>
                 <strong>{isRTL ? 'النهج الموصى به:' : 'Recommended Approach:'}</strong>{' '}
-                {bundle.remediation.recommendedApproach}
+                {locRem.recommendedApproach}
               </p>
               {bundle.remediation.exampleCode && (
                 <div className="space-y-1">
@@ -496,11 +510,11 @@ export const TechnicalEvidencePanel: React.FC<TechnicalEvidencePanelProps> = ({
                   </pre>
                 </div>
               )}
-              {bundle.remediation.verificationSteps?.length ? (
+              {locRem.verificationSteps.length ? (
                 <div>
                   <strong>{isRTL ? 'خطوات التحقق:' : 'Verification Steps:'}</strong>
                   <ul className="list-disc ps-4 mt-1 space-y-0.5 text-muted-foreground">
-                    {bundle.remediation.verificationSteps.map((vs, idx) => (
+                    {locRem.verificationSteps.map((vs, idx) => (
                       <li key={idx}>{vs}</li>
                     ))}
                   </ul>
@@ -513,7 +527,8 @@ export const TechnicalEvidencePanel: React.FC<TechnicalEvidencePanelProps> = ({
             </p>
           )}
         </div>
-      )}
+        );
+      })()}
     </div>
   );
 };

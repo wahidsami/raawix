@@ -1,0 +1,68 @@
+{
+  "generatedAt": "2026-12-03T02:10:46.915Z",
+  "scanId": "scan_bad_demo_m125_demo",
+  "prototypes": {
+    "executive-assessment-prototype-en": {
+      "file": "executive-assessment-prototype-en.pdf",
+      "bytes": 178451,
+      "pages": 2
+    },
+    "executive-assessment-prototype-ar": {
+      "file": "executive-assessment-prototype-ar.pdf",
+      "bytes": 216462,
+      "pages": 2
+    },
+    "complete-technical-prototype-en": {
+      "file": "complete-technical-prototype-en.pdf",
+      "bytes": 960681,
+      "pages": 23
+    },
+    "complete-technical-prototype-ar": {
+      "file": "complete-technical-prototype-ar.pdf",
+      "bytes": 1109476,
+      "pages": 22
+    }
+  },
+  "mapping": [
+    {
+      "dashboardSection": "Visual",
+      "executivePdf": "Representative cropped targets (6)",
+      "completeTechnicalPdf": "Individual target-cropped PNG per occurrence (47)"
+    },
+    {
+      "dashboardSection": "Diagnosis",
+      "executivePdf": "Rule group summary",
+      "completeTechnicalPdf": "Per-occurrence concise diagnosis"
+    },
+    {
+      "dashboardSection": "Rendered DOM",
+      "executivePdf": "Omitted",
+      "completeTechnicalPdf": "Escaped runtime DOM excerpt (LTR)"
+    },
+    {
+      "dashboardSection": "Browser Accessibility",
+      "executivePdf": "Omitted",
+      "completeTechnicalPdf": "Compact role/name/mechanism + verification note"
+    },
+    {
+      "dashboardSection": "Styles & Measurements",
+      "executivePdf": "Omitted",
+      "completeTechnicalPdf": "Applicable contrast/style measurements only"
+    },
+    {
+      "dashboardSection": "Interaction Trace",
+      "executivePdf": "Omitted",
+      "completeTechnicalPdf": "Executed steps & observed result"
+    },
+    {
+      "dashboardSection": "Remediation",
+      "executivePdf": "High-level roadmap",
+      "completeTechnicalPdf": "Illustrative snippet + non-source disclaimer"
+    },
+    {
+      "dashboardSection": "Provenance & Completeness",
+      "executivePdf": "Methodology summary",
+      "completeTechnicalPdf": "Concise 1-line provenance & source-mapping notice"
+    }
+  ]
+}
