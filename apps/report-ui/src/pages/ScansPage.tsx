@@ -1,14 +1,21 @@
 import { useState, useEffect, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { apiClient } from '../lib/api';
 import { ScanSearch } from 'lucide-react';
 import GlobalEntityScopeBanner from '../components/GlobalEntityScopeBanner';
 import { useClientPagination } from '../hooks/useClientPagination';
-import TablePagination from '../components/TablePagination';
+import { PageContainer } from '../components/ui/PageContainer';
+import { PageHeader } from '../components/ui/PageHeader';
+import { DataTable, type DataTableColumn } from '../components/ui/DataTable';
+import { TableToolbar } from '../components/ui/TableToolbar';
+import { FilterBar, FilterSelect, FilterDateInput } from '../components/ui/FilterBar';
+import { StatusBadge } from '../components/ui/StatusBadge';
+import { Modal } from '../components/ui/Modal';
 
 interface Scan {
   scanId: string;
+  name?: string | null;
   seedUrl: string;
   status: 'queued' | 'running' | 'paused' | 'completed' | 'failed' | 'canceled' | 'discovering';
   startedAt: string;
@@ -24,15 +31,29 @@ interface Scan {
 export default function ScansPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+
   const [scans, setScans] = useState<Scan[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
   const [filters, setFilters] = useState({
-    status: '',
-    domain: '',
-    dateFrom: '',
-    dateTo: '',
+    status: searchParams.get('status') || '',
+    domain: searchParams.get('hostname') || '',
+    dateFrom: searchParams.get('dateFrom') || '',
+    dateTo: searchParams.get('dateTo') || '',
   });
+
+  // Sync URL ?hostname= / ?status= changes into filters
+  useEffect(() => {
+    const urlHostname = searchParams.get('hostname') || '';
+    const urlStatus = searchParams.get('status') || '';
+    setFilters((prev) => {
+      if (prev.domain === urlHostname && prev.status === urlStatus) return prev;
+      return { ...prev, domain: urlHostname, status: urlStatus };
+    });
+  }, [searchParams]);
+
   const [showStartScanModal, setShowStartScanModal] = useState(false);
   const [scanFormData, setScanFormData] = useState({
     entityId: '',
@@ -42,7 +63,9 @@ export default function ScansPage() {
     maxDepth: 2,
   });
   const [availableEntities, setAvailableEntities] = useState<Array<{ id: string; nameEn: string }>>([]);
-  const [availableProperties, setAvailableProperties] = useState<Array<{ id: string; domain: string; displayNameEn?: string }>>([]);
+  const [availableProperties, setAvailableProperties] = useState<
+    Array<{ id: string; domain: string; displayNameEn?: string }>
+  >([]);
 
   useEffect(() => {
     fetchScans();
@@ -63,14 +86,6 @@ export default function ScansPage() {
     if (showStartScanModal) {
       fetchEntitiesForScan();
     }
-
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && showStartScanModal) {
-        setShowStartScanModal(false);
-      }
-    };
-    window.addEventListener('keydown', handleEsc);
-    return () => window.removeEventListener('keydown', handleEsc);
   }, [showStartScanModal, scanFormData.entityId]);
 
   const fetchScans = async () => {
@@ -109,27 +124,6 @@ export default function ScansPage() {
     }
   };
 
-  const getStatusColor = (status: Scan['status']) => {
-    switch (status) {
-      case 'completed':
-        return 'bg-emerald-500/15 text-emerald-200 ring-1 ring-emerald-500/25';
-      case 'failed':
-        return 'bg-red-500/15 text-red-200 ring-1 ring-red-500/25';
-      case 'running':
-        return 'bg-sky-500/15 text-sky-200 ring-1 ring-sky-500/25';
-      case 'queued':
-        return 'bg-amber-500/15 text-amber-200 ring-1 ring-amber-500/25';
-      case 'discovering':
-        return 'bg-violet-500/15 text-violet-200 ring-1 ring-violet-500/25';
-      case 'paused':
-        return 'bg-orange-500/15 text-orange-200 ring-1 ring-orange-500/25';
-      case 'canceled':
-        return 'bg-muted text-muted-foreground ring-1 ring-border';
-      default:
-        return 'bg-muted text-muted-foreground ring-1 ring-border';
-    }
-  };
-
   const handleStartScan = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -155,350 +149,349 @@ export default function ScansPage() {
         maxPages: 25,
         maxDepth: 2,
       });
-      // Refresh scans list
       fetchScans();
-      // Optionally navigate to the scan
-      // navigate(`/scans/${response.scanId}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to start scan');
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="text-muted-foreground">{t('common.loading')}</div>
-      </div>
-    );
-  }
+  const activeFilterCount = [filters.status, filters.domain, filters.dateFrom, filters.dateTo].filter(Boolean).length;
+
+  const clearFilters = () => {
+    setFilters({ status: '', domain: '', dateFrom: '', dateTo: '' });
+    setSearchParams({});
+  };
+
+  const columns: DataTableColumn<Scan>[] = [
+    {
+      id: 'status',
+      header: t('scans.status'),
+      accessor: (scan) => <StatusBadge status={scan.status} />,
+    },
+    {
+      id: 'scanId',
+      header: 'Scan ID',
+      accessor: (scan) => (
+        <div className="flex flex-col gap-1 min-w-0">
+          {scan.name && (
+            <span className="font-semibold text-sm text-foreground truncate max-w-xs">{scan.name}</span>
+          )}
+          <code className="text-xs bg-muted px-2 py-0.5 rounded w-fit" dir="ltr">
+            {scan.scanId}
+          </code>
+        </div>
+      ),
+    },
+    {
+      id: 'url',
+      header: 'URL',
+      accessor: (scan) => (
+        <a
+          href={scan.seedUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-primary hover:underline text-sm truncate max-w-xs block"
+          dir="ltr"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {scan.seedUrl}
+        </a>
+      ),
+    },
+    {
+      id: 'startedAt',
+      header: t('scans.startedAt'),
+      hideOnMobile: true,
+      accessor: (scan) => (
+        <span className="text-sm text-muted-foreground whitespace-nowrap">
+          {new Date(scan.startedAt).toLocaleString()}
+        </span>
+      ),
+    },
+    {
+      id: 'completedAt',
+      header: t('scans.completedAt'),
+      hideOnMobile: true,
+      accessor: (scan) => (
+        <span className="text-sm text-muted-foreground whitespace-nowrap">
+          {scan.completedAt ? new Date(scan.completedAt).toLocaleString() : '-'}
+        </span>
+      ),
+    },
+    {
+      id: 'pages',
+      header: t('scans.pages'),
+      accessor: (scan) =>
+        scan.summary ? (
+          <div className="text-sm">
+            <div className="text-foreground">
+              {scan.summary.totalPages} {t('scans.pages')}
+            </div>
+            {scan.summary.aFailures > 0 && (
+              <div className="text-xs text-destructive">
+                {scan.summary.aFailures} A {t('overview.wcagAFailures')}
+              </div>
+            )}
+          </div>
+        ) : (
+          <span className="text-muted-foreground">-</span>
+        ),
+    },
+    {
+      id: 'actions',
+      header: t('common.actions'),
+      align: 'end',
+      accessor: (scan) => (
+        <div className="flex items-center justify-end gap-3">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              navigate(`/scans/${scan.scanId}`);
+            }}
+            className="text-primary hover:underline text-sm font-medium whitespace-nowrap"
+          >
+            {t('common.view')}
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              navigate(`/findings?scanId=${scan.scanId}`);
+            }}
+            className="text-primary hover:underline text-sm whitespace-nowrap"
+          >
+            {t('findings.title')}
+          </button>
+        </div>
+      ),
+    },
+  ];
 
   return (
-    <div className="space-y-6">
-      <GlobalEntityScopeBanner />
-
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="space-y-1">
+    <PageContainer>
+      <PageHeader
+        title={t('scans.title')}
+        description={t('scans.subtitle')}
+        breadcrumbs={[{ label: t('nav.overview'), to: '/' }, { label: t('nav.scans') }]}
+        secondaryActions={
+          <button
+            type="button"
+            onClick={() => setShowStartScanModal(true)}
+            className="text-sm text-muted-foreground hover:text-foreground underline underline-offset-2 px-2 py-1.5"
+          >
+            {t('scans.advancedStartHere')}
+          </button>
+        }
+        actions={
           <button
             type="button"
             onClick={() => navigate('/entities')}
-            className="bg-primary text-primary-foreground px-4 py-2 rounded-md hover:bg-primary/90 flex items-center gap-2 w-fit"
+            className="bg-primary text-primary-foreground px-4 py-2 rounded-md hover:bg-primary/90 inline-flex items-center gap-2 text-sm font-medium"
           >
-            <ScanSearch className="w-4 h-4" />
-            {t('scans.startFromEntity')}
+            <ScanSearch className="w-4 h-4" aria-hidden="true" />
+            <span>{t('scans.startFromEntity')}</span>
           </button>
-          <p className="text-xs text-muted-foreground max-w-md">
-            {t('scans.startFromEntityDescription')}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setShowStartScanModal(true)}
-          className="text-sm text-muted-foreground hover:text-foreground underline underline-offset-2 sm:self-center"
-        >
-          {t('scans.advancedStartHere')}
-        </button>
-      </div>
+        }
+      />
 
-      {/* Filters */}
-      <div className="bg-card border border-border rounded-lg p-4">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <GlobalEntityScopeBanner />
+
+      <DataTable
+        data={pagedScans}
+        columns={columns}
+        rowKey={(scan) => scan.scanId}
+        loading={loading}
+        error={error}
+        onRetry={fetchScans}
+        onRowClick={(scan) => navigate(`/scans/${scan.scanId}`)}
+        toolbar={
+          <div className="bg-card border border-border rounded-lg p-4">
+            <TableToolbar
+              searchValue={filters.domain}
+              onSearchChange={(val) => setFilters({ ...filters, domain: val })}
+              searchPlaceholder="example.com"
+              activeFilterCount={activeFilterCount}
+              onClearFilters={clearFilters}
+              filters={
+                <FilterBar>
+                  <FilterSelect
+                    id="scans-filter-status"
+                    label={t('scans.status')}
+                    value={filters.status}
+                    onChange={(val) => setFilters({ ...filters, status: val })}
+                    placeholder={t('common.allStatuses')}
+                    options={[
+                      { value: 'queued', label: t('scans.queued') },
+                      { value: 'discovering', label: t('scans.discovering') },
+                      { value: 'running', label: t('scans.running') },
+                      { value: 'paused', label: t('scans.paused') },
+                      { value: 'completed', label: t('scans.completed') },
+                      { value: 'failed', label: t('scans.failed') },
+                      { value: 'canceled', label: t('scans.canceled') },
+                    ]}
+                  />
+                  <FilterDateInput
+                    id="scans-filter-date-from"
+                    label={`${t('common.date')} ${t('common.from')}`}
+                    value={filters.dateFrom}
+                    onChange={(val) => setFilters({ ...filters, dateFrom: val })}
+                  />
+                  <FilterDateInput
+                    id="scans-filter-date-to"
+                    label={`${t('common.date')} ${t('common.to')}`}
+                    value={filters.dateTo}
+                    onChange={(val) => setFilters({ ...filters, dateTo: val })}
+                  />
+                </FilterBar>
+              }
+            />
+          </div>
+        }
+        emptyState={{
+          icon: ScanSearch,
+          title: t('scans.noScans'),
+          description: activeFilterCount > 0 ? t('common.tryAdjustingFilters') : undefined,
+        }}
+        pagination={
+          scans.length > 0
+            ? {
+                page: scanPage,
+                totalPages: scanTotalPages,
+                totalItems: scanListTotal,
+                pageSize: scanPageSize,
+                onPageChange: setScanPage,
+                onPageSizeChange: setScanPageSize,
+              }
+            : undefined
+        }
+      />
+
+      {/* Start Scan Modal using shared Modal primitive */}
+      <Modal
+        open={showStartScanModal}
+        onClose={() => setShowStartScanModal(false)}
+        title={t('dashboard.newScan')}
+        size="md"
+      >
+        <form id="start-scan-modal-form" onSubmit={handleStartScan} className="space-y-4">
           <div>
-            <label htmlFor="scans-filter-status" className="block text-sm font-medium mb-1">{t('scans.status')}</label>
+            <label htmlFor="start-scan-entity" className="block text-sm font-medium mb-1">
+              {t('entities.title')} ({t('common.optional')})
+            </label>
             <select
-              id="scans-filter-status"
-              aria-label={t('scans.status')}
-              value={filters.status}
-              onChange={(e) => setFilters({ ...filters, status: e.target.value })}
+              id="start-scan-entity"
+              value={scanFormData.entityId}
+              onChange={(e) => {
+                setScanFormData({ ...scanFormData, entityId: e.target.value, propertyId: '' });
+              }}
               className="w-full px-3 py-2 border border-input rounded-md bg-background"
             >
-              <option value="">{t('common.filter')}</option>
-              <option value="pending">{t('scans.pending')}</option>
-              <option value="running">{t('scans.running')}</option>
-              <option value="completed">{t('scans.completed')}</option>
-              <option value="failed">{t('scans.failed')}</option>
+              <option value="">{t('common.select') || 'Select entity...'}</option>
+              {availableEntities.map((entity) => (
+                <option key={entity.id} value={entity.id}>
+                  {entity.nameEn}
+                </option>
+              ))}
             </select>
           </div>
+
+          {scanFormData.entityId && availableProperties.length > 0 && (
+            <div>
+              <label htmlFor="start-scan-property" className="block text-sm font-medium mb-1">
+                {t('entities.properties')} ({t('common.optional')})
+              </label>
+              <select
+                id="start-scan-property"
+                value={scanFormData.propertyId}
+                onChange={(e) => {
+                  const selectedProp = availableProperties.find((p) => p.id === e.target.value);
+                  setScanFormData({
+                    ...scanFormData,
+                    propertyId: e.target.value,
+                    seedUrl: selectedProp ? `https://${selectedProp.domain}` : scanFormData.seedUrl,
+                  });
+                }}
+                className="w-full px-3 py-2 border border-input rounded-md bg-background"
+              >
+                <option value="">{t('common.select') || 'Select property...'}</option>
+                {availableProperties.map((prop) => (
+                  <option key={prop.id} value={prop.id}>
+                    {prop.displayNameEn || prop.domain}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           <div>
-            <label htmlFor="scans-filter-domain" className="block text-sm font-medium mb-1">{t('sites.domain')}</label>
+            <label htmlFor="start-scan-seed-url" className="block text-sm font-medium mb-1">
+              Seed URL *
+            </label>
             <input
-              id="scans-filter-domain"
-              aria-label={t('sites.domain')}
-              type="text"
-              value={filters.domain}
-              onChange={(e) => setFilters({ ...filters, domain: e.target.value })}
-              placeholder="example.com"
+              id="start-scan-seed-url"
+              type="url"
+              required
+              value={scanFormData.seedUrl}
+              onChange={(e) => setScanFormData({ ...scanFormData, seedUrl: e.target.value })}
+              placeholder="https://example.com"
               className="w-full px-3 py-2 border border-input rounded-md bg-background"
+              dir="ltr"
             />
           </div>
-          <div>
-            <label htmlFor="scans-filter-date-from" className="block text-sm font-medium mb-1">{t('common.date')} {t('common.from')}</label>
-            <input
-              id="scans-filter-date-from"
-              aria-label={`${t('common.date')} ${t('common.from')}`}
-              type="date"
-              value={filters.dateFrom}
-              onChange={(e) => setFilters({ ...filters, dateFrom: e.target.value })}
-              className="w-full px-3 py-2 border border-input rounded-md bg-background"
-            />
-          </div>
-          <div>
-            <label htmlFor="scans-filter-date-to" className="block text-sm font-medium mb-1">{t('common.date')} {t('common.to')}</label>
-            <input
-              id="scans-filter-date-to"
-              aria-label={`${t('common.date')} ${t('common.to')}`}
-              type="date"
-              value={filters.dateTo}
-              onChange={(e) => setFilters({ ...filters, dateTo: e.target.value })}
-              className="w-full px-3 py-2 border border-input rounded-md bg-background"
-            />
-          </div>
-        </div>
-      </div>
 
-      {/* Scans Table */}
-      {scans.length === 0 ? (
-        <div className="bg-card border border-border rounded-lg p-8 text-center">
-          <ScanSearch className="w-12 h-12 mx-auto mb-4 text-muted-foreground" />
-          <p className="text-muted-foreground">{t('scans.noScans')}</p>
-        </div>
-      ) : (
-        <div className="bg-card border border-border rounded-lg overflow-hidden">
-          <table className="w-full">
-            <thead className="bg-muted">
-              <tr>
-                <th className="px-6 py-3 text-left text-sm font-medium">{t('scans.status')}</th>
-                <th className="px-6 py-3 text-left text-sm font-medium">Scan ID</th>
-                <th className="px-6 py-3 text-left text-sm font-medium">URL</th>
-                <th className="px-6 py-3 text-left text-sm font-medium">{t('scans.startedAt')}</th>
-                <th className="px-6 py-3 text-left text-sm font-medium">{t('scans.completedAt')}</th>
-                <th className="px-6 py-3 text-left text-sm font-medium">{t('scans.pages')}</th>
-                <th className="px-6 py-3 text-left text-sm font-medium">{t('common.actions')}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {pagedScans.map((scan) => (
-                <tr 
-                  key={scan.scanId} 
-                  className="hover:bg-muted/50 cursor-pointer"
-                  onClick={() => navigate(`/scans/${scan.scanId}`)}
-                >
-                  <td className="px-6 py-4">
-                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(scan.status)}`}>
-                      {t(`scans.${scan.status}` as any) || scan.status}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4">
-                    <div className="flex flex-col gap-1">
-                      {(scan as any).name && (
-                        <span className="font-semibold text-sm text-foreground truncate max-w-xs">
-                          {(scan as any).name}
-                        </span>
-                      )}
-                      <code className="text-xs bg-muted px-2 py-0.5 rounded w-fit">{scan.scanId}</code>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4">
-                    <a
-                      href={scan.seedUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-primary hover:underline text-sm truncate max-w-xs block"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      {scan.seedUrl}
-                    </a>
-                  </td>
-                  <td className="px-6 py-4 text-sm text-muted-foreground">
-                    {new Date(scan.startedAt).toLocaleString()}
-                  </td>
-                  <td className="px-6 py-4 text-sm text-muted-foreground">
-                    {scan.completedAt ? new Date(scan.completedAt).toLocaleString() : '-'}
-                  </td>
-                  <td className="px-6 py-4">
-                    {scan.summary ? (
-                      <div className="text-sm">
-                        <div>{scan.summary.totalPages} {t('scans.pages')}</div>
-                        {scan.summary.aFailures > 0 && (
-                          <div className="text-xs text-destructive">
-                            {scan.summary.aFailures} A {t('overview.wcagAFailures')}
-                          </div>
-                        )}
-                      </div>
-                    ) : (
-                      <span className="text-muted-foreground">-</span>
-                    )}
-                  </td>
-                  <td className="px-6 py-4 flex items-center gap-4">
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        navigate(`/scans/${scan.scanId}`);
-                      }}
-                      className="text-primary hover:underline text-sm"
-                    >
-                      {t('common.view')}
-                    </button>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        navigate(`/findings?scanId=${scan.scanId}`);
-                      }}
-                      className="text-primary hover:underline text-sm whitespace-nowrap"
-                    >
-                      {t('findings.title')}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <TablePagination
-            page={scanPage}
-            totalPages={scanTotalPages}
-            totalItems={scanListTotal}
-            pageSize={scanPageSize}
-            onPageChange={setScanPage}
-            onPageSizeChange={setScanPageSize}
-          />
-        </div>
-      )}
-
-      {/* Error message (if any, but scans exist) */}
-      {error && scans.length > 0 && (
-        <div className="bg-destructive/10 text-destructive p-4 rounded-md">
-          {error}
-        </div>
-      )}
-
-      {/* Start Scan Modal */}
-      {showStartScanModal && (
-        <div className="fixed inset-0 bg-black/55 backdrop-blur-sm flex items-center justify-center z-50">
-          <div 
-            className="bg-card border border-border rounded-lg p-6 w-full max-w-md"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="start-scan-modal-title"
-          >
-            <h2 id="start-scan-modal-title" className="text-xl font-bold mb-4">{t('scan.startScan')}</h2>
-            <form onSubmit={handleStartScan} className="space-y-4">
-              {availableEntities.length === 0 ? (
-                <div className="bg-amber-500/10 border border-amber-500/30 rounded-md p-4 mb-4">
-                  <p className="text-sm text-amber-100 mb-2">
-                    {t('entities.noEntities')}
-                  </p>
-                  <a
-                    href="/entities"
-                    className="text-sm text-primary hover:underline"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      setShowStartScanModal(false);
-                      window.location.href = '/entities';
-                    }}
-                  >
-                    {t('entities.addEntity')} →
-                  </a>
-                </div>
-              ) : (
-                <>
-                  <div>
-                    <label className="block text-sm font-medium mb-1">
-                      {t('entities.title')} ({t('common.optional')})
-                    </label>
-                      <select
-                        autoFocus
-                        value={scanFormData.entityId}
-                      onChange={(e) => {
-                        setScanFormData({
-                          ...scanFormData,
-                          entityId: e.target.value,
-                          propertyId: '',
-                        });
-                      }}
-                      className="w-full px-3 py-2 border border-input rounded-md bg-background"
-                    >
-                      <option value="">{t('common.filter')} {t('entities.title')}</option>
-                      {availableEntities.map((entity) => (
-                        <option key={entity.id} value={entity.id}>
-                          {entity.nameEn}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  {scanFormData.entityId && (
-                    <div>
-                      <label className="block text-sm font-medium mb-1">
-                        {t('entities.properties')} ({t('common.optional')})
-                      </label>
-                      <select
-                        value={scanFormData.propertyId}
-                        onChange={(e) => setScanFormData({ ...scanFormData, propertyId: e.target.value })}
-                        className="w-full px-3 py-2 border border-input rounded-md bg-background"
-                      >
-                        <option value="">{t('common.filter')} {t('entities.properties')}</option>
-                        {availableProperties.map((property) => (
-                          <option key={property.id} value={property.id}>
-                            {property.displayNameEn || property.domain}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
-                </>
-              )}
-              <div>
-                <label className="block text-sm font-medium mb-1">{t('scan.seedUrl')} *</label>
-                <input
-                  type="url"
-                  value={scanFormData.seedUrl}
-                  onChange={(e) => setScanFormData({ ...scanFormData, seedUrl: e.target.value })}
-                  required
-                  placeholder="https://example.com"
-                  className="w-full px-3 py-2 border border-input rounded-md bg-background"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium mb-1">{t('scan.maxPages')}</label>
-                  <input
-                    type="number"
-                    value={scanFormData.maxPages}
-                    onChange={(e) => setScanFormData({ ...scanFormData, maxPages: parseInt(e.target.value) || 25 })}
-                    min="1"
-                    max="100"
-                    className="w-full px-3 py-2 border border-input rounded-md bg-background"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-1">{t('scan.maxDepth')}</label>
-                  <input
-                    type="number"
-                    value={scanFormData.maxDepth}
-                    onChange={(e) => setScanFormData({ ...scanFormData, maxDepth: parseInt(e.target.value) || 2 })}
-                    min="1"
-                    max="5"
-                    className="w-full px-3 py-2 border border-input rounded-md bg-background"
-                  />
-                </div>
-              </div>
-              <div className="flex gap-2 justify-end">
-                <button
-                  type="button"
-                  onClick={() => setShowStartScanModal(false)}
-                  className="px-4 py-2 border border-input rounded-md hover:bg-muted"
-                >
-                  {t('common.cancel')}
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90"
-                >
-                  {t('scan.startScan')}
-                </button>
-              </div>
-            </form>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="start-scan-max-pages" className="block text-sm font-medium mb-1">
+                Max Pages
+              </label>
+              <input
+                id="start-scan-max-pages"
+                type="number"
+                min="1"
+                max="100"
+                value={scanFormData.maxPages}
+                onChange={(e) =>
+                  setScanFormData({ ...scanFormData, maxPages: parseInt(e.target.value, 10) || 25 })
+                }
+                className="w-full px-3 py-2 border border-input rounded-md bg-background"
+              />
+            </div>
+            <div>
+              <label htmlFor="start-scan-max-depth" className="block text-sm font-medium mb-1">
+                Max Depth
+              </label>
+              <input
+                id="start-scan-max-depth"
+                type="number"
+                min="0"
+                max="5"
+                value={scanFormData.maxDepth}
+                onChange={(e) =>
+                  setScanFormData({ ...scanFormData, maxDepth: parseInt(e.target.value, 10) || 2 })
+                }
+                className="w-full px-3 py-2 border border-input rounded-md bg-background"
+              />
+            </div>
           </div>
-        </div>
-      )}
-    </div>
+
+          <div className="flex gap-2 justify-end pt-4">
+            <button
+              type="button"
+              onClick={() => setShowStartScanModal(false)}
+              className="px-4 py-2 border border-border rounded-md hover:bg-muted"
+            >
+              {t('common.cancel')}
+            </button>
+            <button
+              type="submit"
+              className="px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90"
+            >
+              {t('dashboard.newScan')}
+            </button>
+          </div>
+        </form>
+      </Modal>
+    </PageContainer>
   );
 }

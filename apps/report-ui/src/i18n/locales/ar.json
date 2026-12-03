@@ -46,7 +46,19 @@
     "notApplicable": "لا ينطبق",
     "from": "من",
     "to": "إلى",
-    "skipToContent": "انتقل إلى المحتوى الرئيسي"
+    "skipToContent": "انتقل إلى المحتوى الرئيسي",
+    "retry": "إعادة المحاولة",
+    "noResults": "لم يتم العثور على نتائج",
+    "tryAdjustingFilters": "جرّب تعديل معايير البحث أو التصفية."
+  },
+  "severity": {
+    "critical": "حرج",
+    "serious": "خطير",
+    "important": "مهم",
+    "moderate": "متوسط",
+    "minor": "طفيف",
+    "low": "منخفض",
+    "info": "معلومات"
   },
   "auth": {
     "login": "تسجيل الدخول",
@@ -174,7 +186,8 @@
     "noEntitiesYet": "لا توجد كيانات بعد. أنشئ كياناً من صفحة الكيانات."
   },
   "sites": {
-    "title": "المواقع",
+    "title": "محفظة المواقع الإلكترونية",
+    "subtitle": "النطاقات المراقبة وآخر المسوحات وملخصات مشكلات إمكانية الوصول.",
     "domain": "النطاق",
     "lastScan": "آخر مسح",
     "totalScans": "إجمالي المسوحات",
@@ -182,23 +195,36 @@
     "noSites": "لم يتم العثور على مواقع",
     "scanHistory": "سجل المسوحات",
     "widgetIntegration": "تكامل الويدجت",
-    "assistiveMapCoverage": "تغطية خريطة المساعدة"
+    "assistiveMapCoverage": "تغطية خريطة المساعدة",
+    "openDetails": "التفاصيل"
   },
   "scans": {
     "startFromEntity": "بدء المسح من كيان",
     "startFromEntityDescription": "تُشغَّل المسوحات في سياق الكيان وخصائصه.",
     "advancedStartHere": "متقدم: بدء المسح من هذه الصفحة",
-    "title": "المسوحات",
+    "title": "كل المسوحات",
+    "subtitle": "متابعة المسوحات النشطة والمكتملة والفاشلة عبر المواقع المراقبة.",
     "status": "الحالة",
     "startedAt": "تاريخ البدء",
     "completedAt": "تاريخ الانتهاء",
     "pages": "الصفحات",
     "pending": "قيد الانتظار",
+    "queued": "في قائمة الانتظار",
     "running": "قيد التشغيل",
+    "paused": "متوقف مؤقتاً",
     "completed": "مكتمل",
     "failed": "فشلت",
     "canceled": "ملغى",
     "discovering": "جاري الاستكشاف",
+    "statusMap": {
+      "queued": "في قائمة الانتظار",
+      "discovering": "جاري الاستكشاف",
+      "running": "قيد التشغيل",
+      "paused": "متوقف مؤقتاً",
+      "completed": "مكتمل",
+      "failed": "فشلت",
+      "canceled": "ملغى"
+    },
     "partial": "جزئي",
     "partialReportBanner": "لم يكتمل هذا المسح. الأرقام أدناه تعكس فقط الصفحات والنتائج المحفوظة حتى لحظة الإيقاف أو الفشل.",
     "noScans": "لم يتم العثور على مسوحات",

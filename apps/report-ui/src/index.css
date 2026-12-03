@@ -184,10 +184,10 @@
     padding-right: 0 !important;
   }
 
-  /* Action column - fixed width and centered */
+  /* Action column - fixed width and centered (legacy tables only; .raawi-data-table manages its own widths) */
   /* Target last column (typically actions) */
-  table th:last-child,
-  table td:last-child {
+  table:not(.raawi-data-table) th:last-child,
+  table:not(.raawi-data-table) td:last-child {
     width: 150px;
     min-width: 150px;
     max-width: 150px;

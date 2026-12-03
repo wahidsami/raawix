@@ -4,6 +4,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 import AdminLayout from './components/layout/AdminLayout';
 import LoginForm from './components/auth/LoginForm';
 import ScanDashboard from './components/ScanDashboard';
+import { ToastProvider } from './components/ui/Toast';
 
 import OverviewPage from './pages/OverviewPage';
 import EntitiesPage from './pages/EntitiesPage';
@@ -32,7 +33,8 @@ function App() {
   }
 
   return (
-    <BrowserRouter>
+    <ToastProvider>
+      <BrowserRouter>
       <Routes>
         <Route path="/login" element={isAuthenticated ? <Navigate to="/" replace /> : <LoginForm />} />
         <Route path="/forgot-password" element={isAuthenticated ? <Navigate to="/" replace /> : <ForgotPasswordPage />} />
@@ -77,6 +79,7 @@ function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
+    </ToastProvider>
   );
 }
 
