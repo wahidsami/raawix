@@ -131,8 +131,9 @@ describe('Mission 12.4.2 — Bad DOM Accuracy & Visual Annotation Regression Sui
     expect(r247.evidence).toHaveLength(2);
 
     const r2413NoInd = wcag2413Rule.evaluate(pageNoFocus as any) as any;
-    expect(r2413NoInd.status).toBe('na');
-    expect(r2413NoInd.evidence).toHaveLength(0);
+    expect(r2413NoInd.status).toBe('fail');
+    expect(r2413NoInd.evidence).toHaveLength(2);
+    expect(r2413NoInd.evidence[0].metadata.f78AuthorSuppressed).toBe(true);
 
     const pageWithFocus = {
       ...pageNoFocus,

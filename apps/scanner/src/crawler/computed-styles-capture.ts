@@ -182,11 +182,17 @@ export async function captureComputedStyles(page: Page): Promise<ComputedStyleDa
       // 2. Contrast evaluation
       const allTextCandidates = Array.from(
         document.querySelectorAll(
-          'p, span, h1, h2, h3, h4, h5, h6, a, button, label, li, td, th'
+          'p, span, h1, h2, h3, h4, h5, h6, a, button, label, li, td, th, [role="button"], [role="link"], div'
         )
       ).filter((el) => {
         const text = (el.textContent || '').trim();
         if (!text) return false;
+        if (el.tagName.toLowerCase() === 'div') {
+          const hasDirectText = Array.from(el.childNodes).some(
+            (n) => n.nodeType === 3 && (n.textContent || '').trim().length > 0
+          );
+          if (!hasDirectText) return false;
+        }
         if (
           el.children.length > 0 &&
           Array.from(el.children).some((c) => /^(p|h[1-6]|div|ul|ol|table)$/i.test(c.tagName))

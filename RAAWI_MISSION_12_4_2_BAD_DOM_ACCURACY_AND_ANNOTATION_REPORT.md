@@ -36,13 +36,14 @@ An independent ground-truth accuracy audit was conducted against the exact sourc
 
 - **D-03 (WCAG 4.1.2, Level A):** `#bad-name-input`, `#bad-email-input`, `#bad-program-select`, `#bad-consent` — visual `<span class="fake-label">` / `<span>`, `associatedLabelsCount: 0`, `ariaLabel: null`, `ariaLabelledby: null`, `title: null`, `placeholder: null`. Objectively testable -> `fail` (4 occurrences).
 - **D-09 (WCAG 1.1.1, Level A):** `#fix-hero-img` (`<img id="fix-hero-img" src="/hero-service.png" width="720" ...>`) — informative hero image with **no `alt` attribute** (script explicitly removes `alt` unless `data-raawi-remediated-alt`). Objectively testable -> `fail` (1 occurrence).
-- **D-07 (WCAG 1.4.3, Level AA):**
-  - `.hero-lead`: `#94a3b8` on `#ffffff`/`#f8fafc` (~2.54:1 < 4.5:1) -> `fail`.
-  - `.btn` (`--primary: #0d9488`, `color: #ffffff`, `0.95rem` `600`): ~3.74:1 < 4.5:1 -> `fail` (2 `a.btn` links + 1 `button.btn` / `div.btn`).
-  - Footer subtext `<p style="color:#64748b">` on `div.site-footer` (`#0f172a`): ~3.75:1 < 4.5:1 -> `fail`.
-  - `#lang-toggle-btn` (`rgba(255,255,255,0.08)` over `#0f172a`, `color: #ffffff`): **14.36:1** -> **PASS** (pre-fix `1.00:1` was a **false positive**).
-- **D-08 (WCAG 2.4.7, Level AA):** Global CSS `a:focus, button:focus, input:focus, select:focus, div.btn:focus { outline: none !important; }` and `.btn { outline: none; }`. Verified via 19 real keyboard `Tab` presses: every tested element showed `outlineStyle: "none"`, `outlineWidth: "0px"`, `boxShadow: "none"` -> `fail` across all 17 sampled focusable elements.
-- **WCAG 2.4.13 (Level AAA):** Conditional on a visible focus indicator existing; with zero visible focus indicators on Bad DOM, `2.4.13` is `na` (pre-fix `17` `needs_review` items were redundant duplicates of `2.4.7`).
+- **D-07 (WCAG 1.4.3, Level AA) — All 5 Genuine Failures + Passing `.btn-secondary` & `#lang-toggle-btn`:**
+  1. `p.hero-lead`: `#94a3b8` on `#ffffff` -> **`2.56:1`** (< 4.5:1) -> `fail`.
+  2. Hero primary `a.btn:nth-of-type(1)` ("Click here"): `#ffffff` on `#0d9488` (`0.95rem` `600`, normal text) -> **`3.74:1`** (< 4.5:1) -> `fail`.
+  3. Form fake submit `#fake-btn-submit` (`div.btn` "Submit Application"): `#ffffff` on `#0d9488` -> **`3.74:1`** (< 4.5:1) -> `fail` (previously missed before adding `div`/`[role="button"]` to contrast candidates).
+  4. Arabic/info block `#arabic-block > div > a.btn` ("Click here"): `#ffffff` on `#0d9488` -> **`3.74:1`** (< 4.5:1) -> `fail`.
+  5. Footer subtext `p:nth-of-type(2)`: `#64748b` on `#0f172a` -> **`3.75:1`** (< 4.5:1) -> `fail`.
+  - *(Passing controls)*: Hero `a.btn.btn-secondary` ("Read more", `#0f172a` on `#f1f5f9`) = **`16.29:1`** (PASS); `#lang-toggle-btn` (`#ffffff` over `rgba(255,255,255,0.08)` composited on `#0f172a` = `rgb(34,42,59)`) = **`14.36:1`** (PASS; pre-fix `1.00:1` was a **false positive**).
+- **D-08 (WCAG 2.4.7 Level AA & WCAG 2.4.13 Level AAA via W3C F78):** Global CSS `a:focus, button:focus, input:focus, select:focus, div.btn:focus { outline: none !important; }` and `.btn { outline: none; }`. Verified via 19 real keyboard `Tab` presses: every tested element showed `outlineStyle: "none"`, `outlineWidth: "0px"`, `boxShadow: "none"`. Under W3C Failure Technique **F78**, author suppression of the focus indicator removes the user-agent exemption and leaves a `0px` indicator, failing **both 2.4.7 (AA) and 2.4.13 (AAA)** across all 17 sampled targets.
 - **D-04 (WCAG 2.4.4, Level A):** `Click here` (`#assistance-block`), `Read more` (`#services-block`), `Click here` (`#services-block` in info card) — generic link text without `aria-label` -> `needs_review` (3 occurrences).
 
 ---
@@ -57,23 +58,24 @@ An independent ground-truth accuracy audit was conducted against the exact sourc
 | `4.1.2` | `#bad-consent` | `fail` (A) | Empty accessible name (`labels: 0`, no ARIA) | `CONFIRMED_TRUE_POSITIVE` | `formGroundTruth[3]` |
 | `1.1.1` | `#fix-hero-img` | `fail` (A) | Informative image, `alt` attribute absent | `CONFIRMED_TRUE_POSITIVE` | `bad-demo-live.html:409` |
 | `1.4.3` | `#lang-toggle-btn` | `fail` (`1.00:1`) | `#ffffff` over `rgba(255,255,255,0.08)` + `#0f172a` = `rgb(34,42,59)` → **`14.36:1`** | `CONFIRMED_FALSE_POSITIVE` (Fixed) | `langToggleAlphaCompositingVerification` |
-| `1.4.3` | `p.hero-lead` | `fail` | `#94a3b8` on `#f8fafc` (~2.54:1 < 4.5:1) | `CONFIRMED_TRUE_POSITIVE` | `bad-demo-live.html:209` |
-| `1.4.3` | `a.btn:nth-of-type(1)` | `fail` | `#ffffff` on `#0d9488` (~3.74:1 < 4.5:1, normal text) | `CONFIRMED_TRUE_POSITIVE` | `bad-demo-live.html:253` |
-| `1.4.3` | `a.btn` (ambiguous selector) | `fail` | `#ffffff` on `#0d9488` (~3.74:1); selector matched >1 element pre-fix (Fixed to unique path) | `CONFIRMED_TRUE_POSITIVE` (Selector fixed) | `selectorUniqueness` |
-| `1.4.3` | `p:nth-of-type(2)` (footer) | `fail` | `#64748b` on `#0f172a` (~3.75:1 < 4.5:1) | `CONFIRMED_TRUE_POSITIVE` | `bad-demo-live.html:525` |
+| `1.4.3` | `p.hero-lead` | `fail` (`2.56:1`) | `#94a3b8` on `#ffffff` (`2.56:1` < 4.5:1) | `CONFIRMED_TRUE_POSITIVE` | `WC-001-009-OCC-001-e7625b` |
+| `1.4.3` | `a.btn:nth-of-type(1)` (Hero "Click here") | `fail` (`3.74:1`) | `#ffffff` on `#0d9488` (`3.74:1` < 4.5:1, normal text) | `CONFIRMED_TRUE_POSITIVE` | `WC-001-009-OCC-002-1ba6cd` |
+| `1.4.3` | `#fake-btn-submit` (`div.btn` "Submit Application") | Missed pre-fix (Now `fail` `3.74:1`) | `#ffffff` on `#0d9488` (`3.74:1` < 4.5:1) | `CONFIRMED_TRUE_POSITIVE` (Fixed capture) | `WC-001-009-OCC-003-2018b4` |
+| `1.4.3` | `#arabic-block > div > a.btn` ("Click here") | `fail` (`3.74:1`) | `#ffffff` on `#0d9488` (`3.74:1` < 4.5:1) | `CONFIRMED_TRUE_POSITIVE` | `WC-001-009-OCC-004-367010` |
+| `1.4.3` | `p:nth-of-type(2)` (footer) | `fail` (`3.75:1`) | `#64748b` on `#0f172a` (`3.75:1` < 4.5:1) | `CONFIRMED_TRUE_POSITIVE` | `WC-001-009-OCC-005-870eeb` |
 | `2.4.7` | 17 focusable elements (`a`, `button`, `input`, `select`) | `fail` (wrongly labeled Level `A`) | `outline: none !important` verified via 19 `Tab` presses; **Level AA** | `CONFIRMED_TRUE_POSITIVE` (Level & selectors fixed) | `tabSequence` |
-| `2.4.13` | 17 focusable elements | `needs_review` (17 items) | Zero focus indicators exist (`2.4.7` failure); `2.4.13` is conditional/N/A when no indicator exists | `DUPLICATE_OR_INVALID_OCCURRENCE` (17 redundant reviews eliminated; post-fix `na`) | `postFixCounts.wcag2413Status` |
+| `2.4.13` | 17 focusable elements | `needs_review` (17 items) | W3C **F78**: Author CSS suppresses `outline: none !important` with `0px` indicator (no UA exemption); fails both 2.4.7 & 2.4.13 -> **Post-fix `fail` (17)** | `CONFIRMED_TRUE_POSITIVE` (Upgraded to `fail` under F78) | `bad-demo-live.html:37-43` |
 | `2.4.4` | `Click here` (hero), `Read more` (hero), `Click here` (info card) | `needs_review` (3 items) | Generic link text without `aria-label`; context requires human review | `NEEDS_HUMAN_REVIEW` | `wcag244Rule` |
 
 ---
 
-## 5–9. Pre-Fix Disposition Totals (47 Reported Actionable Occurrences)
-- **True Positives (`CONFIRMED_TRUE_POSITIVE`):** `26` (`4`×4.1.2 + `1`×1.1.1 + `4`×1.4.3 + `17`×2.4.7)
-- **False Positives (`CONFIRMED_FALSE_POSITIVE`):** `1` (`#lang-toggle-btn` `1.00:1` alpha-compositing error — **Fixed**)
+## 5–9. Ground-Truth Disposition Totals (Post-Fix: 47 Actionable Occurrences across 21 Unique DOM Targets)
+- **True Positives (`CONFIRMED_TRUE_POSITIVE`):** `44` (`4`×4.1.2 + `1`×1.1.1 + `5`×1.4.3 + `17`×2.4.7 + `17`×2.4.13 under W3C F78)
+- **False Positives (`CONFIRMED_FALSE_POSITIVE`):** `0` post-fix (pre-fix `#lang-toggle-btn` `1.00:1` resolved to `14.36:1` PASS)
 - **Needs Human Review (`NEEDS_HUMAN_REVIEW`):** `3` (`3`×2.4.4 generic links)
-- **Duplicate / Invalid (`DUPLICATE_OR_INVALID_OCCURRENCE`):** `17` (`17`×2.4.13 redundant reviews when zero focus indicator exists — **Fixed**)
+- **Duplicate / Invalid (`DUPLICATE_OR_INVALID_OCCURRENCE`):** `0`
 - **Non-Verifiable (`NOT_VERIFIABLE_FROM_AVAILABLE_EVIDENCE`):** `0`
-- **Post-Fix Bad DOM Actionable Occurrences:** `29` criterion occurrence records across `20` unique physical DOM targets (`43` total records including passing/N/A rule evaluations).
+- **Status:** **`PASSED — READY FOR PO ACCEPTANCE`**
 
 ---
 

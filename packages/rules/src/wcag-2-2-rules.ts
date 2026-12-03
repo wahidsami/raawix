@@ -563,21 +563,7 @@ export const wcag2413Rule: Rule = {
     const screenshotMeta = page.computedStyles?.screenshotMetadata;
 
     if (sampledFocus.length > 0) {
-      const withIndicator = sampledFocus.filter((e) => e.hasVisibleIndicator);
-      if (withIndicator.length === 0) {
-        return {
-          ruleId: 'wcag-2.4.13',
-          wcagId: '2.4.13',
-          level: 'AAA',
-          status: 'na',
-          confidence: 'medium',
-          evidence: [],
-          howToVerify: 'Restore visible focus indicators first (WCAG 2.4.7), then verify >=2px perimeter and 3:1 contrast under WCAG 2.4.13.',
-          message: 'No measurable focus indicator detected on sampled targets (see WCAG 2.4.7); WCAG 2.4.13 appearance measurement is not applicable until a focus indicator is present.',
-        };
-      }
-
-      const targetEvidence: EvidenceItem[] = withIndicator.map((e) => {
+      const targetEvidence: EvidenceItem[] = sampledFocus.map((e) => {
         const bbox = e.bbox
           ? {
               ...e.bbox,
@@ -585,6 +571,10 @@ export const wcag2413Rule: Rule = {
               screenshotHeight: screenshotMeta?.screenshotHeight ?? e.bbox.screenshotHeight,
             }
           : undefined;
+        // W3C Failure Technique F78: when author CSS suppresses focus outline (outline: none/0)
+        // and no alternative focus indicator is observed on the element in browser testing,
+        // the user-agent exemption does not apply and the 0px indicator fails both 2.4.7 and 2.4.13.
+        const isF78Failure = !e.hasVisibleIndicator && stripsOutline;
         return {
           type: 'element',
           value: e.htmlSnippet || `<${e.tagName}>`,
@@ -592,17 +582,49 @@ export const wcag2413Rule: Rule = {
           domPath: e.domPath,
           elementTag: e.tagName,
           bbox,
-          description: `Focus indicator observed (${e.methods.join(', ') || 'computed style'}); manual review required to verify 3:1 contrast and >=2px perimeter area.`,
+          description: isF78Failure
+            ? 'W3C F78: Author CSS suppresses focus outline (outline: none/0) with no visible alternative indicator; 0px focus indicator fails 2px perimeter and 3:1 contrast requirements.'
+            : e.hasVisibleIndicator
+              ? `Focus indicator observed (${e.methods.join(', ') || 'computed style'}); manual review required to verify 3:1 contrast and >=2px perimeter area.`
+              : 'No computed focus indicator change detected; verify manually whether user-agent or pseudo-element focus appearance meets 2.4.13.',
           metadata: {
-            targetStatus: 'needs_review',
+            targetStatus: isF78Failure ? 'fail' : 'needs_review',
             focusApplied: true,
             hasVisibleIndicator: e.hasVisibleIndicator,
+            f78AuthorSuppressed: isF78Failure,
             methods: e.methods,
             styles: e.styles,
-            deterministicTestable: false,
+            deterministicTestable: isF78Failure,
           },
         };
       });
+
+      const failedTargets = targetEvidence.filter((ev) => ev.metadata?.targetStatus === 'fail');
+      if (failedTargets.length === targetEvidence.length && failedTargets.length > 0) {
+        return {
+          ruleId: 'wcag-2.4.13',
+          wcagId: '2.4.13',
+          level: 'AAA',
+          status: 'fail',
+          confidence: 'high',
+          evidence: targetEvidence,
+          howToVerify: 'Restore visible focus indicators (W3C F78) with at least 2px perimeter area and 3:1 contrast ratio.',
+          message: `Found ${failedTargets.length} focusable target(s) failing WCAG 2.4.13 under W3C F78 (author-suppressed outline with 0px indicator).`,
+        };
+      }
+
+      if (failedTargets.length > 0) {
+        return {
+          ruleId: 'wcag-2.4.13',
+          wcagId: '2.4.13',
+          level: 'AAA',
+          status: 'fail',
+          confidence: 'medium',
+          evidence: targetEvidence,
+          howToVerify: 'Restore suppressed focus indicators (F78) and verify remaining visible indicators meet 2px area and 3:1 contrast.',
+          message: `Found ${failedTargets.length} target(s) failing WCAG 2.4.13 (F78) and ${targetEvidence.length - failedTargets.length} needing appearance review.`,
+        };
+      }
 
       return {
         ruleId: 'wcag-2.4.13',
