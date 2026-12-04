@@ -1245,10 +1245,8 @@ app.get('/api/widget/page-package', async (req, res) => {
         canonicalUrl,
         langAgnosticUrl,
       });
-    }
-
-    // Fallback to URL-based lookup
-    if (!pageVersionMatch) {
+    } else {
+      // Legacy URL-based lookup ONLY when no latestScan context exists
       pageVersionMatch = await assistiveMapRepository.findPageVersionByUrl(
         requestDomain,
         url,
@@ -1256,7 +1254,7 @@ app.get('/api/widget/page-package', async (req, res) => {
       );
     }
 
-    if (!pageVersionMatch) {
+    if (!pageVersionMatch && !latestScan) {
       res.status(404).json({
         error: 'Page package not found. This page may not have been scanned yet.',
         entityCode: entityCode || null,
@@ -1265,8 +1263,10 @@ app.get('/api/widget/page-package', async (req, res) => {
       return;
     }
 
-    // Get assistive map
-    const assistiveMapData = await assistiveMapRepository.getAssistiveMap(pageVersionMatch.pageVersionId);
+    // Get assistive map only when PageVersion provenance is established
+    const assistiveMapData = pageVersionMatch
+      ? await assistiveMapRepository.getAssistiveMap(pageVersionMatch.pageVersionId)
+      : null;
 
     // Get guidance (use latestScan.scanId if available)
     const scanIdForGuidance = latestScan?.scanId || undefined;
@@ -1285,20 +1285,22 @@ app.get('/api/widget/page-package', async (req, res) => {
 
     // Get page version details
     let pageVersion: any = null;
-    if (prisma) {
+    if (prisma && pageVersionMatch) {
       pageVersion = await prisma.pageVersion.findUnique({
         where: { id: pageVersionMatch.pageVersionId },
         include: { site: true },
       });
     }
 
-    const resolvedFingerprint = resolveProvenPageFingerprint({
-      guidanceFingerprint: guidance?.pageFingerprint || null,
-      matchedScanPage: pageVersionMatch?.matchedScanPage || null,
-      matchedPageVersionUrl: pageVersionMatch?.matchedUrl || null,
-    });
+    const resolvedFingerprint = pageVersionMatch
+      ? resolveProvenPageFingerprint({
+          guidanceFingerprint: guidance?.pageFingerprint || null,
+          matchedScanPage: pageVersionMatch?.matchedScanPage || null,
+          matchedPageVersionUrl: pageVersionMatch?.matchedUrl || null,
+        })
+      : null;
 
-    // Build response
+    // Build response (when provenance is unverified, return unavailable map state rather than historical data)
     const response: any = {
       siteId: pageVersion?.siteId || null,
       entityId: entity?.id || null,
@@ -1306,8 +1308,8 @@ app.get('/api/widget/page-package', async (req, res) => {
       propertyId: property?.id || null,
       propertyDomain: property?.domain || null,
       url,
-      matchedUrl: pageVersionMatch.matchedUrl,
-      matchConfidence: pageVersionMatch.matchConfidence,
+      matchedUrl: pageVersionMatch?.matchedUrl || canonicalUrl,
+      matchConfidence: pageVersionMatch?.matchConfidence || 'low',
       generatedAt: pageVersion?.generatedAt || null,
       fingerprint: resolvedFingerprint,
       assistiveMap: assistiveMapData?.map || null,
