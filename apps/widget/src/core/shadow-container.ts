@@ -209,7 +209,7 @@ export class RaawiAccessibilityWidget extends HTMLElement {
 
     // Wire MapApiClient changes to remediator
     this.apiClient.subscribe((status, data) => {
-      if (status === 'ready' && data?.assistiveMap) {
+      if ((status === 'ready' || status === 'unknown') && data?.assistiveMap) {
         this.remediator.setAssistiveMap(data.assistiveMap);
         this.domObserver.setAssistiveMap(data.assistiveMap);
         if (this.state.getSettings().remediationEnabled) {
@@ -218,6 +218,9 @@ export class RaawiAccessibilityWidget extends HTMLElement {
       } else {
         this.remediator.setAssistiveMap(null);
         this.domObserver.setAssistiveMap(null);
+        if (status === 'outdated' && this.state.getSettings().remediationEnabled) {
+          this.state.updateSetting('remediationEnabled', false);
+        }
       }
     });
 

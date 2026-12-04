@@ -1720,15 +1720,12 @@ export class PanelComponent {
     const guidance = data?.guidance;
     const activeChanges = this.remediator?.getActiveChangesCount() ?? 0;
     const isReady = status === 'ready';
+    const isBestEffort = status === 'unknown' && Boolean(map);
+    const isOutdated = status === 'outdated';
 
     const landmarksCount = guidance?.landmarks?.length || 0;
-    const imgCount = Array.isArray(map?.imageDescriptions)
-      ? map.imageDescriptions.length
-      : Object.keys(map?.imageDescriptions || {}).length;
-    const labelCount = Array.isArray(map?.labelOverrides)
-      ? map.labelOverrides.length
-      : Object.keys(map?.labelOverrides || {}).length;
-    const totalEnhancements = imgCount + labelCount;
+    const totalEnhancements = this.remediator ? this.remediator.getEligibleCount() : 0;
+    const canRemediate = (isReady || isBestEffort) && (totalEnhancements > 0 || settings.remediationEnabled);
 
     return `
       <!-- Page Insights Card -->
@@ -1894,6 +1891,15 @@ export class PanelComponent {
               <div class="raawi-control-desc" style="font-size: 12px; color: var(--raawi-text-muted, #64748b); margin-top: 2px;">
                 ${t.remediationDesc || 'Opt-in accessible labels without overwriting author intent'}
               </div>
+              ${isOutdated ? `
+                <div class="raawi-control-hint" data-testid="raawi-remediation-outdated-hint" style="font-size: 11px; color: var(--raawi-warning-text, #b45309); margin-top: 4px;">
+                  ${t.remediationOutdatedHint || 'Auto-remediation is disabled because page content changed since the last scan.'}
+                </div>
+              ` : isBestEffort ? `
+                <div class="raawi-control-hint" data-testid="raawi-remediation-best-effort-hint" style="font-size: 11px; color: var(--raawi-text-muted, #64748b); margin-top: 4px;">
+                  ${t.remediationBestEffortHint || 'Best-effort mode: safe enhancements apply only to exact unique DOM matches.'}
+                </div>
+              ` : ''}
               ${settings.remediationEnabled && activeChanges > 0 && this.remediator ? `
                 <div style="font-size: 11px; color: var(--raawi-text-muted, #64748b); margin-top: 4px; display: flex; gap: 8px;">
                   ${this.remediator.getRemediatedImagesCount() > 0 ? `<span>🖼️ ${this.remediator.getRemediatedImagesCount()} ${t.remediatedImages || 'images'}</span>` : ''}
@@ -1902,7 +1908,7 @@ export class PanelComponent {
               ` : ''}
             </div>
             <label class="raawi-toggle" style="margin-top: 2px;">
-              <input type="checkbox" role="switch" aria-checked="${settings.remediationEnabled ? 'true' : 'false'}" id="raawi-toggle-remediation" data-testid="raawi-tool-remediation" ${settings.remediationEnabled ? 'checked' : ''} ${!isReady ? 'disabled' : ''} aria-label="${t.enableRemediation || 'Enable Remediation'}">
+              <input type="checkbox" role="switch" aria-checked="${settings.remediationEnabled ? 'true' : 'false'}" id="raawi-toggle-remediation" data-testid="raawi-tool-remediation" ${settings.remediationEnabled ? 'checked' : ''} ${!canRemediate ? 'disabled' : ''} aria-label="${t.enableRemediation || 'Enable Remediation'}">
               <span class="raawi-toggle-slider"></span>
             </label>
           </div>

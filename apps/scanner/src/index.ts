@@ -1153,6 +1153,7 @@ app.get('/api/widget/page-package', async (req, res) => {
     const { assistiveMapRepository } = await import('./db/assistive-map-repository.js');
     const { computeCanonicalUrl, getHostname, stripLanguageParams } = await import('./crawler/url-utils.js');
     const { getPrismaClient } = await import('./db/client.js');
+    const { resolveLatestScanPageVersion, resolveProvenPageFingerprint } = await import('./api/widget-package-resolver.js');
     const prisma = await getPrismaClient();
 
     let requestDomain: string;
@@ -1236,53 +1237,14 @@ app.get('/api/widget/page-package', async (req, res) => {
     // Find page version (prefer scan-based lookup if we have latestScan)
     let pageVersionMatch: any = null;
     if (latestScan && prisma) {
-      // Try to find page version from the latest scan
-      const scan = await prisma.scan.findUnique({
-        where: { scanId: latestScan.scanId },
-        include: {
-          pages: {
-            where: {
-              OR: [
-                { url: canonicalUrl },
-                { canonicalUrl: canonicalUrl },
-                { finalUrl: url },
-                { url: langAgnosticUrl },
-                { canonicalUrl: langAgnosticUrl },
-                { finalUrl: langAgnosticUrl },
-              ],
-            },
-            take: 1,
-          },
-        },
+      pageVersionMatch = await resolveLatestScanPageVersion({
+        prisma,
+        latestScanId: latestScan.scanId,
+        requestDomain,
+        requestUrl: url,
+        canonicalUrl,
+        langAgnosticUrl,
       });
-
-      if (scan && scan.pages.length > 0) {
-        const page = scan.pages[0];
-        // Find PageVersion for this page
-        const site = await prisma.site.findFirst({
-          where: { domain: requestDomain },
-        });
-
-        if (site) {
-          const pageVersion = await prisma.pageVersion.findFirst({
-            where: {
-              siteId: site.id,
-              canonicalUrl: page.canonicalUrl || canonicalUrl,
-            },
-            include: {
-              assistiveMap: true,
-            },
-          });
-
-          if (pageVersion) {
-            pageVersionMatch = {
-              pageVersionId: pageVersion.id,
-              matchedUrl: pageVersion.canonicalUrl,
-              matchConfidence: 'high' as const,
-            };
-          }
-        }
-      }
     }
 
     // Fallback to URL-based lookup
@@ -1330,6 +1292,12 @@ app.get('/api/widget/page-package', async (req, res) => {
       });
     }
 
+    const resolvedFingerprint = resolveProvenPageFingerprint({
+      guidanceFingerprint: guidance?.pageFingerprint || null,
+      matchedScanPage: pageVersionMatch?.matchedScanPage || null,
+      matchedPageVersionUrl: pageVersionMatch?.matchedUrl || null,
+    });
+
     // Build response
     const response: any = {
       siteId: pageVersion?.siteId || null,
@@ -1341,7 +1309,7 @@ app.get('/api/widget/page-package', async (req, res) => {
       matchedUrl: pageVersionMatch.matchedUrl,
       matchConfidence: pageVersionMatch.matchConfidence,
       generatedAt: pageVersion?.generatedAt || null,
-      fingerprint: guidance?.pageFingerprint || null,
+      fingerprint: resolvedFingerprint,
       assistiveMap: assistiveMapData?.map || null,
       confidenceSummary: assistiveMapData?.confidenceSummary || null,
       semanticModel: semanticModel || null,

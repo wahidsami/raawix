@@ -122,6 +122,8 @@ export interface TranslationDictionary {
   mapStatusOutdated: string;
   mapStatusInvalid: string;
   mapStatusUnknown: string;
+  remediationBestEffortHint: string;
+  remediationOutdatedHint: string;
   landmarksNavTitle: string;
   jumpToLandmark: string;
   landmarkNavigated: string;
@@ -465,6 +467,8 @@ export const translations: Record<Locale, TranslationDictionary> = {
     mapStatusOutdated: 'البيانات قديمة (تغير المحتوى)',
     mapStatusInvalid: 'حزمة البيانات غير صالحة',
     mapStatusUnknown: 'بصمة غير مؤكدة',
+    remediationBestEffortHint: 'وضع أفضل جهد: يتم تطبيق التحسينات الآمنة فقط على العناصر المطابقة بدقة.',
+    remediationOutdatedHint: 'تم تعطيل الإصلاح التلقائي لأن محتوى الصفحة تغير منذ آخر فحص.',
     landmarksNavTitle: 'التنقل السريع بين معالم الصفحة',
     jumpToLandmark: 'الانتقال إلى',
     landmarkNavigated: 'تم الانتقال إلى المعلم',
@@ -806,6 +810,8 @@ export const translations: Record<Locale, TranslationDictionary> = {
     mapStatusOutdated: 'Outdated (Page Content Changed)',
     mapStatusInvalid: 'Invalid Map Package',
     mapStatusUnknown: 'Unknown / Unverified',
+    remediationBestEffortHint: 'Best-effort mode: safe enhancements apply only to exact unique DOM matches.',
+    remediationOutdatedHint: 'Auto-remediation is disabled because page content changed since the last scan.',
     landmarksNavTitle: 'Landmark Quick Navigation',
     jumpToLandmark: 'Jump to',
     landmarkNavigated: 'Navigated to landmark',

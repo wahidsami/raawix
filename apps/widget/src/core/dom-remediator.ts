@@ -112,6 +112,77 @@ export class DomRemediator {
   }
 
   /**
+   * Counts how many items in the current AssistiveMap can actually be safely
+   * remediated on the live DOM (without mutating the DOM).
+   */
+  public getEligibleCount(): number {
+    if (typeof document === 'undefined' || !this.currentMap) {
+      return 0;
+    }
+
+    const eligibleImages = new Set<Element>();
+    const eligibleControls = new Set<Element>();
+
+    if (this.currentMap.imageDescriptions) {
+      const items = Array.isArray(this.currentMap.imageDescriptions)
+        ? this.currentMap.imageDescriptions
+        : Object.values(this.currentMap.imageDescriptions);
+      for (const desc of items) {
+        const res = this.resolveImageTarget(desc, true);
+        if (res.status === 'eligible') {
+          eligibleImages.add(res.element);
+        }
+      }
+    }
+
+    if (this.currentMap.labelOverrides) {
+      const items = Array.isArray(this.currentMap.labelOverrides)
+        ? this.currentMap.labelOverrides
+        : Object.values(this.currentMap.labelOverrides);
+      for (const override of items) {
+        const res = this.resolveControlTarget(override, true);
+        if (res.status === 'eligible') {
+          eligibleControls.add(res.element);
+        }
+      }
+    }
+
+    if (this.currentMap.forms && Array.isArray(this.currentMap.forms)) {
+      for (const formPlan of this.currentMap.forms) {
+        if (formPlan.fields && Array.isArray(formPlan.fields)) {
+          for (const field of formPlan.fields) {
+            const selector = field.selector;
+            if (!selector) continue;
+            try {
+              if (Array.from(eligibleControls).some((el) => el.matches && el.matches(selector))) {
+                continue;
+              }
+            } catch {
+              continue;
+            }
+            const candidate = field.candidateLabel || field.label?.en;
+            if (candidate && (field.remediationEligible ?? true)) {
+              const res = this.resolveControlTarget(
+                {
+                  selector,
+                  ariaLabel: candidate,
+                  confidence: 'high',
+                },
+                true
+              );
+              if (res.status === 'eligible') {
+                eligibleControls.add(res.element);
+              }
+            }
+          }
+        }
+      }
+    }
+
+    return eligibleImages.size + eligibleControls.size;
+  }
+
+  /**
    * Applies validated, safe remediations from the current AssistiveMap
    */
   public apply(): void {
@@ -172,100 +243,102 @@ export class DomRemediator {
     }
   }
 
-  /**
-   * Safely adds alt text to an image that genuinely lacks authored alt text
-   */
-  private remediateImage(desc: any): void {
+  private resolveImageTarget(
+    desc: any,
+    includeCurrentlyRemediated = false
+  ):
+    | { status: 'eligible'; element: Element; value: string }
+    | { status: 'skipped'; skipReason: DetailedRemediationRecord['skipReason']; confidence?: string | number }
+    | { status: 'ignore' } {
     if (!desc || !desc.selector) {
-      return;
+      return { status: 'ignore' };
     }
 
     const altText = desc.alt || desc.description;
     if (!altText || typeof altText !== 'string') {
-      return;
+      return { status: 'ignore' };
     }
 
     // Require high or medium confidence; reject low confidence (< 0.65)
     if (!isSufficientConfidence(desc.confidence)) {
-      this.detailedRecords.push({
-        selector: desc.selector,
-        attribute: 'alt',
+      return {
         status: 'skipped',
         skipReason: 'low_confidence',
         confidence: desc.confidence,
-      });
-      return;
+      };
     }
 
     const cleanAlt = altText.trim();
     if (!cleanAlt) {
-      return;
+      return { status: 'ignore' };
     }
 
     let elements: NodeListOf<Element>;
     try {
       elements = document.querySelectorAll(desc.selector);
     } catch {
-      // Invalid CSS selector in map data
-      this.detailedRecords.push({
-        selector: desc.selector,
-        attribute: 'alt',
-        status: 'skipped',
-        skipReason: 'invalid_selector',
-      });
-      return;
+      return { status: 'skipped', skipReason: 'invalid_selector' };
     }
 
     // SAFETY RULE: Require unambiguous single target.
     if (elements.length === 0) {
-      this.detailedRecords.push({
-        selector: desc.selector,
-        attribute: 'alt',
-        status: 'skipped',
-        skipReason: 'element_not_found',
-      });
-      return;
+      return { status: 'skipped', skipReason: 'element_not_found' };
     }
 
     if (elements.length > 1) {
-      this.detailedRecords.push({
-        selector: desc.selector,
-        attribute: 'alt',
-        status: 'skipped',
-        skipReason: 'ambiguous_selector',
-      });
-      return;
+      return { status: 'skipped', skipReason: 'ambiguous_selector' };
     }
 
     const img = elements[0];
     if (!(img instanceof HTMLImageElement || img.tagName.toLowerCase() === 'img')) {
-      return;
+      return { status: 'ignore' };
     }
 
     // Do NOT remediate elements inside the widget itself
     if (img.closest('raawi-accessibility-widget')) {
-      this.detailedRecords.push({
-        selector: desc.selector,
-        attribute: 'alt',
-        status: 'skipped',
-        skipReason: 'inside_widget',
-      });
-      return;
+      return { status: 'skipped', skipReason: 'inside_widget' };
     }
 
     // SEMANTIC PRESERVATION:
     // 1. If alt attribute is present and empty (alt=""), it is intentionally decorative. PRESERVE IT!
     // 2. If alt attribute is present and non-empty, the author provided text. PRESERVE IT!
     if (img.hasAttribute('alt')) {
-      const currentAlt = img.getAttribute('alt');
+      const remediatedByUs =
+        includeCurrentlyRemediated &&
+        this.records.some((r) => r.element === img && r.attribute === 'alt');
+      if (!remediatedByUs) {
+        const currentAlt = img.getAttribute('alt');
+        return {
+          status: 'skipped',
+          skipReason: currentAlt === '' ? 'decorative_image' : 'has_authored_alt',
+        };
+      }
+    }
+
+    return { status: 'eligible', element: img, value: cleanAlt };
+  }
+
+  /**
+   * Safely adds alt text to an image that genuinely lacks authored alt text
+   */
+  private remediateImage(desc: any): void {
+    const res = this.resolveImageTarget(desc, false);
+    if (res.status === 'ignore') {
+      return;
+    }
+
+    if (res.status === 'skipped') {
       this.detailedRecords.push({
         selector: desc.selector,
         attribute: 'alt',
         status: 'skipped',
-        skipReason: currentAlt === '' ? 'decorative_image' : 'has_authored_alt',
+        skipReason: res.skipReason,
+        ...(res.confidence !== undefined ? { confidence: res.confidence } : {}),
       });
       return;
     }
+
+    const { element: img, value: cleanAlt } = res;
 
     // Image genuinely has no alt attribute: safe to remediate
     const originalValue = null;
@@ -288,98 +361,97 @@ export class DomRemediator {
     });
   }
 
-  /**
-   * Safely adds aria-label to an interactive control that lacks an accessible name
-   */
-  private remediateControlLabel(override: any): void {
+  private resolveControlTarget(
+    override: any,
+    includeCurrentlyRemediated = false
+  ):
+    | { status: 'eligible'; element: HTMLElement; value: string }
+    | { status: 'skipped'; skipReason: DetailedRemediationRecord['skipReason']; confidence?: string | number }
+    | { status: 'ignore' } {
     if (!override || !override.selector) {
-      return;
+      return { status: 'ignore' };
     }
 
     const labelText = override.ariaLabel || override.label || override.newLabel;
     if (!labelText || typeof labelText !== 'string') {
-      return;
+      return { status: 'ignore' };
     }
 
     // Require high or medium confidence; reject low confidence (< 0.65)
     if (!isSufficientConfidence(override.confidence)) {
-      this.detailedRecords.push({
-        selector: override.selector,
-        attribute: 'aria-label',
+      return {
         status: 'skipped',
         skipReason: 'low_confidence',
         confidence: override.confidence,
-      });
-      return;
+      };
     }
 
     const cleanLabel = labelText.trim();
     if (!cleanLabel) {
-      return;
+      return { status: 'ignore' };
     }
 
     let elements: NodeListOf<Element>;
     try {
       elements = document.querySelectorAll(override.selector);
     } catch {
-      // Invalid CSS selector
-      this.detailedRecords.push({
-        selector: override.selector,
-        attribute: 'aria-label',
-        status: 'skipped',
-        skipReason: 'invalid_selector',
-      });
-      return;
+      return { status: 'skipped', skipReason: 'invalid_selector' };
     }
 
     // SAFETY RULE: Require unambiguous single target
     if (elements.length === 0) {
-      this.detailedRecords.push({
-        selector: override.selector,
-        attribute: 'aria-label',
-        status: 'skipped',
-        skipReason: 'element_not_found',
-      });
-      return;
+      return { status: 'skipped', skipReason: 'element_not_found' };
     }
 
     if (elements.length > 1) {
-      this.detailedRecords.push({
-        selector: override.selector,
-        attribute: 'aria-label',
-        status: 'skipped',
-        skipReason: 'ambiguous_selector',
-      });
-      return;
+      return { status: 'skipped', skipReason: 'ambiguous_selector' };
     }
 
     const el = elements[0];
     if (!(el instanceof HTMLElement)) {
-      return;
+      return { status: 'ignore' };
     }
 
     // Do NOT remediate elements inside the widget
     if (el.closest('raawi-accessibility-widget')) {
-      this.detailedRecords.push({
-        selector: override.selector,
-        attribute: 'aria-label',
-        status: 'skipped',
-        skipReason: 'inside_widget',
-      });
-      return;
+      return { status: 'skipped', skipReason: 'inside_widget' };
     }
 
     // ACCESSIBLE NAME VERIFICATION:
     // Only apply if the control genuinely lacks an accessible name
     if (this.hasAuthoredAccessibleName(el)) {
+      const remediatedByUs =
+        includeCurrentlyRemediated &&
+        this.records.some((r) => r.element === el && r.attribute === 'aria-label');
+      if (!remediatedByUs) {
+        return { status: 'skipped', skipReason: 'already_labeled' };
+      }
+    }
+
+    return { status: 'eligible', element: el, value: cleanLabel };
+  }
+
+  /**
+   * Safely adds aria-label to an interactive control that lacks an accessible name
+   */
+  private remediateControlLabel(override: any): void {
+    const res = this.resolveControlTarget(override, false);
+    if (res.status === 'ignore') {
+      return;
+    }
+
+    if (res.status === 'skipped') {
       this.detailedRecords.push({
         selector: override.selector,
         attribute: 'aria-label',
         status: 'skipped',
-        skipReason: 'already_labeled',
+        skipReason: res.skipReason,
+        ...(res.confidence !== undefined ? { confidence: res.confidence } : {}),
       });
       return;
     }
+
+    const { element: el, value: cleanLabel } = res;
 
     const originalValue = el.hasAttribute('aria-label') ? el.getAttribute('aria-label') : null;
     el.setAttribute('aria-label', cleanLabel);
