@@ -13,6 +13,7 @@ import { auditLogger } from '../audit/logger.js';
 import { config } from '../config.js';
 import { resolve, normalize } from 'node:path';
 import { scanEventEmitter } from '../events/scan-events.js';
+import { scanProgressTracker } from '../services/scan-progress.js';
 import { resolveScanPipeline } from '../scan-pipeline.js';
 import type { ResolvedScanPipeline } from '@raawi-x/core';
 
@@ -85,6 +86,7 @@ export class BFSCrawler {
 
     // Emit crawl_discovered for seed URL so it appears in the tree
     if (this.scanId) {
+      void scanProgressTracker.markDiscovered(this.scanId, normalizedSeed);
       scanEventEmitter.emitEvent(this.scanId, {
         type: 'crawl_discovered',
         scanId: this.scanId,
@@ -241,6 +243,9 @@ export class BFSCrawler {
     }
 
     console.log(`[CRAWL] Crawl complete. Total pages: ${this.pages.length}, Queue remaining: ${this.queue.length}`);
+    if (this.scanId) {
+      await scanProgressTracker.closeDiscovery(this.scanId);
+    }
     await this.pageCapture.close();
 
     const successfulPages = this.pages.filter((p) => p.status === 'success').length;
@@ -456,12 +461,16 @@ export class BFSCrawler {
         status: 'failed',
         error: `URL hostname ${urlHostname} does not match seed hostname ${this.seedHostname}`,
       });
+      if (this.scanId) {
+        await scanProgressTracker.markPageSkipped(this.scanId, url);
+      }
       return;
     }
 
     // B1) Emit page_started event
     const pageNumber = ++this.pageCounter;
     if (this.scanId) {
+      await scanProgressTracker.markPageActive(this.scanId, url);
       scanEventEmitter.emitEvent(this.scanId, {
         type: 'page_started',
         scanId: this.scanId,
@@ -504,6 +513,14 @@ export class BFSCrawler {
     );
 
     this.pages.push(pageResult);
+
+    if (this.scanId) {
+      if (pageResult.status === 'success') {
+        await scanProgressTracker.markPageCompleted(this.scanId, url, pageResult.timings?.totalMs);
+      } else {
+        await scanProgressTracker.markPageFailed(this.scanId, url, pageResult.timings?.totalMs);
+      }
+    }
 
     // Upsert page in database
     if (this.scanId && pageResult.status === 'success') {
@@ -603,6 +620,7 @@ export class BFSCrawler {
 
             // B1) Emit crawl_discovered event
             if (this.scanId) {
+              void scanProgressTracker.markDiscovered(this.scanId, normalizedLink);
               scanEventEmitter.emitEvent(this.scanId, {
                 type: 'crawl_discovered',
                 scanId: this.scanId,

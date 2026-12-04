@@ -30,6 +30,7 @@ import {
   saveManualCheckpoint,
 } from './utils/manual-checkpoint-history.js';
 import { saveAuthScanContext } from './utils/auth-scan-context.js';
+import { scanProgressTracker } from './services/scan-progress.js';
 
 /**
  * Strict scan state machine: queued -> running -> paused|completed|failed|canceled
@@ -43,6 +44,7 @@ interface Job {
   scanRun?: ScanRun;
   manualCheckpoint?: ManualCheckpoint;
   remainingSelectedUrls?: string[];
+  attempt?: number;
   startedAt?: string;
   completedAt?: string;
   canceledAt?: string;
@@ -134,6 +136,8 @@ export class JobQueue {
         pageCounter++;
         logger.info(`Scanning page ${pageCounter}/${startingPageNumber - 1 + urls.length}: ${url}`, { scanId });
 
+        await scanProgressTracker.markPageActive(scanId, url);
+
         scanEventEmitter.emitEvent(scanId, {
           type: 'page_started',
           scanId,
@@ -173,6 +177,11 @@ export class JobQueue {
         );
 
         pages.push(pageResult);
+        if (pageResult.status === 'success') {
+          await scanProgressTracker.markPageCompleted(scanId, url, pageResult.timings?.totalMs);
+        } else {
+          await scanProgressTracker.markPageFailed(scanId, url, pageResult.timings?.totalMs);
+        }
 
         if (scanId) {
           try {
@@ -248,6 +257,7 @@ export class JobQueue {
           timings: { totalMs: config.quotas.sequentialPageTimeoutMs },
         };
         pages.push(failedPage);
+        await scanProgressTracker.markPageFailed(scanId, url, failedPage.timings?.totalMs);
         await this.saveFailedPageArtifact(outputDir, pageCounter, url, errorMessage, failedPage.timings);
 
         try {
@@ -649,6 +659,7 @@ export class JobQueue {
     job.manualCheckpoint = undefined;
     job.remainingSelectedUrls = [];
     await scanRepository.updateScanStatus(scanId, 'running', undefined);
+    await scanProgressTracker.setPhase(scanId, 'scanning');
 
     void (async () => {
       try {
@@ -675,6 +686,7 @@ export class JobQueue {
           job.remainingSelectedUrls = remainingUrls.slice(Math.max(0, sequentialResult.manualCheckpoint.pageNumber - startPageNumber + 1));
           this.transitionState(job, 'paused', logger);
           this.running.delete(scanId);
+          await scanProgressTracker.setPhase(scanId, 'paused');
           await this.flushPartialResultsAfterPause(
             scanId,
             seedUrl,
@@ -687,6 +699,7 @@ export class JobQueue {
           return;
         }
 
+        await scanProgressTracker.setPhase(scanId, 'finalizing');
         const finalScanRun = await this.reportGenerator.generateReport(
           scanId,
           seedUrl,
@@ -705,6 +718,7 @@ export class JobQueue {
           analysisAgent: pipeline.analysisAgent,
         });
         await scanRepository.updateScanStatus(scanId, 'completed', new Date());
+        await scanProgressTracker.setPhase(scanId, 'completed');
         await clearManualCheckpoint(outputDir);
 
         this.running.delete(scanId);
@@ -766,6 +780,7 @@ export class JobQueue {
         analysisAgent: pipeline.analysisAgent,
       });
       await scanRepository.updateScanStatus(scanId, 'canceled', new Date());
+      await scanProgressTracker.setPhase(scanId, 'canceled');
 
       const { scanEventEmitter } = await import('./events/scan-events.js');
       const fails = scanRun.summary.byStatus.fail;
@@ -1127,6 +1142,15 @@ export class JobQueue {
     // BFS crawling: use default config timeout
     const selectedUrls = (job.request as any).selectedUrls as string[] | undefined;
     const isSequentialScan = selectedUrls && selectedUrls.length > 0;
+    const boundedMaxPages = Math.min(job.request.maxPages || 25, config.quotas.maxPagesHardLimit);
+    await scanProgressTracker.initScan(scanId, {
+      startedAt: job.startedAt,
+      maxPages: boundedMaxPages,
+      concurrency: isSequentialScan ? 1 : 2,
+      selectedUrls: isSequentialScan ? selectedUrls : undefined,
+      attempt: (job as any).attempt ?? 1,
+      phase: isSequentialScan ? 'scanning' : 'discovering',
+    });
     const timeoutMs = isSequentialScan
       ? Math.max(
           selectedUrls.length * config.quotas.sequentialPageTimeoutMs + 120000,
@@ -1416,6 +1440,7 @@ export class JobQueue {
         logger.info('Pausing scan for manual checkpoint', { scanId, checkpoint: manualCheckpoint });
         this.transitionState(job, 'paused', logger);
         this.running.delete(scanId);
+        await scanProgressTracker.setPhase(scanId, 'paused');
         await this.flushPartialResultsAfterPause(
           scanId,
           seedUrl,
@@ -1433,6 +1458,7 @@ export class JobQueue {
       // Step 3: Invoke canonical rule engine via ReportGenerator
       // ReportGenerator loads artifacts and runs rules
       logger.info('Generating report', { scanId });
+      await scanProgressTracker.setPhase(scanId, 'finalizing');
       const finalScanRun = await this.reportGenerator.generateReport(
         scanId,
         seedUrl,
@@ -1456,6 +1482,7 @@ export class JobQueue {
           analysisAgent: pipeline.analysisAgent,
         });
         await scanRepository.updateScanStatus(scanId, 'canceled', new Date());
+      await scanProgressTracker.setPhase(scanId, 'canceled');
 
         const { scanEventEmitter } = await import('./events/scan-events.js');
         const fails = finalScanRun.summary.byStatus.fail;
@@ -1495,6 +1522,7 @@ export class JobQueue {
         analysisAgent: pipeline.analysisAgent,
       });
       await scanRepository.updateScanStatus(scanId, 'completed', new Date());
+      await scanProgressTracker.setPhase(scanId, 'completed');
       await clearManualCheckpoint(outputDir);
 
       // Clean up pageCapture reference
@@ -1569,6 +1597,7 @@ export class JobQueue {
 
       // Update scan status in database (only if not canceled)
       await scanRepository.updateScanStatus(scanId, 'failed', new Date());
+      await scanProgressTracker.setPhase(scanId, 'failed');
 
       // Emit error event to UI
       try {

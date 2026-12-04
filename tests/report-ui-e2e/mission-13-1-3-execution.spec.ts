@@ -223,7 +223,7 @@ test.describe('Mission 13.1.3 — Scan Identity & Execution Workspace Verificati
     expect(capturedStartBody?.name).toBe('Q4 Portal Audit');
 
     // 3. Queued Execution Workspace (NOT completed report)
-    await expect(page.getByText(/queued for execution/i)).toBeVisible();
+    await expect(page.getByText(/queued for execution/i).first()).toBeVisible();
     await expect(page.getByText('N/A')).toHaveCount(0);
 
     // 4. Polls to Running (2 pages, 0 remaining -> Evaluating & Finalizing active), survives transient 500 warning, then transitions to Completed report
@@ -280,7 +280,7 @@ test.describe('Mission 13.1.3 — Scan Identity & Execution Workspace Verificati
       detailSequence: [{ body: buildUnifiedReportPayload('scan_canceled_1', 'canceled', 1) }],
     });
     await page.goto(`http://127.0.0.1:${serverPort}/scans/scan_canceled_1`, { waitUntil: 'networkidle' });
-    await expect(page.getByText(/scan canceled/i)).toBeVisible();
+    await expect(page.getByText(/scan canceled/i).first()).toBeVisible();
     await expect(page.locator('[data-stage-id="evaluating"]')).toHaveAttribute('data-stage-state', 'canceled');
   });
 });

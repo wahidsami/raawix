@@ -2,6 +2,8 @@ import { Router, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { scanEventEmitter } from '../events/scan-events.js';
 import { config } from '../config.js';
+import { progressPubSubChannel, scanProgressTracker, type ScanProgressSnapshot } from '../services/scan-progress.js';
+import { createRedisConnection } from '../queue/redis-connection.js';
 
 const router: Router = Router();
 
@@ -64,18 +66,49 @@ router.get('/scans/:scanId/events', async (req: Request, res: Response) => {
   // Send initial connection message
   res.write(`data: ${JSON.stringify({ type: 'connected', scanId, timestamp: new Date().toISOString() })}\n\n`);
 
+  let lastProgressSeq = -1;
+  const writeProgressIfNewer = (snapshot: ScanProgressSnapshot) => {
+    if (snapshot.sequence <= lastProgressSeq) return;
+    lastProgressSeq = snapshot.sequence;
+    res.write(
+      `data: ${JSON.stringify({
+        type: 'scan_progress',
+        scanId,
+        progress: snapshot,
+        timestamp: snapshot.updatedAt,
+      })}\n\n`
+    );
+  };
+
+  // Send authoritative progress snapshot from Redis on connect/reconnect
+  try {
+    const initialSnapshot = await scanProgressTracker.getSnapshot(scanId);
+    if (initialSnapshot) {
+      writeProgressIfNewer(initialSnapshot);
+    }
+  } catch {
+    // Non-fatal; polling will also hydrate
+  }
+
   // Send stored events (for late subscribers)
   const storedEvents = scanEventEmitter.getStoredEvents(scanId);
   for (const event of storedEvents) {
-    res.write(`data: ${JSON.stringify(event)}\n\n`);
+    if (event.type === 'scan_progress') {
+      writeProgressIfNewer(event.progress);
+    } else {
+      res.write(`data: ${JSON.stringify(event)}\n\n`);
+    }
   }
 
-  // Listen for new events
+  // Listen for new in-process events
   const eventHandler = (event: any) => {
     try {
-      res.write(`data: ${JSON.stringify(event)}\n\n`);
-    } catch (error) {
-      // Client disconnected, stop sending
+      if (event?.type === 'scan_progress' && event.progress) {
+        writeProgressIfNewer(event.progress);
+      } else {
+        res.write(`data: ${JSON.stringify(event)}\n\n`);
+      }
+    } catch {
       scanEventEmitter.removeListener(`scan-${scanId}`, eventHandler);
       res.end();
     }
@@ -83,9 +116,33 @@ router.get('/scans/:scanId/events', async (req: Request, res: Response) => {
 
   scanEventEmitter.on(`scan-${scanId}`, eventHandler);
 
+  // Also subscribe to Redis Pub/Sub so separate BullMQ worker processes stream live progress
+  let pubSubClient: ReturnType<typeof createRedisConnection> | null = null;
+  const channel = progressPubSubChannel(scanId);
+  try {
+    pubSubClient = createRedisConnection();
+    pubSubClient.subscribe(channel).catch(() => {});
+    pubSubClient.on('message', (msgChannel, payload) => {
+      if (msgChannel !== channel) return;
+      try {
+        const snapshot = JSON.parse(payload) as ScanProgressSnapshot;
+        writeProgressIfNewer(snapshot);
+      } catch {
+        // Ignore malformed pubsub message
+      }
+    });
+  } catch {
+    pubSubClient = null;
+  }
+
   // Clean up on client disconnect
   req.on('close', () => {
     scanEventEmitter.removeListener(`scan-${scanId}`, eventHandler);
+    if (pubSubClient) {
+      pubSubClient.unsubscribe(channel).catch(() => {});
+      pubSubClient.disconnect();
+      pubSubClient = null;
+    }
     res.end();
   });
 

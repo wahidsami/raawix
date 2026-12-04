@@ -21,6 +21,12 @@ import {
 } from '../utils/scan-tree';
 import { formatSimpleActivityEvent } from '../utils/scan-events-i18n';
 import {
+  formatEtaLabel,
+  mergeProgressSnapshot,
+  resolveEffectiveProgressPercent,
+  type ScanProgressSnapshot,
+} from '../utils/scan-progress';
+import {
   Activity,
   XCircle,
   CheckCircle2,
@@ -71,6 +77,7 @@ export interface ExecutionScanDetail {
     message?: string;
     pageUrl?: string;
   } | null;
+  progress?: ScanProgressSnapshot | null;
 }
 
 interface ScanExecutionWorkspaceProps {
@@ -257,6 +264,14 @@ export function ScanExecutionWorkspace({
   );
   const [rawEvents, setRawEvents] = useState<RawScanEventInput[]>([]);
   const [sseError, setSseError] = useState<string | null>(null);
+  const [liveProgress, setLiveProgress] = useState<ScanProgressSnapshot | null>(scanDetail.progress ?? null);
+
+  // Hydrate / merge authoritative snapshot from polling detail API
+  useEffect(() => {
+    if (scanDetail.progress) {
+      setLiveProgress((prev) => mergeProgressSnapshot(prev, scanDetail.progress));
+    }
+  }, [scanDetail.progress]);
 
   // Page tree UI state
   const [expandedUrls, setExpandedUrls] = useState<Record<string, boolean>>({});
@@ -292,10 +307,14 @@ export function ScanExecutionWorkspace({
       };
       es.onmessage = (msg) => {
         try {
-          const ev = JSON.parse(msg.data) as RawScanEventInput;
+          const ev = JSON.parse(msg.data) as RawScanEventInput & { progress?: ScanProgressSnapshot };
           if (!ev || !ev.type) return;
           if (ev.type === 'connected') {
             setSseState('connected');
+            return;
+          }
+          if (ev.type === 'scan_progress' && ev.progress) {
+            setLiveProgress((prev) => mergeProgressSnapshot(prev, ev.progress));
             return;
           }
 
@@ -369,9 +388,37 @@ export function ScanExecutionWorkspace({
 
   const pagesPersisted = scanDetail.pages?.length ?? 0;
   const pagesCompletedFromEvents = flatNodes.filter((n) => n.status === 'completed').length;
-  const pagesCompleted = Math.max(pagesPersisted, pagesCompletedFromEvents);
-  const pagesDiscovered = Math.max(flatNodes.length, pagesCompleted);
-  const pagesPending = Math.max(0, pagesDiscovered - pagesCompleted);
+  const pagesCompleted = liveProgress
+    ? Math.max(liveProgress.completedPages, pagesPersisted)
+    : Math.max(pagesPersisted, pagesCompletedFromEvents);
+  const pagesDiscovered = liveProgress
+    ? Math.max(liveProgress.discoveredPages, flatNodes.length, pagesCompleted)
+    : Math.max(flatNodes.length, pagesCompleted);
+  const pagesPending = liveProgress
+    ? liveProgress.queuedPages
+    : Math.max(0, pagesDiscovered - pagesCompleted);
+
+  const effectivePercent = resolveEffectiveProgressPercent(status, liveProgress);
+  const etaLabel = formatEtaLabel(status, liveProgress, t);
+  const activePhase = liveProgress?.phase || (status as any);
+  const phaseDisplayLabel =
+    activePhase === 'discovering'
+      ? t('scanExecution.phaseDiscovering')
+      : activePhase === 'finalizing'
+        ? t('scanExecution.phaseFinalizing')
+        : activePhase === 'evaluating'
+          ? t('scanExecution.phaseEvaluating')
+          : activePhase === 'completed' || status === 'completed'
+            ? t('scanExecution.phaseCompleted')
+            : activePhase === 'failed' || status === 'failed'
+              ? t('scanExecution.phaseFailed')
+              : activePhase === 'canceled' || status === 'canceled'
+                ? t('scanExecution.phaseCanceled')
+                : activePhase === 'paused' || status === 'paused'
+                  ? t('scanExecution.phasePaused')
+                  : activePhase === 'queued'
+                    ? t('scanExecution.phaseQueued')
+                    : t('scanExecution.phaseScanning');
 
   const websiteLabel = getScanWebsiteLabel(scanDetail, locale) || scanDetail.seedUrl;
   const scanDisplayName = getScanDisplayName(scanDetail, locale);
@@ -669,6 +716,85 @@ export function ScanExecutionWorkspace({
         </div>
       </div>
 
+      {/* Live Scan Progress & ETA */}
+      <div className="bg-card border border-border rounded-lg p-5 space-y-3" data-testid="scan-progress-panel">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-semibold text-foreground">{phaseDisplayLabel}</span>
+            {liveProgress && liveProgress.failedPages > 0 && (
+              <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-status-danger-bg text-status-danger-fg ring-1 ring-status-danger-border">
+                {t('scanExecution.failedCountLabel', { count: liveProgress.failedPages })}
+              </span>
+            )}
+            {liveProgress && liveProgress.skippedPages > 0 && (
+              <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-status-neutral-bg text-status-neutral-fg ring-1 ring-status-neutral-border">
+                {t('scanExecution.skippedCountLabel', { count: liveProgress.skippedPages })}
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-3 text-sm">
+            <span className="text-muted-foreground">
+              {liveProgress?.totalPages !== null && liveProgress?.totalPages !== undefined
+                ? t('scanExecution.pagesOfTotal', {
+                    completed: liveProgress.completedPages + liveProgress.failedPages + liveProgress.skippedPages,
+                    total: liveProgress.totalPages,
+                  })
+                : t('scanExecution.pagesDiscoveredSoFar', { count: pagesDiscovered })}
+            </span>
+            {effectivePercent !== null && (
+              <span className="font-bold font-mono text-foreground" dir="ltr">
+                {effectivePercent}%
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div
+          role="progressbar"
+          aria-label={t('scanExecution.progressTitle')}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={effectivePercent ?? undefined}
+          className="w-full h-2.5 rounded-full bg-muted overflow-hidden"
+        >
+          {effectivePercent === null ? (
+            <div className="h-full w-2/5 rounded-full bg-primary/80 animate-pulse motion-reduce:animate-none" />
+          ) : (
+            <div
+              className={`h-full rounded-full transition-all duration-300 ${
+                status === 'failed'
+                  ? 'bg-destructive'
+                  : status === 'canceled'
+                    ? 'bg-amber-500'
+                    : 'bg-primary'
+              }`}
+              style={{ width: `${effectivePercent}%` }}
+            />
+          )}
+        </div>
+
+        {etaLabel && (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5">
+              <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{etaLabel}</span>
+            </span>
+            {liveProgress && liveProgress.totalPages !== null && (
+              <span>
+                {t('scanExecution.etaConfidenceLabel')}:{' '}
+                <strong className="text-foreground">
+                  {liveProgress.estimateConfidence === 'high'
+                    ? t('scanExecution.etaConfidenceHigh')
+                    : liveProgress.estimateConfidence === 'medium'
+                      ? t('scanExecution.etaConfidenceMedium')
+                      : t('scanExecution.etaConfidenceLow')}
+                </strong>
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+
       {/* Real Execution Metrics */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-card border border-border rounded-lg p-5">
@@ -817,6 +943,30 @@ export function ScanExecutionWorkspace({
                 </div>
               </div>
             </div>
+            {liveProgress && (
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs mt-3">
+                <div className="p-2.5 rounded bg-muted/30 border border-border/60">
+                  <div className="text-muted-foreground">{t('scanExecution.activePagesLabel')}</div>
+                  <div className="font-bold mt-0.5">{liveProgress.activePages}</div>
+                </div>
+                <div className="p-2.5 rounded bg-muted/30 border border-border/60">
+                  <div className="text-muted-foreground">{t('scanExecution.queuedPagesLabel')}</div>
+                  <div className="font-bold mt-0.5">{liveProgress.queuedPages}</div>
+                </div>
+                <div className="p-2.5 rounded bg-muted/30 border border-border/60">
+                  <div className="text-muted-foreground">{t('scanExecution.failedPagesLabel')}</div>
+                  <div className="font-bold mt-0.5">{liveProgress.failedPages}</div>
+                </div>
+                <div className="p-2.5 rounded bg-muted/30 border border-border/60">
+                  <div className="text-muted-foreground">{t('scanExecution.skippedPagesLabel')}</div>
+                  <div className="font-bold mt-0.5">{liveProgress.skippedPages}</div>
+                </div>
+                <div className="p-2.5 rounded bg-muted/30 border border-border/60">
+                  <div className="text-muted-foreground">{t('scanExecution.progressSequence')}</div>
+                  <div className="font-mono font-bold mt-0.5" dir="ltr">#{liveProgress.sequence}</div>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Page Discovery Tree + Selected Page Inspector */}

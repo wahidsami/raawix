@@ -48,6 +48,7 @@ import {
 import { loadAuthScanContext } from '../utils/auth-scan-context.js';
 import { loadRaawiExecutionPageSummaries } from '../utils/raawi-execution-summary.js';
 import { buildUnifiedScanReport, type UnifiedReportSourceScan } from '../services/unified-report-builder.js';
+import { scanProgressTracker } from '../services/scan-progress.js';
 
 const router: Router = Router();
 
@@ -443,6 +444,8 @@ router.get('/:scanId/detail', requireAuth, async (req: Request, res: Response) =
       agentPageSummaries: agentSummariesForUnified,
     });
 
+    const progress = await scanProgressTracker.getSnapshot(scanId);
+
     const response = {
       scanId: scan.scanId,
       name: (scan as any).name ?? null,
@@ -454,6 +457,7 @@ router.get('/:scanId/detail', requireAuth, async (req: Request, res: Response) =
       status: scan.status,
       startedAt: scan.startedAt.toISOString(),
       completedAt: scan.completedAt?.toISOString(),
+      progress,
       entity: scan.entity,
       property: scan.property,
       summary: {

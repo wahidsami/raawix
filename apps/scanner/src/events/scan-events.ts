@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events';
+import { scanProgressTracker, type ScanProgressSnapshot } from '../services/scan-progress.js';
 
 export type ScanEventType =
   | 'crawl_discovered'
@@ -6,6 +7,7 @@ export type ScanEventType =
   | 'screenshot_ready'
   | 'layer_status'
   | 'page_done'
+  | 'scan_progress'
   | 'scan_done'
   | 'scan_canceled'
   | 'agent_started'
@@ -187,12 +189,20 @@ export interface ScanErrorEvent {
   timestamp: string;
 }
 
+export interface ScanProgressEvent {
+  type: 'scan_progress';
+  scanId: string;
+  progress: ScanProgressSnapshot;
+  timestamp: string;
+}
+
 export type ScanEvent =
   | CrawlDiscoveredEvent
   | PageStartedEvent
   | ScreenshotReadyEvent
   | LayerStatusEvent
   | PageDoneEvent
+  | ScanProgressEvent
   | ScanDoneEvent
   | ScanCanceledEvent
   | AgentStartedEvent
@@ -247,4 +257,13 @@ class ScanEventEmitter extends EventEmitter {
 }
 
 export const scanEventEmitter = new ScanEventEmitter();
+
+scanProgressTracker.setOnSnapshot((snapshot) => {
+  scanEventEmitter.emitEvent(snapshot.scanId, {
+    type: 'scan_progress',
+    scanId: snapshot.scanId,
+    progress: snapshot,
+    timestamp: snapshot.updatedAt,
+  });
+});
 

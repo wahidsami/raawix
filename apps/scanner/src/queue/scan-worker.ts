@@ -5,6 +5,7 @@ import { StructuredLogger } from '../utils/logger.js';
 import { isJobCanceled, clearCancellationFlag } from './cancel-manager.js';
 import { scanRepository } from '../db/scan-repository.js';
 import { config } from '../config.js';
+import { scanProgressTracker } from '../services/scan-progress.js';
 // We will need to pull in the actual crawling logic. For now, we stub it 
 // or import JobQueue to handle the processing part.
 
@@ -44,10 +45,13 @@ export function createWorker() {
             id: scanId,
             request,
             status: 'queued',
+            attempt: job.attemptsMade + 1,
             ttl: Date.now() + config.quotas.maxRuntimeMs + 5 * 60 * 1000,
           };
           // Cast to any to access private queue
           (jobQueue as any).queue.push(legacyJob);
+        } else {
+          (legacyJob as any).attempt = job.attemptsMade + 1;
         }
 
         // Apply cancellation flag dynamically so executeJob observes it
@@ -92,6 +96,7 @@ export function createWorker() {
     try {
       // Update PostgreSQL to explicitly mark it failed
       await scanRepository.updateScanStatus(scanId, 'failed');
+      await scanProgressTracker.setPhase(scanId, 'failed');
     } catch (dbError) {
       logger.error('Failed to update terminal failure state in database', {
         scanId,
