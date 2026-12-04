@@ -414,9 +414,14 @@ export default function EntityDetailPage() {
   const fetchEntityScans = async () => {
     if (!id) return;
     try {
-      const response = await apiClient.getScans({ limit: 50 });
-      // Filter scans by entityId (if API supports it, otherwise filter client-side)
-      const filtered = response.scans.filter((scan: any) => scan.entityId === id);
+      const response = await apiClient.getScans({
+        entityId: id,
+        scanContext: 'ENTITY_PROPERTY',
+        limit: 50,
+      });
+      const filtered = response.scans.filter(
+        (scan: any) => scan.entityId === id && scan.scanContext === 'ENTITY_PROPERTY'
+      );
       setEntityScans(filtered);
     } catch (err) {
       console.error('Failed to fetch entity scans:', err);
@@ -447,17 +452,9 @@ export default function EntityDetailPage() {
   const fetchAssistiveMaps = async () => {
     if (!id) return;
     try {
-      const response = await apiClient.getAssistiveMaps();
-      // Filter maps by entity properties
-      if (entity?.properties) {
-        const propertyDomains = entity.properties.map((p: any) => p.domain);
-        const filtered = response.maps.filter((map: any) =>
-          propertyDomains.includes(map.domain)
-        );
-        setAssistiveMaps(filtered);
-      } else {
-        setAssistiveMaps(response.maps);
-      }
+      const response = await apiClient.getAssistiveMaps({ entityId: id });
+      const filtered = response.maps.filter((map: any) => map.entityId === id);
+      setAssistiveMaps(filtered);
     } catch (err) {
       console.error('Failed to fetch assistive maps:', err);
     }

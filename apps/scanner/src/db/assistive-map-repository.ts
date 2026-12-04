@@ -14,7 +14,47 @@ export class AssistiveMapRepository {
   }
 
   /**
-   * Get or create site by domain
+   * Get or create an isolated Site owned by a specific registered Property
+   */
+  async getOrCreateSiteForProperty(
+    domain: string,
+    propertyId: string,
+    entityId: string
+  ): Promise<string | null> {
+    const prisma = await getPrismaClient();
+    if (!prisma) {
+      return null;
+    }
+
+    try {
+      const site = await prisma.site.upsert({
+        where: { propertyId },
+        create: {
+          domain,
+          propertyId,
+          entityId,
+        },
+        update: {
+          domain,
+          entityId,
+          updatedAt: new Date(),
+        },
+      });
+
+      return site.id;
+    } catch (error) {
+      this.logger.error('Failed to get or create property-owned site', {
+        domain,
+        propertyId,
+        entityId,
+        error: error instanceof Error ? error.message : 'Unknown error',
+      });
+      return null;
+    }
+  }
+
+  /**
+   * Get or create site by domain (legacy unbound fallback)
    */
   async getOrCreateSite(domain: string): Promise<string | null> {
     const prisma = await getPrismaClient();
@@ -23,17 +63,23 @@ export class AssistiveMapRepository {
     }
 
     try {
-      const site = await prisma.site.upsert({
-        where: { domain },
-        create: {
-          domain,
-        },
-        update: {
-          updatedAt: new Date(),
-        },
+      const existing = await prisma.site.findFirst({
+        where: { domain, propertyId: null },
       });
 
-      return site.id;
+      if (existing) {
+        const updated = await prisma.site.update({
+          where: { id: existing.id },
+          data: { updatedAt: new Date() },
+        });
+        return updated.id;
+      }
+
+      const created = await prisma.site.create({
+        data: { domain },
+      });
+
+      return created.id;
     } catch (error) {
       this.logger.error('Failed to get or create site', {
         domain,
@@ -167,7 +213,8 @@ export class AssistiveMapRepository {
   async findPageVersionByUrl(
     domain: string,
     requestUrl: string,
-    canonicalUrl: string
+    canonicalUrl: string,
+    propertyId?: string | null
   ): Promise<{ pageVersionId: string; matchedUrl: string; matchConfidence: 'high' | 'medium' | 'low' } | null> {
     const prisma = await getPrismaClient();
     if (!prisma) {
@@ -175,10 +222,13 @@ export class AssistiveMapRepository {
     }
 
     try {
-      // Get site
-      const site = await prisma.site.findUnique({
-        where: { domain },
-      });
+      // Get site (strictly property-scoped when propertyId is known)
+      const site = propertyId
+        ? await prisma.site.findUnique({ where: { propertyId } })
+        : await prisma.site.findFirst({
+            where: { domain },
+            orderBy: { updatedAt: 'desc' },
+          });
 
       if (!site) {
         return null;

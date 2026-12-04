@@ -155,9 +155,20 @@ export class ReportGenerator {
     seedUrl: string,
     startedAt: string,
     completedAt?: string,
-    options?: { generateAssistiveMap?: boolean }
+    options?: {
+      generateAssistiveMap?: boolean;
+      scanContext?: 'ON_THE_FLY' | 'ENTITY_PROPERTY' | 'LEGACY_UNCLASSIFIED';
+      entityId?: string | null;
+      propertyId?: string | null;
+    }
   ): Promise<ScanRun> {
-    const generateAssistiveMap = options?.generateAssistiveMap !== false;
+    const requestedAssistiveMap = options?.generateAssistiveMap !== false;
+    const authoritativeContext = options?.scanContext ?? 'ON_THE_FLY';
+    const generateAssistiveMap =
+      requestedAssistiveMap &&
+      authoritativeContext === 'ENTITY_PROPERTY' &&
+      Boolean(options?.entityId) &&
+      Boolean(options?.propertyId);
     // Load all page artifacts
     const pages = await this.loadPageArtifacts(scanId);
 
@@ -192,7 +203,17 @@ export class ReportGenerator {
         page.pageFingerprint
       ) {
         try {
-          await this.generateAssistiveMapForPage(page, visionRuleResults, scanId, seedUrl);
+          await this.generateAssistiveMapForPage(
+            page,
+            visionRuleResults,
+            scanId,
+            seedUrl,
+            {
+              scanContext: authoritativeContext,
+              entityId: options?.entityId ?? null,
+              propertyId: options?.propertyId ?? null,
+            }
+          );
           const scanDir = join(this.outputDir, scanId);
           const pageDir = join(scanDir, 'pages', String(page.pageNumber));
           const assistiveMapPath = join(pageDir, 'assistive-model.json');
@@ -499,8 +520,35 @@ export class ReportGenerator {
     page: PageArtifact,
     visionRuleResults: RuleResult[],
     scanId: string,
-    seedUrl: string
+    seedUrl: string,
+    context?: {
+      scanContext?: 'ON_THE_FLY' | 'ENTITY_PROPERTY' | 'LEGACY_UNCLASSIFIED';
+      entityId?: string | null;
+      propertyId?: string | null;
+    }
   ): Promise<void> {
+    // Centralized AssistiveMap generation gate: strictly ENTITY_PROPERTY with verified ownership
+    if (
+      context?.scanContext !== 'ENTITY_PROPERTY' ||
+      !context.entityId ||
+      !context.propertyId
+    ) {
+      console.log(`[L3] Skipping AssistiveMap generation for scan ${scanId}: scanContext=${context?.scanContext ?? 'ON_THE_FLY'}`);
+      return;
+    }
+
+    const { getPrismaClient } = await import('../db/client.js');
+    const prisma = await getPrismaClient();
+    if (prisma) {
+      const property = await prisma.property.findUnique({
+        where: { id: context.propertyId },
+        select: { id: true, entityId: true },
+      });
+      if (!property || property.entityId !== context.entityId) {
+        console.warn(`[L3] Blocked AssistiveMap generation for scan ${scanId}: property/entity ownership mismatch`);
+        return;
+      }
+    }
     // Load vision findings from file if available
     let visionFindings: VisionFinding[] = [];
     if (page.visionPath) {
@@ -552,8 +600,12 @@ export class ReportGenerator {
       const domain = getHostname(seedUrl);
       const fingerprintHash = AMG.computeFingerprintHash(page.pageFingerprint);
 
-      // Get or create site
-      const siteId = await assistiveMapRepository.getOrCreateSite(domain);
+      // Get or create isolated property-owned site
+      const siteId = await assistiveMapRepository.getOrCreateSiteForProperty(
+        domain,
+        context.propertyId,
+        context.entityId
+      );
       if (!siteId) {
         console.warn(`Failed to get/create site for domain: ${domain}`);
         return;

@@ -115,6 +115,7 @@ export default function ScansPage() {
       const response = await apiClient.getScans({
         status: filters.status || undefined,
         hostname: filters.domain || undefined,
+        scanContext: 'ON_THE_FLY',
         dateFrom: filters.dateFrom || undefined,
         dateTo: filters.dateTo || undefined,
         limit: 50,
@@ -149,15 +150,13 @@ export default function ScansPage() {
     e.preventDefault();
     try {
       await apiClient.startScan({
-        entityId: scanFormData.entityId || undefined,
-        propertyId: scanFormData.propertyId || undefined,
         seedUrl: scanFormData.seedUrl,
         maxPages: scanFormData.maxPages,
         maxDepth: scanFormData.maxDepth,
         scanPipeline: {
           layer1: true,
           layer2: true,
-          layer3: true,
+          layer3: false,
           analysisAgent: true,
           screenshotMode: 'full',
         },
@@ -295,15 +294,6 @@ export default function ScansPage() {
         title={t('scans.title')}
         description={t('scans.subtitle')}
         breadcrumbs={[{ label: t('nav.overview'), to: '/' }, { label: t('nav.scans') }]}
-        secondaryActions={
-          <button
-            type="button"
-            onClick={() => setShowStartScanModal(true)}
-            className="text-sm text-muted-foreground hover:text-foreground underline underline-offset-2 px-2 py-1.5"
-          >
-            {t('scans.advancedStartHere')}
-          </button>
-        }
         actions={
           <button
             type="button"

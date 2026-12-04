@@ -13,6 +13,14 @@ datasource db {
   schemas           = ["public"]
 }
 
+enum ScanContext {
+  ON_THE_FLY
+  ENTITY_PROPERTY
+  LEGACY_UNCLASSIFIED
+
+  @@schema("public")
+}
+
 model Entity {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   code      String   @unique // Immutable identifier for widget integration (e.g., GOV-000123, RAAWI-6CHAR)
@@ -154,6 +162,7 @@ model Scan {
   entity     Entity?  @relation(fields: [entityId], references: [id], onDelete: SetNull)
   propertyId String?  @db.Uuid
   property   Property? @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  scanContext ScanContext @default(ON_THE_FLY)
   reportSentAt DateTime?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
@@ -170,6 +179,7 @@ model Scan {
   @@index([wcagVersion])
   @@index([entityId])
   @@index([propertyId])
+  @@index([scanContext])
   @@schema("public")
 }
 
@@ -273,8 +283,8 @@ model AgentFinding {
 
 model Site {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  domain    String   @unique // e.g., "example.com"
-  propertyId String? @db.Uuid
+  domain    String   // e.g., "example.com" (scoped per propertyId for registered properties)
+  propertyId String? @unique @db.Uuid
   property  Property? @relation(fields: [propertyId], references: [id], onDelete: SetNull)
   entityId  String?  @db.Uuid // Denormalized for quick lookups
   createdAt DateTime @default(now())

@@ -60,12 +60,17 @@ export class ScanRepository {
       wcagVersion?: string;
       conformanceLevel?: string;
       rulesetVersion?: string;
+      scanContext?: 'ON_THE_FLY' | 'ENTITY_PROPERTY' | 'LEGACY_UNCLASSIFIED';
     }
   ): Promise<void> {
     const prisma = await getPrismaClient();
     if (!prisma) {
       return; // DB not enabled
     }
+
+    const authoritativeContext =
+      metadata?.scanContext ??
+      (entityId && propertyId ? 'ENTITY_PROPERTY' : !entityId && !propertyId ? 'ON_THE_FLY' : 'LEGACY_UNCLASSIFIED');
 
     try {
       await prisma.scan.upsert({
@@ -79,8 +84,9 @@ export class ScanRepository {
           maxDepth,
           hostname,
           auditMode,
-          entityId: entityId || null,
-          propertyId: propertyId || null,
+          entityId: authoritativeContext === 'ON_THE_FLY' ? null : entityId || null,
+          propertyId: authoritativeContext === 'ON_THE_FLY' ? null : propertyId || null,
+          scanContext: authoritativeContext,
           name: metadata?.name ?? null,
           wcagVersion: metadata?.wcagVersion ?? '2.1',
           conformanceLevel: metadata?.conformanceLevel ?? 'AA',
@@ -92,15 +98,22 @@ export class ScanRepository {
           maxDepth,
           hostname,
           auditMode,
-          entityId: entityId || null,
-          propertyId: propertyId || null,
+          entityId: authoritativeContext === 'ON_THE_FLY' ? null : entityId || null,
+          propertyId: authoritativeContext === 'ON_THE_FLY' ? null : propertyId || null,
+          scanContext: authoritativeContext,
           ...(metadata?.name !== undefined && { name: metadata.name }),
           ...(metadata?.wcagVersion && { wcagVersion: metadata.wcagVersion }),
           ...(metadata?.conformanceLevel && { conformanceLevel: metadata.conformanceLevel }),
           ...(metadata?.rulesetVersion && { rulesetVersion: metadata.rulesetVersion }),
         },
       });
-      this.logger.info('Scan record ensured in database', { scanId, entityId, propertyId, auditMode });
+      this.logger.info('Scan record ensured in database', {
+        scanId,
+        entityId: authoritativeContext === 'ON_THE_FLY' ? null : entityId,
+        propertyId: authoritativeContext === 'ON_THE_FLY' ? null : propertyId,
+        scanContext: authoritativeContext,
+        auditMode,
+      });
     } catch (error) {
       this.logger.error('Failed to upsert scan in database', {
         scanId,

@@ -796,18 +796,21 @@ export default function ScanMonitorModal({ scanId, seedUrl, scanMode = 'domain',
 
       addDebugLog('info', 'Creating scan record for discovery (init)...');
       try {
-        const initResponse = await fetch(`${apiUrl}/api/scans/${scanId}/init`, {
+        const initUrl =
+          entityId && propertyId
+            ? `${apiUrl}/api/entities/${entityId}/properties/${propertyId}/scans/init`
+            : `${apiUrl}/api/scans/${scanId}/init`;
+        const initResponse = await fetch(initUrl, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${token}`,
           },
           body: JSON.stringify({
+            ...(entityId && propertyId ? { scanId } : {}),
             seedUrl,
             maxPages: maxPages || 50,
             maxDepth: maxDepth || 3,
-            entityId,
-            propertyId,
           }),
         });
         if (cancelled) return;
@@ -2196,21 +2199,24 @@ export default function ScanMonitorModal({ scanId, seedUrl, scanMode = 'domain',
 
       // First, create the scan record
       try {
-        const initResponse = await fetch(`${apiUrl}/api/scans/${scanId}/init`, {
+        const initUrl =
+          entityId && propertyId
+            ? `${apiUrl}/api/entities/${entityId}/properties/${propertyId}/scans/init`
+            : `${apiUrl}/api/scans/${scanId}/init`;
+        const initResponse = await fetch(initUrl, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${token}`,
           },
           body: JSON.stringify({
+            ...(entityId && propertyId ? { scanId } : {}),
             seedUrl,
             selectedUrls: Array.from(selectedUrls),
             maxPages: selectedUrls.size,
             maxDepth: maxDepth || 3,
             scanMode, // Pass scan mode to backend
             auditMode,
-            entityId, // Pass entity ID for proper report generation
-            propertyId, // Pass property ID for proper report generation
             authProfileId: canUseSavedAuthProfile && useSavedAuthProfile ? propertyId : undefined,
           }),
         });
@@ -2232,8 +2238,6 @@ export default function ScanMonitorModal({ scanId, seedUrl, scanMode = 'domain',
         maxPages: selectedUrls.size,
         maxDepth: 3,
         auditMode,
-        entityId,
-        propertyId,
         authProfileId: canUseSavedAuthProfile && useSavedAuthProfile ? propertyId : undefined,
         scanPipeline: isRaawiAgentMode
           ? {
@@ -2254,10 +2258,14 @@ export default function ScanMonitorModal({ scanId, seedUrl, scanMode = 'domain',
             },
       };
 
-      console.log('[FRONTEND] Calling /api/scans/start with:', requestPayload);
+      const startUrl =
+        entityId && propertyId
+          ? `${apiUrl}/api/entities/${entityId}/properties/${propertyId}/scans/start`
+          : `${apiUrl}/api/scans/start`;
+      console.log(`[FRONTEND] Calling ${startUrl} with:`, requestPayload);
       addDebugLog('info', `Sending ${requestPayload.selectedUrls.length} selectedUrls to backend`);
 
-      const response = await fetch(`${apiUrl}/api/scans/start`, {
+      const response = await fetch(startUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -2541,12 +2549,12 @@ export default function ScanMonitorModal({ scanId, seedUrl, scanMode = 'domain',
         {banner && (
           <div
             className={`px-4 py-3 border-b text-sm flex items-center justify-between ${banner.tone === 'success'
-              ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-100'
+              ? 'bg-status-success-bg border-status-success-border text-status-success-fg'
               : banner.tone === 'warning'
-                ? 'bg-amber-500/10 border-amber-500/25 text-amber-100'
+                ? 'bg-status-warning-bg border-status-warning-border text-status-warning-fg'
                 : banner.tone === 'error'
-                  ? 'bg-red-500/10 border-red-500/25 text-red-100'
-                  : 'bg-sky-500/10 border-sky-500/25 text-sky-100'
+                  ? 'bg-status-danger-bg border-status-danger-border text-status-danger-fg'
+                  : 'bg-status-info-bg border-status-info-border text-status-info-fg'
               }`}
           >
             <div className="min-w-0">
@@ -2942,7 +2950,7 @@ export default function ScanMonitorModal({ scanId, seedUrl, scanMode = 'domain',
                       </span>
                     </label>
                     {!raawiAgentEnabled && (
-                      <div className="rounded-md border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+                      <div className="rounded-md border border-status-warning-border bg-status-warning-bg px-3 py-2 text-xs text-status-warning-fg">
                         {raawiModeUnavailableMessage}
                       </div>
                     )}
@@ -3012,12 +3020,12 @@ export default function ScanMonitorModal({ scanId, seedUrl, scanMode = 'domain',
                           </div>
                         </div>
                         {authProfile.secretHealth === 'missing_env' ? (
-                          <div className="rounded border border-amber-500/30 bg-amber-500/5 p-2 text-xs text-amber-700">
+                          <div className="rounded border border-status-warning-border bg-status-warning-bg p-2 text-xs text-status-warning-fg">
                             One or more referenced env secrets are missing on the server. Authenticated scanning is disabled until they are added.
                           </div>
                         ) : null}
                         {authProfile.lastTestError ? (
-                          <div className="text-xs text-amber-700">
+                          <div className="text-xs text-status-warning-fg">
                             Last test error: {authProfile.lastTestError}
                           </div>
                         ) : null}
@@ -3678,7 +3686,7 @@ export default function ScanMonitorModal({ scanId, seedUrl, scanMode = 'domain',
                     <div className="flex flex-col gap-4 md:flex-row md:items-start md:gap-5">
                       <div className="order-2 md:order-1 min-w-0 flex-1 space-y-2">
                         {currentPage && (
-                          <div className="text-xs font-mono text-sky-200/90 break-all">
+                          <div className="text-xs font-mono text-status-info-fg break-all">
                             {friendlyUrlPath(currentPage)}
                           </div>
                         )}
@@ -3686,7 +3694,7 @@ export default function ScanMonitorModal({ scanId, seedUrl, scanMode = 'domain',
                           <div className="text-sm text-foreground">
                             {activeScanPageTitle ? (
                               <div
-                                className="font-semibold leading-snug line-clamp-3 text-sky-100"
+                                className="font-semibold leading-snug line-clamp-3 text-foreground"
                                 title={activeScanPageTitle}
                               >
                                 {activeScanPageTitle}

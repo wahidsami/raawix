@@ -837,9 +837,9 @@ router.get('/:scanId/debug', requireAuth, async (req: Request, res: Response) =>
               : null;
 
             if (fingerprintHash) {
-              const site = await prisma.site.findUnique({
-                where: { domain },
-              });
+              const site = scan.propertyId
+                ? await prisma.site.findUnique({ where: { propertyId: scan.propertyId } })
+                : await prisma.site.findFirst({ where: { domain }, orderBy: { updatedAt: 'desc' } });
 
               if (site) {
                 const pageVersion = await prisma.pageVersion.findFirst({
@@ -889,9 +889,9 @@ router.get('/:scanId/debug', requireAuth, async (req: Request, res: Response) =>
             const domain = getHostname(scan.seedUrl);
             const fingerprintHash = AMG.AssistiveMapGenerator.computeFingerprintHash(page.pageFingerprint);
 
-            const site = await prisma.site.findUnique({
-              where: { domain },
-            });
+            const site = scan.propertyId
+              ? await prisma.site.findUnique({ where: { propertyId: scan.propertyId } })
+              : await prisma.site.findFirst({ where: { domain }, orderBy: { updatedAt: 'desc' } });
 
             if (site) {
               const pageVersion = await prisma.pageVersion.findFirst({

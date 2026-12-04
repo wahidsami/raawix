@@ -340,7 +340,11 @@ export class JobQueue {
       // Keep legacy fields for compatibility
       url: request.url || request.seedUrl,
       options: request.options,
-    };
+      ...((request as any).entityId ? { entityId: (request as any).entityId } : {}),
+      ...((request as any).propertyId ? { propertyId: (request as any).propertyId } : {}),
+      ...((request as any).authProfileId ? { authProfileId: (request as any).authProfileId } : {}),
+      ...((request as any).scanContext ? { scanContext: (request as any).scanContext } : {}),
+    } as ScanRequest;
 
     // Validate seed URL with SSRF protections and URL policy
     const seedUrl = normalizedRequest.seedUrl || normalizedRequest.url;
@@ -401,6 +405,8 @@ export class JobQueue {
         ? (request as any).name.trim()
         : undefined;
 
+    const scanContext = (request as any).scanContext || (entityId && propertyId ? 'ENTITY_PROPERTY' : 'ON_THE_FLY');
+
     // Create scan record in database BEFORE submitting to BullMQ.
     // This guarantees the record exists when the worker picks it up and updates status to 'running'.
     await scanRepository.createScan(
@@ -412,7 +418,10 @@ export class JobQueue {
       entityId,
       propertyId,
       normalizedRequest.auditMode,
-      customName ? { name: customName } : undefined
+      {
+        ...(customName ? { name: customName } : {}),
+        scanContext,
+      }
     );
 
     // Submit to BullMQ
@@ -508,7 +517,11 @@ export class JobQueue {
       options: request.options,
       selectedUrls: (request as any).selectedUrls, // Include selectedUrls for sequential scanning
       scanPipeline: request.scanPipeline,
-    };
+      ...((request as any).entityId ? { entityId: (request as any).entityId } : {}),
+      ...((request as any).propertyId ? { propertyId: (request as any).propertyId } : {}),
+      ...((request as any).authProfileId ? { authProfileId: (request as any).authProfileId } : {}),
+      ...((request as any).scanContext ? { scanContext: (request as any).scanContext } : {}),
+    } as ScanRequest;
 
     // Validate seed URL
     const seedUrl = normalizedRequest.seedUrl || normalizedRequest.url;
@@ -700,12 +713,13 @@ export class JobQueue {
         }
 
         await scanProgressTracker.setPhase(scanId, 'finalizing');
+        const reportOpts = await this.getAuthoritativeReportOptions(scanId, pipeline.layer3);
         const finalScanRun = await this.reportGenerator.generateReport(
           scanId,
           seedUrl,
           job.startedAt || new Date().toISOString(),
           new Date().toISOString(),
-          { generateAssistiveMap: pipeline.layer3 }
+          reportOpts
         );
         finalScanRun.completedAt = new Date().toISOString();
         job.scanRun = finalScanRun;
@@ -755,6 +769,31 @@ export class JobQueue {
     return { ok: true, message: resumeResult.message };
   }
 
+  private async getAuthoritativeReportOptions(
+    scanId: string,
+    layer3Requested: boolean
+  ): Promise<{
+    generateAssistiveMap: boolean;
+    scanContext: 'ON_THE_FLY' | 'ENTITY_PROPERTY' | 'LEGACY_UNCLASSIFIED';
+    entityId: string | null;
+    propertyId: string | null;
+  }> {
+    const { getPrismaClient } = await import('./db/client.js');
+    const { resolveAuthoritativeScanContext } = await import('./api/scan-context.js');
+    const prisma = await getPrismaClient();
+    const authoritative = await resolveAuthoritativeScanContext(prisma, scanId);
+    return {
+      generateAssistiveMap:
+        layer3Requested &&
+        authoritative.scanContext === 'ENTITY_PROPERTY' &&
+        Boolean(authoritative.entityId) &&
+        Boolean(authoritative.propertyId),
+      scanContext: authoritative.scanContext,
+      entityId: authoritative.entityId,
+      propertyId: authoritative.propertyId,
+    };
+  }
+
   private async persistPartialReportForCanceledScan(
     scanId: string,
     seedUrl: string,
@@ -765,12 +804,13 @@ export class JobQueue {
       logger.info('Generating partial report for canceled scan', { scanId });
       const jobRef = this.getJob(scanId);
       const pipeline = jobRef ? resolveScanPipeline(jobRef.request) : defaultScanPipeline();
+      const reportOpts = await this.getAuthoritativeReportOptions(scanId, pipeline.layer3);
       const scanRun = await this.reportGenerator.generateReport(
         scanId,
         seedUrl,
         startedAt,
         new Date().toISOString(),
-        { generateAssistiveMap: pipeline.layer3 }
+        reportOpts
       );
       scanRun.completedAt = new Date().toISOString();
 
@@ -830,12 +870,13 @@ export class JobQueue {
       logger.info('Generating partial report for paused scan', { scanId, checkpoint });
       const jobRef = this.getJob(scanId);
       const pipeline = jobRef ? resolveScanPipeline(jobRef.request) : defaultScanPipeline();
+      const reportOpts = await this.getAuthoritativeReportOptions(scanId, pipeline.layer3);
       const scanRun = await this.reportGenerator.generateReport(
         scanId,
         seedUrl,
         startedAt,
         new Date().toISOString(),
-        { generateAssistiveMap: pipeline.layer3 }
+        reportOpts
       );
       scanRun.completedAt = new Date().toISOString();
       scanRun.manualCheckpoint = checkpoint;
@@ -1459,12 +1500,13 @@ export class JobQueue {
       // ReportGenerator loads artifacts and runs rules
       logger.info('Generating report', { scanId });
       await scanProgressTracker.setPhase(scanId, 'finalizing');
+      const reportOpts = await this.getAuthoritativeReportOptions(scanId, pipeline.layer3);
       const finalScanRun = await this.reportGenerator.generateReport(
         scanId,
         seedUrl,
         job.startedAt!,
         new Date().toISOString(),
-        { generateAssistiveMap: pipeline.layer3 }
+        reportOpts
       );
 
       // Check if canceled before saving

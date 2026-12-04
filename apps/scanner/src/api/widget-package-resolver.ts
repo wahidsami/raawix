@@ -13,7 +13,7 @@ export interface PageVersionMatchResult {
   matchedUrl: string;
   matchConfidence: 'high' | 'medium' | 'low';
   matchedScanPage: ScanPageCandidate | null;
-  provenanceOutcome: 'exact_scan_match' | 'legacy_unbound_fingerprint_match';
+  provenanceOutcome: 'exact_scan_match';
 }
 
 export interface ProvenanceLogger {
@@ -48,16 +48,17 @@ function computeExpectedFingerprintHash(pageFingerprintJson: unknown): string | 
 export async function resolveLatestScanPageVersion(params: {
   prisma: any;
   latestScanId: string;
+  propertyId: string;
   requestDomain: string;
   requestUrl: string;
   canonicalUrl: string;
   langAgnosticUrl: string;
   logger?: ProvenanceLogger;
 }): Promise<PageVersionMatchResult | null> {
-  const { prisma, latestScanId, requestDomain, requestUrl, canonicalUrl, langAgnosticUrl } = params;
+  const { prisma, latestScanId, propertyId, requestDomain, requestUrl, canonicalUrl, langAgnosticUrl } = params;
   const logger: ProvenanceLogger = params.logger ?? new StructuredLogger(latestScanId);
 
-  if (!prisma || !latestScanId) {
+  if (!prisma || !latestScanId || !propertyId) {
     return null;
   }
 
@@ -95,13 +96,16 @@ export async function resolveLatestScanPageVersion(params: {
   }
 
   const matchedScanPage: ScanPageCandidate = scan.pages[0];
+  // Strictly resolve the Site owned by this exact registered Property (never by hostname alone)
   const site = await prisma.site.findFirst({
-    where: { domain: requestDomain },
+    where: { propertyId },
   });
 
   if (!site) {
-    logger.warn('Widget PageVersion provenance: site not found for domain', {
+    logger.warn('Widget PageVersion provenance: property-owned site not found', {
       latestScanId,
+      propertyId,
+      requestDomain,
       pageVersionId: null,
       pageVersionScanId: null,
       generatedAt: null,
@@ -126,7 +130,7 @@ export async function resolveLatestScanPageVersion(params: {
 
   const expectedFingerprintHash = computeExpectedFingerprintHash(matchedScanPage.pageFingerprintJson);
 
-  // 1. Prefer PageVersion explicitly bound to latestScanId (ordered by updatedAt desc, not generatedAt)
+  // Strictly require exact scanId === latestScanId bound to this property's Site
   const exactMatch = await prisma.pageVersion.findFirst({
     where: {
       siteId: site.id,
@@ -144,6 +148,19 @@ export async function resolveLatestScanPageVersion(params: {
           ? 'exact'
           : 'mismatch'
         : 'not_applicable';
+
+    if (fpMatchStatus === 'mismatch') {
+      logger.warn('Widget PageVersion provenance: fingerprint mismatch on PageVersion; failing closed', {
+        latestScanId,
+        pageVersionId: exactMatch.id,
+        pageVersionScanId: exactMatch.scanId ?? null,
+        generatedAt: exactMatch.generatedAt ?? null,
+        updatedAt: exactMatch.updatedAt ?? null,
+        fingerprintMatch: 'mismatch',
+        outcome: 'provenance_unverified',
+      });
+      return null;
+    }
 
     logger.info('Widget PageVersion provenance resolved', {
       latestScanId,
@@ -164,42 +181,9 @@ export async function resolveLatestScanPageVersion(params: {
     };
   }
 
-  // 2. Safe legacy fallback: ONLY unbound rows (scanId === null) with exact fingerprintHash match
-  if (expectedFingerprintHash) {
-    const legacyMatch = await prisma.pageVersion.findFirst({
-      where: {
-        siteId: site.id,
-        scanId: null,
-        fingerprintHash: expectedFingerprintHash,
-        OR: candidateUrls.flatMap((u) => [{ canonicalUrl: u }, { finalUrl: u }]),
-      },
-      orderBy: [{ updatedAt: 'desc' }, { generatedAt: 'desc' }],
-      include: { assistiveMap: true },
-    });
-
-    if (legacyMatch) {
-      logger.info('Widget PageVersion provenance resolved via legacy unbound fingerprint match', {
-        latestScanId,
-        pageVersionId: legacyMatch.id,
-        pageVersionScanId: null,
-        generatedAt: legacyMatch.generatedAt ?? null,
-        updatedAt: legacyMatch.updatedAt ?? null,
-        fingerprintMatch: 'legacy_exact',
-        outcome: 'legacy_unbound_fingerprint_match',
-      });
-
-      return {
-        pageVersionId: legacyMatch.id,
-        matchedUrl: legacyMatch.canonicalUrl,
-        matchConfidence: 'high',
-        matchedScanPage,
-        provenanceOutcome: 'legacy_unbound_fingerprint_match',
-      };
-    }
-  }
-
-  logger.warn('Widget PageVersion provenance could not be established; refusing historical fallback', {
+  logger.warn('Widget PageVersion provenance could not be established; refusing historical or legacy fallback', {
     latestScanId,
+    propertyId,
     pageVersionId: null,
     pageVersionScanId: null,
     generatedAt: null,

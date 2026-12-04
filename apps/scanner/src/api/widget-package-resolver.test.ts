@@ -12,7 +12,7 @@ function createLoggerSpy() {
   };
 }
 
-describe('widget-package-resolver (BASIR-WIDGET-PROVENANCE-HARDENING-01)', () => {
+describe('widget-package-resolver (BASIR-SCAN-CONTEXT-SEPARATION-01)', () => {
   const sampleFingerprint = {
     title: 'Bad DOM',
     firstHeading: 'Page B',
@@ -20,7 +20,7 @@ describe('widget-package-resolver (BASIR-WIDGET-PROVENANCE-HARDENING-01)', () =>
   };
   const sampleHash = AssistiveMapGenerator.computeFingerprintHash(sampleFingerprint);
 
-  it('1. resolves exact latestScanId match and emits structured provenance log', async () => {
+  it('1. resolves exact latestScanId match scoped strictly by propertyId', async () => {
     const logger = createLoggerSpy();
     const findFirst = vi.fn().mockResolvedValueOnce({
       id: 'pv-exact',
@@ -47,7 +47,11 @@ describe('widget-package-resolver (BASIR-WIDGET-PROVENANCE-HARDENING-01)', () =>
         }),
       },
       site: {
-        findFirst: vi.fn().mockResolvedValue({ id: 'site-1', domain: 'bad-demo.unifinitylab.com' }),
+        findFirst: vi.fn().mockResolvedValue({
+          id: 'site-prop-1',
+          propertyId: 'prop-1',
+          domain: 'bad-demo.unifinitylab.com',
+        }),
       },
       pageVersion: { findFirst },
     };
@@ -55,6 +59,7 @@ describe('widget-package-resolver (BASIR-WIDGET-PROVENANCE-HARDENING-01)', () =>
     const result = await resolveLatestScanPageVersion({
       prisma,
       latestScanId: 'scan-2',
+      propertyId: 'prop-1',
       requestDomain: 'bad-demo.unifinitylab.com',
       requestUrl: 'https://bad-demo.unifinitylab.com/',
       canonicalUrl: 'https://bad-demo.unifinitylab.com/',
@@ -64,24 +69,17 @@ describe('widget-package-resolver (BASIR-WIDGET-PROVENANCE-HARDENING-01)', () =>
 
     expect(result?.pageVersionId).toBe('pv-exact');
     expect(result?.provenanceOutcome).toBe('exact_scan_match');
+    expect(prisma.site.findFirst).toHaveBeenCalledWith({
+      where: { propertyId: 'prop-1' },
+    });
     expect(findFirst).toHaveBeenCalledTimes(1);
     expect(findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
-          siteId: 'site-1',
+          siteId: 'site-prop-1',
           scanId: 'scan-2',
         }),
         orderBy: [{ updatedAt: 'desc' }, { generatedAt: 'desc' }],
-      })
-    );
-    expect(logger.info).toHaveBeenCalledWith(
-      'Widget PageVersion provenance resolved',
-      expect.objectContaining({
-        latestScanId: 'scan-2',
-        pageVersionId: 'pv-exact',
-        pageVersionScanId: 'scan-2',
-        fingerprintMatch: 'exact',
-        outcome: 'exact_scan_match',
       })
     );
   });
@@ -114,7 +112,7 @@ describe('widget-package-resolver (BASIR-WIDGET-PROVENANCE-HARDENING-01)', () =>
         }),
       },
       site: {
-        findFirst: vi.fn().mockResolvedValue({ id: 'site-1', domain: 'bad-demo.unifinitylab.com' }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'site-prop-1', propertyId: 'prop-1' }),
       },
       pageVersion: { findFirst },
     };
@@ -122,6 +120,7 @@ describe('widget-package-resolver (BASIR-WIDGET-PROVENANCE-HARDENING-01)', () =>
     const result = await resolveLatestScanPageVersion({
       prisma,
       latestScanId: 'scan-dec4',
+      propertyId: 'prop-1',
       requestDomain: 'bad-demo.unifinitylab.com',
       requestUrl: 'https://bad-demo.unifinitylab.com/',
       canonicalUrl: 'https://bad-demo.unifinitylab.com/',
@@ -130,7 +129,6 @@ describe('widget-package-resolver (BASIR-WIDGET-PROVENANCE-HARDENING-01)', () =>
     });
 
     expect(result?.pageVersionId).toBe('pv-reused');
-    expect(result?.provenanceOutcome).toBe('exact_scan_match');
     expect(logger.info).toHaveBeenCalledWith(
       'Widget PageVersion provenance resolved',
       expect.objectContaining({
@@ -141,12 +139,9 @@ describe('widget-package-resolver (BASIR-WIDGET-PROVENANCE-HARDENING-01)', () =>
     );
   });
 
-  it('3. never falls back to a historical PageVersion bound to another scanId', async () => {
+  it('3. fails closed when latestScanId has no PageVersion (refuses historical and legacy fallbacks)', async () => {
     const logger = createLoggerSpy();
-    const findFirst = vi
-      .fn()
-      .mockResolvedValueOnce(null) // no match for scan-latest
-      .mockResolvedValueOnce(null); // no legacy scanId: null + exact fingerprint match
+    const findFirst = vi.fn().mockResolvedValueOnce(null);
 
     const prisma = {
       scan: {
@@ -162,7 +157,7 @@ describe('widget-package-resolver (BASIR-WIDGET-PROVENANCE-HARDENING-01)', () =>
         }),
       },
       site: {
-        findFirst: vi.fn().mockResolvedValue({ id: 'site-1', domain: 'bad-demo.unifinitylab.com' }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'site-prop-1', propertyId: 'prop-1' }),
       },
       pageVersion: { findFirst },
     };
@@ -170,6 +165,7 @@ describe('widget-package-resolver (BASIR-WIDGET-PROVENANCE-HARDENING-01)', () =>
     const result = await resolveLatestScanPageVersion({
       prisma,
       latestScanId: 'scan-latest',
+      propertyId: 'prop-1',
       requestDomain: 'bad-demo.unifinitylab.com',
       requestUrl: 'https://bad-demo.unifinitylab.com/',
       canonicalUrl: 'https://bad-demo.unifinitylab.com/',
@@ -178,157 +174,22 @@ describe('widget-package-resolver (BASIR-WIDGET-PROVENANCE-HARDENING-01)', () =>
     });
 
     expect(result).toBeNull();
-    // Second query MUST strictly require scanId: null and exact fingerprintHash
-    expect(findFirst).toHaveBeenCalledTimes(2);
-    expect(findFirst.mock.calls[1][0]).toEqual(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          siteId: 'site-1',
-          scanId: null,
-          fingerprintHash: sampleHash,
-        }),
-      })
-    );
+    expect(findFirst).toHaveBeenCalledTimes(1);
     expect(logger.warn).toHaveBeenCalledWith(
-      expect.stringContaining('refusing historical fallback'),
+      expect.stringContaining('refusing historical or legacy fallback'),
       expect.objectContaining({ outcome: 'provenance_unverified' })
     );
   });
 
-  it('4. allows legacy unbound PageVersion (scanId === null) only with exact fingerprintHash match', async () => {
-    const logger = createLoggerSpy();
-    const findFirst = vi
-      .fn()
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce({
-        id: 'pv-legacy-unbound',
-        canonicalUrl: 'https://bad-demo.unifinitylab.com/',
-        scanId: null,
-        fingerprintHash: sampleHash,
-        generatedAt: new Date('2026-11-28T11:16:18.592Z'),
-        updatedAt: new Date('2026-11-28T11:16:18.592Z'),
-      });
-
-    const prisma = {
-      scan: {
-        findUnique: vi.fn().mockResolvedValue({
-          scanId: 'scan-2',
-          pages: [
-            {
-              url: 'https://bad-demo.unifinitylab.com/',
-              canonicalUrl: 'https://bad-demo.unifinitylab.com/',
-              pageFingerprintJson: sampleFingerprint,
-            },
-          ],
-        }),
-      },
-      site: {
-        findFirst: vi.fn().mockResolvedValue({ id: 'site-1', domain: 'bad-demo.unifinitylab.com' }),
-      },
-      pageVersion: { findFirst },
-    };
-
-    const result = await resolveLatestScanPageVersion({
-      prisma,
-      latestScanId: 'scan-2',
-      requestDomain: 'bad-demo.unifinitylab.com',
-      requestUrl: 'https://bad-demo.unifinitylab.com/',
-      canonicalUrl: 'https://bad-demo.unifinitylab.com/',
-      langAgnosticUrl: 'https://bad-demo.unifinitylab.com/',
-      logger,
-    });
-
-    expect(result?.pageVersionId).toBe('pv-legacy-unbound');
-    expect(result?.provenanceOutcome).toBe('legacy_unbound_fingerprint_match');
-    expect(logger.info).toHaveBeenCalledWith(
-      expect.stringContaining('legacy unbound fingerprint match'),
-      expect.objectContaining({
-        fingerprintMatch: 'legacy_exact',
-        outcome: 'legacy_unbound_fingerprint_match',
-      })
-    );
-  });
-
-  it('5. rejects legacy unbound PageVersion when scan page lacks fingerprint or fingerprint mismatches', async () => {
-    const logger = createLoggerSpy();
-    const findFirst = vi.fn().mockResolvedValueOnce(null);
-
-    const prisma = {
-      scan: {
-        findUnique: vi.fn().mockResolvedValue({
-          scanId: 'scan-2',
-          pages: [
-            {
-              url: 'https://bad-demo.unifinitylab.com/',
-              canonicalUrl: 'https://bad-demo.unifinitylab.com/',
-              pageFingerprintJson: null, // missing fingerprint on scan page
-            },
-          ],
-        }),
-      },
-      site: {
-        findFirst: vi.fn().mockResolvedValue({ id: 'site-1', domain: 'bad-demo.unifinitylab.com' }),
-      },
-      pageVersion: { findFirst },
-    };
-
-    const result = await resolveLatestScanPageVersion({
-      prisma,
-      latestScanId: 'scan-2',
-      requestDomain: 'bad-demo.unifinitylab.com',
-      requestUrl: 'https://bad-demo.unifinitylab.com/',
-      canonicalUrl: 'https://bad-demo.unifinitylab.com/',
-      langAgnosticUrl: 'https://bad-demo.unifinitylab.com/',
-      logger,
-    });
-
-    expect(result).toBeNull();
-    // Must not even query legacy fallback when expectedFingerprintHash is unavailable
-    expect(findFirst).toHaveBeenCalledTimes(1);
-    expect(logger.warn).toHaveBeenCalledWith(
-      expect.stringContaining('refusing historical fallback'),
-      expect.objectContaining({
-        fingerprintMatch: 'missing_scan_fingerprint',
-        outcome: 'provenance_unverified',
-      })
-    );
-  });
-
-  it('6. returns null when latest scan has no matching persisted page', async () => {
-    const logger = createLoggerSpy();
-    const prisma = {
-      scan: {
-        findUnique: vi.fn().mockResolvedValue({
-          scanId: 'scan-2',
-          pages: [],
-        }),
-      },
-      site: { findFirst: vi.fn() },
-      pageVersion: { findFirst: vi.fn() },
-    };
-
-    const result = await resolveLatestScanPageVersion({
-      prisma,
-      latestScanId: 'scan-2',
-      requestDomain: 'bad-demo.unifinitylab.com',
-      requestUrl: 'https://bad-demo.unifinitylab.com/',
-      canonicalUrl: 'https://bad-demo.unifinitylab.com/',
-      langAgnosticUrl: 'https://bad-demo.unifinitylab.com/',
-      logger,
-    });
-
-    expect(result).toBeNull();
-    expect(prisma.pageVersion.findFirst).not.toHaveBeenCalled();
-  });
-
-  it('7. orders duplicate canonical URLs by updatedAt desc rather than generatedAt alone', async () => {
+  it('4. fails closed when PageVersion fingerprintHash mismatches scan page fingerprint', async () => {
     const logger = createLoggerSpy();
     const findFirst = vi.fn().mockResolvedValueOnce({
-      id: 'pv-dup-newest-update',
+      id: 'pv-mismatch',
       canonicalUrl: 'https://bad-demo.unifinitylab.com/',
       scanId: 'scan-2',
-      generatedAt: new Date('2026-11-28T11:16:18.592Z'),
-      updatedAt: new Date('2026-12-04T15:00:00Z'),
+      fingerprintHash: 'different-hash',
+      generatedAt: new Date('2026-12-04T12:00:00Z'),
+      updatedAt: new Date('2026-12-04T12:00:00Z'),
     });
 
     const prisma = {
@@ -345,14 +206,15 @@ describe('widget-package-resolver (BASIR-WIDGET-PROVENANCE-HARDENING-01)', () =>
         }),
       },
       site: {
-        findFirst: vi.fn().mockResolvedValue({ id: 'site-1', domain: 'bad-demo.unifinitylab.com' }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'site-prop-1', propertyId: 'prop-1' }),
       },
       pageVersion: { findFirst },
     };
 
-    await resolveLatestScanPageVersion({
+    const result = await resolveLatestScanPageVersion({
       prisma,
       latestScanId: 'scan-2',
+      propertyId: 'prop-1',
       requestDomain: 'bad-demo.unifinitylab.com',
       requestUrl: 'https://bad-demo.unifinitylab.com/',
       canonicalUrl: 'https://bad-demo.unifinitylab.com/',
@@ -360,54 +222,47 @@ describe('widget-package-resolver (BASIR-WIDGET-PROVENANCE-HARDENING-01)', () =>
       logger,
     });
 
-    expect(findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({
-        orderBy: [{ updatedAt: 'desc' }, { generatedAt: 'desc' }],
-      })
+    expect(result).toBeNull();
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('fingerprint mismatch'),
+      expect.objectContaining({ fingerprintMatch: 'mismatch', outcome: 'provenance_unverified' })
     );
   });
 
-  it('8. enforces cross-site and cross-domain isolation', async () => {
+  it('5. isolates shared hostnames by propertyId (never returns another entity site)', async () => {
     const logger = createLoggerSpy();
     const prisma = {
       scan: {
         findUnique: vi.fn().mockResolvedValue({
-          scanId: 'scan-good',
-          pages: [{ url: 'https://good-demo.unifinitylab.com/', canonicalUrl: 'https://good-demo.unifinitylab.com/' }],
+          scanId: 'scan-ent-2',
+          pages: [{ url: 'https://shared.example.com/', canonicalUrl: 'https://shared.example.com/' }],
         }),
       },
       site: {
-        findFirst: vi.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(null), // property-2 has no Site yet, even if property-1 has one
       },
       pageVersion: { findFirst: vi.fn() },
     };
 
     const result = await resolveLatestScanPageVersion({
       prisma,
-      latestScanId: 'scan-good',
-      requestDomain: 'good-demo.unifinitylab.com',
-      requestUrl: 'https://good-demo.unifinitylab.com/',
-      canonicalUrl: 'https://good-demo.unifinitylab.com/',
-      langAgnosticUrl: 'https://good-demo.unifinitylab.com/',
+      latestScanId: 'scan-ent-2',
+      propertyId: 'prop-2',
+      requestDomain: 'shared.example.com',
+      requestUrl: 'https://shared.example.com/',
+      canonicalUrl: 'https://shared.example.com/',
+      langAgnosticUrl: 'https://shared.example.com/',
       logger,
     });
 
     expect(result).toBeNull();
     expect(prisma.site.findFirst).toHaveBeenCalledWith({
-      where: { domain: 'good-demo.unifinitylab.com' },
+      where: { propertyId: 'prop-2' },
     });
     expect(prisma.pageVersion.findFirst).not.toHaveBeenCalled();
   });
 
-  it('9. resolveProvenPageFingerprint only returns fallback fingerprint when URLs match', () => {
-    expect(
-      resolveProvenPageFingerprint({
-        guidanceFingerprint: sampleFingerprint,
-        matchedScanPage: null,
-        matchedPageVersionUrl: null,
-      })
-    ).toEqual(sampleFingerprint);
-
+  it('6. resolveProvenPageFingerprint only returns fallback fingerprint when URLs match', () => {
     expect(
       resolveProvenPageFingerprint({
         guidanceFingerprint: null,

@@ -57,6 +57,19 @@ router.get('/scans', requireAuth, async (req: Request, res: Response) => {
       where.propertyId = propertyId;
     }
 
+    // Enforce scanContext separation
+    const scanContextParam = req.query.scanContext as string | undefined;
+    if (
+      scanContextParam === 'ON_THE_FLY' ||
+      scanContextParam === 'ENTITY_PROPERTY' ||
+      scanContextParam === 'LEGACY_UNCLASSIFIED'
+    ) {
+      where.scanContext = scanContextParam;
+    } else if (entityId || propertyId) {
+      // Entity/property queries only return authorized ENTITY_PROPERTY scans by default
+      where.scanContext = 'ENTITY_PROPERTY';
+    }
+
     if (dateFrom || dateTo) {
       where.startedAt = {};
       if (dateFrom) {
@@ -132,6 +145,7 @@ router.get('/scans', requireAuth, async (req: Request, res: Response) => {
           hostname: scan.hostname,
           entityId: scan.entityId,
           propertyId: scan.propertyId,
+          scanContext: scan.scanContext ?? 'LEGACY_UNCLASSIFIED',
           entity: scan.entity,
           property: scan.property,
           summary,
@@ -951,14 +965,30 @@ router.get('/assistive-maps', requireAuth, async (req: Request, res: Response) =
       return res.status(503).json({ error: 'Database not available' });
     }
 
+    const entityIdFilter = req.query.entityId as string | undefined;
+    const propertyIdFilter = req.query.propertyId as string | undefined;
+
+    const where: any = {};
+    if (entityIdFilter || propertyIdFilter) {
+      where.pageVersion = {
+        site: {
+          ...(entityIdFilter ? { entityId: entityIdFilter } : {}),
+          ...(propertyIdFilter ? { propertyId: propertyIdFilter } : {}),
+        },
+      };
+    }
+
     // Get all assistive maps with related data
     const assistiveMaps = await prisma.assistiveMap.findMany({
+      where,
       include: {
         pageVersion: {
           include: {
             site: {
               select: {
                 domain: true,
+                entityId: true,
+                propertyId: true,
               },
             },
           },
@@ -990,6 +1020,8 @@ router.get('/assistive-maps', requireAuth, async (req: Request, res: Response) =
       return {
         id: map.id,
         siteId: map.pageVersion.siteId,
+        entityId: map.pageVersion.site.entityId ?? null,
+        propertyId: map.pageVersion.site.propertyId ?? null,
         domain: map.pageVersion.site.domain,
         canonicalUrl: map.pageVersion.canonicalUrl,
         generatedAt: map.pageVersion.generatedAt.toISOString(),

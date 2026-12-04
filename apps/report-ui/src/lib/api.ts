@@ -213,6 +213,9 @@ class ApiClient {
   async getScans(params?: {
     status?: string;
     hostname?: string;
+    entityId?: string;
+    propertyId?: string;
+    scanContext?: 'ON_THE_FLY' | 'ENTITY_PROPERTY' | 'LEGACY_UNCLASSIFIED';
     dateFrom?: string;
     dateTo?: string;
     limit?: number;
@@ -225,6 +228,9 @@ class ApiClient {
       startedAt: string;
       completedAt?: string;
       hostname: string;
+      entityId?: string | null;
+      propertyId?: string | null;
+      scanContext?: 'ON_THE_FLY' | 'ENTITY_PROPERTY' | 'LEGACY_UNCLASSIFIED';
       summary: {
         totalPages: number;
         aFailures: number;
@@ -485,10 +491,12 @@ class ApiClient {
     return this.request('/api/analytics/widget');
   }
 
-  async getAssistiveMaps(): Promise<{
+  async getAssistiveMaps(params?: { entityId?: string; propertyId?: string }): Promise<{
     maps: Array<{
       id: string;
       siteId: string;
+      entityId?: string | null;
+      propertyId?: string | null;
       domain: string;
       canonicalUrl: string;
       generatedAt: string;
@@ -500,7 +508,11 @@ class ApiClient {
       pageVersionId: string;
     }>;
   }> {
-    return this.request('/api/assistive-maps');
+    const queryParams = new URLSearchParams();
+    if (params?.entityId) queryParams.append('entityId', params.entityId);
+    if (params?.propertyId) queryParams.append('propertyId', params.propertyId);
+    const query = queryParams.toString();
+    return this.request(`/api/assistive-maps${query ? `?${query}` : ''}`);
   }
 
   async getAssistiveMap(id: string): Promise<{
@@ -861,9 +873,6 @@ class ApiClient {
 
   async startScan(data: {
     name?: string;
-    entityId?: string;
-    propertyId?: string;
-    authProfileId?: string;
     seedUrl: string;
     maxPages: number;
     maxDepth: number;
@@ -877,6 +886,7 @@ class ApiClient {
     };
   }): Promise<{
     scanId: string;
+    scanContext?: string;
     status: string;
     message: string;
   }> {

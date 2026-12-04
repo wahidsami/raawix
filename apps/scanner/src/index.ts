@@ -207,29 +207,33 @@ app.use('/uploads', express.static(resolve('uploads')));
 
 // API routes (require auth for dashboard, apiKeyAuth for external)
 // Dashboard scan endpoint (requires JWT auth)
-// If scanId is provided in body, it means we're starting an existing scan (from discovery phase)
-// Otherwise, create a new scan job
+// On-the-fly scan start endpoint (never accepts entityId or propertyId)
 app.post('/api/scans/start', requireAuth, validateScanRequest, async (req, res) => {
   try {
     const requestBody = req.body as any;
+    const {
+      validateOnTheFlyScanInput,
+      ScanContextValidationError,
+    } = await import('./api/scan-context.js');
+
+    let onTheFlyContext: { scanContext: 'ON_THE_FLY'; entityId: undefined; propertyId: undefined };
+    try {
+      onTheFlyContext = validateOnTheFlyScanInput(requestBody);
+    } catch (ctxErr) {
+      if (ctxErr instanceof ScanContextValidationError) {
+        res.status(ctxErr.statusCode).json({ error: ctxErr.message });
+        return;
+      }
+      throw ctxErr;
+    }
+
     const existingScanId = requestBody.scanId;
     assertAuditModeEnabled(requestBody.auditMode);
 
     let scanId: string;
 
     if (existingScanId) {
-      // Starting an existing scan (from discovery phase)
-      // Update the scan record and add job to queue
       scanId = existingScanId;
-      console.log('[API] Starting existing scan:', {
-        scanId,
-        hasSelectedUrls: !!requestBody.selectedUrls,
-        selectedUrlsCount: requestBody.selectedUrls?.length || 0,
-        selectedUrls: requestBody.selectedUrls,
-        fullBody: requestBody
-      });
-
-      // Check if scan exists in database
       const { getPrismaClient } = await import('./db/client.js');
       const prisma = await getPrismaClient();
       if (prisma) {
@@ -242,7 +246,13 @@ app.post('/api/scans/start', requireAuth, validateScanRequest, async (req, res) 
           return;
         }
 
-        // Update scan status to queued
+        if (existingScan.scanContext !== 'ON_THE_FLY') {
+          res.status(403).json({
+            error: 'Registered entity scans must be started via the entity property scan endpoint.',
+          });
+          return;
+        }
+
         await prisma.scan.update({
           where: { scanId },
           data: {
@@ -256,18 +266,27 @@ app.post('/api/scans/start', requireAuth, validateScanRequest, async (req, res) 
         });
       }
 
-      // Add job to queue (this will start the scan)
-      await jobQueue.addJobForExistingScan(scanId, req.body);
+      await jobQueue.addJobForExistingScan(scanId, {
+        ...requestBody,
+        entityId: undefined,
+        propertyId: undefined,
+        scanContext: onTheFlyContext.scanContext,
+      } as any);
     } else {
-      // Creating a new scan (legacy flow)
-      scanId = await jobQueue.addJob(req.body);
+      scanId = await jobQueue.addJob({
+        ...requestBody,
+        entityId: undefined,
+        propertyId: undefined,
+        scanContext: onTheFlyContext.scanContext,
+      } as any);
     }
 
     const isDryRun = requestBody.dryRun || false;
     res.status(202).json({
       scanId,
+      scanContext: onTheFlyContext.scanContext,
       status: isDryRun ? 'completed' : 'accepted',
-      message: isDryRun ? 'Dry run validation completed' : 'Scan job queued',
+      message: isDryRun ? 'Dry run validation completed' : 'On-the-fly scan job queued',
     });
   } catch (error) {
     console.error('Error queuing scan:', error);
@@ -276,13 +295,34 @@ app.post('/api/scans/start', requireAuth, validateScanRequest, async (req, res) 
     });
   }
 });
-// External scan endpoint (requires API key)
+// External scan endpoint (requires API key, strictly ON_THE_FLY)
 app.post('/api/scan', legacyApiSwitch, apiKeyAuth, validateScanRequest, async (req, res) => {
   try {
-    const scanId = await jobQueue.addJob(req.body);
-    const isDryRun = (req.body as any).dryRun || false;
+    const requestBody = req.body as any;
+    const {
+      validateOnTheFlyScanInput,
+      ScanContextValidationError,
+    } = await import('./api/scan-context.js');
+    try {
+      validateOnTheFlyScanInput(requestBody);
+    } catch (ctxErr) {
+      if (ctxErr instanceof ScanContextValidationError) {
+        res.status(ctxErr.statusCode).json({ error: ctxErr.message });
+        return;
+      }
+      throw ctxErr;
+    }
+
+    const scanId = await jobQueue.addJob({
+      ...requestBody,
+      entityId: undefined,
+      propertyId: undefined,
+      scanContext: 'ON_THE_FLY',
+    } as any);
+    const isDryRun = requestBody.dryRun || false;
     res.status(202).json({
       scanId,
+      scanContext: 'ON_THE_FLY',
       status: isDryRun ? 'completed' : 'accepted',
       message: isDryRun ? 'Dry run validation completed' : 'Scan job queued',
     });
@@ -294,14 +334,26 @@ app.post('/api/scan', legacyApiSwitch, apiKeyAuth, validateScanRequest, async (r
   }
 });
 
-// Initialize scan endpoint (creates scan record without starting job)
+// Initialize On-the-fly scan endpoint (creates scan record without starting job)
 app.post('/api/scans/:scanId/init', requireAuth, async (req, res) => {
   try {
     const { scanId } = req.params;
     const {
+      validateOnTheFlyScanInput,
+      ScanContextValidationError,
+    } = await import('./api/scan-context.js');
+    try {
+      validateOnTheFlyScanInput(req.body || {});
+    } catch (ctxErr) {
+      if (ctxErr instanceof ScanContextValidationError) {
+        res.status(ctxErr.statusCode).json({ error: ctxErr.message });
+        return;
+      }
+      throw ctxErr;
+    }
+
+    const {
       seedUrl,
-      entityId,
-      propertyId,
       maxPages = 25,
       maxDepth = 5,
       auditMode = 'classic',
@@ -317,7 +369,6 @@ app.post('/api/scans/:scanId/init', requireAuth, async (req, res) => {
       return;
     }
 
-    // Create scan record with 'discovering' status (not queued - won't start automatically)
     const { scanRepository } = await import('./db/scan-repository.js');
     const { getHostname } = await import('./crawler/url-utils.js');
 
@@ -331,36 +382,225 @@ app.post('/api/scans/:scanId/init', requireAuth, async (req, res) => {
         boundedMaxPages,
         boundedMaxDepth,
         hostname,
-        entityId,
-        propertyId,
+        undefined,
+        undefined,
         auditMode === 'raawi-agent' ? 'raawi-agent' : 'classic',
         {
           name,
           wcagVersion,
           conformanceLevel,
           rulesetVersion,
+          scanContext: 'ON_THE_FLY',
         }
       );
     } catch (createError: any) {
-      // Idempotency: if the same scanId is initialized twice, continue with existing record.
       if (createError?.code !== 'P2002') {
         throw createError;
       }
       console.warn(`[API] Duplicate init ignored for scanId=${scanId}`);
     }
 
-    // Update status to 'discovering' (not queued - won't trigger job processing)
     await scanRepository.updateScanStatus(scanId, 'discovering', undefined);
 
     res.status(200).json({
       scanId,
+      scanContext: 'ON_THE_FLY',
       status: 'discovering',
-      message: 'Scan initialized for discovery',
+      message: 'On-the-fly scan initialized for discovery',
     });
   } catch (error) {
     console.error('Error initializing scan:', error);
     res.status(400).json({
       error: error instanceof Error ? error.message : 'Failed to initialize scan',
+    });
+  }
+});
+
+// Dedicated Registered Entity Property Scan Initialization
+app.post('/api/entities/:id/properties/:propertyId/scans/init', requireAuth, async (req, res) => {
+  try {
+    const { id: entityId, propertyId } = req.params;
+    const {
+      scanId,
+      seedUrl,
+      maxPages = 25,
+      maxDepth = 5,
+      auditMode = 'classic',
+      name,
+      wcagVersion,
+      conformanceLevel,
+      rulesetVersion,
+    } = req.body || {};
+    assertAuditModeEnabled(auditMode);
+
+    if (!scanId || typeof scanId !== 'string') {
+      res.status(400).json({ error: 'scanId is required' });
+      return;
+    }
+
+    const { getPrismaClient } = await import('./db/client.js');
+    const prisma = await getPrismaClient();
+    const {
+      validateEntityPropertyScanInput,
+      ScanContextValidationError,
+    } = await import('./api/scan-context.js');
+
+    let validated;
+    try {
+      validated = await validateEntityPropertyScanInput({
+        prisma,
+        entityId,
+        propertyId,
+        seedUrl,
+      });
+    } catch (ctxErr) {
+      if (ctxErr instanceof ScanContextValidationError) {
+        res.status(ctxErr.statusCode).json({ error: ctxErr.message });
+        return;
+      }
+      throw ctxErr;
+    }
+
+    const { scanRepository } = await import('./db/scan-repository.js');
+    const { getHostname } = await import('./crawler/url-utils.js');
+    const hostname = getHostname(seedUrl);
+    const boundedMaxPages = Math.min(maxPages || 25, config.quotas.maxPagesHardLimit);
+    const boundedMaxDepth = Math.min(maxDepth || 5, config.quotas.maxDepthHardLimit);
+
+    try {
+      await scanRepository.createScan(
+        scanId,
+        seedUrl,
+        boundedMaxPages,
+        boundedMaxDepth,
+        hostname,
+        validated.entityId,
+        validated.propertyId,
+        auditMode === 'raawi-agent' ? 'raawi-agent' : 'classic',
+        {
+          name,
+          wcagVersion,
+          conformanceLevel,
+          rulesetVersion,
+          scanContext: validated.scanContext,
+        }
+      );
+    } catch (createError: any) {
+      if (createError?.code !== 'P2002') {
+        throw createError;
+      }
+    }
+
+    await scanRepository.updateScanStatus(scanId, 'discovering', undefined);
+
+    res.status(200).json({
+      scanId,
+      scanContext: validated.scanContext,
+      entityId: validated.entityId,
+      propertyId: validated.propertyId,
+      status: 'discovering',
+      message: 'Entity property scan initialized for discovery',
+    });
+  } catch (error) {
+    console.error('Error initializing entity property scan:', error);
+    res.status(400).json({
+      error: error instanceof Error ? error.message : 'Failed to initialize entity property scan',
+    });
+  }
+});
+
+// Dedicated Registered Entity Property Scan Start
+app.post('/api/entities/:id/properties/:propertyId/scans/start', requireAuth, validateScanRequest, async (req, res) => {
+  try {
+    const { id: entityId, propertyId } = req.params;
+    const requestBody = req.body as any;
+    const seedUrl = requestBody.seedUrl || requestBody.url;
+    assertAuditModeEnabled(requestBody.auditMode);
+
+    const { getPrismaClient } = await import('./db/client.js');
+    const prisma = await getPrismaClient();
+    const {
+      validateEntityPropertyScanInput,
+      ScanContextValidationError,
+    } = await import('./api/scan-context.js');
+
+    let validated;
+    try {
+      validated = await validateEntityPropertyScanInput({
+        prisma,
+        entityId,
+        propertyId,
+        seedUrl,
+      });
+    } catch (ctxErr) {
+      if (ctxErr instanceof ScanContextValidationError) {
+        res.status(ctxErr.statusCode).json({ error: ctxErr.message });
+        return;
+      }
+      throw ctxErr;
+    }
+
+    const existingScanId = requestBody.scanId;
+    let scanId: string;
+
+    if (existingScanId) {
+      scanId = existingScanId;
+      const existingScan = await prisma!.scan.findUnique({ where: { scanId } });
+      if (!existingScan) {
+        res.status(404).json({ error: 'Scan not found. Please start discovery first.' });
+        return;
+      }
+      if (
+        existingScan.scanContext !== 'ENTITY_PROPERTY' ||
+        existingScan.entityId !== validated.entityId ||
+        existingScan.propertyId !== validated.propertyId
+      ) {
+        res.status(403).json({
+          error: 'Scan does not belong to the specified entity and property.',
+        });
+        return;
+      }
+
+      await prisma!.scan.update({
+        where: { scanId },
+        data: {
+          status: 'queued',
+          auditMode: requestBody.auditMode === 'raawi-agent' ? 'raawi-agent' : 'classic',
+          ...(typeof requestBody.name === 'string' && requestBody.name.trim()
+            ? { name: requestBody.name.trim() }
+            : {}),
+          updatedAt: new Date(),
+        },
+      });
+
+      await jobQueue.addJobForExistingScan(scanId, {
+        ...requestBody,
+        entityId: validated.entityId,
+        propertyId: validated.propertyId,
+        scanContext: validated.scanContext,
+      } as any);
+    } else {
+      scanId = await jobQueue.addJob({
+        ...requestBody,
+        entityId: validated.entityId,
+        propertyId: validated.propertyId,
+        scanContext: validated.scanContext,
+      } as any);
+    }
+
+    const isDryRun = requestBody.dryRun || false;
+    res.status(202).json({
+      scanId,
+      scanContext: validated.scanContext,
+      entityId: validated.entityId,
+      propertyId: validated.propertyId,
+      status: isDryRun ? 'completed' : 'accepted',
+      message: isDryRun ? 'Dry run validation completed' : 'Entity property scan job queued',
+    });
+  } catch (error) {
+    console.error('Error starting entity property scan:', error);
+    res.status(400).json({
+      error: error instanceof Error ? error.message : 'Failed to start entity property scan',
     });
   }
 });
@@ -1197,10 +1437,12 @@ app.get('/api/widget/page-package', async (req, res) => {
         return;
       }
 
-      // Get latest completed scan for this property
+      // Get latest completed ENTITY_PROPERTY scan for this exact property & entity (never ON_THE_FLY or hostname-only)
       latestScan = await prisma.scan.findFirst({
         where: {
           propertyId: property.id,
+          entityId: entity.id,
+          scanContext: 'ENTITY_PROPERTY',
           status: 'completed',
         },
         orderBy: { completedAt: 'desc' },
@@ -1210,22 +1452,6 @@ app.get('/api/widget/page-package', async (req, res) => {
           summaryJson: true,
         },
       });
-
-      // If no scan directly linked to propertyId, check for completed scans on this hostname
-      if (!latestScan) {
-        latestScan = await prisma.scan.findFirst({
-          where: {
-            hostname: requestDomain,
-            status: 'completed',
-          },
-          orderBy: { completedAt: 'desc' },
-          select: {
-            scanId: true,
-            completedAt: true,
-            summaryJson: true,
-          },
-        });
-      }
     } else {
       // Legacy: Use domain or siteId
       requestDomain = domain || getHostname(url);
@@ -1234,19 +1460,20 @@ app.get('/api/widget/page-package', async (req, res) => {
     const canonicalUrl = computeCanonicalUrl(url);
     const langAgnosticUrl = stripLanguageParams(canonicalUrl);
 
-    // Find page version (prefer scan-based lookup if we have latestScan)
+    // Find page version (prefer scan-based lookup if we have property + latestScan)
     let pageVersionMatch: any = null;
-    if (latestScan && prisma) {
+    if (latestScan && property && prisma) {
       pageVersionMatch = await resolveLatestScanPageVersion({
         prisma,
         latestScanId: latestScan.scanId,
+        propertyId: property.id,
         requestDomain,
         requestUrl: url,
         canonicalUrl,
         langAgnosticUrl,
       });
-    } else {
-      // Legacy URL-based lookup ONLY when no latestScan context exists
+    } else if (!entityCode) {
+      // Legacy URL-based lookup ONLY when not using entityCode
       pageVersionMatch = await assistiveMapRepository.findPageVersionByUrl(
         requestDomain,
         url,
@@ -1254,7 +1481,7 @@ app.get('/api/widget/page-package', async (req, res) => {
       );
     }
 
-    if (!pageVersionMatch && !latestScan) {
+    if (!pageVersionMatch && !entityCode && !latestScan) {
       res.status(404).json({
         error: 'Page package not found. This page may not have been scanned yet.',
         entityCode: entityCode || null,

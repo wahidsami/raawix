@@ -118,7 +118,7 @@ router.get('/', requireAuth, async (req: Request, res: Response) => {
           orderBy: { isPrimary: 'desc' },
           include: {
             scans: {
-              where: { status: 'completed' },
+              where: { status: 'completed', scanContext: 'ENTITY_PROPERTY' },
               orderBy: { completedAt: 'desc' },
               take: 1,
               select: {
@@ -140,6 +140,7 @@ router.get('/', requireAuth, async (req: Request, res: Response) => {
         const latestScans = await prisma.scan.findMany({
           where: {
             entityId: entity.id,
+            scanContext: 'ENTITY_PROPERTY',
             status: 'completed',
           },
           orderBy: { completedAt: 'desc' },
@@ -202,7 +203,7 @@ router.get('/:id', requireAuth, async (req: Request, res: Response) => {
             _count: {
               select: {
                 sites: true,
-                scans: true,
+                scans: { where: { scanContext: 'ENTITY_PROPERTY' } },
               },
             },
             sites: {
@@ -214,7 +215,7 @@ router.get('/:id', requireAuth, async (req: Request, res: Response) => {
         },
         _count: {
           select: {
-            scans: true,
+            scans: { where: { scanContext: 'ENTITY_PROPERTY' } },
             properties: true,
             contacts: true,
           },
@@ -444,17 +445,6 @@ router.post('/:id/properties', requireAuth, async (req: Request, res: Response) 
       });
     }
 
-    // Get or create Site for this domain
-    let site = await prisma.site.findUnique({
-      where: { domain: data.domain },
-    });
-
-    if (!site) {
-      site = await prisma.site.create({
-        data: { domain: data.domain },
-      });
-    }
-
     const property = await prisma.property.create({
       data: {
         ...data,
@@ -463,11 +453,16 @@ router.post('/:id/properties', requireAuth, async (req: Request, res: Response) 
       },
     });
 
-    // Link site to property
-    await prisma.site.update({
-      where: { id: site.id },
-      data: {
+    // Ensure an isolated Site owned exclusively by this Property
+    await prisma.site.upsert({
+      where: { propertyId: property.id },
+      create: {
+        domain: data.domain,
         propertyId: property.id,
+        entityId: req.params.id,
+      },
+      update: {
+        domain: data.domain,
         entityId: req.params.id,
       },
     });
@@ -563,21 +558,10 @@ router.put('/:id/properties/:propertyId', requireAuth, async (req: Request, res:
 
         if (domainChanging) {
           const newDomain = data.domain!;
-          const site = await tx.site.findUnique({
-            where: { domain: newDomain },
-          });
-          if (site?.propertyId && site.propertyId !== propertyId) {
-            throw new DomainSiteConflictError();
-          }
-          let target = site;
-          if (!target) {
-            target = await tx.site.create({
-              data: { domain: newDomain },
-            });
-          }
-          await tx.site.update({
-            where: { id: target.id },
-            data: { propertyId, entityId },
+          await tx.site.upsert({
+            where: { propertyId },
+            create: { domain: newDomain, propertyId, entityId },
+            update: { domain: newDomain, entityId },
           });
         }
       });

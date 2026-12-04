@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { apiClient } from '../lib/api';
@@ -16,13 +16,7 @@ export default function NewScanPage() {
   const { showToast } = useToast();
 
   const initialDomain = searchParams.get('domain') || '';
-  const initialEntityId = searchParams.get('entityId') || '';
 
-  const [entities, setEntities] = useState<Array<{ id: string; nameEn: string; nameAr?: string }>>([]);
-  const [properties, setProperties] = useState<Array<{ id: string; domain: string; displayNameEn?: string }>>([]);
-
-  const [entityId, setEntityId] = useState(initialEntityId);
-  const [propertyId, setPropertyId] = useState('');
   const [scanName, setScanName] = useState('');
   const [seedUrl, setSeedUrl] = useState(
     initialDomain ? (initialDomain.startsWith('http') ? initialDomain : `https://${initialDomain}`) : ''
@@ -33,30 +27,11 @@ export default function NewScanPage() {
   const [pipeline, setPipeline] = useState({
     layer1: true,
     layer2: true,
-    layer3: true,
     analysisAgent: true,
   });
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    apiClient
-      .getEntities()
-      .then((res) => setEntities(res.entities || []))
-      .catch(() => setEntities([]));
-  }, []);
-
-  useEffect(() => {
-    if (!entityId) {
-      setProperties([]);
-      return;
-    }
-    apiClient
-      .getProperties({ entityId })
-      .then((res) => setProperties(res.properties || []))
-      .catch(() => setProperties([]));
-  }, [entityId]);
 
   const handleLaunch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,13 +40,14 @@ export default function NewScanPage() {
       setError(null);
       const res = await apiClient.startScan({
         name: scanName.trim() || undefined,
-        entityId: entityId || undefined,
-        propertyId: propertyId || undefined,
         seedUrl,
         maxPages,
         maxDepth,
         scanPipeline: {
-          ...pipeline,
+          layer1: pipeline.layer1,
+          layer2: pipeline.layer2,
+          layer3: false,
+          analysisAgent: pipeline.analysisAgent,
           screenshotMode: 'full',
         },
       });
@@ -98,62 +74,14 @@ export default function NewScanPage() {
         ]}
       />
 
+      <AlertBanner variant="info" message={t('newScanWizard.onTheFlyNotice')} />
+
       {error && <AlertBanner variant="error" message={error} onDismiss={() => setError(null)} />}
 
       <form onSubmit={handleLaunch} className="max-w-3xl space-y-6">
         {/* Step 1: Target Website */}
         <div className="bg-card border border-border rounded-lg p-6 space-y-4">
           <SectionHeader title={`1. ${t('newScanWizard.stepTarget')}`} />
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label htmlFor="wizard-entity" className="block text-sm font-medium mb-1">
-                {t('newScanWizard.entityOptional')}
-              </label>
-              <select
-                id="wizard-entity"
-                value={entityId}
-                onChange={(e) => {
-                  setEntityId(e.target.value);
-                  setPropertyId('');
-                }}
-                className="w-full px-3 py-2 border border-input rounded-md bg-background text-sm"
-              >
-                <option value="">{t('common.select') || 'Select entity...'}</option>
-                {entities.map((ent) => (
-                  <option key={ent.id} value={ent.id}>
-                    {ent.nameEn}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="wizard-property" className="block text-sm font-medium mb-1">
-                {t('newScanWizard.propertyOptional')}
-              </label>
-              <select
-                id="wizard-property"
-                value={propertyId}
-                disabled={!entityId || properties.length === 0}
-                onChange={(e) => {
-                  const prop = properties.find((p) => p.id === e.target.value);
-                  setPropertyId(e.target.value);
-                  if (prop) {
-                    setSeedUrl(prop.domain.startsWith('http') ? prop.domain : `https://${prop.domain}`);
-                  }
-                }}
-                className="w-full px-3 py-2 border border-input rounded-md bg-background text-sm disabled:opacity-50"
-              >
-                <option value="">{t('common.select') || 'Select website...'}</option>
-                {properties.map((prop) => (
-                  <option key={prop.id} value={prop.id}>
-                    {prop.displayNameEn || prop.domain}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
 
           <div>
             <label htmlFor="wizard-seed-url" className="block text-sm font-medium mb-1">
@@ -242,7 +170,6 @@ export default function NewScanPage() {
               {[
                 { key: 'layer1' as const, label: t('newScanWizard.includeLayer1') },
                 { key: 'layer2' as const, label: t('newScanWizard.includeLayer2') },
-                { key: 'layer3' as const, label: t('newScanWizard.includeLayer3') },
                 { key: 'analysisAgent' as const, label: t('newScanWizard.includeAgent') },
               ].map((opt) => (
                 <label
