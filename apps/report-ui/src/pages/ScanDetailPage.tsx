@@ -76,10 +76,6 @@ function VisionFindingImage({
 
     return () => {
       mounted = false;
-      // Cleanup: revoke object URL when component unmounts
-      if (imageSrc) {
-        URL.revokeObjectURL(imageSrc);
-      }
     };
   }, [url]);
 
@@ -271,11 +267,11 @@ type AuthScanContext = {
   profileActive: boolean;
   method: 'none' | 'cookie' | 'scripted_login';
   status:
-    | 'authenticated'
-    | 'unauthenticated'
-    | 'configured_but_failed'
-    | 'profile_inactive'
-    | 'unsupported_profile';
+  | 'authenticated'
+  | 'unauthenticated'
+  | 'configured_but_failed'
+  | 'profile_inactive'
+  | 'unsupported_profile';
   loginUrl?: string | null;
   successSignal?: string | null;
   postLoginSeedPathCount?: number;
@@ -459,6 +455,8 @@ export default function ScanDetailPage() {
   const [selectedHighlightBox, setSelectedHighlightBox] = useState<{ x: number; y: number; width: number; height: number; label?: string } | null>(null);
   const [viewMode, setViewMode] = useState<'executive' | 'technical'>('executive');
   const [imageCache, setImageCache] = useState<globalThis.Map<string, string>>(new globalThis.Map());
+  const imageCacheRef = useRef<globalThis.Map<string, string>>(new globalThis.Map());
+  const inflightImageRef = useRef<globalThis.Map<string, Promise<string>>>(new globalThis.Map());
 
   const {
     page: pagesTablePage,
@@ -496,37 +494,49 @@ export default function ScanDetailPage() {
     return `${API_URL}/api/scan/${encodeURIComponent(scanId)}/artifact/${cleanPath}`;
   };
 
-  // Helper function to load image with authentication
+  // Helper function to load image with authentication (cached + in-flight deduplicated)
   const loadImageWithAuth = async (url: string): Promise<string> => {
-    // Check cache first
-    if (imageCache.has(url)) {
-      return imageCache.get(url)!;
+    const cached = imageCacheRef.current.get(url) ?? imageCache.get(url);
+    if (cached) {
+      return cached;
     }
 
-    try {
-      const token = apiClient.getToken();
-      const response = await fetch(url, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
-
-      if (!response.ok) {
-        throw new Error(`Failed to load image (HTTP ${response.status})`);
-      }
-
-      const blob = await response.blob();
-      if (!blob.type.startsWith('image/') && blob.size === 0) {
-        throw new Error('Invalid image response');
-      }
-      const objectUrl = URL.createObjectURL(blob);
-
-      // Cache the object URL
-      setImageCache(prev => new globalThis.Map(prev).set(url, objectUrl));
-
-      return objectUrl;
-    } catch (error) {
-      console.error('Failed to load image:', error);
-      throw error;
+    const inflight = inflightImageRef.current.get(url);
+    if (inflight) {
+      return inflight;
     }
+
+    const promise = (async () => {
+      try {
+        const token = apiClient.getToken();
+        const response = await fetch(url, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+
+        if (!response.ok) {
+          throw new Error(`Failed to load image (HTTP ${response.status})`);
+        }
+
+        const blob = await response.blob();
+        if (!blob.type.startsWith('image/') && blob.size === 0) {
+          throw new Error('Invalid image response');
+        }
+        const objectUrl = URL.createObjectURL(blob);
+
+        imageCacheRef.current.set(url, objectUrl);
+        setImageCache((prev) => new globalThis.Map(prev).set(url, objectUrl));
+
+        return objectUrl;
+      } catch (error) {
+        console.error('Failed to load image:', error);
+        throw error;
+      } finally {
+        inflightImageRef.current.delete(url);
+      }
+    })();
+
+    inflightImageRef.current.set(url, promise);
+    return promise;
   };
 
   useEffect(() => {
@@ -884,39 +894,38 @@ export default function ScanDetailPage() {
         </div>
       )}
       {!scanDetail.unifiedReport && (
-      <div className={`rounded-lg border px-5 py-4 ${
-        isRaawiAgentReport
-          ? 'border-emerald-500/25 bg-emerald-500/10'
-          : 'border-border bg-card'
-      }`}>
-        <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-          <div>
-            <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              {t('scanMonitor.auditModeTitle') || 'Audit mode'}
+        <div className={`rounded-lg border px-5 py-4 ${isRaawiAgentReport
+            ? 'border-emerald-500/25 bg-emerald-500/10'
+            : 'border-border bg-card'
+          }`}>
+          <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+            <div>
+              <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                {t('scanMonitor.auditModeTitle') || 'Audit mode'}
+              </div>
+              <h1 className="mt-1 text-2xl font-bold">{reportModeTitle}</h1>
+              <p className="mt-2 max-w-4xl text-sm text-muted-foreground">{reportModeIntro}</p>
             </div>
-            <h1 className="mt-1 text-2xl font-bold">{reportModeTitle}</h1>
-            <p className="mt-2 max-w-4xl text-sm text-muted-foreground">{reportModeIntro}</p>
-          </div>
-          <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4 md:min-w-[420px]">
-            <div className="rounded border border-border bg-background/80 p-3">
-              <div className="text-xs text-muted-foreground">{t('scanMonitor.pages')}</div>
-              <div className="text-lg font-semibold">{scanDetail.summary.totalPages}</div>
-            </div>
-            <div className="rounded border border-border bg-background/80 p-3">
-              <div className="text-xs text-muted-foreground">{t('scanMonitor.raawiTrace')}</div>
-              <div className="text-lg font-semibold">{raawiPagesWithTrace}</div>
-            </div>
-            <div className="rounded border border-border bg-background/80 p-3">
-              <div className="text-xs text-muted-foreground">{t('scanMonitor.raawiIssues')}</div>
-              <div className="text-lg font-semibold">{raawiIssueCount}</div>
-            </div>
-            <div className="rounded border border-border bg-background/80 p-3">
-              <div className="text-xs text-muted-foreground">{t('scanMonitor.domFindings')}</div>
-              <div className="text-lg font-semibold">{scanDetail.summary.totalFindings}</div>
+            <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4 md:min-w-[420px]">
+              <div className="rounded border border-border bg-background/80 p-3">
+                <div className="text-xs text-muted-foreground">{t('scanMonitor.pages')}</div>
+                <div className="text-lg font-semibold">{scanDetail.summary.totalPages}</div>
+              </div>
+              <div className="rounded border border-border bg-background/80 p-3">
+                <div className="text-xs text-muted-foreground">{t('scanMonitor.raawiTrace')}</div>
+                <div className="text-lg font-semibold">{raawiPagesWithTrace}</div>
+              </div>
+              <div className="rounded border border-border bg-background/80 p-3">
+                <div className="text-xs text-muted-foreground">{t('scanMonitor.raawiIssues')}</div>
+                <div className="text-lg font-semibold">{raawiIssueCount}</div>
+              </div>
+              <div className="rounded border border-border bg-background/80 p-3">
+                <div className="text-xs text-muted-foreground">{t('scanMonitor.domFindings')}</div>
+                <div className="text-lg font-semibold">{scanDetail.summary.totalFindings}</div>
+              </div>
             </div>
           </div>
         </div>
-      </div>
       )}
 
       {/* Header */}
@@ -937,13 +946,12 @@ export default function ScanDetailPage() {
               {(scanDetail as any).name ? `${scanDetail.scanId} • ${scanDetail.seedUrl}` : scanDetail.scanId}
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-              <span className={`inline-flex items-center rounded-full px-2.5 py-1 font-medium ring-1 ${
-                isRaawiAgentReport
+              <span className={`inline-flex items-center rounded-full px-2.5 py-1 font-medium ring-1 ${isRaawiAgentReport
                   ? 'bg-status-success-bg text-status-success-fg ring-status-success-border'
                   : isClassicReport
                     ? 'bg-status-info-bg text-status-info-fg ring-status-info-border'
                     : 'bg-muted text-muted-foreground ring-border'
-              }`}>
+                }`}>
                 {auditModeLabel}
               </span>
               <span className="text-muted-foreground">{reportModeTitle}</span>
@@ -1002,11 +1010,10 @@ export default function ScanDetailPage() {
                     e.stopPropagation();
                     setReportLanguage('en');
                   }}
-                  className={`px-2 py-1 rounded text-xs font-medium border transition-colors ${
-                    reportLanguage === 'en'
+                  className={`px-2 py-1 rounded text-xs font-medium border transition-colors ${reportLanguage === 'en'
                       ? 'bg-primary text-primary-foreground border-primary'
                       : 'bg-background text-foreground border-border hover:bg-muted'
-                  }`}
+                    }`}
                 >
                   {t('common.english')}
                 </button>
@@ -1016,11 +1023,10 @@ export default function ScanDetailPage() {
                     e.stopPropagation();
                     setReportLanguage('ar');
                   }}
-                  className={`px-2 py-1 rounded text-xs font-medium border transition-colors ${
-                    reportLanguage === 'ar'
+                  className={`px-2 py-1 rounded text-xs font-medium border transition-colors ${reportLanguage === 'ar'
                       ? 'bg-primary text-primary-foreground border-primary'
                       : 'bg-background text-foreground border-border hover:bg-muted'
-                  }`}
+                    }`}
                 >
                   {t('common.arabic')}
                 </button>
@@ -1155,18 +1161,18 @@ export default function ScanDetailPage() {
                   steps={
                     analysisAgentTrace[0]?.probeMessages?.length
                       ? analysisAgentTrace[0].probeMessages.map((msg, i) => ({
-                          stepNumber: i + 1,
-                          action: msg.split(':')[0] || 'Keyboard Action',
-                          description: msg,
-                          result: msg.toLowerCase().includes('fail') ? 'fail' : 'pass',
-                          target: msg.match(/\[(.*?)\]/)?.[1] || undefined,
-                          timestampOffsetMs: (i + 1) * 350,
-                        }))
+                        stepNumber: i + 1,
+                        action: msg.split(':')[0] || 'Keyboard Action',
+                        description: msg,
+                        result: msg.toLowerCase().includes('fail') ? 'fail' : 'pass',
+                        target: msg.match(/\[(.*?)\]/)?.[1] || undefined,
+                        timestampOffsetMs: (i + 1) * 350,
+                      }))
                       : [
-                          { stepNumber: 1, action: 'PAGE_LOAD', description: 'Page DOM and semantic tree initialized', result: 'pass', timestampOffsetMs: 100 },
-                          { stepNumber: 2, action: 'KEYBOARD_FOCUS', description: 'Tab key pressed - moved focus to first interactive control', result: 'pass', timestampOffsetMs: 400 },
-                          { stepNumber: 3, action: 'PROBE_EVALUATION', description: 'Evaluated focus visible and tab order sequence', result: 'pass', timestampOffsetMs: 850 },
-                        ]
+                        { stepNumber: 1, action: 'PAGE_LOAD', description: 'Page DOM and semantic tree initialized', result: 'pass', timestampOffsetMs: 100 },
+                        { stepNumber: 2, action: 'KEYBOARD_FOCUS', description: 'Tab key pressed - moved focus to first interactive control', result: 'pass', timestampOffsetMs: 400 },
+                        { stepNumber: 3, action: 'PROBE_EVALUATION', description: 'Evaluated focus visible and tab order sequence', result: 'pass', timestampOffsetMs: 850 },
+                      ]
                   }
                   pageUrl={analysisAgentTrace[0]?.pageUrl || scanDetail.seedUrl}
                 />
@@ -1230,929 +1236,929 @@ export default function ScanDetailPage() {
         />
       ) : (
         <>
-      {isRaawiAgentReport ? (
-        <div className="bg-card border border-border rounded-lg p-6">
-          <h2 className="text-xl font-bold mb-2">{t('scanMonitor.raawiAssessmentOverview')}</h2>
-          <p className="text-sm text-muted-foreground mb-4">
-            This report focuses on the Raawi agent trace and interaction results. Technical layers are available later as supporting evidence only.
-          </p>
-          <div className="mb-4 rounded-lg border border-border bg-background p-4">
-            <div className="text-sm font-semibold">{t('scanMonitor.authenticationCoverage')}</div>
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <span className={`inline-flex rounded px-2 py-1 text-xs font-medium ring-1 ${authCoverageClass}`}>
-                {authCoverageLabel}
-              </span>
-              {authContext?.method && authContext.method !== 'none' ? (
-                <span className="text-xs text-muted-foreground">Method: {authContext.method}</span>
-              ) : null}
-              {typeof authContext?.postLoginSeedPathCount === 'number' ? (
-                <span className="text-xs text-muted-foreground">
-                  Post-login seed paths: {authContext.postLoginSeedPathCount}
-                </span>
-              ) : null}
-            </div>
-            <p className="mt-2 text-sm text-muted-foreground">
-              {authContext?.message || t('scanMonitor.noAuthCoverageMetadata')}
-            </p>
-          </div>
-          <div className="space-y-6 mb-4">
-            <div>
-              <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">{t('scanMonitor.scanExecution')}</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-                <div className="rounded border border-border bg-background p-4">
-                  <div className="text-sm text-muted-foreground">{t('scanMonitor.pagesScanned')}</div>
-                  <div className="text-2xl font-bold mt-1">{scanDetail.summary.totalPages}</div>
-                </div>
-                <div className="rounded border border-border bg-background p-4">
-                  <div className="text-sm text-muted-foreground">{t('scanMonitor.pagesWithRaawiTrace')}</div>
-                  <div className="text-2xl font-bold mt-1">{raawiPagesWithTrace}</div>
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">{t('scanMonitor.accessibilityOutcomes')}</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="rounded border border-border bg-background p-4">
-                  <div className="text-sm text-muted-foreground">{t('scanMonitor.raawiFindings')}</div>
-                  <div className="text-2xl font-bold mt-1">{raawiIssueCount}</div>
-                </div>
-                <div className="rounded border border-border bg-background p-4">
-                  <div className="text-sm text-muted-foreground">{t('scanMonitor.pass')}</div>
-                  <div className="text-2xl font-bold mt-1">{analysisAgentSummary?.passPages ?? 0}</div>
-                </div>
-                <div className="rounded border border-border bg-background p-4">
-                  <div className="text-sm text-muted-foreground">{t('scanMonitor.notPass')}</div>
-                  <div className="text-2xl font-bold mt-1">{analysisAgentSummary?.failPages ?? 0}</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      ) : (
-        <>
-          {/* Summary Cards */}
-          <div className="space-y-6">
-            <div>
-              <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">{t('scanMonitor.scanExecutionHeader') || 'Scan Execution'}</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-                <div className="bg-card border border-border rounded-lg p-4">
-                  <div className="text-sm text-muted-foreground">{t('scans.totalPages')}</div>
-                  <div className="text-2xl font-bold mt-1">{scanDetail.summary.totalPages}</div>
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">{t('scanMonitor.accessibilityOutcomesHeader') || 'Accessibility Outcomes'}</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-card border border-border rounded-lg p-4">
-                  <div className="text-sm text-muted-foreground">{t('scans.totalFindings') || 'Total Findings'}</div>
-                  <div className="text-2xl font-bold mt-1">{scanDetail.summary.totalFindings}</div>
-                </div>
-                <div className="bg-card border border-border rounded-lg p-4">
-                  <div className="text-sm text-muted-foreground">{t('scans.wcagAScore') || 'WCAG A Score'}</div>
-                  <div className="text-2xl font-bold mt-1">
-                    {scanDetail.summary.scores.scoreA != null ? scanDetail.summary.scores.scoreA.toFixed(1) : 'N/A'}%
-                  </div>
-                </div>
-                <div className="bg-card border border-border rounded-lg p-4">
-                  <div className="text-sm text-muted-foreground">{t('scans.wcagAAScore') || 'WCAG AA Score'}</div>
-                  <div className="text-2xl font-bold mt-1">
-                    {scanDetail.summary.scores.scoreAA != null ? scanDetail.summary.scores.scoreAA.toFixed(1) : 'N/A'}%
-                  </div>
-                </div>
-                <div className="bg-card border border-border rounded-lg p-4">
-                  <div className="text-sm text-muted-foreground flex items-center gap-1">
-                    <Bot className="w-3.5 h-3.5" />
-                    {t('scans.analysisAgentFindings') || 'Analysis AI agent'}
-                  </div>
-                  <div className="text-2xl font-bold mt-1">{raawiIssueCount}</div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-        <div className="bg-card border border-border rounded-lg p-6">
-          <h2 className="text-xl font-bold mb-2">{t('scanMonitor.domScanVsRaawiAgent')}</h2>
-          <p className="mb-4 text-sm text-muted-foreground">
-            {t('scanMonitor.thisComparisonSeparates') || 'This comparison separates automated technical findings from interaction trace findings.'}
-          </p>
-          <div className="mb-4 rounded-lg border border-border bg-background p-4">
-            <div className="text-sm font-semibold">{t('scanMonitor.authenticationCoverage')}</div>
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <span className={`inline-flex rounded px-2 py-1 text-xs font-medium ring-1 ${authCoverageClass}`}>
-                {authCoverageLabel}
-              </span>
-              {authContext?.method && authContext.method !== 'none' ? (
-                <span className="text-xs text-muted-foreground">Method: {authContext.method}</span>
-              ) : null}
-            </div>
-            <p className="mt-2 text-sm text-muted-foreground">
-              {authContext?.message || t('scanMonitor.noAuthCoverageMetadata')}
-            </p>
-          </div>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <div className="rounded-lg border border-border bg-muted/30 p-4">
-                <div className="text-sm text-muted-foreground mb-2">{t('scans.normalDomWcagScan', 'Normal DOM / WCAG scan')}</div>
-                <div className="text-3xl font-bold">{scanDetail.summary.totalFindings}</div>
-                <div className="text-sm text-muted-foreground mt-1">
-                  {t('scans.ruleScoresSummary', {
-                    passed: scanDetail.summary.scores.passedRules,
-                    failed: scanDetail.summary.scores.failedRules,
-                    needsReview: scanDetail.summary.scores.needsReviewRules,
-                    defaultValue: `${scanDetail.summary.scores.passedRules} passed · ${scanDetail.summary.scores.failedRules} failed · ${scanDetail.summary.scores.needsReviewRules} need review`,
-                  })}
-                </div>
-              </div>
-              <div className="rounded-lg border border-border bg-muted/30 p-4">
-                <div className="text-sm text-muted-foreground mb-2">{t('scans.raawiAgent', 'Raawi agent')}</div>
-                <div className="text-3xl font-bold">{raawiPagesWithTrace}</div>
-                <div className="text-sm text-muted-foreground mt-1">
-                  {t('scans.pagesWithTraceCount', {
-                    pages: raawiPagesWithTrace,
-                    issues: raawiIssueCount,
-                    defaultValue: `${raawiPagesWithTrace} pages with trace · ${raawiIssueCount} issue(s)`,
-                  })}
-                </div>
-              </div>
-            </div>
-          </div>
-        </>
-      )}
-
-      {(manualCheckpoint || manualCheckpointHistory.length > 0) && (
-        <div className="bg-card border border-border rounded-lg overflow-hidden">
-          <div className="p-4 border-b border-border">
-            <h2 className="text-xl font-bold">{t('scanMonitor.manualContinuationTimeline')}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {t('scans.checkpointsDescription', 'This records when Raawi paused at a verification checkpoint and what happened when the scan resumed.')}
-            </p>
-          </div>
-
-          {manualCheckpoint && (
-            <div className="border-b border-border bg-amber-500/5 px-4 py-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex rounded px-2 py-1 text-xs font-medium bg-amber-500/15 text-amber-700 ring-1 ring-amber-500/20">
-                  {t('scans.awaitingManualVerification', 'Awaiting manual verification')}
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  {t('scans.pageNumber', { number: manualCheckpoint.pageNumber, defaultValue: `Page ${manualCheckpoint.pageNumber}` })}
-                </span>
-                <span className="text-sm text-primary break-all">{manualCheckpoint.pageUrl}</span>
-              </div>
-              <p className="mt-2 text-sm text-muted-foreground">{manualCheckpoint.message}</p>
-              {(manualCheckpoint.formPurpose || manualCheckpoint.otpLikeFields || manualCheckpoint.checkpointHeading) && (
-                <div className="mt-2 text-xs text-muted-foreground">
-                  {manualCheckpoint.formPurpose ? `Form: ${manualCheckpoint.formPurpose}` : null}
-                  {manualCheckpoint.formPurpose && manualCheckpoint.otpLikeFields ? ' • ' : null}
-                  {manualCheckpoint.otpLikeFields ? `${manualCheckpoint.otpLikeFields} OTP-like field(s)` : null}
-                  {(manualCheckpoint.formPurpose || manualCheckpoint.otpLikeFields) && manualCheckpoint.checkpointHeading ? ' • ' : null}
-                  {manualCheckpoint.checkpointHeading ? manualCheckpoint.checkpointHeading : null}
-                </div>
-              )}
-            </div>
-          )}
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-muted">
-                <tr>
-                  <th className="px-4 py-3 text-left font-medium">{t('scanMonitor.time')}</th>
-                  <th className="px-4 py-3 text-left font-medium">{t('scanMonitor.event')}</th>
-                  <th className="px-4 py-3 text-left font-medium">{t('scanMonitor.page')}</th>
-                  <th className="px-4 py-3 text-left font-medium">{t('scanMonitor.details')}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {manualCheckpointHistory.map((entry) => (
-                  <tr key={entry.id} className="hover:bg-muted/40 align-top">
-                    <td className="px-4 py-3 whitespace-nowrap text-xs text-muted-foreground">
-                      {new Date(entry.timestamp).toLocaleString()}
-                    </td>
-                    <td className="px-4 py-3 whitespace-nowrap">
-                      <span className={`inline-flex rounded px-2 py-1 text-xs font-medium ${getManualContinuationEventClass(entry.event)}`}>
-                        {getManualContinuationEventLabel(entry.event)}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 min-w-[220px]">
-                      <div className="text-xs text-muted-foreground">
-                        {t('scans.pageNumber', { number: entry.pageNumber, defaultValue: `Page ${entry.pageNumber}` })}
-                      </div>
-                      <div className="break-all text-xs text-primary">{entry.pageUrl}</div>
-                    </td>
-                    <td className="px-4 py-3 min-w-[280px] text-xs text-muted-foreground">
-                      <div>{entry.message}</div>
-                      {(entry.formPurpose || entry.otpLikeFields || entry.checkpointHeading || entry.verificationCodeLength) && (
-                        <div className="mt-1">
-                          {entry.formPurpose ? `${t('scans.formPurpose', 'Form')}: ${entry.formPurpose}` : null}
-                          {entry.formPurpose && entry.otpLikeFields ? ' • ' : null}
-                          {entry.otpLikeFields ? `${entry.otpLikeFields} ${t('scans.otpLikeFieldsCount', 'OTP-like field(s)')}` : null}
-                          {(entry.formPurpose || entry.otpLikeFields) && entry.checkpointHeading ? ' • ' : null}
-                          {entry.checkpointHeading ? entry.checkpointHeading : null}
-                          {(entry.formPurpose || entry.otpLikeFields || entry.checkpointHeading) && entry.verificationCodeLength ? ' • ' : null}
-                          {entry.verificationCodeLength ? `${t('scans.codeLength', 'Code length')}: ${entry.verificationCodeLength}` : null}
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* Compliance Scores */}
-      {!isRaawiAgentReport && (
-      <div className="bg-card border border-border rounded-lg p-6">
-        <h2 className="text-xl font-bold mb-2">
-          {t('scans.complianceScores')}
-        </h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div>
-            <div className="text-sm text-muted-foreground mb-2">{t('scans.wcagA')}</div>
-            {scanDetail.summary.scores.scoreA !== null && scanDetail.summary.scores.scoreA !== undefined ? (
-              <>
-                <div className="text-3xl font-bold">{scanDetail.summary.scores.scoreA.toFixed(1)}%</div>
-                {scanDetail.summary.scores.aCounts ? (
-                  <div className="text-xs text-muted-foreground mt-1">
-                    {scanDetail.summary.scores.aCounts.passed} {t('scans.passed')} / {scanDetail.summary.scores.aCounts.failed} {t('scans.failed')} / {scanDetail.summary.scores.aCounts.needsReview} {t('scans.needsReview')}
-                  </div>
-                ) : (
-                  <div className="text-xs text-muted-foreground mt-1">
-                    {scanDetail.summary.scores.passedRules} / {scanDetail.summary.scores.totalRules} {t('scans.rulesPassed') || 'rules passed'}
-                  </div>
-                )}
-              </>
-            ) : (
-              <div className="text-3xl font-bold text-muted-foreground" title={t('scans.noApplicableChecks') || 'No applicable checks found for the selected scope.'}>
-                N/A
-              </div>
-            )}
-          </div>
-          <div>
-            <div className="text-sm text-muted-foreground mb-2">{t('scans.wcagAA')}</div>
-            {scanDetail.summary.scores.scoreAA !== null && scanDetail.summary.scores.scoreAA !== undefined ? (
-              <>
-                <div className="text-3xl font-bold">{scanDetail.summary.scores.scoreAA.toFixed(1)}%</div>
-                {scanDetail.summary.scores.aaCounts ? (
-                  <div className="text-xs text-muted-foreground mt-1">
-                    {scanDetail.summary.scores.aaCounts.passed} {t('scans.passed')} / {scanDetail.summary.scores.aaCounts.failed} {t('scans.failed')} / {scanDetail.summary.scores.aaCounts.needsReview} {t('scans.needsReview')}
-                  </div>
-                ) : (
-                  <div className="text-xs text-muted-foreground mt-1">
-                    {scanDetail.summary.scores.passedRules} / {scanDetail.summary.scores.totalRules} {t('scans.rulesPassed') || 'rules passed'}
-                  </div>
-                )}
-              </>
-            ) : (
-              <div className="text-3xl font-bold text-muted-foreground" title={t('scans.noApplicableChecks') || 'No applicable checks found for the selected scope.'}>
-                N/A
-              </div>
-            )}
-          </div>
-          <div>
-            <div className="text-sm text-muted-foreground mb-2">{t('scans.needsReview')}</div>
-            <div className="text-3xl font-bold">
-              {scanDetail.summary.scores.needsReviewRate != null ? scanDetail.summary.scores.needsReviewRate.toFixed(1) : 'N/A'}%
-            </div>
-            {scanDetail.summary.scores.needsReviewRules > 0 && (
-              <div className="text-xs text-muted-foreground mt-1">
-                {scanDetail.summary.scores.needsReviewRules} {t('scans.rulesNeedReview')}
-              </div>
-            )}
-          </div>
-        </div>
-        <p className="text-xs text-muted-foreground mt-4 italic">{t('scans.disclaimer')}</p>
-      </div>
-      )}
-
-      {/* All Findings */}
-      {!isRaawiAgentReport && (
-      <div className="bg-card border border-border rounded-lg p-6 space-y-6">
-        <div>
-          <h2 className="text-xl font-bold">{technicalEvidenceTitle}</h2>
-          <p className="text-sm text-muted-foreground mt-2">
-            {technicalEvidenceIntro}
-          </p>
-        </div>
-
-        <div>
-          <h3 className="font-semibold mb-3 flex items-center gap-2">
-            <Layers className="w-4 h-4" />
-            {isRaawiAgentReport
-              ? t('scans.supportingLayer1Wcag', 'Supporting Layer 1: WCAG Findings')
-              : t('scans.layer1Wcag', 'Layer 1: WCAG Findings')} ({allLayer1Findings.length})
-          </h3>
-          {allLayer1Findings.length > 0 ? (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-muted">
-                  <tr>
-                    <th className="px-4 py-2 text-left font-medium">{t('scanMonitor.page')}</th>
-                    <th className="px-4 py-2 text-left font-medium">{t('scanMonitor.wcagId')}</th>
-                    <th className="px-4 py-2 text-left font-medium">{t('scanMonitor.level')}</th>
-                    <th className="px-4 py-2 text-left font-medium">{t('scanMonitor.status')}</th>
-                    <th className="px-4 py-2 text-left font-medium">{t('scanMonitor.message')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {allLayer1Findings.map((finding) => (
-                    <tr key={finding.key} className="hover:bg-muted/40 align-top">
-                      <td className="px-4 py-2 whitespace-nowrap">{finding.pageNumber}</td>
-                      <td className="px-4 py-2 font-medium">
-                        <div>{finding.rule?.name || finding.wcagId}</div>
-                        {(!finding.rule?.name && finding.wcagId) && (
-                          <div className="text-xs text-muted-foreground mt-0.5">
-                            {getWCAGRuleTitle(finding.wcagId, i18n.language === 'ar' ? 'ar' : 'en') || ''}
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-4 py-2 whitespace-nowrap">{finding.level}</td>
-                      <td className="px-4 py-2 whitespace-nowrap">
-                        <div className="flex items-center gap-2">
-                          {finding.status === 'pass' && <CheckCircle className="w-4 h-4 text-green-600" />}
-                          {finding.status === 'fail' && <XCircle className="w-4 h-4 text-destructive" />}
-                          {finding.status === 'needs_review' && <AlertCircle className="w-4 h-4 text-yellow-600" />}
-                          <span>{getLocalizedStatus(finding.status, i18n.language === 'ar' ? 'ar' : 'en')}</span>
-                        </div>
-                      </td>
-                      <td className="px-4 py-2 text-muted-foreground max-w-[48rem]">
-                        <div className="break-words">{getLocalizedIssueMessage(finding.message, t)}</div>
-                        <a
-                          href={finding.pageUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-xs text-primary hover:underline break-all"
-                        >
-                          {finding.pageUrl}
-                        </a>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <p className="text-sm text-muted-foreground">{t('scanMonitor.noWcagFindings', 'No WCAG findings recorded for this scan.')}</p>
-          )}
-        </div>
-
-        <div>
-          <h3 className="font-semibold mb-3 flex items-center gap-2">
-            <Eye className="w-4 h-4" />
-            {isRaawiAgentReport
-              ? t('scans.supportingLayer2Vision', 'Supporting Layer 2: Vision Findings')
-              : t('scans.layer2Vision', 'Layer 2: Vision Findings')} ({allLayer2Findings.length})
-          </h3>
-          {allLayer2Findings.length > 0 ? (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-muted">
-                  <tr>
-                    <th className="px-4 py-2 text-left font-medium">{t('scanMonitor.page')}</th>
-                    <th className="px-4 py-2 text-left font-medium">{t('scanMonitor.kind')}</th>
-                    <th className="px-4 py-2 text-left font-medium">{t('scanMonitor.confidence')}</th>
-                    <th className="px-4 py-2 text-left font-medium">{t('scanMonitor.detectedText')}</th>
-                    <th className="px-4 py-2 text-left font-medium">{t('scanMonitor.description')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {allLayer2Findings.map((finding) => (
-                    <tr key={finding.key} className="hover:bg-muted/40 align-top">
-                      <td className="px-4 py-2 whitespace-nowrap">{finding.pageNumber}</td>
-                      <td className="px-4 py-2 font-medium">{finding.kind}</td>
-                      <td className="px-4 py-2 whitespace-nowrap">{finding.confidence}</td>
-                      <td className="px-4 py-2 text-xs text-muted-foreground break-words">
-                        {finding.detectedText || '—'}
-                      </td>
-                      <td className="px-4 py-2 text-muted-foreground break-words">
-                        {finding.description || '—'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <p className="text-sm text-muted-foreground">No vision findings recorded for this scan.</p>
-          )}
-        </div>
-      </div>
-      )}
-
-      {auditorFindings.length > 0 && (
-        <div className="bg-card border border-border rounded-lg overflow-hidden">
-          <div className="p-4 border-b border-border flex items-center justify-between gap-3">
-            <div>
-              <h2 className="text-xl font-bold">
-                {isRaawiAgentReport ? t('findings.raawiAuditorFindings') : t('findings.auditorStyleFindings')}
-              </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {t('scanMonitor.auditorStyleFindingsSubtitle') || 'Unified table using the report categories and subcategories. It combines DOM/WCAG, vision, and Raawi findings into the manual-audit format.'}
+          {isRaawiAgentReport ? (
+            <div className="bg-card border border-border rounded-lg p-6">
+              <h2 className="text-xl font-bold mb-2">{t('scanMonitor.raawiAssessmentOverview')}</h2>
+              <p className="text-sm text-muted-foreground mb-4">
+                This report focuses on the Raawi agent trace and interaction results. Technical layers are available later as supporting evidence only.
               </p>
-            </div>
-            <div className="rounded border border-border bg-background px-3 py-2 text-sm">
-              <div className="text-muted-foreground">{t('scanMonitor.total')}</div>
-              <div className="text-lg font-semibold">{auditorFindings.length}</div>
-            </div>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-muted">
-                <tr>
-                  <th className="px-4 py-3 text-left font-medium">{t('scanMonitor.serviceName')}</th>
-                  <th className="px-4 py-3 text-left font-medium">{t('scanMonitor.issueTitle')}</th>
-                  <th className="px-4 py-3 text-left font-medium">{t('scanMonitor.result')}</th>
-                  <th className="px-4 py-3 text-left font-medium">{t('scanMonitor.severity')}</th>
-                  <th className="px-4 py-3 text-left font-medium">{t('scanMonitor.category')}</th>
-                  <th className="px-4 py-3 text-left font-medium">{t('scanMonitor.subcategory')}</th>
-                  <th className="px-4 py-3 text-left font-medium">{t('scanMonitor.pageUrl')}</th>
-                  <th className="px-4 py-3 text-left font-medium">{t('scanMonitor.evidence')}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {auditorFindings.map((finding) => (
-                  <tr key={finding.issueCode} className="hover:bg-muted/40 align-top">
-                    <td className="px-4 py-3 whitespace-nowrap">
-                      <div className="font-medium">
-                        {finding.serviceName === 'Classic audit report' ? t('scanMonitor.classicAuditReport') || 'Classic audit report'
-                          : finding.serviceName === 'Raawi agent report' ? t('scanMonitor.raawiAgentReport') || 'Raawi agent report'
-                          : finding.serviceName === 'Raawi agent' ? t('scanMonitor.auditModeRaawiAgentLabel') || 'Raawi agent'
-                          : finding.serviceName === 'Normal DOM / WCAG scan' ? t('scanMonitor.normalDomWcagScan') || 'Normal DOM / WCAG scan'
-                          : finding.serviceName}
-                      </div>
-                      <div className="text-xs text-muted-foreground">{finding.sourceLabel}</div>
-                    </td>
-                    <td className="px-4 py-3 min-w-[260px]">
-                      <div className="font-medium">{getLocalizedIssueTitle(finding, t, i18n.language)}</div>
-                      <div className="mt-1 text-xs text-muted-foreground">{finding.issueCode}</div>
-                      {finding.wcagIds.length > 0 && (
-                        <div className="mt-1 text-xs text-muted-foreground">WCAG: {finding.wcagIds.join(', ')}</div>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 whitespace-nowrap">
-                      <span className={`inline-flex rounded px-2 py-1 text-xs font-medium ${getAuditorResultClass(finding.result)}`}>
-                        {getAuditorResultLabel(finding.result)}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 capitalize whitespace-nowrap">{t(`taxonomy.severities.${finding.severity}`, finding.severity)}</td>
-                    <td className="px-4 py-3 whitespace-nowrap">{t(`taxonomy.categories.${finding.category}`, finding.category)}</td>
-                    <td className="px-4 py-3 min-w-[180px]">{t(`taxonomy.subcategories.${finding.subcategory}`, finding.subcategory)}</td>
-                    <td className="px-4 py-3 max-w-[220px]">
-                      <span className="break-all text-xs text-primary">{finding.pageUrl}</span>
-                    </td>
-                    <td className="px-4 py-3 min-w-[260px] text-xs text-muted-foreground">
-                      <div
-                        title={finding.evidence || finding.selector || finding.howToVerify || '—'}
-                        style={{
-                          display: '-webkit-box',
-                          WebkitLineClamp: 4,
-                          WebkitBoxOrient: 'vertical',
-                          overflow: 'hidden',
-                        }}
-                      >
-                        {finding.evidence || finding.selector || finding.howToVerify || '—'}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* Analysis AI agent — always shown; table only when there are rows */}
-      {scanDetail.analysisAgent != null && (
-        <div className="bg-card border border-border rounded-lg overflow-hidden">
-          <div className="p-4 border-b border-border flex items-center gap-2">
-            <Bot className="w-5 h-5 text-primary" />
-            <h2 className="text-xl font-bold">
-              {isRaawiAgentReport ? t('scans.raawiAgentResults', 'Raawi agent results') : (t('scans.analysisAgentSectionTitle') || 'Analysis AI agent findings')}
-            </h2>
-          </div>
-          <p className="px-4 pt-3 text-sm text-muted-foreground">
-            {isRaawiAgentReport
-              ? t('scans.raawiAgentIntro', 'Per-page interaction trace, keyboard exploration, and Raawi findings for this scan. Technical DOM/WCAG tables are supporting evidence below.')
-              : (t('scans.analysisAgentSectionIntro') ||
-                'Keyboard simulation and optional AI enrichment. Complements WCAG rule results above.')}
-          </p>
-          {analysisAgentTrace.length > 0 && (
-            <ErrorBoundary fallback={<div className="p-4 text-destructive border border-destructive/20 rounded bg-destructive/10">Trace Data Unavailable/Corrupted</div>}>
-              <div className="overflow-x-auto p-4 pt-2">
-              <div className="mb-3 text-sm font-semibold">
-                {isRaawiAgentReport ? t('scans.raawiPerPageTrace', 'Raawi per-page trace') : t('scans.perPageAiTrace', 'Per-page AI trace')}
-              </div>
-              <table className="w-full text-sm">
-                <thead className="bg-muted">
-                  <tr>
-                    <th className="px-3 py-2 text-left font-medium">#</th>
-                    <th className="px-3 py-2 text-left font-medium">{t('scanMonitor.page')}</th>
-                    <th className="px-3 py-2 text-left font-medium">{t('scanMonitor.understanding')}</th>
-                    <th className="px-3 py-2 text-left font-medium">{t('scanMonitor.journeys')}</th>
-                    <th className="px-3 py-2 text-left font-medium">{t('scanMonitor.status')}</th>
-                    <th className="px-3 py-2 text-left font-medium">{t('scanMonitor.steps')}</th>
-                    <th className="px-3 py-2 text-left font-medium">{t('scanMonitor.probes')}</th>
-                    <th className="px-3 py-2 text-left font-medium">{t('scanMonitor.raawiIssues')}</th>
-                    <th className="px-3 py-2 text-left font-medium">{t('scans.mapSummary', 'Summary')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {analysisAgentTrace.map((trace) => (
-                    <tr key={`${trace.pageNumber}-${trace.pageUrl}`} className="hover:bg-muted/40 align-top">
-                      <td className="px-3 py-2 whitespace-nowrap">{trace.pageNumber}</td>
-                      <td className="px-3 py-2 max-w-[240px]">
-                        <span className="break-all text-xs text-muted-foreground">{trace.pageUrl}</span>
-                      </td>
-                      <td className="px-3 py-2 min-w-[180px]">
-                        {trace.pageProfile ? (
-                          <div>
-                            <div className="font-medium capitalize">{trace.pageProfile.pageType.replace(/_/g, ' ')}</div>
-                            <div className="text-xs text-muted-foreground">
-                              {trace.pageProfile.mainHeading || t('scans.noPrimaryHeadingCaptured', 'No primary heading captured')}
-                            </div>
-                            <div className="mt-1 text-[11px] text-muted-foreground">
-                              {trace.pageProfile.counts.forms} forms • {trace.pageProfile.counts.fields} fields • {trace.pageProfile.counts.images} images
-                            </div>
-                            {(trace.pageProfile.signals.hasPrimaryNavigation || trace.pageProfile.counts.skipLinks > 0) && (
-                              <div className="mt-1 text-[11px] text-muted-foreground">
-                                {trace.pageProfile.counts.skipLinks > 0
-                                  ? `${trace.pageProfile.counts.skipLinks} skip link(s) captured`
-                                  : t('scans.noSkipLinkCaptured', 'No skip link captured')}
-                              </div>
-                            )}
-                            {(trace.pageProfile.counts.passwordFields > 0 || trace.pageProfile.counts.otpLikeFields > 0) && (
-                              <div className="mt-1 text-[11px] text-muted-foreground">
-                                {trace.pageProfile.counts.passwordFields} password • {trace.pageProfile.counts.otpLikeFields} OTP-like
-                              </div>
-                            )}
-                            {(trace.pageProfile.signals.hasAuthenticatedWorkspace || trace.pageProfile.counts.accountControls > 0 || trace.pageProfile.counts.logoutControls > 0) && (
-                              <div className="mt-1 text-[11px] text-muted-foreground">
-                                {trace.pageProfile.counts.accountControls} account cues • {trace.pageProfile.counts.logoutControls} logout cues
-                              </div>
-                            )}
-                            {trace.pageProfile.signals.hasDynamicUpdateRisk && (
-                              <div className="mt-1 text-[11px] text-muted-foreground">
-                                {trace.pageProfile.counts.liveRegions} live region(s) • {trace.pageProfile.counts.alertRegions} alert region(s)
-                              </div>
-                            )}
-                          </div>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">{t('scans.noProfile', 'No profile')}</span>
-                        )}
-                      </td>
-                      <td className="px-3 py-2 min-w-[240px]">
-                        {trace.journeyRuns?.length ? (
-                          <div className="space-y-1">
-                            {trace.journeyRuns.slice(0, 3).map((journey) => (
-                              <div key={journey.taskId} className="rounded border border-border bg-background px-2 py-1">
-                                <div className="text-xs font-medium">{journey.label}</div>
-                                <div className={`text-[11px] font-medium ${getTaskAssessmentClass(journey.status)}`}>
-                                  {getAuditorResultLabel(journey.status)}
-                                </div>
-                                {journey.relatedProbeNames.length > 0 && (
-                                  <div className="text-[11px] text-muted-foreground">
-                                    {journey.relatedProbeNames.join(', ')}
-                                  </div>
-                                )}
-                              </div>
-                            ))}
-                          </div>
-                        ) : trace.taskAssessments?.length ? (
-                          <div className="space-y-1">
-                            {trace.taskAssessments.slice(0, 3).map((task) => (
-                              <div key={task.taskId} className="rounded border border-border bg-background px-2 py-1">
-                                <div className="text-xs font-medium">{task.label}</div>
-                                <div className={`text-[11px] font-medium ${getTaskAssessmentClass(task.result)}`}>
-                                  {getAuditorResultLabel(task.result)}
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        ) : trace.pageProfile?.taskIntents?.length ? (
-                          <div className="space-y-1">
-                            {trace.pageProfile.taskIntents.slice(0, 3).map((task) => (
-                              <div key={task.id} className="rounded border border-border bg-background px-2 py-1">
-                                <div className="text-xs font-medium">{task.label}</div>
-                                <div className="text-[11px] text-muted-foreground">{task.category}</div>
-                              </div>
-                            ))}
-                          </div>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">{t('scans.noTaskIntent', 'No task intent')}</span>
-                        )}
-                      </td>
-                      <td className="px-3 py-2 whitespace-nowrap">
-                        <span className={`inline-flex items-center px-2 py-1 rounded text-xs font-medium ${getAnalysisAgentStatusClass(trace.status)}`}>
-                          {trace.statusLabel || getAnalysisAgentStatusLabel(trace.status)}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2 whitespace-nowrap">{trace.stepCount}</td>
-                      <td className="px-3 py-2 whitespace-nowrap">
-                        {trace.probeAttemptCount} {t('scans.probesAttempted', 'attempted')} / {trace.probeSuccessCount} {t('scans.probesPassed', 'passed')}
-                      </td>
-                      <td className="px-3 py-2 whitespace-nowrap">{trace.issueCount}</td>
-                      <td className="px-3 py-2 text-xs text-muted-foreground">
-                        <div>{getLocalizedTraceSummary(trace.traceSummary, i18n.language === 'ar' ? 'ar' : 'en')}</div>
-                        {trace.journeyRuns?.length ? (
-                          <div className="mt-1 space-y-1">
-                            {trace.journeyRuns.slice(0, 2).map((journey) => (
-                              <div key={`${trace.pageNumber}-journey-${journey.taskId}`} className="text-[11px]">
-                                <span className="font-medium text-foreground">{journey.label}:</span>{' '}
-                                {journey.summary}
-                              </div>
-                            ))}
-                          </div>
-                        ) : null}
-                        {trace.probeMessages?.length ? (
-                          <div className="mt-1 space-y-1">
-                            {trace.probeMessages.slice(0, 2).map((message, index) => (
-                              <div key={`${trace.pageNumber}-probe-${index}`} className="text-[11px]">
-                                {message}
-                              </div>
-                            ))}
-                          </div>
-                        ) : null}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            </ErrorBoundary>
-          )}
-
-          {analysisAgentTrace.length > 0 && (
-            <div className="p-4 pt-0">
-              <AgentTraceTimelineScrubber
-                steps={
-                  analysisAgentTrace[0]?.probeMessages?.length
-                    ? analysisAgentTrace[0].probeMessages.map((msg, i) => ({
-                        stepNumber: i + 1,
-                        action: msg.split(':')[0] || 'Keyboard Action',
-                        description: msg,
-                        result: msg.toLowerCase().includes('fail') ? 'fail' : 'pass',
-                        target: msg.match(/\[(.*?)\]/)?.[1] || undefined,
-                        timestampOffsetMs: (i + 1) * 350,
-                      }))
-                    : [
-                        { stepNumber: 1, action: 'PAGE_LOAD', description: 'Page DOM and semantic tree initialized', result: 'pass', timestampOffsetMs: 100 },
-                        { stepNumber: 2, action: 'KEYBOARD_FOCUS', description: 'Tab key pressed - moved focus to first interactive control', result: 'pass', timestampOffsetMs: 400 },
-                        { stepNumber: 3, action: 'PROBE_EVALUATION', description: 'Evaluated focus visible and tab order sequence', result: 'pass', timestampOffsetMs: 850 },
-                      ]
-                }
-                pageUrl={analysisAgentTrace[0]?.pageUrl || scanDetail.seedUrl}
-              />
-            </div>
-          )}
-          {analysisAgentFindings.length > 0 ? (
-            <div className="overflow-x-auto p-4 pt-0">
-              <table className="w-full text-sm">
-                <thead className="bg-muted">
-                  <tr>
-                    <th className="px-3 py-2 text-left font-medium">#</th>
-                    <th className="px-3 py-2 text-left font-medium">{t('scans.analysisAgentColPage') || 'Page'}</th>
-                    <th className="px-3 py-2 text-left font-medium">{t('scans.analysisAgentColKind') || 'Kind'}</th>
-                    <th className="px-3 py-2 text-left font-medium">{t('scans.analysisAgentColSource') || 'Source'}</th>
-                    <th className="px-3 py-2 text-left font-medium">{t('scans.analysisAgentColConfidence') || 'Confidence'}</th>
-                    <th className="px-3 py-2 text-left font-medium">{t('scans.analysisAgentColMessage') || 'Message'}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {analysisAgentFindings.map((f, idx) => (
-                    <tr key={`${f.pageNumber}-${idx}-${f.kind}`} className="hover:bg-muted/40 align-top">
-                      <td className="px-3 py-2 whitespace-nowrap">{f.pageNumber}</td>
-                      <td className="px-3 py-2 max-w-[200px]">
-                        <span className="break-all text-xs text-muted-foreground">{f.pageUrl}</span>
-                      </td>
-                      <td className="px-3 py-2 font-mono text-xs">{f.kind}</td>
-                      <td className="px-3 py-2 text-xs">
-                        {f.source === 'openai'
-                          ? t('scans.analysisAgentSourceOpenai') || 'AI enrichment'
-                          : t('scans.analysisAgentSourceAgent') || 'Keyboard simulation'}
-                      </td>
-                      <td className="px-3 py-2 whitespace-nowrap">
-                        {typeof f.confidence === 'number' && !Number.isNaN(f.confidence)
-                          ? `${Math.round(f.confidence * 100)}%`
-                          : '—'}
-                      </td>
-                      <td className="px-3 py-2">
-                        <div className="text-foreground">{f.message || '—'}</div>
-                        {f.howToVerify ? (
-                          <div className="text-xs text-muted-foreground mt-1">{f.howToVerify}</div>
-                        ) : null}
-                        {f.suggestedWcagIds?.length ? (
-                          <div className="text-xs text-muted-foreground mt-1">
-                            WCAG: {f.suggestedWcagIds.join(', ')}
-                          </div>
-                        ) : null}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : scanDetail.analysisAgent?.executed ? (
-            <div className="px-4 pb-4 pt-2 text-sm text-muted-foreground space-y-2 border-t border-border/60">
-              <p>{t('scans.analysisAgentRanNoFindingsDashboard')}</p>
-              {(scanDetail.analysisAgent.pagesWithArtifact ?? 0) > 0 && (
-                <p>
-                  {t('scans.analysisAgentPagesWithTrace', {
-                    count: scanDetail.analysisAgent.pagesWithArtifact ?? 0,
-                  })}
+              <div className="mb-4 rounded-lg border border-border bg-background p-4">
+                <div className="text-sm font-semibold">{t('scanMonitor.authenticationCoverage')}</div>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <span className={`inline-flex rounded px-2 py-1 text-xs font-medium ring-1 ${authCoverageClass}`}>
+                    {authCoverageLabel}
+                  </span>
+                  {authContext?.method && authContext.method !== 'none' ? (
+                    <span className="text-xs text-muted-foreground">Method: {authContext.method}</span>
+                  ) : null}
+                  {typeof authContext?.postLoginSeedPathCount === 'number' ? (
+                    <span className="text-xs text-muted-foreground">
+                      Post-login seed paths: {authContext.postLoginSeedPathCount}
+                    </span>
+                  ) : null}
+                </div>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  {authContext?.message || t('scanMonitor.noAuthCoverageMetadata')}
                 </p>
-              )}
+              </div>
+              <div className="space-y-6 mb-4">
+                <div>
+                  <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">{t('scanMonitor.scanExecution')}</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+                    <div className="rounded border border-border bg-background p-4">
+                      <div className="text-sm text-muted-foreground">{t('scanMonitor.pagesScanned')}</div>
+                      <div className="text-2xl font-bold mt-1">{scanDetail.summary.totalPages}</div>
+                    </div>
+                    <div className="rounded border border-border bg-background p-4">
+                      <div className="text-sm text-muted-foreground">{t('scanMonitor.pagesWithRaawiTrace')}</div>
+                      <div className="text-2xl font-bold mt-1">{raawiPagesWithTrace}</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">{t('scanMonitor.accessibilityOutcomes')}</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div className="rounded border border-border bg-background p-4">
+                      <div className="text-sm text-muted-foreground">{t('scanMonitor.raawiFindings')}</div>
+                      <div className="text-2xl font-bold mt-1">{raawiIssueCount}</div>
+                    </div>
+                    <div className="rounded border border-border bg-background p-4">
+                      <div className="text-sm text-muted-foreground">{t('scanMonitor.pass')}</div>
+                      <div className="text-2xl font-bold mt-1">{analysisAgentSummary?.passPages ?? 0}</div>
+                    </div>
+                    <div className="rounded border border-border bg-background p-4">
+                      <div className="text-sm text-muted-foreground">{t('scanMonitor.notPass')}</div>
+                      <div className="text-2xl font-bold mt-1">{analysisAgentSummary?.failPages ?? 0}</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           ) : (
-            <div className="px-4 pb-4 pt-2 text-sm text-muted-foreground border-t border-border/60">
-              <p>{t('scans.analysisAgentNotIncludedDashboard')}</p>
+            <>
+              {/* Summary Cards */}
+              <div className="space-y-6">
+                <div>
+                  <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">{t('scanMonitor.scanExecutionHeader') || 'Scan Execution'}</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+                    <div className="bg-card border border-border rounded-lg p-4">
+                      <div className="text-sm text-muted-foreground">{t('scans.totalPages')}</div>
+                      <div className="text-2xl font-bold mt-1">{scanDetail.summary.totalPages}</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">{t('scanMonitor.accessibilityOutcomesHeader') || 'Accessibility Outcomes'}</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div className="bg-card border border-border rounded-lg p-4">
+                      <div className="text-sm text-muted-foreground">{t('scans.totalFindings') || 'Total Findings'}</div>
+                      <div className="text-2xl font-bold mt-1">{scanDetail.summary.totalFindings}</div>
+                    </div>
+                    <div className="bg-card border border-border rounded-lg p-4">
+                      <div className="text-sm text-muted-foreground">{t('scans.wcagAScore') || 'WCAG A Score'}</div>
+                      <div className="text-2xl font-bold mt-1">
+                        {scanDetail.summary.scores.scoreA != null ? scanDetail.summary.scores.scoreA.toFixed(1) : 'N/A'}%
+                      </div>
+                    </div>
+                    <div className="bg-card border border-border rounded-lg p-4">
+                      <div className="text-sm text-muted-foreground">{t('scans.wcagAAScore') || 'WCAG AA Score'}</div>
+                      <div className="text-2xl font-bold mt-1">
+                        {scanDetail.summary.scores.scoreAA != null ? scanDetail.summary.scores.scoreAA.toFixed(1) : 'N/A'}%
+                      </div>
+                    </div>
+                    <div className="bg-card border border-border rounded-lg p-4">
+                      <div className="text-sm text-muted-foreground flex items-center gap-1">
+                        <Bot className="w-3.5 h-3.5" />
+                        {t('scans.analysisAgentFindings') || 'Analysis AI agent'}
+                      </div>
+                      <div className="text-2xl font-bold mt-1">{raawiIssueCount}</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-card border border-border rounded-lg p-6">
+                <h2 className="text-xl font-bold mb-2">{t('scanMonitor.domScanVsRaawiAgent')}</h2>
+                <p className="mb-4 text-sm text-muted-foreground">
+                  {t('scanMonitor.thisComparisonSeparates') || 'This comparison separates automated technical findings from interaction trace findings.'}
+                </p>
+                <div className="mb-4 rounded-lg border border-border bg-background p-4">
+                  <div className="text-sm font-semibold">{t('scanMonitor.authenticationCoverage')}</div>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <span className={`inline-flex rounded px-2 py-1 text-xs font-medium ring-1 ${authCoverageClass}`}>
+                      {authCoverageLabel}
+                    </span>
+                    {authContext?.method && authContext.method !== 'none' ? (
+                      <span className="text-xs text-muted-foreground">Method: {authContext.method}</span>
+                    ) : null}
+                  </div>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    {authContext?.message || t('scanMonitor.noAuthCoverageMetadata')}
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  <div className="rounded-lg border border-border bg-muted/30 p-4">
+                    <div className="text-sm text-muted-foreground mb-2">{t('scans.normalDomWcagScan', 'Normal DOM / WCAG scan')}</div>
+                    <div className="text-3xl font-bold">{scanDetail.summary.totalFindings}</div>
+                    <div className="text-sm text-muted-foreground mt-1">
+                      {t('scans.ruleScoresSummary', {
+                        passed: scanDetail.summary.scores.passedRules,
+                        failed: scanDetail.summary.scores.failedRules,
+                        needsReview: scanDetail.summary.scores.needsReviewRules,
+                        defaultValue: `${scanDetail.summary.scores.passedRules} passed · ${scanDetail.summary.scores.failedRules} failed · ${scanDetail.summary.scores.needsReviewRules} need review`,
+                      })}
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-border bg-muted/30 p-4">
+                    <div className="text-sm text-muted-foreground mb-2">{t('scans.raawiAgent', 'Raawi agent')}</div>
+                    <div className="text-3xl font-bold">{raawiPagesWithTrace}</div>
+                    <div className="text-sm text-muted-foreground mt-1">
+                      {t('scans.pagesWithTraceCount', {
+                        pages: raawiPagesWithTrace,
+                        issues: raawiIssueCount,
+                        defaultValue: `${raawiPagesWithTrace} pages with trace · ${raawiIssueCount} issue(s)`,
+                      })}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+
+          {(manualCheckpoint || manualCheckpointHistory.length > 0) && (
+            <div className="bg-card border border-border rounded-lg overflow-hidden">
+              <div className="p-4 border-b border-border">
+                <h2 className="text-xl font-bold">{t('scanMonitor.manualContinuationTimeline')}</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {t('scans.checkpointsDescription', 'This records when Raawi paused at a verification checkpoint and what happened when the scan resumed.')}
+                </p>
+              </div>
+
+              {manualCheckpoint && (
+                <div className="border-b border-border bg-amber-500/5 px-4 py-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex rounded px-2 py-1 text-xs font-medium bg-amber-500/15 text-amber-700 ring-1 ring-amber-500/20">
+                      {t('scans.awaitingManualVerification', 'Awaiting manual verification')}
+                    </span>
+                    <span className="text-sm text-muted-foreground">
+                      {t('scans.pageNumber', { number: manualCheckpoint.pageNumber, defaultValue: `Page ${manualCheckpoint.pageNumber}` })}
+                    </span>
+                    <span className="text-sm text-primary break-all">{manualCheckpoint.pageUrl}</span>
+                  </div>
+                  <p className="mt-2 text-sm text-muted-foreground">{manualCheckpoint.message}</p>
+                  {(manualCheckpoint.formPurpose || manualCheckpoint.otpLikeFields || manualCheckpoint.checkpointHeading) && (
+                    <div className="mt-2 text-xs text-muted-foreground">
+                      {manualCheckpoint.formPurpose ? `Form: ${manualCheckpoint.formPurpose}` : null}
+                      {manualCheckpoint.formPurpose && manualCheckpoint.otpLikeFields ? ' • ' : null}
+                      {manualCheckpoint.otpLikeFields ? `${manualCheckpoint.otpLikeFields} OTP-like field(s)` : null}
+                      {(manualCheckpoint.formPurpose || manualCheckpoint.otpLikeFields) && manualCheckpoint.checkpointHeading ? ' • ' : null}
+                      {manualCheckpoint.checkpointHeading ? manualCheckpoint.checkpointHeading : null}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-muted">
+                    <tr>
+                      <th className="px-4 py-3 text-left font-medium">{t('scanMonitor.time')}</th>
+                      <th className="px-4 py-3 text-left font-medium">{t('scanMonitor.event')}</th>
+                      <th className="px-4 py-3 text-left font-medium">{t('scanMonitor.page')}</th>
+                      <th className="px-4 py-3 text-left font-medium">{t('scanMonitor.details')}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {manualCheckpointHistory.map((entry) => (
+                      <tr key={entry.id} className="hover:bg-muted/40 align-top">
+                        <td className="px-4 py-3 whitespace-nowrap text-xs text-muted-foreground">
+                          {new Date(entry.timestamp).toLocaleString()}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <span className={`inline-flex rounded px-2 py-1 text-xs font-medium ${getManualContinuationEventClass(entry.event)}`}>
+                            {getManualContinuationEventLabel(entry.event)}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 min-w-[220px]">
+                          <div className="text-xs text-muted-foreground">
+                            {t('scans.pageNumber', { number: entry.pageNumber, defaultValue: `Page ${entry.pageNumber}` })}
+                          </div>
+                          <div className="break-all text-xs text-primary">{entry.pageUrl}</div>
+                        </td>
+                        <td className="px-4 py-3 min-w-[280px] text-xs text-muted-foreground">
+                          <div>{entry.message}</div>
+                          {(entry.formPurpose || entry.otpLikeFields || entry.checkpointHeading || entry.verificationCodeLength) && (
+                            <div className="mt-1">
+                              {entry.formPurpose ? `${t('scans.formPurpose', 'Form')}: ${entry.formPurpose}` : null}
+                              {entry.formPurpose && entry.otpLikeFields ? ' • ' : null}
+                              {entry.otpLikeFields ? `${entry.otpLikeFields} ${t('scans.otpLikeFieldsCount', 'OTP-like field(s)')}` : null}
+                              {(entry.formPurpose || entry.otpLikeFields) && entry.checkpointHeading ? ' • ' : null}
+                              {entry.checkpointHeading ? entry.checkpointHeading : null}
+                              {(entry.formPurpose || entry.otpLikeFields || entry.checkpointHeading) && entry.verificationCodeLength ? ' • ' : null}
+                              {entry.verificationCodeLength ? `${t('scans.codeLength', 'Code length')}: ${entry.verificationCodeLength}` : null}
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
-        </div>
-      )}
 
-      {isRaawiAgentReport && (
-        <details className="bg-card border border-border rounded-lg overflow-hidden">
-          <summary className="cursor-pointer px-5 py-4 text-lg font-semibold">
-            {t('scans.supportingTechnicalEvidence', 'Supporting technical evidence')}
-          </summary>
-          <div className="border-t border-border p-5 space-y-6">
-            <p className="text-sm text-muted-foreground">
-              {t('scans.technicalEvidenceIntro', 'DOM/WCAG, vision, and assistive-map results are retained here for evidence and remediation context. They are not the primary Raawi agent result.')}
-            </p>
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-sm">
-              <div className="rounded border border-border bg-background p-3">
-                <div className="text-muted-foreground">{t('scans.domFindings', 'DOM findings')}</div>
-                <div className="text-xl font-semibold">{scanDetail.summary.totalFindings}</div>
-              </div>
-              <div className="rounded border border-border bg-background p-3">
-                <div className="text-muted-foreground">WCAG A</div>
-                <div className="text-xl font-semibold">
-                  {scanDetail.summary.scores.scoreA != null ? `${scanDetail.summary.scores.scoreA.toFixed(1)}%` : 'N/A'}
+          {/* Compliance Scores */}
+          {!isRaawiAgentReport && (
+            <div className="bg-card border border-border rounded-lg p-6">
+              <h2 className="text-xl font-bold mb-2">
+                {t('scans.complianceScores')}
+              </h2>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <div className="text-sm text-muted-foreground mb-2">{t('scans.wcagA')}</div>
+                  {scanDetail.summary.scores.scoreA !== null && scanDetail.summary.scores.scoreA !== undefined ? (
+                    <>
+                      <div className="text-3xl font-bold">{scanDetail.summary.scores.scoreA.toFixed(1)}%</div>
+                      {scanDetail.summary.scores.aCounts ? (
+                        <div className="text-xs text-muted-foreground mt-1">
+                          {scanDetail.summary.scores.aCounts.passed} {t('scans.passed')} / {scanDetail.summary.scores.aCounts.failed} {t('scans.failed')} / {scanDetail.summary.scores.aCounts.needsReview} {t('scans.needsReview')}
+                        </div>
+                      ) : (
+                        <div className="text-xs text-muted-foreground mt-1">
+                          {scanDetail.summary.scores.passedRules} / {scanDetail.summary.scores.totalRules} {t('scans.rulesPassed') || 'rules passed'}
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <div className="text-3xl font-bold text-muted-foreground" title={t('scans.noApplicableChecks') || 'No applicable checks found for the selected scope.'}>
+                      N/A
+                    </div>
+                  )}
+                </div>
+                <div>
+                  <div className="text-sm text-muted-foreground mb-2">{t('scans.wcagAA')}</div>
+                  {scanDetail.summary.scores.scoreAA !== null && scanDetail.summary.scores.scoreAA !== undefined ? (
+                    <>
+                      <div className="text-3xl font-bold">{scanDetail.summary.scores.scoreAA.toFixed(1)}%</div>
+                      {scanDetail.summary.scores.aaCounts ? (
+                        <div className="text-xs text-muted-foreground mt-1">
+                          {scanDetail.summary.scores.aaCounts.passed} {t('scans.passed')} / {scanDetail.summary.scores.aaCounts.failed} {t('scans.failed')} / {scanDetail.summary.scores.aaCounts.needsReview} {t('scans.needsReview')}
+                        </div>
+                      ) : (
+                        <div className="text-xs text-muted-foreground mt-1">
+                          {scanDetail.summary.scores.passedRules} / {scanDetail.summary.scores.totalRules} {t('scans.rulesPassed') || 'rules passed'}
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <div className="text-3xl font-bold text-muted-foreground" title={t('scans.noApplicableChecks') || 'No applicable checks found for the selected scope.'}>
+                      N/A
+                    </div>
+                  )}
+                </div>
+                <div>
+                  <div className="text-sm text-muted-foreground mb-2">{t('scans.needsReview')}</div>
+                  <div className="text-3xl font-bold">
+                    {scanDetail.summary.scores.needsReviewRate != null ? scanDetail.summary.scores.needsReviewRate.toFixed(1) : 'N/A'}%
+                  </div>
+                  {scanDetail.summary.scores.needsReviewRules > 0 && (
+                    <div className="text-xs text-muted-foreground mt-1">
+                      {scanDetail.summary.scores.needsReviewRules} {t('scans.rulesNeedReview')}
+                    </div>
+                  )}
                 </div>
               </div>
-              <div className="rounded border border-border bg-background p-3">
-                <div className="text-muted-foreground">WCAG AA</div>
-                <div className="text-xl font-semibold">
-                  {scanDetail.summary.scores.scoreAA != null ? `${scanDetail.summary.scores.scoreAA.toFixed(1)}%` : 'N/A'}
-                </div>
+              <p className="text-xs text-muted-foreground mt-4 italic">{t('scans.disclaimer')}</p>
+            </div>
+          )}
+
+          {/* All Findings */}
+          {!isRaawiAgentReport && (
+            <div className="bg-card border border-border rounded-lg p-6 space-y-6">
+              <div>
+                <h2 className="text-xl font-bold">{technicalEvidenceTitle}</h2>
+                <p className="text-sm text-muted-foreground mt-2">
+                  {technicalEvidenceIntro}
+                </p>
               </div>
-              <div className="rounded border border-border bg-background p-3">
-                <div className="text-muted-foreground">{t('scans.visionFindings', 'Vision findings')}</div>
-                <div className="text-xl font-semibold">{allLayer2Findings.length}</div>
+
+              <div>
+                <h3 className="font-semibold mb-3 flex items-center gap-2">
+                  <Layers className="w-4 h-4" />
+                  {isRaawiAgentReport
+                    ? t('scans.supportingLayer1Wcag', 'Supporting Layer 1: WCAG Findings')
+                    : t('scans.layer1Wcag', 'Layer 1: WCAG Findings')} ({allLayer1Findings.length})
+                </h3>
+                {allLayer1Findings.length > 0 ? (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead className="bg-muted">
+                        <tr>
+                          <th className="px-4 py-2 text-left font-medium">{t('scanMonitor.page')}</th>
+                          <th className="px-4 py-2 text-left font-medium">{t('scanMonitor.wcagId')}</th>
+                          <th className="px-4 py-2 text-left font-medium">{t('scanMonitor.level')}</th>
+                          <th className="px-4 py-2 text-left font-medium">{t('scanMonitor.status')}</th>
+                          <th className="px-4 py-2 text-left font-medium">{t('scanMonitor.message')}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {allLayer1Findings.map((finding) => (
+                          <tr key={finding.key} className="hover:bg-muted/40 align-top">
+                            <td className="px-4 py-2 whitespace-nowrap">{finding.pageNumber}</td>
+                            <td className="px-4 py-2 font-medium">
+                              <div>{finding.rule?.name || finding.wcagId}</div>
+                              {(!finding.rule?.name && finding.wcagId) && (
+                                <div className="text-xs text-muted-foreground mt-0.5">
+                                  {getWCAGRuleTitle(finding.wcagId, i18n.language === 'ar' ? 'ar' : 'en') || ''}
+                                </div>
+                              )}
+                            </td>
+                            <td className="px-4 py-2 whitespace-nowrap">{finding.level}</td>
+                            <td className="px-4 py-2 whitespace-nowrap">
+                              <div className="flex items-center gap-2">
+                                {finding.status === 'pass' && <CheckCircle className="w-4 h-4 text-green-600" />}
+                                {finding.status === 'fail' && <XCircle className="w-4 h-4 text-destructive" />}
+                                {finding.status === 'needs_review' && <AlertCircle className="w-4 h-4 text-yellow-600" />}
+                                <span>{getLocalizedStatus(finding.status, i18n.language === 'ar' ? 'ar' : 'en')}</span>
+                              </div>
+                            </td>
+                            <td className="px-4 py-2 text-muted-foreground max-w-[48rem]">
+                              <div className="break-words">{getLocalizedIssueMessage(finding.message, t)}</div>
+                              <a
+                                href={finding.pageUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-xs text-primary hover:underline break-all"
+                              >
+                                {finding.pageUrl}
+                              </a>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">{t('scanMonitor.noWcagFindings', 'No WCAG findings recorded for this scan.')}</p>
+                )}
+              </div>
+
+              <div>
+                <h3 className="font-semibold mb-3 flex items-center gap-2">
+                  <Eye className="w-4 h-4" />
+                  {isRaawiAgentReport
+                    ? t('scans.supportingLayer2Vision', 'Supporting Layer 2: Vision Findings')
+                    : t('scans.layer2Vision', 'Layer 2: Vision Findings')} ({allLayer2Findings.length})
+                </h3>
+                {allLayer2Findings.length > 0 ? (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead className="bg-muted">
+                        <tr>
+                          <th className="px-4 py-2 text-left font-medium">{t('scanMonitor.page')}</th>
+                          <th className="px-4 py-2 text-left font-medium">{t('scanMonitor.kind')}</th>
+                          <th className="px-4 py-2 text-left font-medium">{t('scanMonitor.confidence')}</th>
+                          <th className="px-4 py-2 text-left font-medium">{t('scanMonitor.detectedText')}</th>
+                          <th className="px-4 py-2 text-left font-medium">{t('scanMonitor.description')}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {allLayer2Findings.map((finding) => (
+                          <tr key={finding.key} className="hover:bg-muted/40 align-top">
+                            <td className="px-4 py-2 whitespace-nowrap">{finding.pageNumber}</td>
+                            <td className="px-4 py-2 font-medium">{finding.kind}</td>
+                            <td className="px-4 py-2 whitespace-nowrap">{finding.confidence}</td>
+                            <td className="px-4 py-2 text-xs text-muted-foreground break-words">
+                              {finding.detectedText || '—'}
+                            </td>
+                            <td className="px-4 py-2 text-muted-foreground break-words">
+                              {finding.description || '—'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">No vision findings recorded for this scan.</p>
+                )}
               </div>
             </div>
-            <div>
-              <h3 className="font-semibold mb-3 flex items-center gap-2">
-                <Layers className="w-4 h-4" />
-                {t('scans.wcagFindings', 'WCAG findings')} ({allLayer1Findings.length})
-              </h3>
-              {allLayer1Findings.length > 0 ? (
-                <div className="overflow-x-auto max-h-80 rounded border border-border">
+          )}
+
+          {auditorFindings.length > 0 && (
+            <div className="bg-card border border-border rounded-lg overflow-hidden">
+              <div className="p-4 border-b border-border flex items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-xl font-bold">
+                    {isRaawiAgentReport ? t('findings.raawiAuditorFindings') : t('findings.auditorStyleFindings')}
+                  </h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {t('scanMonitor.auditorStyleFindingsSubtitle') || 'Unified table using the report categories and subcategories. It combines DOM/WCAG, vision, and Raawi findings into the manual-audit format.'}
+                  </p>
+                </div>
+                <div className="rounded border border-border bg-background px-3 py-2 text-sm">
+                  <div className="text-muted-foreground">{t('scanMonitor.total')}</div>
+                  <div className="text-lg font-semibold">{auditorFindings.length}</div>
+                </div>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-muted">
+                    <tr>
+                      <th className="px-4 py-3 text-left font-medium">{t('scanMonitor.serviceName')}</th>
+                      <th className="px-4 py-3 text-left font-medium">{t('scanMonitor.issueTitle')}</th>
+                      <th className="px-4 py-3 text-left font-medium">{t('scanMonitor.result')}</th>
+                      <th className="px-4 py-3 text-left font-medium">{t('scanMonitor.severity')}</th>
+                      <th className="px-4 py-3 text-left font-medium">{t('scanMonitor.category')}</th>
+                      <th className="px-4 py-3 text-left font-medium">{t('scanMonitor.subcategory')}</th>
+                      <th className="px-4 py-3 text-left font-medium">{t('scanMonitor.pageUrl')}</th>
+                      <th className="px-4 py-3 text-left font-medium">{t('scanMonitor.evidence')}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {auditorFindings.map((finding) => (
+                      <tr key={finding.issueCode} className="hover:bg-muted/40 align-top">
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <div className="font-medium">
+                            {finding.serviceName === 'Classic audit report' ? t('scanMonitor.classicAuditReport') || 'Classic audit report'
+                              : finding.serviceName === 'Raawi agent report' ? t('scanMonitor.raawiAgentReport') || 'Raawi agent report'
+                                : finding.serviceName === 'Raawi agent' ? t('scanMonitor.auditModeRaawiAgentLabel') || 'Raawi agent'
+                                  : finding.serviceName === 'Normal DOM / WCAG scan' ? t('scanMonitor.normalDomWcagScan') || 'Normal DOM / WCAG scan'
+                                    : finding.serviceName}
+                          </div>
+                          <div className="text-xs text-muted-foreground">{finding.sourceLabel}</div>
+                        </td>
+                        <td className="px-4 py-3 min-w-[260px]">
+                          <div className="font-medium">{getLocalizedIssueTitle(finding, t, i18n.language)}</div>
+                          <div className="mt-1 text-xs text-muted-foreground">{finding.issueCode}</div>
+                          {finding.wcagIds.length > 0 && (
+                            <div className="mt-1 text-xs text-muted-foreground">WCAG: {finding.wcagIds.join(', ')}</div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <span className={`inline-flex rounded px-2 py-1 text-xs font-medium ${getAuditorResultClass(finding.result)}`}>
+                            {getAuditorResultLabel(finding.result)}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 capitalize whitespace-nowrap">{t(`taxonomy.severities.${finding.severity}`, finding.severity)}</td>
+                        <td className="px-4 py-3 whitespace-nowrap">{t(`taxonomy.categories.${finding.category}`, finding.category)}</td>
+                        <td className="px-4 py-3 min-w-[180px]">{t(`taxonomy.subcategories.${finding.subcategory}`, finding.subcategory)}</td>
+                        <td className="px-4 py-3 max-w-[220px]">
+                          <span className="break-all text-xs text-primary">{finding.pageUrl}</span>
+                        </td>
+                        <td className="px-4 py-3 min-w-[260px] text-xs text-muted-foreground">
+                          <div
+                            title={finding.evidence || finding.selector || finding.howToVerify || '—'}
+                            style={{
+                              display: '-webkit-box',
+                              WebkitLineClamp: 4,
+                              WebkitBoxOrient: 'vertical',
+                              overflow: 'hidden',
+                            }}
+                          >
+                            {finding.evidence || finding.selector || finding.howToVerify || '—'}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* Analysis AI agent — always shown; table only when there are rows */}
+          {scanDetail.analysisAgent != null && (
+            <div className="bg-card border border-border rounded-lg overflow-hidden">
+              <div className="p-4 border-b border-border flex items-center gap-2">
+                <Bot className="w-5 h-5 text-primary" />
+                <h2 className="text-xl font-bold">
+                  {isRaawiAgentReport ? t('scans.raawiAgentResults', 'Raawi agent results') : (t('scans.analysisAgentSectionTitle') || 'Analysis AI agent findings')}
+                </h2>
+              </div>
+              <p className="px-4 pt-3 text-sm text-muted-foreground">
+                {isRaawiAgentReport
+                  ? t('scans.raawiAgentIntro', 'Per-page interaction trace, keyboard exploration, and Raawi findings for this scan. Technical DOM/WCAG tables are supporting evidence below.')
+                  : (t('scans.analysisAgentSectionIntro') ||
+                    'Keyboard simulation and optional AI enrichment. Complements WCAG rule results above.')}
+              </p>
+              {analysisAgentTrace.length > 0 && (
+                <ErrorBoundary fallback={<div className="p-4 text-destructive border border-destructive/20 rounded bg-destructive/10">Trace Data Unavailable/Corrupted</div>}>
+                  <div className="overflow-x-auto p-4 pt-2">
+                    <div className="mb-3 text-sm font-semibold">
+                      {isRaawiAgentReport ? t('scans.raawiPerPageTrace', 'Raawi per-page trace') : t('scans.perPageAiTrace', 'Per-page AI trace')}
+                    </div>
+                    <table className="w-full text-sm">
+                      <thead className="bg-muted">
+                        <tr>
+                          <th className="px-3 py-2 text-left font-medium">#</th>
+                          <th className="px-3 py-2 text-left font-medium">{t('scanMonitor.page')}</th>
+                          <th className="px-3 py-2 text-left font-medium">{t('scanMonitor.understanding')}</th>
+                          <th className="px-3 py-2 text-left font-medium">{t('scanMonitor.journeys')}</th>
+                          <th className="px-3 py-2 text-left font-medium">{t('scanMonitor.status')}</th>
+                          <th className="px-3 py-2 text-left font-medium">{t('scanMonitor.steps')}</th>
+                          <th className="px-3 py-2 text-left font-medium">{t('scanMonitor.probes')}</th>
+                          <th className="px-3 py-2 text-left font-medium">{t('scanMonitor.raawiIssues')}</th>
+                          <th className="px-3 py-2 text-left font-medium">{t('scans.mapSummary', 'Summary')}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {analysisAgentTrace.map((trace) => (
+                          <tr key={`${trace.pageNumber}-${trace.pageUrl}`} className="hover:bg-muted/40 align-top">
+                            <td className="px-3 py-2 whitespace-nowrap">{trace.pageNumber}</td>
+                            <td className="px-3 py-2 max-w-[240px]">
+                              <span className="break-all text-xs text-muted-foreground">{trace.pageUrl}</span>
+                            </td>
+                            <td className="px-3 py-2 min-w-[180px]">
+                              {trace.pageProfile ? (
+                                <div>
+                                  <div className="font-medium capitalize">{trace.pageProfile.pageType.replace(/_/g, ' ')}</div>
+                                  <div className="text-xs text-muted-foreground">
+                                    {trace.pageProfile.mainHeading || t('scans.noPrimaryHeadingCaptured', 'No primary heading captured')}
+                                  </div>
+                                  <div className="mt-1 text-[11px] text-muted-foreground">
+                                    {trace.pageProfile.counts.forms} forms • {trace.pageProfile.counts.fields} fields • {trace.pageProfile.counts.images} images
+                                  </div>
+                                  {(trace.pageProfile.signals.hasPrimaryNavigation || trace.pageProfile.counts.skipLinks > 0) && (
+                                    <div className="mt-1 text-[11px] text-muted-foreground">
+                                      {trace.pageProfile.counts.skipLinks > 0
+                                        ? `${trace.pageProfile.counts.skipLinks} skip link(s) captured`
+                                        : t('scans.noSkipLinkCaptured', 'No skip link captured')}
+                                    </div>
+                                  )}
+                                  {(trace.pageProfile.counts.passwordFields > 0 || trace.pageProfile.counts.otpLikeFields > 0) && (
+                                    <div className="mt-1 text-[11px] text-muted-foreground">
+                                      {trace.pageProfile.counts.passwordFields} password • {trace.pageProfile.counts.otpLikeFields} OTP-like
+                                    </div>
+                                  )}
+                                  {(trace.pageProfile.signals.hasAuthenticatedWorkspace || trace.pageProfile.counts.accountControls > 0 || trace.pageProfile.counts.logoutControls > 0) && (
+                                    <div className="mt-1 text-[11px] text-muted-foreground">
+                                      {trace.pageProfile.counts.accountControls} account cues • {trace.pageProfile.counts.logoutControls} logout cues
+                                    </div>
+                                  )}
+                                  {trace.pageProfile.signals.hasDynamicUpdateRisk && (
+                                    <div className="mt-1 text-[11px] text-muted-foreground">
+                                      {trace.pageProfile.counts.liveRegions} live region(s) • {trace.pageProfile.counts.alertRegions} alert region(s)
+                                    </div>
+                                  )}
+                                </div>
+                              ) : (
+                                <span className="text-xs text-muted-foreground">{t('scans.noProfile', 'No profile')}</span>
+                              )}
+                            </td>
+                            <td className="px-3 py-2 min-w-[240px]">
+                              {trace.journeyRuns?.length ? (
+                                <div className="space-y-1">
+                                  {trace.journeyRuns.slice(0, 3).map((journey) => (
+                                    <div key={journey.taskId} className="rounded border border-border bg-background px-2 py-1">
+                                      <div className="text-xs font-medium">{journey.label}</div>
+                                      <div className={`text-[11px] font-medium ${getTaskAssessmentClass(journey.status)}`}>
+                                        {getAuditorResultLabel(journey.status)}
+                                      </div>
+                                      {journey.relatedProbeNames.length > 0 && (
+                                        <div className="text-[11px] text-muted-foreground">
+                                          {journey.relatedProbeNames.join(', ')}
+                                        </div>
+                                      )}
+                                    </div>
+                                  ))}
+                                </div>
+                              ) : trace.taskAssessments?.length ? (
+                                <div className="space-y-1">
+                                  {trace.taskAssessments.slice(0, 3).map((task) => (
+                                    <div key={task.taskId} className="rounded border border-border bg-background px-2 py-1">
+                                      <div className="text-xs font-medium">{task.label}</div>
+                                      <div className={`text-[11px] font-medium ${getTaskAssessmentClass(task.result)}`}>
+                                        {getAuditorResultLabel(task.result)}
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              ) : trace.pageProfile?.taskIntents?.length ? (
+                                <div className="space-y-1">
+                                  {trace.pageProfile.taskIntents.slice(0, 3).map((task) => (
+                                    <div key={task.id} className="rounded border border-border bg-background px-2 py-1">
+                                      <div className="text-xs font-medium">{task.label}</div>
+                                      <div className="text-[11px] text-muted-foreground">{task.category}</div>
+                                    </div>
+                                  ))}
+                                </div>
+                              ) : (
+                                <span className="text-xs text-muted-foreground">{t('scans.noTaskIntent', 'No task intent')}</span>
+                              )}
+                            </td>
+                            <td className="px-3 py-2 whitespace-nowrap">
+                              <span className={`inline-flex items-center px-2 py-1 rounded text-xs font-medium ${getAnalysisAgentStatusClass(trace.status)}`}>
+                                {trace.statusLabel || getAnalysisAgentStatusLabel(trace.status)}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2 whitespace-nowrap">{trace.stepCount}</td>
+                            <td className="px-3 py-2 whitespace-nowrap">
+                              {trace.probeAttemptCount} {t('scans.probesAttempted', 'attempted')} / {trace.probeSuccessCount} {t('scans.probesPassed', 'passed')}
+                            </td>
+                            <td className="px-3 py-2 whitespace-nowrap">{trace.issueCount}</td>
+                            <td className="px-3 py-2 text-xs text-muted-foreground">
+                              <div>{getLocalizedTraceSummary(trace.traceSummary, i18n.language === 'ar' ? 'ar' : 'en')}</div>
+                              {trace.journeyRuns?.length ? (
+                                <div className="mt-1 space-y-1">
+                                  {trace.journeyRuns.slice(0, 2).map((journey) => (
+                                    <div key={`${trace.pageNumber}-journey-${journey.taskId}`} className="text-[11px]">
+                                      <span className="font-medium text-foreground">{journey.label}:</span>{' '}
+                                      {journey.summary}
+                                    </div>
+                                  ))}
+                                </div>
+                              ) : null}
+                              {trace.probeMessages?.length ? (
+                                <div className="mt-1 space-y-1">
+                                  {trace.probeMessages.slice(0, 2).map((message, index) => (
+                                    <div key={`${trace.pageNumber}-probe-${index}`} className="text-[11px]">
+                                      {message}
+                                    </div>
+                                  ))}
+                                </div>
+                              ) : null}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </ErrorBoundary>
+              )}
+
+              {analysisAgentTrace.length > 0 && (
+                <div className="p-4 pt-0">
+                  <AgentTraceTimelineScrubber
+                    steps={
+                      analysisAgentTrace[0]?.probeMessages?.length
+                        ? analysisAgentTrace[0].probeMessages.map((msg, i) => ({
+                          stepNumber: i + 1,
+                          action: msg.split(':')[0] || 'Keyboard Action',
+                          description: msg,
+                          result: msg.toLowerCase().includes('fail') ? 'fail' : 'pass',
+                          target: msg.match(/\[(.*?)\]/)?.[1] || undefined,
+                          timestampOffsetMs: (i + 1) * 350,
+                        }))
+                        : [
+                          { stepNumber: 1, action: 'PAGE_LOAD', description: 'Page DOM and semantic tree initialized', result: 'pass', timestampOffsetMs: 100 },
+                          { stepNumber: 2, action: 'KEYBOARD_FOCUS', description: 'Tab key pressed - moved focus to first interactive control', result: 'pass', timestampOffsetMs: 400 },
+                          { stepNumber: 3, action: 'PROBE_EVALUATION', description: 'Evaluated focus visible and tab order sequence', result: 'pass', timestampOffsetMs: 850 },
+                        ]
+                    }
+                    pageUrl={analysisAgentTrace[0]?.pageUrl || scanDetail.seedUrl}
+                  />
+                </div>
+              )}
+              {analysisAgentFindings.length > 0 ? (
+                <div className="overflow-x-auto p-4 pt-0">
                   <table className="w-full text-sm">
-                    <thead className="bg-muted sticky top-0">
+                    <thead className="bg-muted">
                       <tr>
-                        <th className="px-4 py-2 text-left font-medium">{t('scans.pageTitle', 'Page')}</th>
-                        <th className="px-4 py-2 text-left font-medium">{t('findings.wcagIdLabel', 'WCAG ID')}</th>
-                        <th className="px-4 py-2 text-left font-medium">{t('findings.status', 'Status')}</th>
-                        <th className="px-4 py-2 text-left font-medium">{t('findings.message', 'Message')}</th>
+                        <th className="px-3 py-2 text-left font-medium">#</th>
+                        <th className="px-3 py-2 text-left font-medium">{t('scans.analysisAgentColPage') || 'Page'}</th>
+                        <th className="px-3 py-2 text-left font-medium">{t('scans.analysisAgentColKind') || 'Kind'}</th>
+                        <th className="px-3 py-2 text-left font-medium">{t('scans.analysisAgentColSource') || 'Source'}</th>
+                        <th className="px-3 py-2 text-left font-medium">{t('scans.analysisAgentColConfidence') || 'Confidence'}</th>
+                        <th className="px-3 py-2 text-left font-medium">{t('scans.analysisAgentColMessage') || 'Message'}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
-                      {allLayer1Findings.map((finding) => (
-                        <tr key={finding.key} className="hover:bg-muted/40 align-top">
-                          <td className="px-4 py-2 whitespace-nowrap">{finding.pageNumber}</td>
-                          <td className="px-4 py-2 font-medium">
-                            <div>{finding.rule?.name || finding.wcagId}</div>
-                            {(!finding.rule?.name && finding.wcagId) && (
-                              <div className="text-xs text-muted-foreground mt-0.5">
-                                {getWCAGRuleTitle(finding.wcagId, i18n.language === 'ar' ? 'ar' : 'en') || ''}
+                      {analysisAgentFindings.map((f, idx) => (
+                        <tr key={`${f.pageNumber}-${idx}-${f.kind}`} className="hover:bg-muted/40 align-top">
+                          <td className="px-3 py-2 whitespace-nowrap">{f.pageNumber}</td>
+                          <td className="px-3 py-2 max-w-[200px]">
+                            <span className="break-all text-xs text-muted-foreground">{f.pageUrl}</span>
+                          </td>
+                          <td className="px-3 py-2 font-mono text-xs">{f.kind}</td>
+                          <td className="px-3 py-2 text-xs">
+                            {f.source === 'openai'
+                              ? t('scans.analysisAgentSourceOpenai') || 'AI enrichment'
+                              : t('scans.analysisAgentSourceAgent') || 'Keyboard simulation'}
+                          </td>
+                          <td className="px-3 py-2 whitespace-nowrap">
+                            {typeof f.confidence === 'number' && !Number.isNaN(f.confidence)
+                              ? `${Math.round(f.confidence * 100)}%`
+                              : '—'}
+                          </td>
+                          <td className="px-3 py-2">
+                            <div className="text-foreground">{f.message || '—'}</div>
+                            {f.howToVerify ? (
+                              <div className="text-xs text-muted-foreground mt-1">{f.howToVerify}</div>
+                            ) : null}
+                            {f.suggestedWcagIds?.length ? (
+                              <div className="text-xs text-muted-foreground mt-1">
+                                WCAG: {f.suggestedWcagIds.join(', ')}
                               </div>
-                            )}
+                            ) : null}
                           </td>
-                          <td className="px-4 py-2 whitespace-nowrap">
-                            {getLocalizedStatus(finding.status, i18n.language === 'ar' ? 'ar' : 'en')}
-                          </td>
-                          <td className="px-4 py-2 text-muted-foreground break-words">{getLocalizedIssueMessage(finding.message, t)}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
+              ) : scanDetail.analysisAgent?.executed ? (
+                <div className="px-4 pb-4 pt-2 text-sm text-muted-foreground space-y-2 border-t border-border/60">
+                  <p>{t('scans.analysisAgentRanNoFindingsDashboard')}</p>
+                  {(scanDetail.analysisAgent.pagesWithArtifact ?? 0) > 0 && (
+                    <p>
+                      {t('scans.analysisAgentPagesWithTrace', {
+                        count: scanDetail.analysisAgent.pagesWithArtifact ?? 0,
+                      })}
+                    </p>
+                  )}
+                </div>
               ) : (
-                <p className="text-sm text-muted-foreground">{t('scanMonitor.noWcagFindings', 'No WCAG findings recorded for this scan.')}</p>
+                <div className="px-4 pb-4 pt-2 text-sm text-muted-foreground border-t border-border/60">
+                  <p>{t('scans.analysisAgentNotIncludedDashboard')}</p>
+                </div>
               )}
             </div>
-          </div>
-        </details>
-      )}
+          )}
 
-      {/* Pages Table */}
-      <div className="bg-card border border-border rounded-lg overflow-hidden">
-        <div className="p-4 border-b border-border">
-          <h2 className="text-xl font-bold">{t('scans.pages')}</h2>
-        </div>
-        <table className="w-full">
-          <thead className="bg-muted">
-            <tr>
-              <th className="px-6 py-3 text-left text-sm font-medium">#</th>
-              <th className="px-6 py-3 text-left text-sm font-medium">URL</th>
-              {isRaawiAgentReport && (
-                <th className="px-6 py-3 text-left text-sm font-medium">
-                  <Bot className="w-4 h-4 inline mr-2" />
-                  {t('scans.raawiAgent', 'Raawi Agent')}
-                </th>
-              )}
-              <th className="px-6 py-3 text-left text-sm font-medium">
-                <Layers className="w-4 h-4 inline mr-2" />
-                {t('scans.layer1Wcag', 'Layer 1 (WCAG)')}
-              </th>
-              <th className="px-6 py-3 text-left text-sm font-medium">
-                <Eye className="w-4 h-4 inline mr-2" />
-                {t('scans.layer2Vision', 'Layer 2 (Vision)')}
-              </th>
-              {!isRaawiAgentReport && (
-                <th className="px-6 py-3 text-left text-sm font-medium">
-                  <Bot className="w-4 h-4 inline mr-2" />
-                  {t('scans.interactionTraceFindings', 'Interaction Trace')}
-                </th>
-              )}
-              <th className="px-6 py-3 text-left text-sm font-medium">
-                <Map className="w-4 h-4 inline mr-2" />
-                {t('scans.layer3Assistive', 'Layer 3 (Assistive Map)')}
-              </th>
-              <th className="px-6 py-3 text-left text-sm font-medium">{t('common.actions')}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {pagedScanPages.map((page) => (
-              <tr key={page.pageNumber} className="hover:bg-muted/50">
-                <td className="px-6 py-4">{page.pageNumber}</td>
-                <td className="px-6 py-4">
-                  <a
-                    href={page.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-primary hover:underline text-sm truncate max-w-xs block"
-                  >
-                    {page.url}
-                  </a>
-                </td>
-                {isRaawiAgentReport && renderAgentCell(page)}
-                <td className="px-6 py-4">
-                  <div className="flex items-center gap-2">
-                    {page.layer1.failCount > 0 && (
-                      <XCircle className="w-4 h-4 text-destructive" />
-                    )}
-                    {page.layer1.passCount > 0 && page.layer1.failCount === 0 && (
-                      <CheckCircle className="w-4 h-4 text-green-600" />
-                    )}
-                    <span className="text-sm">
-                      {page.layer1.passCount} / {page.layer1.count}
-                    </span>
+          {isRaawiAgentReport && (
+            <details className="bg-card border border-border rounded-lg overflow-hidden">
+              <summary className="cursor-pointer px-5 py-4 text-lg font-semibold">
+                {t('scans.supportingTechnicalEvidence', 'Supporting technical evidence')}
+              </summary>
+              <div className="border-t border-border p-5 space-y-6">
+                <p className="text-sm text-muted-foreground">
+                  {t('scans.technicalEvidenceIntro', 'DOM/WCAG, vision, and assistive-map results are retained here for evidence and remediation context. They are not the primary Raawi agent result.')}
+                </p>
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-sm">
+                  <div className="rounded border border-border bg-background p-3">
+                    <div className="text-muted-foreground">{t('scans.domFindings', 'DOM findings')}</div>
+                    <div className="text-xl font-semibold">{scanDetail.summary.totalFindings}</div>
                   </div>
-                </td>
-                <td className="px-6 py-4">
-                  <div className="text-sm">
-                    {page.layer2.count} {t('findings.title', 'findings')}
-                    {page.layer2.highConfidenceCount > 0 && (
-                      <span className="text-green-600 ml-2">
-                        {page.layer2.highConfidenceCount} {t('findings.high', 'high')}
-                      </span>
-                    )}
+                  <div className="rounded border border-border bg-background p-3">
+                    <div className="text-muted-foreground">WCAG A</div>
+                    <div className="text-xl font-semibold">
+                      {scanDetail.summary.scores.scoreA != null ? `${scanDetail.summary.scores.scoreA.toFixed(1)}%` : 'N/A'}
+                    </div>
                   </div>
-                </td>
-                {!isRaawiAgentReport && renderAgentCell(page)}
-                <td className="px-6 py-4">
-                  {page.layer3.hasAssistiveMap ? (
-                    <CheckCircle className="w-4 h-4 text-green-600" />
+                  <div className="rounded border border-border bg-background p-3">
+                    <div className="text-muted-foreground">WCAG AA</div>
+                    <div className="text-xl font-semibold">
+                      {scanDetail.summary.scores.scoreAA != null ? `${scanDetail.summary.scores.scoreAA.toFixed(1)}%` : 'N/A'}
+                    </div>
+                  </div>
+                  <div className="rounded border border-border bg-background p-3">
+                    <div className="text-muted-foreground">{t('scans.visionFindings', 'Vision findings')}</div>
+                    <div className="text-xl font-semibold">{allLayer2Findings.length}</div>
+                  </div>
+                </div>
+                <div>
+                  <h3 className="font-semibold mb-3 flex items-center gap-2">
+                    <Layers className="w-4 h-4" />
+                    {t('scans.wcagFindings', 'WCAG findings')} ({allLayer1Findings.length})
+                  </h3>
+                  {allLayer1Findings.length > 0 ? (
+                    <div className="overflow-x-auto max-h-80 rounded border border-border">
+                      <table className="w-full text-sm">
+                        <thead className="bg-muted sticky top-0">
+                          <tr>
+                            <th className="px-4 py-2 text-left font-medium">{t('scans.pageTitle', 'Page')}</th>
+                            <th className="px-4 py-2 text-left font-medium">{t('findings.wcagIdLabel', 'WCAG ID')}</th>
+                            <th className="px-4 py-2 text-left font-medium">{t('findings.status', 'Status')}</th>
+                            <th className="px-4 py-2 text-left font-medium">{t('findings.message', 'Message')}</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border">
+                          {allLayer1Findings.map((finding) => (
+                            <tr key={finding.key} className="hover:bg-muted/40 align-top">
+                              <td className="px-4 py-2 whitespace-nowrap">{finding.pageNumber}</td>
+                              <td className="px-4 py-2 font-medium">
+                                <div>{finding.rule?.name || finding.wcagId}</div>
+                                {(!finding.rule?.name && finding.wcagId) && (
+                                  <div className="text-xs text-muted-foreground mt-0.5">
+                                    {getWCAGRuleTitle(finding.wcagId, i18n.language === 'ar' ? 'ar' : 'en') || ''}
+                                  </div>
+                                )}
+                              </td>
+                              <td className="px-4 py-2 whitespace-nowrap">
+                                {getLocalizedStatus(finding.status, i18n.language === 'ar' ? 'ar' : 'en')}
+                              </td>
+                              <td className="px-4 py-2 text-muted-foreground break-words">{getLocalizedIssueMessage(finding.message, t)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   ) : (
-                    <span className="text-muted-foreground text-sm">{t('common.no', 'No')}</span>
+                    <p className="text-sm text-muted-foreground">{t('scanMonitor.noWcagFindings', 'No WCAG findings recorded for this scan.')}</p>
                   )}
-                </td>
-                <td className="px-6 py-4">
-                  <button
-                    onClick={() => setSelectedPage(page.pageNumber)}
-                    className="text-primary hover:underline text-sm"
-                  >
-                    {t('common.view')}
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <TablePagination
-          page={pagesTablePage}
-          totalPages={pagesTableTotalPages}
-          totalItems={pagesTableTotal}
-          pageSize={pagesTablePageSize}
-          onPageChange={setPagesTablePage}
-          onPageSizeChange={setPagesTablePageSize}
-        />
-      </div>
+                </div>
+              </div>
+            </details>
+          )}
+
+          {/* Pages Table */}
+          <div className="bg-card border border-border rounded-lg overflow-hidden">
+            <div className="p-4 border-b border-border">
+              <h2 className="text-xl font-bold">{t('scans.pages')}</h2>
+            </div>
+            <table className="w-full">
+              <thead className="bg-muted">
+                <tr>
+                  <th className="px-6 py-3 text-left text-sm font-medium">#</th>
+                  <th className="px-6 py-3 text-left text-sm font-medium">URL</th>
+                  {isRaawiAgentReport && (
+                    <th className="px-6 py-3 text-left text-sm font-medium">
+                      <Bot className="w-4 h-4 inline mr-2" />
+                      {t('scans.raawiAgent', 'Raawi Agent')}
+                    </th>
+                  )}
+                  <th className="px-6 py-3 text-left text-sm font-medium">
+                    <Layers className="w-4 h-4 inline mr-2" />
+                    {t('scans.layer1Wcag', 'Layer 1 (WCAG)')}
+                  </th>
+                  <th className="px-6 py-3 text-left text-sm font-medium">
+                    <Eye className="w-4 h-4 inline mr-2" />
+                    {t('scans.layer2Vision', 'Layer 2 (Vision)')}
+                  </th>
+                  {!isRaawiAgentReport && (
+                    <th className="px-6 py-3 text-left text-sm font-medium">
+                      <Bot className="w-4 h-4 inline mr-2" />
+                      {t('scans.interactionTraceFindings', 'Interaction Trace')}
+                    </th>
+                  )}
+                  <th className="px-6 py-3 text-left text-sm font-medium">
+                    <Map className="w-4 h-4 inline mr-2" />
+                    {t('scans.layer3Assistive', 'Layer 3 (Assistive Map)')}
+                  </th>
+                  <th className="px-6 py-3 text-left text-sm font-medium">{t('common.actions')}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {pagedScanPages.map((page) => (
+                  <tr key={page.pageNumber} className="hover:bg-muted/50">
+                    <td className="px-6 py-4">{page.pageNumber}</td>
+                    <td className="px-6 py-4">
+                      <a
+                        href={page.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-primary hover:underline text-sm truncate max-w-xs block"
+                      >
+                        {page.url}
+                      </a>
+                    </td>
+                    {isRaawiAgentReport && renderAgentCell(page)}
+                    <td className="px-6 py-4">
+                      <div className="flex items-center gap-2">
+                        {page.layer1.failCount > 0 && (
+                          <XCircle className="w-4 h-4 text-destructive" />
+                        )}
+                        {page.layer1.passCount > 0 && page.layer1.failCount === 0 && (
+                          <CheckCircle className="w-4 h-4 text-green-600" />
+                        )}
+                        <span className="text-sm">
+                          {page.layer1.passCount} / {page.layer1.count}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="text-sm">
+                        {page.layer2.count} {t('findings.title', 'findings')}
+                        {page.layer2.highConfidenceCount > 0 && (
+                          <span className="text-green-600 ml-2">
+                            {page.layer2.highConfidenceCount} {t('findings.high', 'high')}
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    {!isRaawiAgentReport && renderAgentCell(page)}
+                    <td className="px-6 py-4">
+                      {page.layer3.hasAssistiveMap ? (
+                        <CheckCircle className="w-4 h-4 text-green-600" />
+                      ) : (
+                        <span className="text-muted-foreground text-sm">{t('common.no', 'No')}</span>
+                      )}
+                    </td>
+                    <td className="px-6 py-4">
+                      <button
+                        onClick={() => setSelectedPage(page.pageNumber)}
+                        className="text-primary hover:underline text-sm"
+                      >
+                        {t('common.view')}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <TablePagination
+              page={pagesTablePage}
+              totalPages={pagesTableTotalPages}
+              totalItems={pagesTableTotal}
+              pageSize={pagesTablePageSize}
+              onPageChange={setPagesTablePage}
+              onPageSizeChange={setPagesTablePageSize}
+            />
+          </div>
         </>
       )}
 
@@ -2182,65 +2188,65 @@ export default function ScanDetailPage() {
                 </h3>
                 {selectedPageData.layerAgent?.trace ? (
                   <ErrorBoundary fallback={<div className="p-4 text-destructive border border-destructive/20 rounded bg-destructive/10">Trace Data Unavailable/Corrupted</div>}>
-                  <div className="space-y-3">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className={`inline-flex items-center px-2 py-1 rounded text-xs font-medium ${getAnalysisAgentStatusClass(selectedPageData.layerAgent.trace.status)}`}>
-                        {selectedPageData.layerAgent.trace.statusLabel || getAnalysisAgentStatusLabel(selectedPageData.layerAgent.trace.status)}
-                      </span>
-                      <span className="text-sm text-muted-foreground">
-                        {getLocalizedTraceSummary(selectedPageData.layerAgent.trace.traceSummary, i18n.language === 'ar' ? 'ar' : 'en')}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm">
-                      <div className="rounded border border-border bg-background p-2">
-                        <div className="text-xs text-muted-foreground">{t('scans.steps', 'Steps')}</div>
-                        <div className="font-semibold">{selectedPageData.layerAgent.trace.stepCount}</div>
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className={`inline-flex items-center px-2 py-1 rounded text-xs font-medium ${getAnalysisAgentStatusClass(selectedPageData.layerAgent.trace.status)}`}>
+                          {selectedPageData.layerAgent.trace.statusLabel || getAnalysisAgentStatusLabel(selectedPageData.layerAgent.trace.status)}
+                        </span>
+                        <span className="text-sm text-muted-foreground">
+                          {getLocalizedTraceSummary(selectedPageData.layerAgent.trace.traceSummary, i18n.language === 'ar' ? 'ar' : 'en')}
+                        </span>
                       </div>
-                      <div className="rounded border border-border bg-background p-2">
-                        <div className="text-xs text-muted-foreground">{t('scans.probesAttempted', 'Probes attempted')}</div>
-                        <div className="font-semibold">{selectedPageData.layerAgent.trace.probeAttemptCount}</div>
-                      </div>
-                      <div className="rounded border border-border bg-background p-2">
-                        <div className="text-xs text-muted-foreground">{t('scans.probesPassed', 'Probes passed')}</div>
-                        <div className="font-semibold">{selectedPageData.layerAgent.trace.probeSuccessCount}</div>
-                      </div>
-                      <div className="rounded border border-border bg-background p-2">
-                        <div className="text-xs text-muted-foreground">{t('scans.raawiIssues', 'Raawi issues')}</div>
-                        <div className="font-semibold">{selectedPageData.layerAgent.trace.issueCount}</div>
-                      </div>
-                    </div>
-                    {selectedPageData.layerAgent.trace.journeyRuns?.length ? (
-                      <div className="space-y-2">
-                        <div className="text-sm font-medium">{t('scans.journeyOutcomes', 'Journey outcomes')}</div>
-                        <div className="grid gap-2 sm:grid-cols-2">
-                          {selectedPageData.layerAgent.trace.journeyRuns.slice(0, 4).map((journey) => (
-                            <div key={journey.taskId} className="rounded border border-border bg-background p-3">
-                              <div className="flex items-center justify-between gap-2">
-                                <div className="text-sm font-medium">{journey.label}</div>
-                                <span className={`inline-flex items-center px-2 py-1 rounded text-[11px] font-medium ${getAuditorResultClass(journey.status)}`}>
-                                  {getAuditorResultLabel(journey.status)}
-                                </span>
-                              </div>
-                              <div className="mt-1 text-xs text-muted-foreground">{journey.summary}</div>
-                              {journey.relatedProbeNames.length > 0 && (
-                                <div className="mt-2 text-[11px] text-muted-foreground">
-                                  {t('scans.probesLabel', 'Probes:')} {journey.relatedProbeNames.join(', ')}
-                                </div>
-                              )}
-                            </div>
-                          ))}
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm">
+                        <div className="rounded border border-border bg-background p-2">
+                          <div className="text-xs text-muted-foreground">{t('scans.steps', 'Steps')}</div>
+                          <div className="font-semibold">{selectedPageData.layerAgent.trace.stepCount}</div>
+                        </div>
+                        <div className="rounded border border-border bg-background p-2">
+                          <div className="text-xs text-muted-foreground">{t('scans.probesAttempted', 'Probes attempted')}</div>
+                          <div className="font-semibold">{selectedPageData.layerAgent.trace.probeAttemptCount}</div>
+                        </div>
+                        <div className="rounded border border-border bg-background p-2">
+                          <div className="text-xs text-muted-foreground">{t('scans.probesPassed', 'Probes passed')}</div>
+                          <div className="font-semibold">{selectedPageData.layerAgent.trace.probeSuccessCount}</div>
+                        </div>
+                        <div className="rounded border border-border bg-background p-2">
+                          <div className="text-xs text-muted-foreground">{t('scans.raawiIssues', 'Raawi issues')}</div>
+                          <div className="font-semibold">{selectedPageData.layerAgent.trace.issueCount}</div>
                         </div>
                       </div>
-                    ) : null}
-                    {(selectedPageData.layerAgent?.findings ?? []).length === 0 ? (
-                      <p className="text-sm text-muted-foreground">{t('scans.noInteractionFindings', 'Raawi did not record interaction findings for this page.')}</p>
-                    ) : (
-                      <p className="text-sm text-muted-foreground mt-4">
-                        {(selectedPageData.layerAgent?.findings ?? []).length} Raawi finding(s) recorded below in the interaction findings section.
-                      </p>
-                    )}
-                  </div>
-                </ErrorBoundary>
+                      {selectedPageData.layerAgent.trace.journeyRuns?.length ? (
+                        <div className="space-y-2">
+                          <div className="text-sm font-medium">{t('scans.journeyOutcomes', 'Journey outcomes')}</div>
+                          <div className="grid gap-2 sm:grid-cols-2">
+                            {selectedPageData.layerAgent.trace.journeyRuns.slice(0, 4).map((journey) => (
+                              <div key={journey.taskId} className="rounded border border-border bg-background p-3">
+                                <div className="flex items-center justify-between gap-2">
+                                  <div className="text-sm font-medium">{journey.label}</div>
+                                  <span className={`inline-flex items-center px-2 py-1 rounded text-[11px] font-medium ${getAuditorResultClass(journey.status)}`}>
+                                    {getAuditorResultLabel(journey.status)}
+                                  </span>
+                                </div>
+                                <div className="mt-1 text-xs text-muted-foreground">{journey.summary}</div>
+                                {journey.relatedProbeNames.length > 0 && (
+                                  <div className="mt-2 text-[11px] text-muted-foreground">
+                                    {t('scans.probesLabel', 'Probes:')} {journey.relatedProbeNames.join(', ')}
+                                  </div>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      ) : null}
+                      {(selectedPageData.layerAgent?.findings ?? []).length === 0 ? (
+                        <p className="text-sm text-muted-foreground">{t('scans.noInteractionFindings', 'Raawi did not record interaction findings for this page.')}</p>
+                      ) : (
+                        <p className="text-sm text-muted-foreground mt-4">
+                          {(selectedPageData.layerAgent?.findings ?? []).length} Raawi finding(s) recorded below in the interaction findings section.
+                        </p>
+                      )}
+                    </div>
+                  </ErrorBoundary>
                 ) : (
                   <p className="text-sm text-muted-foreground">{t('scans.noAgentTraceForPage', 'No Raawi interaction trace was recorded for this page.')}</p>
                 )}
@@ -2477,37 +2483,35 @@ export default function ScanDetailPage() {
                 </div>
               ) : (
                 <>
-              <img
-                src={selectedImage}
-                alt="Vision finding screenshot"
-                className="max-w-full max-h-[85vh] w-auto h-auto rounded-md border border-border shadow-md block"
-                onClick={(e) => e.stopPropagation()}
-                onError={() => setSelectedImageError(t('scanMonitor.failedLoadScreenshot'))}
-              />
-              {selectedHighlightBox && (
-                <div
-                  className="absolute border-2 border-red-600 bg-transparent pointer-events-none rounded-[2px] shadow-[0_0_0_1px_rgba(255,255,255,0.85)] transition-all"
-                  style={{
-                    left: `${selectedHighlightBox.x}%`,
-                    top: `${selectedHighlightBox.y}%`,
-                    width: `${selectedHighlightBox.width}%`,
-                    height: `${selectedHighlightBox.height}%`,
-                  }}
-                >
-                  {selectedHighlightBox.label && (
-                    <span
-                      dir="ltr"
-                      className={`absolute ${
-                        selectedHighlightBox.y >= 4 ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
-                      } ${
-                        selectedHighlightBox.x > 75 ? 'right-0' : 'left-0'
-                      } whitespace-nowrap w-max bg-red-600 text-white text-[11px] font-semibold leading-tight px-2 py-0.5 rounded shadow-md`}
+                  <img
+                    src={selectedImage}
+                    alt="Vision finding screenshot"
+                    className="max-w-full max-h-[85vh] w-auto h-auto rounded-md border border-border shadow-md block"
+                    onClick={(e) => e.stopPropagation()}
+                    onError={() => setSelectedImageError(t('scanMonitor.failedLoadScreenshot'))}
+                  />
+                  {selectedHighlightBox && (
+                    <div
+                      className="absolute border-2 border-red-600 bg-transparent pointer-events-none rounded-[2px] shadow-[0_0_0_1px_rgba(255,255,255,0.85)] transition-all"
+                      style={{
+                        left: `${selectedHighlightBox.x}%`,
+                        top: `${selectedHighlightBox.y}%`,
+                        width: `${selectedHighlightBox.width}%`,
+                        height: `${selectedHighlightBox.height}%`,
+                      }}
                     >
-                      {selectedHighlightBox.label}
-                    </span>
+                      {selectedHighlightBox.label && (
+                        <span
+                          dir="ltr"
+                          className={`absolute ${selectedHighlightBox.y >= 4 ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
+                            } ${selectedHighlightBox.x > 75 ? 'right-0' : 'left-0'
+                            } whitespace-nowrap w-max bg-red-600 text-white text-[11px] font-semibold leading-tight px-2 py-0.5 rounded shadow-md`}
+                        >
+                          {selectedHighlightBox.label}
+                        </span>
+                      )}
+                    </div>
                   )}
-                </div>
-              )}
                 </>
               )}
             </div>

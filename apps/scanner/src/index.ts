@@ -108,6 +108,24 @@ const limiter = rateLimit({
   message: 'Too many requests from this IP, please try again later.',
 });
 
+// Higher rate limit for authenticated dashboard users (e.g. multi-page scan detail & exports)
+const authenticatedApiLimiter = rateLimit({
+  windowMs: config.rateLimit.windowMs,
+  max: parseInt(process.env.RATE_LIMIT_AUTH_MAX || '1000', 10),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: 'Too many authenticated requests, please try again later.',
+});
+
+// Dedicated higher budget for authenticated scan artifact reads (31+ page screenshots/crops)
+const authenticatedArtifactLimiter = rateLimit({
+  windowMs: config.rateLimit.windowMs,
+  max: parseInt(process.env.RATE_LIMIT_ARTIFACT_MAX || '1500', 10),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: 'Too many artifact requests, please try again later.',
+});
+
 // Translation rate limiting (stricter - 50 requests per 15 minutes)
 const translationLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
@@ -135,8 +153,8 @@ const telemetryLimiter = rateLimit({
   message: { error: 'Too many telemetry events, please try again later.' },
 });
 
-// Apply rate limiting to all API routes except auth (auth has its own limiter)
-// This prevents rate limiting from blocking legitimate polling during scans
+// Apply tiered rate limiting to all API routes except auth/SSE (auth has its own limiter)
+// Authenticated dashboard sessions and artifact reads receive higher budgets to support multi-page scans
 app.use('/api', (req, res, next) => {
   // Skip rate limiting for SSE endpoints (they're long-lived connections)
   if (req.path.includes('/events')) {
@@ -145,6 +163,13 @@ app.use('/api', (req, res, next) => {
   // Skip rate limiting for auth endpoints (they have their own limiter)
   if (req.path.startsWith('/auth')) {
     return next();
+  }
+  const hasAuthHeader = Boolean(req.headers.authorization || req.headers['x-api-key']);
+  if (hasAuthHeader && req.method === 'GET' && /^\/scan\/[^/]+\/artifact\//.test(req.path)) {
+    return authenticatedArtifactLimiter(req, res, next);
+  }
+  if (hasAuthHeader) {
+    return authenticatedApiLimiter(req, res, next);
   }
   limiter(req, res, next);
 });
@@ -1754,6 +1779,10 @@ const shutdown = async (signal: string) => {
     const { redisConnection } = await import('./queue/redis-connection.js');
     redisConnection.quit();
     console.log('Redis connection closed');
+
+    // Close shared PDF Chromium browser if running
+    const { pdfBrowserManager } = await import('./services/pdf-browser-manager.js');
+    await pdfBrowserManager.close().catch(() => undefined);
 
     // Close Prisma
     console.log('Closing Prisma connection...');

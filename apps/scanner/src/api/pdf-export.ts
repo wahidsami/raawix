@@ -1183,7 +1183,7 @@ export async function exportScanPdfBuffer(params: {
         const eligibleCrops = unifiedReport.visualEvidence.filter(
           (ev) => ev.available && ev.screenshotPath && ev.bbox && sourceBuffers.has(ev.screenshotPath)
         );
-        const boundedCrops = profile === 'executive' ? eligibleCrops : eligibleCrops.slice(0, 100);
+        const boundedCrops = eligibleCrops.slice(0, profile === 'executive' ? 120 : 100);
         const cropReqs = boundedCrops.map((ev) => {
           const src = sourceBuffers.get(ev.screenshotPath!)!;
           return {
@@ -1198,7 +1198,9 @@ export async function exportScanPdfBuffer(params: {
         });
         const renderedCrops = await renderTargetCropThumbnails(cropReqs);
         for (const [k, buf] of renderedCrops.entries()) {
-          targetCropDataUrls.set(k, `data:image/png;base64,${buf.toString('base64')}`);
+          const isJpeg = buf.length >= 2 && buf[0] === 0xff && buf[1] === 0xd8;
+          const mime = isJpeg ? 'image/jpeg' : 'image/png';
+          targetCropDataUrls.set(k, `data:${mime};base64,${buf.toString('base64')}`);
         }
       }
 
@@ -1227,7 +1229,7 @@ export async function exportScanPdfBuffer(params: {
       });
 
       templateRenderer = new PDFTemplateRenderer(scanId);
-      const pdfBuffer = await templateRenderer.renderToPDF(unifiedTemplateData);
+      const pdfBuffer = await templateRenderer.renderToPDF(unifiedTemplateData, { profile });
       return {
         buffer: pdfBuffer,
         filename: `raawi-x-report-${scanId}-${locale}.pdf`,

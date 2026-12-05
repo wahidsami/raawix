@@ -104,6 +104,7 @@ export interface ScanComparisonResult {
 
 class ApiClient {
   private token: string | null = null;
+  private inflightGets = new Map<string, Promise<unknown>>();
 
   setToken(token: string | null) {
     this.token = token;
@@ -125,7 +126,30 @@ class ApiClient {
     endpoint: string,
     options: RequestInit = {}
   ): Promise<T> {
+    const method = (options.method || 'GET').toUpperCase();
     const token = this.getToken();
+
+    if (method === 'GET' && !options.signal) {
+      const dedupeKey = `${endpoint}:${Boolean(token)}`;
+      const existing = this.inflightGets.get(dedupeKey) as Promise<T> | undefined;
+      if (existing) {
+        return existing;
+      }
+      const promise = this.executeRequest<T>(endpoint, options, token).finally(() => {
+        this.inflightGets.delete(dedupeKey);
+      });
+      this.inflightGets.set(dedupeKey, promise);
+      return promise;
+    }
+
+    return this.executeRequest<T>(endpoint, options, token);
+  }
+
+  private async executeRequest<T>(
+    endpoint: string,
+    options: RequestInit,
+    token: string | null
+  ): Promise<T> {
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
       ...((options.headers as Record<string, string>) || {}),
@@ -188,7 +212,7 @@ class ApiClient {
     await this.request(`/api/users/${id}`, { method: 'DELETE' });
   }
 
-  // Generic HTTP methods
+  // Generic HTTP methods (GET deduplication handled in request())
   async get<T>(endpoint: string): Promise<T> {
     return this.request<T>(endpoint, { method: 'GET' });
   }

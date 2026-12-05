@@ -111,3 +111,42 @@ test('startScan posts to on-the-fly scan endpoint (ON_THE_FLY context)', async (
     globalThis.localStorage = originalLocalStorage;
   }
 });
+
+test('concurrent identical getScanDetail calls deduplicate to a single fetch', async () => {
+  let fetchCount = 0;
+  const originalFetch = globalThis.fetch;
+  const originalLocalStorage = globalThis.localStorage;
+
+  globalThis.localStorage = {
+    getItem: () => 'test-token',
+    setItem: () => {},
+    removeItem: () => {},
+    clear: () => {},
+    key: () => null,
+    length: 0,
+  };
+
+  globalThis.fetch = (async () => {
+    fetchCount += 1;
+    await new Promise((r) => setTimeout(r, 15));
+    return new Response(
+      JSON.stringify({ scanId: 'scan_dedup_1', status: 'running' }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+  }) as typeof fetch;
+
+  try {
+    const [a, b, c] = await Promise.all([
+      apiClient.getScanDetail('scan_dedup_1'),
+      apiClient.getScanDetail('scan_dedup_1'),
+      apiClient.getScanDetail('scan_dedup_1'),
+    ]);
+    assert.equal(fetchCount, 1);
+    assert.equal(a.scanId, 'scan_dedup_1');
+    assert.equal(b.scanId, 'scan_dedup_1');
+    assert.equal(c.scanId, 'scan_dedup_1');
+  } finally {
+    globalThis.fetch = originalFetch;
+    globalThis.localStorage = originalLocalStorage;
+  }
+});
