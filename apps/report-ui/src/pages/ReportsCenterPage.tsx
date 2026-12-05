@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { apiClient } from '../lib/api';
 import { useLanguage } from '../hooks/useLanguage';
 import { useClientPagination } from '../hooks/useClientPagination';
+import { useReportLanguage } from '../hooks/useReportLanguage';
 import { PageContainer } from '../components/ui/PageContainer';
 import { PageHeader } from '../components/ui/PageHeader';
 import { DataTable, type DataTableColumn } from '../components/ui/DataTable';
@@ -40,7 +41,7 @@ export default function ReportsCenterPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [reportLocale, setReportLocale] = useState<'en' | 'ar'>(language === 'ar' ? 'ar' : 'en');
+  const { reportLanguage: reportLocale, setReportLanguage: setReportLocale } = useReportLanguage(language);
   const [generatingKey, setGeneratingKey] = useState<string | null>(null);
 
   useEffect(() => {
@@ -278,7 +279,7 @@ export default function ReportsCenterPage() {
                 <FilterBar>
                   <FilterSelect
                     id="reports-center-language"
-                    label={t('reportsCenter.colLanguage')}
+                    label={t('common.reportLanguage')}
                     value={reportLocale}
                     onChange={(val) => setReportLocale(val as 'en' | 'ar')}
                     options={[

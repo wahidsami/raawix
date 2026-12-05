@@ -84,10 +84,12 @@ function renderPdfTable(headers: string[], rows: Array<Array<string | number>>, 
   return `<table class="findings-table ${className}"><thead><tr>${headerHtml}</tr></thead><tbody>${bodyHtml}</tbody></table>`;
 }
 
+import { resolveReportLocale } from '../utils/report-locale.js';
+
 const exportSchema = z.object({
   scanId: z.string(),
   format: z.enum(['pdf']).default('pdf'),
-  locale: z.enum(['en', 'ar']).default('en'),
+  locale: z.enum(['en', 'ar']).optional(),
   includeScreenshots: z.boolean().default(true),
   profile: z.enum(['executive', 'technical']).default('technical'),
 });
@@ -1324,7 +1326,11 @@ export async function exportScanPdfBuffer(params: {
 router.post('/export', requireAuth, async (req: Request, res: Response) => {
   try {
     const data = exportSchema.parse(req.body);
-    const { buffer, filename } = await exportScanPdfBuffer(data);
+    const effectiveLocale = resolveReportLocale(data.locale, req.get('x-dashboard-locale'));
+    const { buffer, filename } = await exportScanPdfBuffer({
+      ...data,
+      locale: effectiveLocale,
+    });
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.setHeader('Content-Length', buffer.length.toString());

@@ -2,11 +2,12 @@ import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { ExcelReportGenerator } from '../services/excel-report-generator.js';
 import { requireAuth } from '../middleware/auth.js';
+import { resolveReportLocale } from '../utils/report-locale.js';
 
 const router: Router = Router();
 
 const exportSchema = z.object({
-  locale: z.enum(['en', 'ar']).default('en'),
+  locale: z.enum(['en', 'ar']).optional(),
 });
 
 /**
@@ -16,7 +17,8 @@ const exportSchema = z.object({
 router.post('/:id/export/excel', requireAuth, async (req: Request, res: Response) => {
   try {
     const { id: scanId } = req.params;
-    const { locale } = exportSchema.parse(req.query);
+    const { locale: explicitLocale } = exportSchema.parse(req.query);
+    const locale = resolveReportLocale(explicitLocale, req.get('x-dashboard-locale'));
 
     console.log(`[EXCEL] Generating Excel report for scan ${scanId}, locale: ${locale}`);
 

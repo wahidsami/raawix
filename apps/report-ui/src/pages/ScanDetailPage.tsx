@@ -29,6 +29,7 @@ import {
   getLocalizedRemediation,
 } from '../utils/localization-helpers';
 import { useClientPagination } from '../hooks/useClientPagination';
+import { useReportLanguage } from '../hooks/useReportLanguage';
 import TablePagination from '../components/TablePagination';
 import ErrorBoundary from '../components/ErrorBoundary';
 
@@ -445,6 +446,7 @@ export default function ScanDetailPage() {
   const [scanDetail, setScanDetail] = useState<ScanDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [isExporting, setIsExporting] = useState(false);
+  const { reportLanguage, setReportLanguage } = useReportLanguage(i18n.language);
   const [error, setError] = useState<string | null>(null);
   const [pollWarning, setPollWarning] = useState(false);
   const [showReportView, setShowReportView] = useState(false);
@@ -795,11 +797,11 @@ export default function ScanDetailPage() {
             : t('scanMonitor.unauthenticated') || 'Unauthenticated';
   const authCoverageClass =
     authContext?.status === 'authenticated'
-      ? 'bg-emerald-500/15 text-emerald-700 ring-emerald-500/20'
+      ? 'bg-status-success-bg text-status-success-fg ring-status-success-border'
       : authContext?.status === 'configured_but_failed'
-        ? 'bg-red-500/15 text-red-700 ring-red-500/20'
+        ? 'bg-status-danger-bg text-status-danger-fg ring-status-danger-border'
         : authContext?.status === 'profile_inactive' || authContext?.status === 'unsupported_profile'
-          ? 'bg-amber-500/15 text-amber-700 ring-amber-500/20'
+          ? 'bg-status-warning-bg text-status-warning-fg ring-status-warning-border'
           : 'bg-muted text-muted-foreground ring-border';
   const technicalEvidenceTitle = isRaawiAgentReport
     ? 'Supporting technical evidence'
@@ -818,16 +820,16 @@ export default function ScanDetailPage() {
   };
   const getAnalysisAgentStatusClass = (status: string) => {
     if (status === 'pass') {
-      return 'bg-emerald-500/15 text-emerald-700 ring-1 ring-emerald-500/20';
+      return 'bg-status-success-bg text-status-success-fg ring-1 ring-status-success-border';
     }
     if (status === 'fail') {
-      return 'bg-red-500/15 text-red-700 ring-1 ring-red-500/20';
+      return 'bg-status-danger-bg text-status-danger-fg ring-1 ring-status-danger-border';
     }
     if (status === 'blocked') {
-      return 'bg-rose-500/15 text-rose-700 ring-1 ring-rose-500/20';
+      return 'bg-severity-critical-bg text-severity-critical-fg ring-1 ring-severity-critical-border';
     }
     if (status === 'inconclusive' || status === 'incomplete') {
-      return 'bg-amber-500/15 text-amber-700 ring-1 ring-amber-500/20';
+      return 'bg-status-warning-bg text-status-warning-fg ring-1 ring-status-warning-border';
     }
     return 'bg-muted text-muted-foreground ring-1 ring-border';
   };
@@ -835,9 +837,9 @@ export default function ScanDetailPage() {
     return t(`taxonomy.status.${result}`, result);
   };
   const getAuditorResultClass = (result: string) => {
-    if (result === 'working') return 'bg-emerald-500/15 text-emerald-700 ring-1 ring-emerald-500/20';
-    if (result === 'not_working') return 'bg-red-500/15 text-red-700 ring-1 ring-red-500/20';
-    if (result === 'needs_review') return 'bg-amber-500/15 text-amber-700 ring-1 ring-amber-500/20';
+    if (result === 'working') return 'bg-status-success-bg text-status-success-fg ring-1 ring-status-success-border';
+    if (result === 'not_working') return 'bg-status-danger-bg text-status-danger-fg ring-1 ring-status-danger-border';
+    if (result === 'needs_review') return 'bg-status-warning-bg text-status-warning-fg ring-1 ring-status-warning-border';
     return 'bg-muted text-muted-foreground ring-1 ring-border';
   };
   const getManualContinuationEventLabel = (event: ManualCheckpointHistoryItem['event']) => {
@@ -846,15 +848,15 @@ export default function ScanDetailPage() {
     return t('scanMonitor.resumeFailed') || 'Resume failed';
   };
   const getManualContinuationEventClass = (event: ManualCheckpointHistoryItem['event']) => {
-    if (event === 'paused') return 'bg-amber-500/15 text-amber-700 ring-1 ring-amber-500/20';
-    if (event === 'resumed') return 'bg-emerald-500/15 text-emerald-700 ring-1 ring-emerald-500/20';
-    return 'bg-red-500/15 text-red-700 ring-1 ring-red-500/20';
+    if (event === 'paused') return 'bg-status-warning-bg text-status-warning-fg ring-1 ring-status-warning-border';
+    if (event === 'resumed') return 'bg-status-success-bg text-status-success-fg ring-1 ring-status-success-border';
+    return 'bg-status-danger-bg text-status-danger-fg ring-1 ring-status-danger-border';
   };
   const getTaskAssessmentClass = (result: string) => {
-    if (result === 'working') return 'text-emerald-700';
-    if (result === 'not_working') return 'text-red-700';
-    if (result === 'manual_checkpoint') return 'text-blue-700';
-    return 'text-amber-700';
+    if (result === 'working') return 'text-status-success-fg';
+    if (result === 'not_working') return 'text-status-danger-fg';
+    if (result === 'manual_checkpoint') return 'text-status-info-fg';
+    return 'text-status-warning-fg';
   };
   const renderAgentCell = (page: ScanDetail['pages'][number]) => (
     <td className="px-6 py-4">
@@ -937,9 +939,9 @@ export default function ScanDetailPage() {
             <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
               <span className={`inline-flex items-center rounded-full px-2.5 py-1 font-medium ring-1 ${
                 isRaawiAgentReport
-                  ? 'bg-emerald-500/10 text-emerald-700 ring-emerald-500/20'
+                  ? 'bg-status-success-bg text-status-success-fg ring-status-success-border'
                   : isClassicReport
-                    ? 'bg-blue-500/10 text-blue-700 ring-blue-500/20'
+                    ? 'bg-status-info-bg text-status-info-fg ring-status-info-border'
                     : 'bg-muted text-muted-foreground ring-border'
               }`}>
                 {auditModeLabel}
@@ -977,30 +979,70 @@ export default function ScanDetailPage() {
                 className={`flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-md ${isExporting ? 'opacity-50 cursor-not-allowed' : 'hover:bg-primary/90 cursor-pointer'}`}
               >
                 {isExporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-                {t('common.actions') || 'Export'}
+                <span>{t('common.actions') || 'Export'}</span>
+                <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-primary-foreground/20">
+                  {reportLanguage.toUpperCase()}
+                </span>
                 <ChevronDown className="w-4 h-4" />
               </div>
             }
             align="right"
           >
+            <div
+              className="px-3 py-2 border-b border-border"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="text-[11px] font-medium text-muted-foreground mb-1.5">
+                {t('common.reportLanguage')}
+              </div>
+              <div className="grid grid-cols-2 gap-1.5" role="group" aria-label={t('common.reportLanguage')}>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setReportLanguage('en');
+                  }}
+                  className={`px-2 py-1 rounded text-xs font-medium border transition-colors ${
+                    reportLanguage === 'en'
+                      ? 'bg-primary text-primary-foreground border-primary'
+                      : 'bg-background text-foreground border-border hover:bg-muted'
+                  }`}
+                >
+                  {t('common.english')}
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setReportLanguage('ar');
+                  }}
+                  className={`px-2 py-1 rounded text-xs font-medium border transition-colors ${
+                    reportLanguage === 'ar'
+                      ? 'bg-primary text-primary-foreground border-primary'
+                      : 'bg-background text-foreground border-border hover:bg-muted'
+                  }`}
+                >
+                  {t('common.arabic')}
+                </button>
+              </div>
+            </div>
             <DropdownMenuItem
               disabled={isExporting}
               onClick={async () => {
                 if (!scanId || isExporting) return;
                 try {
                   setIsExporting(true);
-                  const locale = i18n.language === 'ar' ? 'ar' : 'en';
-                  const blob = await apiClient.exportPDF(scanId, locale);
+                  const blob = await apiClient.exportPDF(scanId, reportLanguage, 'executive');
                   const url = window.URL.createObjectURL(blob);
                   const a = document.createElement('a');
                   a.href = url;
-                  a.download = `raawi-x-report-${scanId}-${locale}.pdf`;
+                  a.download = `raawi-executive-${scanId}-${reportLanguage}.pdf`;
                   document.body.appendChild(a);
                   a.click();
                   document.body.removeChild(a);
                   window.URL.revokeObjectURL(url);
                 } catch (err) {
-                  setError(err instanceof Error ? err.message : 'Failed to export PDF');
+                  setError(err instanceof Error ? err.message : 'Failed to export Executive PDF');
                 } finally {
                   setIsExporting(false);
                 }
@@ -1008,7 +1050,34 @@ export default function ScanDetailPage() {
             >
               <div className="flex items-center gap-2">
                 <FileText className="w-4 h-4" />
-                <span>{t('common.exportPDF') || 'Download PDF Report'}</span>
+                <span>{t('common.exportExecutivePDF')} ({reportLanguage.toUpperCase()})</span>
+              </div>
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={isExporting}
+              onClick={async () => {
+                if (!scanId || isExporting) return;
+                try {
+                  setIsExporting(true);
+                  const blob = await apiClient.exportPDF(scanId, reportLanguage, 'technical');
+                  const url = window.URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `raawi-technical-${scanId}-${reportLanguage}.pdf`;
+                  document.body.appendChild(a);
+                  a.click();
+                  document.body.removeChild(a);
+                  window.URL.revokeObjectURL(url);
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : 'Failed to export Technical PDF');
+                } finally {
+                  setIsExporting(false);
+                }
+              }}
+            >
+              <div className="flex items-center gap-2">
+                <FileText className="w-4 h-4" />
+                <span>{t('common.exportTechnicalPDF')} ({reportLanguage.toUpperCase()})</span>
               </div>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
@@ -1018,12 +1087,11 @@ export default function ScanDetailPage() {
                 if (!scanId || isExporting) return;
                 try {
                   setIsExporting(true);
-                  const locale = i18n.language === 'ar' ? 'ar' : 'en';
-                  const blob = await apiClient.exportExcel(scanId, locale);
+                  const blob = await apiClient.exportExcel(scanId, reportLanguage);
                   const url = window.URL.createObjectURL(blob);
                   const a = document.createElement('a');
                   a.href = url;
-                  a.download = `accessibility-audit-${scanId.slice(-8)}-${new Date().toISOString().split('T')[0]}-${locale.toUpperCase()}.xlsx`;
+                  a.download = `accessibility-audit-${scanId.slice(-8)}-${new Date().toISOString().split('T')[0]}-${reportLanguage.toUpperCase()}.xlsx`;
                   document.body.appendChild(a);
                   a.click();
                   document.body.removeChild(a);
@@ -1037,7 +1105,7 @@ export default function ScanDetailPage() {
             >
               <div className="flex items-center gap-2">
                 <FileText className="w-4 h-4" />
-                <span>{t('common.exportExcel') || 'Download Excel Report'}</span>
+                <span>{t('common.exportExcel') || 'Download Excel Report'} ({reportLanguage.toUpperCase()})</span>
               </div>
             </DropdownMenuItem>
           </DropdownMenu>
@@ -2229,8 +2297,8 @@ export default function ScanDetailPage() {
                     <div key={idx} className="border border-border rounded p-3">
                       <div className="flex items-center gap-2 mb-2">
                         <span className="font-medium">{String(t(`agentFindings.${finding.kind}`, finding.kind))}</span>
-                        <span className={`text-xs px-2 py-1 rounded ${finding.confidence === 'high' ? 'bg-emerald-500/15 text-emerald-200 ring-1 ring-emerald-500/20' :
-                          finding.confidence === 'medium' ? 'bg-amber-500/15 text-amber-200 ring-1 ring-amber-500/20' :
+                        <span className={`text-xs px-2 py-1 rounded ${finding.confidence === 'high' ? 'bg-status-success-bg text-status-success-fg ring-1 ring-status-success-border' :
+                          finding.confidence === 'medium' ? 'bg-status-warning-bg text-status-warning-fg ring-1 ring-status-warning-border' :
                             'bg-muted text-muted-foreground'
                           }`}>
                           {String(t(`findings.${finding.confidence}`, finding.confidence))}
@@ -2325,14 +2393,14 @@ export default function ScanDetailPage() {
                         <div key={finding.id ?? idx} className="border border-border rounded p-3">
                           <div className="flex items-center gap-2 mb-1">
                             <span className="font-medium">{String(t(`agentFindings.${finding.kind}`, finding.kind))}</span>
-                            <span className={`text-xs px-2 py-1 rounded ${label === 'high' ? 'bg-emerald-500/15 text-emerald-200 ring-1 ring-emerald-500/20' :
-                              label === 'medium' ? 'bg-amber-500/15 text-amber-200 ring-1 ring-amber-500/20' :
+                            <span className={`text-xs px-2 py-1 rounded ${label === 'high' ? 'bg-status-success-bg text-status-success-fg ring-1 ring-status-success-border' :
+                              label === 'medium' ? 'bg-status-warning-bg text-status-warning-fg ring-1 ring-status-warning-border' :
                                 'bg-muted text-muted-foreground'
                               }`}>
                               {String(t(`findings.${label}`, label))} {pct ? `(${pct})` : ''}
                             </span>
                             {isOpenAi && (
-                              <span className="text-xs px-2 py-1 rounded bg-violet-500/15 text-violet-200 ring-1 ring-violet-500/25 font-medium" title={t('scans.enrichedByAi', 'Enriched by OpenAI analyst')}>
+                              <span className="text-xs px-2 py-1 rounded bg-violet-500/15 text-violet-700 dark:text-violet-200 ring-1 ring-violet-500/25 font-medium" title={t('scans.enrichedByAi', 'Enriched by OpenAI analyst')}>
                                 AI
                               </span>
                             )}
