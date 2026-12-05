@@ -1,0 +1,185 @@
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { Router, Request, Response } from 'express';
+import rateLimit from 'express-rate-limit';
+import { z } from 'zod';
+import { config } from '../config.js';
+import { getPrismaClient } from '../db/client.js';
+import {
+  publicAssessmentService,
+  PublicAssessmentError,
+  verifyResendWebhookSignature,
+} from '../services/public-assessment-service.js';
+
+const router: Router = Router();
+
+let jobQueueGetter: (() => any) | null = null;
+export function setPublicAssessmentJobQueueGetter(getter: () => any): void {
+  jobQueueGetter = getter;
+}
+
+const publicSubmissionLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: config.publicAssessment.rateLimitMax,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: 'Too many assessment requests from this IP. Please try again later.',
+  },
+});
+
+const submitSchema = z.object({
+  fullName: z.string().trim().min(2).max(150),
+  email: z.string().trim().email().max(254),
+  organization: z.string().trim().max(200).optional(),
+  websiteUrl: z.string().trim().min(4).max(2048),
+  consentAccepted: z.literal(true, {
+    errorMap: () => ({ message: 'Privacy and data-processing consent is required.' }),
+  }),
+  locale: z.enum(['en', 'ar']).optional().default('en'),
+  idempotencyKey: z.string().trim().max(128).optional(),
+});
+
+/**
+ * POST /api/public/assessments
+ * Public unauthenticated endpoint to request an initial accessibility assessment.
+ */
+router.post('/assessments', publicSubmissionLimiter, async (req: Request, res: Response) => {
+  try {
+    const parsed = submitSchema.parse(req.body);
+    const jobQueue = jobQueueGetter ? jobQueueGetter() : null;
+    if (!jobQueue) {
+      return res.status(503).json({ error: 'Scanner queue is currently unavailable.' });
+    }
+
+    const result = await publicAssessmentService.submitRequest(
+      {
+        ...parsed,
+        clientIp: req.ip,
+      },
+      async (scanParams) => {
+        return jobQueue.addJob({
+          seedUrl: scanParams.seedUrl,
+          maxPages: scanParams.maxPages,
+          maxDepth: scanParams.maxDepth,
+          name: scanParams.name,
+          auditMode: 'classic',
+          scanContext: 'ON_THE_FLY',
+          scanOrigin: 'PUBLIC_ASSESSMENT',
+          scanPipeline: scanParams.scanPipeline,
+        });
+      }
+    );
+
+    res.status(result.duplicate ? 200 : 202).json(result);
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({
+        error: error.errors[0]?.message || 'Invalid assessment request details.',
+      });
+    }
+    if (error instanceof PublicAssessmentError) {
+      return res.status(error.statusCode).json({ error: error.message });
+    }
+    console.error('[PUBLIC-ASSESSMENT] Submission failed:', error);
+    res.status(500).json({ error: 'Unable to submit assessment request.' });
+  }
+});
+
+/**
+ * GET /api/public/assessments/download/:token?format=pdf|excel
+ * Secure expiring token download endpoint (used only when attachments exceed size threshold).
+ */
+router.get('/assessments/download/:token', async (req: Request, res: Response) => {
+  try {
+    const { token } = req.params;
+    const format = req.query.format === 'excel' ? 'excel' : 'pdf';
+    if (!token || token.length < 32) {
+      return res.status(400).json({ error: 'Invalid download token.' });
+    }
+
+    const prisma = await getPrismaClient();
+    if (!prisma) {
+      return res.status(503).json({ error: 'Database unavailable.' });
+    }
+
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+    const request = await prisma.publicAssessmentRequest.findUnique({
+      where: { downloadTokenHash: tokenHash },
+    });
+
+    if (!request || !request.downloadTokenExpiresAt || request.downloadTokenExpiresAt < new Date()) {
+      return res.status(404).json({ error: 'Download link is invalid or has expired.' });
+    }
+
+    const filePath = format === 'excel' ? request.excelPath : request.pdfPath;
+    if (!filePath) {
+      return res.status(404).json({ error: 'Requested report is not available.' });
+    }
+
+    const buf = await readFile(filePath);
+    res.setHeader(
+      'Content-Type',
+      format === 'excel'
+        ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        : 'application/pdf'
+    );
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="basir-assessment-${request.requestCode}.${format === 'excel' ? 'xlsx' : 'pdf'}"`
+    );
+    res.setHeader('Content-Length', buf.length.toString());
+    res.send(buf);
+  } catch (error) {
+    console.error('[PUBLIC-ASSESSMENT] Token download error:', error);
+    res.status(500).json({ error: 'Failed to download report.' });
+  }
+});
+
+/**
+ * POST /api/webhooks/resend
+ * Signed Resend/Svix delivery webhook handler.
+ */
+router.post('/webhooks/resend', async (req: Request, res: Response) => {
+  try {
+    const secret = config.publicAssessment.resendWebhookSecret;
+    if (!secret) {
+      return res.status(503).json({ error: 'Webhook verification secret is not configured.' });
+    }
+
+    const rawBody = (req as any).rawBody || JSON.stringify(req.body);
+    const svixId = req.header('svix-id') || '';
+    const svixTimestamp = req.header('svix-timestamp') || '';
+    const svixSignature = req.header('svix-signature') || '';
+
+    const valid = verifyResendWebhookSignature({
+      rawBody,
+      svixId,
+      svixTimestamp,
+      svixSignature,
+      secret,
+    });
+
+    if (!valid) {
+      return res.status(401).json({ error: 'Invalid webhook signature.' });
+    }
+
+    const eventType = String(req.body?.type || '');
+    const emailId = String(req.body?.data?.email_id || '');
+    const reason = req.body?.data?.bounce?.message || req.body?.data?.reason || undefined;
+
+    const outcome = await publicAssessmentService.handleResendWebhookEvent({
+      svixId,
+      eventType,
+      emailId,
+      reason,
+    });
+
+    res.status(200).json({ ok: true, ...outcome });
+  } catch (error) {
+    console.error('[RESEND-WEBHOOK] Error processing webhook:', error);
+    res.status(500).json({ error: 'Failed to process webhook.' });
+  }
+});
+
+export default router;

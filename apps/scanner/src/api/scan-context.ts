@@ -1,6 +1,7 @@
 import { getHostname } from '../crawler/url-utils.js';
 
 export type ScanContextType = 'ON_THE_FLY' | 'ENTITY_PROPERTY' | 'LEGACY_UNCLASSIFIED';
+export type ScanOriginType = 'USER_DASHBOARD' | 'API_LEGACY' | 'PUBLIC_ASSESSMENT';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -140,21 +141,23 @@ export async function resolveAuthoritativeScanContext(
   scanId: string
 ): Promise<{
   scanContext: ScanContextType;
+  scanOrigin: ScanOriginType;
   entityId: string | null;
   propertyId: string | null;
 }> {
   if (!prisma || !scanId) {
-    return { scanContext: 'ON_THE_FLY', entityId: null, propertyId: null };
+    return { scanContext: 'ON_THE_FLY', scanOrigin: 'USER_DASHBOARD', entityId: null, propertyId: null };
   }
   const scan = await prisma.scan.findUnique({
     where: { scanId },
-    select: { scanContext: true, entityId: true, propertyId: true },
+    select: { scanContext: true, scanOrigin: true, entityId: true, propertyId: true },
   });
   if (!scan) {
-    return { scanContext: 'ON_THE_FLY', entityId: null, propertyId: null };
+    return { scanContext: 'ON_THE_FLY', scanOrigin: 'USER_DASHBOARD', entityId: null, propertyId: null };
   }
   return {
     scanContext: (scan.scanContext as ScanContextType) || 'LEGACY_UNCLASSIFIED',
+    scanOrigin: (scan.scanOrigin as ScanOriginType) || 'USER_DASHBOARD',
     entityId: scan.entityId ?? null,
     propertyId: scan.propertyId ?? null,
   };

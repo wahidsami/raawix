@@ -84,7 +84,17 @@ export function resolveScanPipeline(
     agentMaxMs = serverMaxMs;
   }
 
-  return { layer1, layer2, layer3, analysisAgent, agentMaxSteps, agentMaxMs, screenshotMode };
+  const disableAiVision = (p as any)?.disableAiVision === true;
+  return {
+    layer1,
+    layer2,
+    layer3,
+    analysisAgent,
+    agentMaxSteps,
+    agentMaxMs,
+    screenshotMode,
+    ...(disableAiVision ? { disableAiVision: true } : {}),
+  } as ResolvedScanPipeline;
 }
 
 export function defaultScanPipeline(): ResolvedScanPipeline {

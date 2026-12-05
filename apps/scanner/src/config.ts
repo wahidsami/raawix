@@ -9,6 +9,18 @@ export const config = {
   // Resend (optional; if unset, welcome and reset emails are skipped)
   resendApiKey: process.env.RESEND_API_KEY || '',
   resendFromEmail: process.env.RESEND_FROM_EMAIL || 'noreply@example.com',
+  publicAssessment: {
+    maxPages: parseInt(process.env.PUBLIC_ASSESSMENT_MAX_PAGES || '5', 10),
+    maxDepth: parseInt(process.env.PUBLIC_ASSESSMENT_MAX_DEPTH || '1', 10),
+    pageTimeoutMs: parseInt(process.env.PUBLIC_ASSESSMENT_PAGE_TIMEOUT_MS || '25000', 10),
+    totalTimeoutMs: parseInt(process.env.PUBLIC_ASSESSMENT_TOTAL_TIMEOUT_MS || '180000', 10),
+    rateLimitMax: parseInt(process.env.PUBLIC_ASSESSMENT_RATE_LIMIT_MAX || '5', 10),
+    duplicateWindowMs: parseInt(process.env.PUBLIC_ASSESSMENT_DUPLICATE_WINDOW_MS || '1800000', 10),
+    maxAttachmentBytes: parseInt(process.env.PUBLIC_ASSESSMENT_MAX_ATTACHMENT_BYTES || String(15 * 1024 * 1024), 10),
+    downloadTokenTtlMs: parseInt(process.env.PUBLIC_ASSESSMENT_DOWNLOAD_TTL_MS || String(7 * 24 * 60 * 60 * 1000), 10),
+    resendWebhookSecret: process.env.RESEND_WEBHOOK_SECRET || '',
+    publicPortalUrl: process.env.PUBLIC_ASSESSMENT_PORTAL_URL || '',
+  },
   maxConcurrentScans: parseInt(process.env.MAX_CONCURRENT_SCANS || '5', 10),
   outputDir: process.env.OUTPUT_DIR || './output',
   allowedPorts: process.env.ALLOWED_PORTS

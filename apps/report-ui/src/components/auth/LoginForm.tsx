@@ -165,6 +165,11 @@ export default function LoginForm({ onSuccess }: LoginFormProps) {
                 {t('auth.forgotPassword')}
               </Link>
             </p>
+            <div className="pt-3 border-t border-border text-center">
+              <Link to="/assess" className="text-xs text-muted-foreground hover:text-primary underline underline-offset-2">
+                {t('publicPortal.loginPageLink')}
+              </Link>
+            </div>
           </form>
         </div>
       </main>

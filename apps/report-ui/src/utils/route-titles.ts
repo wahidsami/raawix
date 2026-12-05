@@ -7,6 +7,8 @@ export const routeTitles: Record<string, { en: string; ar: string }> = {
   '/entities/:id': { en: 'Entity Details', ar: 'تفاصيل الكيان' },
   '/scans': { en: 'On-the-fly Scans', ar: 'الفحوصات الفورية' },
   '/scans/new': { en: 'New On-the-fly Scan', ar: 'فحص فوري جديد' },
+  '/public-assessments': { en: 'Public Assessment Requests', ar: 'طلبات الفحص العام' },
+  '/assess': { en: 'Free Accessibility Assessment', ar: 'تقييم مجاني لإمكانية الوصول' },
   '/scans/:id': { en: 'Scan Details', ar: 'تفاصيل المسح' },
   '/sites': { en: 'Websites', ar: 'المواقع الإلكترونية' },
   '/sites/:siteId': { en: 'Website Details', ar: 'تفاصيل الموقع' },

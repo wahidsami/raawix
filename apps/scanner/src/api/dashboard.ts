@@ -70,6 +70,15 @@ router.get('/scans', requireAuth, async (req: Request, res: Response) => {
       where.scanContext = 'ENTITY_PROPERTY';
     }
 
+    const scanOriginParam = req.query.scanOrigin as string | undefined;
+    if (
+      scanOriginParam === 'USER_DASHBOARD' ||
+      scanOriginParam === 'API_LEGACY' ||
+      scanOriginParam === 'PUBLIC_ASSESSMENT'
+    ) {
+      where.scanOrigin = scanOriginParam;
+    }
+
     if (dateFrom || dateTo) {
       where.startedAt = {};
       if (dateFrom) {
@@ -146,6 +155,7 @@ router.get('/scans', requireAuth, async (req: Request, res: Response) => {
           entityId: scan.entityId,
           propertyId: scan.propertyId,
           scanContext: scan.scanContext ?? 'LEGACY_UNCLASSIFIED',
+          scanOrigin: scan.scanOrigin ?? 'USER_DASHBOARD',
           entity: scan.entity,
           property: scan.property,
           summary,

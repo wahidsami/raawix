@@ -548,9 +548,13 @@ export class PageCapture {
       let visionError: string | undefined;
 
       if (pl.layer2) {
-        if (!config.vision.enabled) {
+        if (!config.vision.enabled || (pl as any).disableAiVision) {
           visionOutcome = 'skipped';
-          console.log(`[L2] Vision analysis skipped for page ${pageNumber}: vision disabled in config`);
+          console.log(
+            `[L2] Vision analysis skipped for page ${pageNumber}: ${
+              (pl as any).disableAiVision ? 'disabled for public assessment' : 'vision disabled in config'
+            }`
+          );
         } else {
           try {
             const visionStartedAt = Date.now();

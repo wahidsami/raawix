@@ -21,6 +21,7 @@ import {
   PlusCircle,
   Clock,
   FileSpreadsheet,
+  Mail,
 } from 'lucide-react';
 
 export interface SidebarItem {
@@ -92,6 +93,7 @@ export default function Sidebar({
       items: filterItems([
         { path: '/scans', icon: ScanSearch, labelKey: 'nav.scans', end: true },
         { path: '/scans/new', icon: PlusCircle, labelKey: 'nav.newScan' },
+        { path: '/public-assessments', icon: Mail, labelKey: 'nav.publicAssessments' },
       ]),
     },
     {

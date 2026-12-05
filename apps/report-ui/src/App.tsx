@@ -23,6 +23,8 @@ import ReportsCenterPage from './pages/ReportsCenterPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import UsersPage from './pages/UsersPage';
+import PublicAssessmentPage from './pages/PublicAssessmentPage';
+import PublicAssessmentsPage from './pages/PublicAssessmentsPage';
 
 function App() {
   const { isAuthenticated, loading } = useAuth();
@@ -42,6 +44,8 @@ function App() {
         <Route path="/login" element={isAuthenticated ? <Navigate to="/" replace /> : <LoginForm />} />
         <Route path="/forgot-password" element={isAuthenticated ? <Navigate to="/" replace /> : <ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/assess" element={<PublicAssessmentPage />} />
+        <Route path="/public-assessment" element={<PublicAssessmentPage />} />
 
         <Route
           path="/"
@@ -57,6 +61,7 @@ function App() {
           <Route path="scans" element={<ScansPage />} />
           <Route path="scans/new" element={<NewScanPage />} />
           <Route path="scans/:scanId" element={<ScanDetailPage />} />
+          <Route path="public-assessments" element={<PublicAssessmentsPage />} />
           <Route path="findings" element={<FindingsPage />} />
           <Route path="reports" element={<ReportsCenterPage />} />
           <Route path="assistive-maps" element={<AssistiveMapsPage />} />

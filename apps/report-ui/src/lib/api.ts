@@ -895,6 +895,81 @@ class ApiClient {
       body: JSON.stringify(data),
     });
   }
+
+  async submitPublicAssessment(data: {
+    fullName: string;
+    email: string;
+    organization?: string;
+    websiteUrl: string;
+    consentAccepted: true;
+    locale: 'en' | 'ar';
+    idempotencyKey?: string;
+  }): Promise<{
+    requestCode: string;
+    status: string;
+    duplicate?: boolean;
+    message: string;
+  }> {
+    const response = await fetch(`${API_URL}/api/public/assessments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    const json = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(json.error || `Request failed: ${response.statusText}`);
+    }
+    return json;
+  }
+
+  async getPublicAssessments(params?: {
+    search?: string;
+    requestStatus?: string;
+    emailStatus?: string;
+    dateFrom?: string;
+    dateTo?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<{
+    requests: any[];
+    total: number;
+    limit: number;
+    offset: number;
+  }> {
+    const q = new URLSearchParams();
+    if (params) {
+      Object.entries(params).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && v !== '') q.append(k, String(v));
+      });
+    }
+    const qs = q.toString();
+    return this.request(`/api/admin/public-assessments${qs ? `?${qs}` : ''}`);
+  }
+
+  async getPublicAssessmentDetail(id: string): Promise<{ request: any }> {
+    return this.request(`/api/admin/public-assessments/${id}`);
+  }
+
+  async downloadPublicAssessmentReport(id: string, format: 'pdf' | 'excel'): Promise<Blob> {
+    const token = this.getToken();
+    const response = await fetch(`${API_URL}/api/admin/public-assessments/${id}/reports/${format}`, {
+      method: 'GET',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({ error: response.statusText }));
+      throw new Error(err.error || 'Failed to download report');
+    }
+    return response.blob();
+  }
+
+  async retryPublicAssessmentReports(id: string): Promise<{ ok: boolean; pdfReady: boolean; excelReady: boolean }> {
+    return this.request(`/api/admin/public-assessments/${id}/retry-reports`, { method: 'POST' });
+  }
+
+  async resendPublicAssessmentEmail(id: string): Promise<{ ok: boolean; resendMessageId: string | null; status: string }> {
+    return this.request(`/api/admin/public-assessments/${id}/resend`, { method: 'POST' });
+  }
 }
 
 export const apiClient = new ApiClient();

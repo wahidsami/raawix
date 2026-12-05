@@ -96,17 +96,29 @@ const exportSchema = z.object({
  * POST /api/reports/export
  * Generate PDF report for a scan
  */
-router.post('/export', requireAuth, async (req: Request, res: Response) => {
+export class PdfExportError extends Error {
+  public readonly statusCode: number;
+  constructor(statusCode: number, message: string) {
+    super(message);
+    this.name = 'PdfExportError';
+    this.statusCode = statusCode;
+  }
+}
+
+export async function exportScanPdfBuffer(params: {
+  scanId: string;
+  locale?: 'en' | 'ar';
+  includeScreenshots?: boolean;
+  profile?: 'executive' | 'technical';
+}): Promise<{ buffer: Buffer; filename: string }> {
+  const { scanId, locale = 'en', includeScreenshots = true, profile = 'technical' } = params;
   let templateRenderer: PDFTemplateRenderer | null = null;
 
   try {
     const prisma = await getPrismaClient();
     if (!prisma) {
-      return res.status(503).json({ error: 'Database not available' });
+      throw new PdfExportError(503, 'Database not available');
     }
-
-    const data = exportSchema.parse(req.body);
-    const { scanId, locale, includeScreenshots, profile } = data;
 
     // Get scan with all relations
     const scan = await prisma.scan.findUnique({
@@ -154,7 +166,7 @@ router.post('/export', requireAuth, async (req: Request, res: Response) => {
     });
 
     if (!scan) {
-      return res.status(404).json({ error: 'Scan not found' });
+      throw new PdfExportError(404, 'Scan not found');
     }
 
     const hasExportableData =
@@ -163,16 +175,12 @@ router.post('/export', requireAuth, async (req: Request, res: Response) => {
     const inFlight = ['queued', 'running', 'discovering'].includes(scan.status);
 
     if (inFlight && !hasExportableData) {
-      return res.status(400).json({
-        error: 'Scan is still in progress; wait until it finishes or is stopped to export.',
-      });
+      throw new PdfExportError(400, 'Scan is still in progress; wait until it finishes or is stopped to export.');
     }
 
     const isPartialTerminal = scan.status === 'canceled' || scan.status === 'failed' || scan.status === 'paused';
     if (isPartialTerminal && !hasExportableData) {
-      return res.status(400).json({
-        error: 'No scan results available to export. Complete at least one page or save findings first.',
-      });
+      throw new PdfExportError(400, 'No scan results available to export. Complete at least one page or save findings first.');
     }
 
     const isPartialExport =
@@ -1171,14 +1179,10 @@ router.post('/export', requireAuth, async (req: Request, res: Response) => {
 
       templateRenderer = new PDFTemplateRenderer(scanId);
       const pdfBuffer = await templateRenderer.renderToPDF(unifiedTemplateData);
-
-      // Set response headers
-      res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader('Content-Disposition', `attachment; filename="raawi-x-report-${scanId}-${locale}.pdf"`);
-      res.setHeader('Content-Length', pdfBuffer.length.toString());
-
-      res.send(pdfBuffer);
-      return;
+      return {
+        buffer: pdfBuffer,
+        filename: `raawi-x-report-${scanId}-${locale}.pdf`,
+      };
     } catch (templateError) {
       console.error(
         '[PDF-EXPORT] Template rendering failed; using embedded-font text fallback PDF:',
@@ -1245,35 +1249,48 @@ router.post('/export', requireAuth, async (req: Request, res: Response) => {
         reportGeneratedBy: templateData.reportGeneratedBy,
       });
 
-      res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader('Content-Disposition', `attachment; filename="raawi-x-report-${scanId}-${locale}.pdf"`);
-      res.setHeader('Content-Length', pdfBytes.length.toString());
-      res.send(Buffer.from(pdfBytes));
+      return {
+        buffer: Buffer.from(pdfBytes),
+        filename: `raawi-x-report-${scanId}-${locale}.pdf`,
+      };
     } catch (fallbackError) {
       if (fallbackError instanceof ArabicFallbackPdfUnsupportedError) {
         console.error('[PDF-EXPORT] Arabic fallback PDF blocked to prevent visual corruption:', fallbackError.message);
-        return res.status(503).json({
-          error:
-            locale === 'ar'
-              ? 'تعذر إنشاء ملف PDF باللغة العربية عبر المحرك الاحتياطي؛ يتطلب التقرير العربي محرك العرض الأساسي (Chromium).'
-              : fallbackError.message,
-        });
+        throw new PdfExportError(
+          503,
+          locale === 'ar'
+            ? 'تعذر إنشاء ملف PDF باللغة العربية عبر المحرك الاحتياطي؛ يتطلب التقرير العربي محرك العرض الأساسي (Chromium).'
+            : fallbackError.message
+        );
       }
       console.error('[PDF-EXPORT] Fallback PDF generation failed:', fallbackError);
       throw fallbackError;
     }
-
-  } catch (error) {
-    if (error instanceof z.ZodError) {
-      return res.status(400).json({ error: 'Invalid request', details: error.errors });
-    }
-    console.error('[PDF-EXPORT] Error generating PDF:', error);
-    res.status(500).json({ error: 'Failed to generate PDF report' });
   } finally {
     // Cleanup
     if (templateRenderer) {
       await templateRenderer.close().catch(console.error);
     }
+  }
+}
+
+router.post('/export', requireAuth, async (req: Request, res: Response) => {
+  try {
+    const data = exportSchema.parse(req.body);
+    const { buffer, filename } = await exportScanPdfBuffer(data);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Content-Length', buffer.length.toString());
+    res.send(buffer);
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({ error: 'Invalid request', details: error.errors });
+    }
+    if (error instanceof PdfExportError) {
+      return res.status(error.statusCode).json({ error: error.message });
+    }
+    console.error('[PDF-EXPORT] Error generating PDF:', error);
+    res.status(500).json({ error: 'Failed to generate PDF report' });
   }
 });
 

@@ -152,8 +152,15 @@ app.use('/api', (req, res, next) => {
 // Audit logging (after rate limiting, before routes)
 app.use(auditLogging);
 
-// Body parsing
-app.use(express.json({ limit: '10mb' }));
+// Body parsing (preserve rawBody for Resend/Svix webhook signature verification)
+app.use(
+  express.json({
+    limit: '10mb',
+    verify: (req: any, _res, buf) => {
+      req.rawBody = buf.toString('utf8');
+    },
+  })
+);
 
 // Health check (no auth required)
 app.get('/health', (_req, res) => {
@@ -198,6 +205,14 @@ app.use('/api/reports', pdfExportRouter);
 
 // Excel export routes (require auth)
 app.use('/api/scans', excelExportRouter);
+
+// Public Assessment Portal routes (public submission, token download, signed Resend webhooks)
+import publicAssessmentRouter, { setPublicAssessmentJobQueueGetter } from './api/public-assessment.js';
+import publicAssessmentAdminRouter from './api/public-assessment-admin.js';
+setPublicAssessmentJobQueueGetter(() => jobQueue);
+app.use('/api/public', publicAssessmentRouter);
+app.use('/api', publicAssessmentRouter); // mounts /api/webhooks/resend
+app.use('/api/admin/public-assessments', publicAssessmentAdminRouter);
 
 // Upload routes (require auth)
 app.use('/api/upload', uploadRouter);

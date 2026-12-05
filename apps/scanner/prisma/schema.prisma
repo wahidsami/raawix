@@ -21,6 +21,47 @@ enum ScanContext {
   @@schema("public")
 }
 
+enum ScanOrigin {
+  USER_DASHBOARD
+  API_LEGACY
+  PUBLIC_ASSESSMENT
+
+  @@schema("public")
+}
+
+enum PublicAssessmentStatus {
+  RECEIVED
+  QUEUED
+  SCANNING
+  GENERATING_REPORTS
+  READY_TO_SEND
+  DELIVERED
+  FAILED
+
+  @@schema("public")
+}
+
+enum ReportArtifactStatus {
+  PENDING
+  GENERATING
+  READY
+  FAILED
+
+  @@schema("public")
+}
+
+enum EmailDeliveryStatus {
+  PENDING
+  SENDING
+  ACCEPTED
+  DELIVERED
+  FAILED
+  BOUNCED
+  RETRY_REQUESTED
+
+  @@schema("public")
+}
+
 model Entity {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   code      String   @unique // Immutable identifier for widget integration (e.g., GOV-000123, RAAWI-6CHAR)
@@ -163,6 +204,7 @@ model Scan {
   propertyId String?  @db.Uuid
   property   Property? @relation(fields: [propertyId], references: [id], onDelete: SetNull)
   scanContext ScanContext @default(ON_THE_FLY)
+  scanOrigin  ScanOrigin  @default(USER_DASHBOARD)
   reportSentAt DateTime?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
@@ -171,6 +213,7 @@ model Scan {
   findings   Finding[]
   visionFindings VisionFinding[]
   agentFindings AgentFinding[]
+  publicAssessmentRequest PublicAssessmentRequest?
 
   @@index([scanId])
   @@index([hostname, completedAt])
@@ -180,6 +223,7 @@ model Scan {
   @@index([entityId])
   @@index([propertyId])
   @@index([scanContext])
+  @@index([scanOrigin])
   @@schema("public")
 }
 
@@ -389,5 +433,74 @@ model ScannerSettings {
   updatedAt   DateTime @updatedAt
 
   @@map("scanner_settings")
+  @@schema("public")
+}
+
+model PublicAssessmentRequest {
+  id                     String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requestCode            String                 @unique
+  downloadTokenHash      String?                @unique
+  downloadTokenExpiresAt DateTime?
+  fullName               String
+  email                  String
+  organization           String?
+  websiteUrl             String
+  canonicalUrl           String
+  hostname               String
+  locale                 String                 @default("en")
+  consentAccepted        Boolean
+  consentAcceptedAt      DateTime
+  consentVersion         String                 @default("1.0")
+  idempotencyKey         String?                @unique
+  requestStatus          PublicAssessmentStatus @default(RECEIVED)
+  scanId                 String?                @unique
+  scan                   Scan?                  @relation(fields: [scanId], references: [scanId], onDelete: SetNull)
+  pdfStatus              ReportArtifactStatus   @default(PENDING)
+  pdfPath                String?
+  pdfSizeBytes           Int?
+  pdfGeneratedAt         DateTime?
+  pdfError               String?
+  excelStatus            ReportArtifactStatus   @default(PENDING)
+  excelPath              String?
+  excelSizeBytes         Int?
+  excelGeneratedAt       DateTime?
+  excelError             String?
+  emailStatus            EmailDeliveryStatus    @default(PENDING)
+  resendMessageId        String?
+  emailSentAt            DateTime?
+  emailDeliveredAt       DateTime?
+  emailFailedAt          DateTime?
+  emailError             String?
+  resendAttemptCount     Int                    @default(0)
+  lastResendAt           DateTime?
+  failureReason          String?
+  submitterIpHash        String?
+  createdAt              DateTime               @default(now())
+  updatedAt              DateTime               @updatedAt
+
+  auditEvents PublicAssessmentAuditEvent[]
+
+  @@index([email])
+  @@index([hostname])
+  @@index([requestStatus])
+  @@index([emailStatus])
+  @@index([createdAt])
+  @@index([resendMessageId])
+  @@schema("public")
+}
+
+model PublicAssessmentAuditEvent {
+  id          String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requestId   String                  @db.Uuid
+  request     PublicAssessmentRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  eventType   String
+  actorType   String                  // VISITOR | SYSTEM | STAFF | PROVIDER_WEBHOOK
+  actorId     String?
+  actorLabel  String
+  detailsJson Json?
+  createdAt   DateTime                @default(now())
+
+  @@index([requestId, createdAt])
+  @@index([eventType])
   @@schema("public")
 }

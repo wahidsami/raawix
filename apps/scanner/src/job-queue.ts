@@ -344,6 +344,7 @@ export class JobQueue {
       ...((request as any).propertyId ? { propertyId: (request as any).propertyId } : {}),
       ...((request as any).authProfileId ? { authProfileId: (request as any).authProfileId } : {}),
       ...((request as any).scanContext ? { scanContext: (request as any).scanContext } : {}),
+      ...((request as any).scanOrigin ? { scanOrigin: (request as any).scanOrigin } : {}),
     } as ScanRequest;
 
     // Validate seed URL with SSRF protections and URL policy
@@ -406,6 +407,7 @@ export class JobQueue {
         : undefined;
 
     const scanContext = (request as any).scanContext || (entityId && propertyId ? 'ENTITY_PROPERTY' : 'ON_THE_FLY');
+    const scanOrigin = (request as any).scanOrigin || 'USER_DASHBOARD';
 
     // Create scan record in database BEFORE submitting to BullMQ.
     // This guarantees the record exists when the worker picks it up and updates status to 'running'.
@@ -421,6 +423,7 @@ export class JobQueue {
       {
         ...(customName ? { name: customName } : {}),
         scanContext,
+        scanOrigin,
       }
     );
 
@@ -521,6 +524,7 @@ export class JobQueue {
       ...((request as any).propertyId ? { propertyId: (request as any).propertyId } : {}),
       ...((request as any).authProfileId ? { authProfileId: (request as any).authProfileId } : {}),
       ...((request as any).scanContext ? { scanContext: (request as any).scanContext } : {}),
+      ...((request as any).scanOrigin ? { scanOrigin: (request as any).scanOrigin } : {}),
     } as ScanRequest;
 
     // Validate seed URL
@@ -775,6 +779,7 @@ export class JobQueue {
   ): Promise<{
     generateAssistiveMap: boolean;
     scanContext: 'ON_THE_FLY' | 'ENTITY_PROPERTY' | 'LEGACY_UNCLASSIFIED';
+    scanOrigin: 'USER_DASHBOARD' | 'API_LEGACY' | 'PUBLIC_ASSESSMENT';
     entityId: string | null;
     propertyId: string | null;
   }> {
@@ -786,9 +791,11 @@ export class JobQueue {
       generateAssistiveMap:
         layer3Requested &&
         authoritative.scanContext === 'ENTITY_PROPERTY' &&
+        authoritative.scanOrigin !== 'PUBLIC_ASSESSMENT' &&
         Boolean(authoritative.entityId) &&
         Boolean(authoritative.propertyId),
       scanContext: authoritative.scanContext,
+      scanOrigin: authoritative.scanOrigin,
       entityId: authoritative.entityId,
       propertyId: authoritative.propertyId,
     };
@@ -1397,8 +1404,19 @@ export class JobQueue {
       }
 
       const pipeline = resolveScanPipeline(job.request);
+      const authCtx = await this.getAuthoritativeReportOptions(scanId, pipeline.layer3);
+      const isPublicAssessment = authCtx.scanOrigin === 'PUBLIC_ASSESSMENT';
+      if (isPublicAssessment) {
+        pipeline.layer3 = false;
+        pipeline.analysisAgent = false;
+        (pipeline as any).disableAiVision = true;
+        crawlerRequest.maxPages = Math.min(crawlerRequest.maxPages || config.publicAssessment.maxPages, config.publicAssessment.maxPages);
+        crawlerRequest.maxDepth = Math.min(crawlerRequest.maxDepth || config.publicAssessment.maxDepth, config.publicAssessment.maxDepth);
+        const { publicAssessmentService } = await import('./services/public-assessment-service.js');
+        await publicAssessmentService.handleScanLifecycleTransition(scanId, 'running').catch(() => {});
+      }
       const pageCaptureBaseOpts = {
-        timeout: 20000,
+        timeout: isPublicAssessment ? config.publicAssessment.pageTimeoutMs : 20000,
         waitForNetworkIdle: true,
         stabilization: {
           waitUntil: 'domcontentloaded' as const,
@@ -1566,6 +1584,15 @@ export class JobQueue {
       await scanRepository.updateScanStatus(scanId, 'completed', new Date());
       await scanProgressTracker.setPhase(scanId, 'completed');
       await clearManualCheckpoint(outputDir);
+      if (isPublicAssessment) {
+        const { publicAssessmentService } = await import('./services/public-assessment-service.js');
+        await publicAssessmentService.handleScanLifecycleTransition(scanId, 'completed').catch((err) => {
+          logger.warn('Failed to trigger public assessment report/email pipeline', {
+            scanId,
+            error: err instanceof Error ? err.message : 'Unknown',
+          });
+        });
+      }
 
       // Clean up pageCapture reference
       this.activePageCaptures.delete(scanId);
@@ -1640,6 +1667,12 @@ export class JobQueue {
       // Update scan status in database (only if not canceled)
       await scanRepository.updateScanStatus(scanId, 'failed', new Date());
       await scanProgressTracker.setPhase(scanId, 'failed');
+      try {
+        const { publicAssessmentService } = await import('./services/public-assessment-service.js');
+        await publicAssessmentService.handleScanLifecycleTransition(scanId, 'failed', errorMessage);
+      } catch {
+        // Non-fatal
+      }
 
       // Emit error event to UI
       try {

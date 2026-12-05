@@ -61,6 +61,7 @@ export class ScanRepository {
       conformanceLevel?: string;
       rulesetVersion?: string;
       scanContext?: 'ON_THE_FLY' | 'ENTITY_PROPERTY' | 'LEGACY_UNCLASSIFIED';
+      scanOrigin?: 'USER_DASHBOARD' | 'API_LEGACY' | 'PUBLIC_ASSESSMENT';
     }
   ): Promise<void> {
     const prisma = await getPrismaClient();
@@ -71,6 +72,7 @@ export class ScanRepository {
     const authoritativeContext =
       metadata?.scanContext ??
       (entityId && propertyId ? 'ENTITY_PROPERTY' : !entityId && !propertyId ? 'ON_THE_FLY' : 'LEGACY_UNCLASSIFIED');
+    const authoritativeOrigin = metadata?.scanOrigin ?? 'USER_DASHBOARD';
 
     try {
       await prisma.scan.upsert({
@@ -87,6 +89,7 @@ export class ScanRepository {
           entityId: authoritativeContext === 'ON_THE_FLY' ? null : entityId || null,
           propertyId: authoritativeContext === 'ON_THE_FLY' ? null : propertyId || null,
           scanContext: authoritativeContext,
+          scanOrigin: authoritativeOrigin,
           name: metadata?.name ?? null,
           wcagVersion: metadata?.wcagVersion ?? '2.1',
           conformanceLevel: metadata?.conformanceLevel ?? 'AA',
@@ -101,6 +104,7 @@ export class ScanRepository {
           entityId: authoritativeContext === 'ON_THE_FLY' ? null : entityId || null,
           propertyId: authoritativeContext === 'ON_THE_FLY' ? null : propertyId || null,
           scanContext: authoritativeContext,
+          scanOrigin: authoritativeOrigin,
           ...(metadata?.name !== undefined && { name: metadata.name }),
           ...(metadata?.wcagVersion && { wcagVersion: metadata.wcagVersion }),
           ...(metadata?.conformanceLevel && { conformanceLevel: metadata.conformanceLevel }),
