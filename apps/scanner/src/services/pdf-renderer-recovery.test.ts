@@ -445,7 +445,8 @@ describe('BASIR-PDF-RENDERER-RECOVERY-01', () => {
 
       // Verify actual clickable PDF Link Annotations (/URI) survive HTML -> Playwright -> pdf-lib
       let linkAnnotationCount = 0;
-      let matchingEvidenceUris = 0;
+      let pageUrlAnnotationCount = 0;
+      const evidenceOccSet = new Set<string>();
       for (const pdfPage of doc.getPages()) {
         const annots = pdfPage.node.Annots();
         if (!(annots instanceof PDFArray)) continue;
@@ -456,15 +457,25 @@ describe('BASIR-PDF-RENDERER-RECOVERY-01', () => {
           if (!(action instanceof PDFDict)) continue;
           const uriObj = doc.context.lookup(action.get(PDFName.of('URI')));
           if (uriObj instanceof PDFString) {
+            const uri = uriObj.decodeText();
             linkAnnotationCount += 1;
-            if (uriObj.decodeText().includes('dashboard.example.com/scans/scan_1796451593674_1anqsf8')) {
-              matchingEvidenceUris += 1;
+            if (uri.includes('dashboard.example.com/scans/scan_1796451593674_1anqsf8')) {
+              const parsed = new URL(uri);
+              const occParam = parsed.searchParams.get('occ');
+              if (occParam) {
+                evidenceOccSet.add(occParam);
+              }
+            } else if (uri.includes('bad-demo.unifinitylab.com/page-')) {
+              pageUrlAnnotationCount += 1;
             }
           }
         }
       }
-      expect(linkAnnotationCount).toBeGreaterThanOrEqual(589);
-      expect(matchingEvidenceUris).toBeGreaterThanOrEqual(589);
+      expect(linkAnnotationCount).toBe(1178);
+      expect(evidenceOccSet.size).toBe(589);
+      expect(pageUrlAnnotationCount).toBe(589);
+      expect(evidenceOccSet.has('OCC-001')).toBe(true);
+      expect(evidenceOccSet.has('OCC-589')).toBe(true);
 
       console.log(
         '[31P-589F-PDF]',
@@ -477,7 +488,8 @@ describe('BASIR-PDF-RENDERER-RECOVERY-01', () => {
           pdfBytes: pdfBuffer.length,
           renderMs,
           linkAnnotationCount,
-          matchingEvidenceUris,
+          uniqueEvidenceOccCount: evidenceOccSet.size,
+          pageUrlAnnotationCount,
           ...data.payloadBudgetMeta,
         })
       );

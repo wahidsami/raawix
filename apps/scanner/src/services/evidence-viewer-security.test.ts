@@ -1,12 +1,16 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import express from 'express';
 import {
   EvidenceViewerError,
+  getDefaultEvidenceRetentionDays,
   getEvidenceScreenshotBuffer,
   hashEvidenceToken,
   issueReportEvidenceToken,
   resolveEvidenceAuthorization,
   revokeScanEvidenceAccess,
 } from './evidence-viewer-service.js';
+import { redactSensitiveMetadata, redactUrlQueryParams, StructuredLogger } from '../utils/logger.js';
+import evidenceViewerRouter from '../api/evidence-viewer.js';
 
 function makeMockPrisma(state: {
   tokens: Array<any>;
@@ -188,5 +192,90 @@ describe('BASIR-EVIDENCE-VIEWER-SECURITY-01', () => {
         pageNumber: 13,
       })
     ).rejects.toThrow(/unavailable/i);
+  });
+
+  it('enforces configurable evidence retention (180d default) and rejects expired tokens', async () => {
+    const prevEnv = process.env.REPORT_EVIDENCE_RETENTION_DAYS;
+    delete process.env.REPORT_EVIDENCE_RETENTION_DAYS;
+    expect(getDefaultEvidenceRetentionDays()).toBe(180);
+
+    process.env.REPORT_EVIDENCE_RETENTION_DAYS = '365';
+    expect(getDefaultEvidenceRetentionDays()).toBe(365);
+
+    const state = {
+      tokens: [] as any[],
+      scans: {
+        scan_ret_1: {
+          scanId: 'scan_ret_1',
+          scanContext: 'ON_THE_FLY',
+          entityId: null,
+          propertyId: null,
+          publicAssessmentRequest: null,
+        },
+      },
+      publicRequests: {},
+    };
+    const prisma = makeMockPrisma(state);
+
+    const issued = await issueReportEvidenceToken(prisma, {
+      scanId: 'scan_ret_1',
+      scanContext: 'ON_THE_FLY',
+      reportProfile: 'technical',
+    });
+
+    const daysDiff = Math.round((issued.expiresAt.getTime() - Date.now()) / (24 * 60 * 60 * 1000));
+    expect(daysDiff).toBeGreaterThanOrEqual(364);
+    expect(daysDiff).toBeLessThanOrEqual(366);
+
+    // Expire token and verify distinct expiration rejection
+    state.tokens[0].expiresAt = new Date(Date.now() - 1000);
+    await expect(resolveEvidenceAuthorization(prisma, { token: issued.token })).rejects.toThrow(/expired/i);
+
+    if (prevEnv === undefined) delete process.env.REPORT_EVIDENCE_RETENTION_DAYS;
+    else process.env.REPORT_EVIDENCE_RETENTION_DAYS = prevEnv;
+  });
+
+  it('redacts sensitive tokens in URLs, metadata, and StructuredLogger output and sets security headers on /api/evidence', async () => {
+    const rawSecret = 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6';
+    expect(redactUrlQueryParams(`/evidence?token=${rawSecret}&occ=OCC-1`)).toBe(
+      '/evidence?token=%5BREDACTED%5D&occ=OCC-1'
+    );
+    expect(
+      redactSensitiveMetadata({
+        token: rawSecret,
+        url: `https://basir.local/evidence?token=${rawSecret}&occ=OCC-2`,
+        nested: { authorization: `Bearer ${rawSecret}` },
+      })
+    ).toEqual({
+      token: '[REDACTED]',
+      url: 'https://basir.local/evidence?token=%5BREDACTED%5D&occ=OCC-2',
+      nested: { authorization: '[REDACTED]' },
+    });
+
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const logger = new StructuredLogger('scan_sec_1');
+    logger.info('Evidence request', { token: rawSecret, path: `/evidence?token=${rawSecret}` });
+    expect(logSpy).toHaveBeenCalledTimes(1);
+    expect(logSpy.mock.calls[0][0]).not.toContain(rawSecret);
+    logSpy.mockRestore();
+
+    // Spin up ephemeral Express server with evidenceViewerRouter to verify Referrer-Policy, Cache-Control, CSP
+    const app = express();
+    app.use('/api/evidence', evidenceViewerRouter);
+    const server = await new Promise<import('node:http').Server>((resolve) => {
+      const s = app.listen(0, '127.0.0.1', () => resolve(s));
+    });
+    try {
+      const addr = server.address() as { port: number };
+      const res = await fetch(`http://127.0.0.1:${addr.port}/api/evidence/view?token=short`);
+      expect([400, 503]).toContain(res.status);
+      expect(res.headers.get('referrer-policy')).toBe('no-referrer');
+      expect(res.headers.get('cache-control')).toContain('no-store');
+      expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+      expect(res.headers.get('x-frame-options')).toBe('DENY');
+      expect(res.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
   });
 });

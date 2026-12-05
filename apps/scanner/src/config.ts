@@ -105,6 +105,9 @@ export const config = {
     enabled: process.env.SCAN_RETENTION_ENABLED !== 'false',
     days: parseInt(process.env.SCAN_RETENTION_DAYS || '7', 10), // Default 7 days
   },
+  reportEvidence: {
+    retentionDays: Math.max(1, parseInt(process.env.REPORT_EVIDENCE_RETENTION_DAYS || '180', 10)),
+  },
   vision: {
     enabled: process.env.VISION_ENABLED !== 'false', // Default enabled
     ocrEnabled: process.env.VISION_OCR_ENABLED === 'true', // Default disabled

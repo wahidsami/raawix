@@ -116,15 +116,57 @@ const SEVERITY_CLASSES: Record<string, string> = {
   info: 'bg-slate-100 text-slate-700 border-slate-200',
 };
 
+const EVIDENCE_TOKEN_STORAGE_KEY = 'basir_evidence_token';
+
 export default function EvidenceViewerPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  const token = searchParams.get('token') || '';
+  const urlToken = searchParams.get('token') || '';
+  const [token] = useState<string>(() => {
+    if (urlToken) {
+      try {
+        sessionStorage.setItem(EVIDENCE_TOKEN_STORAGE_KEY, urlToken);
+      } catch {
+        // ignore storage restrictions
+      }
+      return urlToken;
+    }
+    try {
+      return sessionStorage.getItem(EVIDENCE_TOKEN_STORAGE_KEY) || '';
+    } catch {
+      return '';
+    }
+  });
   const scanId = searchParams.get('scanId') || '';
   const occ = searchParams.get('occ') || '';
   const pageParam = searchParams.get('page') || '';
   const initialLang = searchParams.get('lang') === 'ar' ? 'ar' : 'en';
+
+  useEffect(() => {
+    // Scrub raw token from browser address bar & history immediately after capture
+    if (urlToken) {
+      const scrubbed = new URLSearchParams(searchParams);
+      scrubbed.delete('token');
+      const nextUrl = `${window.location.pathname}${scrubbed.toString() ? `?${scrubbed.toString()}` : ''}`;
+      window.history.replaceState(null, '', nextUrl);
+    }
+
+    // Enforce no-referrer policy in browser DOM for this view
+    let meta = document.querySelector('meta[name="referrer"]') as HTMLMetaElement | null;
+    const prevContent = meta?.content ?? null;
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.name = 'referrer';
+      document.head.appendChild(meta);
+    }
+    meta.content = 'no-referrer';
+    return () => {
+      if (meta && prevContent !== null) {
+        meta.content = prevContent;
+      }
+    };
+  }, [urlToken]);
 
   const [locale, setLocale] = useState<'en' | 'ar'>(initialLang);
   const isRTL = locale === 'ar';
@@ -305,8 +347,24 @@ export default function EvidenceViewerPage() {
     <div
       dir={isRTL ? 'rtl' : 'ltr'}
       className={`min-h-screen bg-slate-50 text-slate-900 ${isRTL ? 'font-arabic' : ''}`}
-      style={isRTL ? { fontFamily: "'Cairo', 'Segoe UI', Tahoma, sans-serif" } : undefined}
+      style={isRTL ? { fontFamily: "'BasirCairoLocal', 'Cairo', 'Segoe UI', Tahoma, sans-serif" } : undefined}
     >
+      <style>{`
+        @font-face {
+          font-family: 'BasirCairoLocal';
+          src: url('/fonts/Cairo-Regular.woff2') format('woff2');
+          font-weight: 400;
+          font-style: normal;
+          font-display: swap;
+        }
+        @font-face {
+          font-family: 'BasirCairoLocal';
+          src: url('/fonts/Cairo-Bold.woff2') format('woff2');
+          font-weight: 700;
+          font-style: normal;
+          font-display: swap;
+        }
+      `}</style>
       {/* Top Bar */}
       <header className="sticky top-0 z-30 bg-white border-b border-slate-200 px-4 sm:px-6 py-3">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">

@@ -30,9 +30,19 @@ export interface AuthorizedEvidenceContext {
   reportProfile: 'executive' | 'technical';
   accessMode: 'token' | 'public_token' | 'dashboard_jwt';
   publicRequestId: string | null;
+  accessRecordId?: string | null;
 }
 
-const DEFAULT_RETENTION_DAYS = parseInt(process.env.REPORT_EVIDENCE_RETENTION_DAYS || '90', 10);
+export function getDefaultEvidenceRetentionDays(): number {
+  const envVal = process.env.REPORT_EVIDENCE_RETENTION_DAYS;
+  if (envVal !== undefined && envVal.trim() !== '') {
+    const parsed = parseInt(envVal, 10);
+    if (Number.isFinite(parsed) && parsed >= 1) {
+      return parsed;
+    }
+  }
+  return config.reportEvidence?.retentionDays ?? 180;
+}
 
 export function hashEvidenceToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
@@ -53,9 +63,10 @@ export async function issueReportEvidenceToken(
 ): Promise<{ token: string; expiresAt: Date }> {
   const rawToken = randomBytes(32).toString('hex');
   const tokenHash = hashEvidenceToken(rawToken);
+  const retentionDays = getDefaultEvidenceRetentionDays();
   const expiresAt =
     params.expiresAt ??
-    new Date(Date.now() + Math.max(1, DEFAULT_RETENTION_DAYS) * 24 * 60 * 60 * 1000);
+    new Date(Date.now() + retentionDays * 24 * 60 * 60 * 1000);
 
   await prisma.reportEvidenceAccess.create({
     data: {
@@ -140,8 +151,11 @@ export async function resolveEvidenceAuthorization(
     });
 
     if (access) {
-      if (access.revokedAt || access.expiresAt <= now) {
-        throw new EvidenceViewerError(403, 'Evidence access link has expired or been revoked.');
+      if (access.revokedAt) {
+        throw new EvidenceViewerError(403, 'Evidence access has been revoked.');
+      }
+      if (access.expiresAt <= now) {
+        throw new EvidenceViewerError(403, 'Evidence access link has expired.');
       }
       if (params.scanId && params.scanId !== access.scanId) {
         throw new EvidenceViewerError(403, 'Forbidden: evidence token does not match requested scan.');
@@ -164,6 +178,7 @@ export async function resolveEvidenceAuthorization(
         if (
           !pub ||
           pub.id !== access.publicRequestId ||
+          !pub.downloadTokenHash ||
           (pub.downloadTokenExpiresAt && pub.downloadTokenExpiresAt <= now)
         ) {
           throw new EvidenceViewerError(403, 'Public assessment evidence access has expired or been revoked.');
@@ -175,6 +190,7 @@ export async function resolveEvidenceAuthorization(
         reportProfile: access.reportProfile === 'executive' ? 'executive' : 'technical',
         accessMode: 'token',
         publicRequestId: access.publicRequestId ?? null,
+        accessRecordId: access.id,
       };
     }
 
