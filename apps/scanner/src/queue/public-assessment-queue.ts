@@ -38,7 +38,7 @@ export const publicAssessmentQueueApi = {
     },
     forceNonce?: string
   ): Promise<void> => {
-    const jobId = forceNonce ? `reports:${requestId}:${forceNonce}` : `reports:${requestId}`;
+    const jobId = forceNonce ? `reports_${requestId}_${forceNonce}` : `reports_${requestId}`;
     await publicAssessmentQueue.add(
       'generate-reports',
       {
@@ -69,8 +69,8 @@ export const publicAssessmentQueueApi = {
   ): Promise<void> => {
     const jobId =
       isManualResend || forceNonce
-        ? `email:${requestId}:manual:${forceNonce || Date.now()}`
-        : `email:${requestId}`;
+        ? `email_${requestId}_manual_${forceNonce || Date.now()}`
+        : `email_${requestId}`;
     await publicAssessmentQueue.add(
       'send-email',
       {

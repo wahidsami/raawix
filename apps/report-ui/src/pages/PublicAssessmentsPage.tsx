@@ -178,17 +178,36 @@ export default function PublicAssessmentsPage() {
     }
   };
 
+  const getStatusLabel = (status: string) => {
+    const key = status.toUpperCase();
+    const translated = t(`publicAssessmentsAdmin.statuses.${key}`, { defaultValue: '' });
+    return translated || status;
+  };
+
+  const getEventLabel = (eventType: string) => {
+    const translated = t(`publicAssessmentsAdmin.events.${eventType}`, { defaultValue: '' });
+    return translated || eventType;
+  };
+
+  const getActorLabel = (actorType: string, actorLabel: string) => {
+    if (actorType === 'STAFF' && actorLabel) {
+      return actorLabel;
+    }
+    const translated = t(`publicAssessmentsAdmin.actors.${actorType}`, { defaultValue: '' });
+    return translated || actorLabel;
+  };
+
   const renderStatusPill = (status: string) => {
     const s = status.toUpperCase();
     const mapped =
-      s === 'DELIVERED' || s === 'READY' || s === 'COMPLETED'
+      s === 'DELIVERED' || s === 'READY' || s === 'COMPLETED' || s === 'ACCEPTED'
         ? 'completed'
-        : s === 'FAILED' || s === 'BOUNCED'
+        : s === 'FAILED' || s === 'BOUNCED' || s === 'RECONCILIATION_REQUIRED'
         ? 'failed'
-        : s === 'SCANNING' || s === 'GENERATING' || s === 'SENDING' || s === 'RUNNING'
+        : s === 'SCANNING' || s === 'GENERATING' || s === 'GENERATING_REPORTS' || s === 'SENDING' || s === 'RUNNING'
         ? 'running'
         : 'queued';
-    return <StatusBadge status={mapped as any} label={status} />;
+    return <StatusBadge status={mapped as any} label={getStatusLabel(status)} />;
   };
 
   const renderActorIcon = (actorType: string) => {
@@ -265,7 +284,7 @@ export default function PublicAssessmentsPage() {
         >
           <option value="">{t('publicAssessmentsAdmin.allRequestStatuses')}</option>
           {['RECEIVED', 'QUEUED', 'SCANNING', 'GENERATING_REPORTS', 'READY_TO_SEND', 'DELIVERED', 'FAILED'].map((s) => (
-            <option key={s} value={s}>{s}</option>
+            <option key={s} value={s}>{getStatusLabel(s)}</option>
           ))}
         </select>
 
@@ -279,8 +298,8 @@ export default function PublicAssessmentsPage() {
           aria-label={t('publicAssessmentsAdmin.filterEmailStatus')}
         >
           <option value="">{t('publicAssessmentsAdmin.allEmailStatuses')}</option>
-          {['PENDING', 'SENDING', 'ACCEPTED', 'DELIVERED', 'FAILED', 'BOUNCED', 'RETRY_REQUESTED'].map((s) => (
-            <option key={s} value={s}>{s}</option>
+          {['PENDING', 'SENDING', 'ACCEPTED', 'DELIVERED', 'FAILED', 'BOUNCED', 'RETRY_REQUESTED', 'RECONCILIATION_REQUIRED'].map((s) => (
+            <option key={s} value={s}>{getStatusLabel(s)}</option>
           ))}
         </select>
 
@@ -457,7 +476,8 @@ export default function PublicAssessmentsPage() {
                         onClick={() => handleDownload(selectedRequest.id, 'pdf', selectedRequest.requestCode)}
                         disabled={actionLoading !== null}
                         className="p-1.5 rounded border border-border hover:bg-muted"
-                        title="Download PDF"
+                        title={t('publicAssessmentsAdmin.downloadPdf')}
+                        aria-label={t('publicAssessmentsAdmin.downloadPdf')}
                       >
                         <FileText className="w-3.5 h-3.5" />
                       </button>
@@ -477,7 +497,8 @@ export default function PublicAssessmentsPage() {
                         onClick={() => handleDownload(selectedRequest.id, 'excel', selectedRequest.requestCode)}
                         disabled={actionLoading !== null}
                         className="p-1.5 rounded border border-border hover:bg-muted"
-                        title="Download Excel"
+                        title={t('publicAssessmentsAdmin.downloadExcel')}
+                        aria-label={t('publicAssessmentsAdmin.downloadExcel')}
                       >
                         <FileSpreadsheet className="w-3.5 h-3.5" />
                       </button>
@@ -487,7 +508,7 @@ export default function PublicAssessmentsPage() {
                 {selectedRequest.excelError && (
                   <div className="text-xs text-destructive">{selectedRequest.excelError}</div>
                 )}
-                {(selectedRequest.pdfStatus === 'FAILED' || selectedRequest.excelStatus === 'FAILED') &&
+                {(selectedRequest.pdfStatus !== 'READY' || selectedRequest.excelStatus !== 'READY') &&
                   selectedRequest.scan?.status === 'completed' && (
                     <button
                       type="button"
@@ -515,7 +536,7 @@ export default function PublicAssessmentsPage() {
                 </div>
                 {selectedRequest.resendMessageId && (
                   <div className="text-xs">
-                    <span className="text-muted-foreground">Resend ID: </span>
+                    <span className="text-muted-foreground">{t('publicAssessmentsAdmin.resendIdLabel')}: </span>
                     <code dir="ltr" className="font-mono">{selectedRequest.resendMessageId}</code>
                   </div>
                 )}
@@ -579,11 +600,11 @@ export default function PublicAssessmentsPage() {
                     <div className="mt-0.5">{renderActorIcon(ev.actorType)}</div>
                     <div className="flex-1">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-semibold text-foreground">{ev.eventType}</span>
+                        <span className="font-semibold text-foreground">{getEventLabel(ev.eventType)}</span>
                         <span className="text-muted-foreground">{formatDate(ev.createdAt, locale)}</span>
                       </div>
                       <div className="text-muted-foreground mt-0.5">
-                        {t('publicAssessmentsAdmin.actorLabel')}: <strong>{ev.actorLabel}</strong>
+                        {t('publicAssessmentsAdmin.actorLabel')}: <strong>{getActorLabel(ev.actorType, ev.actorLabel)}</strong>
                       </div>
                     </div>
                   </div>
