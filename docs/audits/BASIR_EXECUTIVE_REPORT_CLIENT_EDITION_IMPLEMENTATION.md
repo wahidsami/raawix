@@ -70,7 +70,12 @@ Implemented in `packages/core/src/unified-report.ts` (`buildIssuePatternKey` & `
   - `@raawi-x/core` build (`tsc -b`): exited `0`.
   - `@raawi-x/scanner` build (`tsc -b && copy-static-assets.mjs`): exited `0`.
   - `@raawi-x/scanner` Vitest (`9` files, `50` tests): `50` passed (`0` failed, `0` skipped), including `executive-report-client-edition.test.ts` (Playwright PDF rendering + `pdf-lib` A4 landscape/portrait dimension verification).
-  - Visual PNG inspection of rendered EN & AR Executive PDF tables via Playwright Chromium confirmed Cairo Arabic rendering, RTL table ordering, LTR URL/selector isolation, and zero clipping/overlap.
+  - **Multi-Page PDF & Link Annotation Verification (`verify_exec_pdfs_complete.mjs`, 20 occurrences across 4 pages):**
+    - **Executive PDF (EN):** `8` pages, all A4 Landscape (`841.92 × 594.96` pt), `40` clickable PDF link annotations (`20` thumbnails + `20` `View Evidence` links).
+    - **Executive PDF (AR):** `8` pages, all A4 Landscape (`841.92 × 594.96` pt), `40` clickable PDF link annotations.
+    - **Technical PDF (EN):** `8` pages, all A4 Portrait (`594.96 × 841.92` pt).
+  - Visual PNG inspection of rendered EN & AR Executive PDF tables (`exec-preview-en.png`, `exec-preview-ar.png`) via Playwright Chromium confirmed Cairo Arabic rendering, RTL table ordering, LTR URL/selector isolation, and zero clipping/overlap.
+  - Note on `task-21818` (`verify_public_assessments_ui.mjs`): its Playwright EN/AR assertions completed with `ALL PLAYWRIGHT EN/AR ASSERTIONS PASSED`; the lingering `vite preview` child process was cleanly terminated with `manage_task` so no background tasks remain running.
 
 ---
 
