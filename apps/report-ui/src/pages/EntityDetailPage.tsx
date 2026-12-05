@@ -5,7 +5,6 @@ import { useLanguage } from '../hooks/useLanguage';
 import { apiClient } from '../lib/api';
 import { Building2, Globe, ScanSearch, AlertTriangle, BarChart3, Users, Plus, ArrowLeft, FileText, Map, Download, X, ExternalLink, Search, Trash2, Pencil, Loader2, ShieldCheck, ShieldAlert, ShieldOff, KeyRound } from 'lucide-react';
 import { getWCAGRuleTitle, getWCAGRuleDescription, getRuleMeta } from '@raawi-x/core';
-import ScanMonitorModal from '../components/ScanMonitorModal';
 
 const ENTITY_TAB_IDS = [
   'overview',
@@ -189,9 +188,7 @@ export default function EntityDetailPage() {
   } | null>(null);
   const [scanToDelete, setScanToDelete] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [showScanMonitor, setShowScanMonitor] = useState(false);
-  const [monitorScanId, setMonitorScanId] = useState<string | null>(null);
-  const [monitorSeedUrl, setMonitorSeedUrl] = useState<string>('');
+  const [startingScan, setStartingScan] = useState(false);
   const [propertyAuthProfiles, setPropertyAuthProfiles] = useState<Record<string, PropertyAuthProfileState | null>>({});
   const [propertyAuthLoading, setPropertyAuthLoading] = useState<Record<string, boolean>>({});
   const [propertyAuthErrors, setPropertyAuthErrors] = useState<Record<string, string | null>>({});
@@ -394,9 +391,8 @@ export default function EntityDetailPage() {
   }, [showPropertyAuthEditor, selectedAuthPropertyId, propertyAuthProfiles]);
 
   // Poll for scan status updates when scans tab is active
-  // NOTE: Only poll if scan monitor is NOT open (to avoid rate limiting)
   useEffect(() => {
-    if (activeTab !== 'scans' || !id || showScanMonitor) return;
+    if (activeTab !== 'scans' || !id) return;
 
     const pollInterval = setInterval(() => {
       // Check if there are running scans before polling
@@ -409,7 +405,7 @@ export default function EntityDetailPage() {
     }, 5000); // Poll every 5 seconds (reduced frequency to avoid rate limiting)
 
     return () => clearInterval(pollInterval);
-  }, [activeTab, id, entityScans, showScanMonitor]);
+  }, [activeTab, id, entityScans]);
 
   const fetchEntityScans = async () => {
     if (!id) return;
@@ -802,25 +798,30 @@ export default function EntityDetailPage() {
         return;
       }
 
-      // Generate scanId on frontend (don't create DB record yet - wait for user to click "Start Scanning")
-      // Import generateScanId from core package
-      const { generateScanId } = await import('@raawi-x/core');
-      const scanId = generateScanId();
+      if (!id || !scanConfig.propertyId) {
+        setError('Missing entity or property selection');
+        return;
+      }
 
-      // DON'T create scan record in DB yet - only create when user clicks "Start Scanning"
-      // This prevents orphaned scan records from appearing in the scans table
+      setStartingScan(true);
+      const result = await apiClient.startEntityPropertyScan(id, scanConfig.propertyId, {
+        seedUrl: validUrl,
+        maxPages,
+        maxDepth,
+        scanMode: scanConfig.scanMode,
+      });
 
       setShowScanConfig(false);
-
-      // Open scan monitor modal (discovery will start automatically)
-      setMonitorScanId(scanId);
-      setMonitorSeedUrl(validUrl);
-      setShowScanMonitor(true);
-
-      goToTab('scans');
       setError(null);
+
+      // Open the unified scan progress workspace (ScanDetailPage -> ScanExecutionWorkspace)
+      navigate(`/scans/${result.scanId}`, {
+        state: { fromEntityId: id },
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to start scan');
+    } finally {
+      setStartingScan(false);
     }
   };
 
@@ -2771,9 +2772,10 @@ export default function EntityDetailPage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90"
+                  disabled={startingScan}
+                  className="px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 disabled:opacity-50"
                 >
-                  {t('scan.startScan') || 'Start Scan'}
+                  {startingScan ? (t('common.loading') || 'Starting...') : (t('scan.startScan') || 'Start Scan')}
                 </button>
               </div>
             </form>
@@ -2901,30 +2903,6 @@ export default function EntityDetailPage() {
         </div>
       )}
 
-      {/* Scan Monitor Modal */}
-      {showScanMonitor && monitorScanId && (
-        <ScanMonitorModal
-          scanId={monitorScanId}
-          seedUrl={monitorSeedUrl}
-          scanMode={scanConfig.scanMode}
-          maxPages={scanConfig.maxPages}
-          maxDepth={scanConfig.maxDepth}
-          entityId={id}
-          propertyId={scanConfig.propertyId}
-          onClose={() => {
-            setShowScanMonitor(false);
-            setMonitorScanId(null);
-            setMonitorSeedUrl('');
-            fetchEntityScans();
-          }}
-          onComplete={() => {
-            setShowScanMonitor(false);
-            setMonitorScanId(null);
-            setMonitorSeedUrl('');
-            fetchEntityScans();
-          }}
-        />
-      )}
     </div>
   );
 }

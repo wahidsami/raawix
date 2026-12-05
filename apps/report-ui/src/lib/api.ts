@@ -1,5 +1,7 @@
 // API client for dashboard
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
+const API_URL =
+  (import.meta as { env?: { VITE_API_URL?: string } }).env?.VITE_API_URL ||
+  'http://localhost:3001';
 
 export interface LoginResponse {
   token: string;
@@ -891,6 +893,38 @@ class ApiClient {
     message: string;
   }> {
     return this.request('/api/scans/start', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async startEntityPropertyScan(
+    entityId: string,
+    propertyId: string,
+    data: {
+      name?: string;
+      seedUrl: string;
+      maxPages: number;
+      maxDepth: number;
+      scanMode?: 'domain' | 'single';
+      scanPipeline?: {
+        layer1?: boolean;
+        layer2?: boolean;
+        layer3?: boolean;
+        analysisAgent?: boolean;
+        screenshotMode?: 'none' | 'viewport' | 'full';
+        scanPreset?: 'full' | 'fast';
+      };
+    }
+  ): Promise<{
+    scanId: string;
+    scanContext?: string;
+    entityId?: string;
+    propertyId?: string;
+    status: string;
+    message: string;
+  }> {
+    return this.request(`/api/entities/${entityId}/properties/${propertyId}/scans/start`, {
       method: 'POST',
       body: JSON.stringify(data),
     });
