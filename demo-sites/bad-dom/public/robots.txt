@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://citizen.example/sitemap.xml

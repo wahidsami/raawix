@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://citizen.example/en</loc></url>
+  <url><loc>https://citizen.example/en/about</loc></url>
+  <url><loc>https://citizen.example/en/services/accessible-support</loc></url>
+  <url><loc>https://citizen.example/en/help</loc></url>
+  <url><loc>https://citizen.example/en/contact</loc></url>
+  <url><loc>https://citizen.example/en/accessibility</loc></url>
+  <url><loc>https://citizen.example/en/programs</loc></url>
+  <url><loc>https://citizen.example/en/apply</loc></url>
+  <url><loc>https://citizen.example/en/news</loc></url>
+  <url><loc>https://citizen.example/en/directory</loc></url>
+  <url><loc>https://citizen.example/en/feedback</loc></url>
+  <url><loc>https://citizen.example/en/resources</loc></url>
+  <url><loc>https://citizen.example/ar</loc></url>
+  <url><loc>https://citizen.example/ar/about</loc></url>
+  <url><loc>https://citizen.example/ar/services/accessible-support</loc></url>
+  <url><loc>https://citizen.example/ar/help</loc></url>
+  <url><loc>https://citizen.example/ar/contact</loc></url>
+  <url><loc>https://citizen.example/ar/accessibility</loc></url>
+  <url><loc>https://citizen.example/ar/programs</loc></url>
+  <url><loc>https://citizen.example/ar/apply</loc></url>
+  <url><loc>https://citizen.example/ar/news</loc></url>
+  <url><loc>https://citizen.example/ar/directory</loc></url>
+  <url><loc>https://citizen.example/ar/feedback</loc></url>
+  <url><loc>https://citizen.example/ar/resources</loc></url>
+</urlset>

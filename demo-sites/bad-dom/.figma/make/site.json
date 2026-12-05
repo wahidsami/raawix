@@ -1,0 +1,11 @@
+{
+  "title": "National Citizen Services Portal",
+  "description": "Find public services, national programs and practical support in English and Arabic.",
+  "robots": {
+    "index": true
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
