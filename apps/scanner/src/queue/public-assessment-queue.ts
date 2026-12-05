@@ -105,32 +105,89 @@ export async function recoverPendingPublicAssessments(): Promise<number> {
 
   let recovered = 0;
 
-  const pendingReports = await prisma.publicAssessmentRequest.findMany({
-    where: {
-      requestStatus: 'GENERATING_REPORTS',
-      scanId: { not: null },
-    },
-    select: { id: true },
-  });
+  const pendingReports =
+    (await prisma.publicAssessmentRequest.findMany({
+      where: {
+        requestStatus: 'GENERATING_REPORTS',
+        scanId: { not: null },
+      },
+      select: { id: true },
+    })) || [];
 
   for (const req of pendingReports) {
     await publicAssessmentQueueApi.enqueueReportGeneration(req.id).catch(() => {});
     recovered++;
   }
 
-  const pendingEmails = await prisma.publicAssessmentRequest.findMany({
-    where: {
-      requestStatus: 'READY_TO_SEND',
-      pdfStatus: 'READY',
-      excelStatus: 'READY',
-      emailStatus: { in: ['PENDING', 'SENDING', 'RETRY_REQUESTED'] },
-    },
-    select: { id: true },
-  });
+  const pendingEmails =
+    (await prisma.publicAssessmentRequest.findMany({
+      where: {
+        requestStatus: 'READY_TO_SEND',
+        pdfStatus: 'READY',
+        excelStatus: 'READY',
+        emailStatus: { in: ['PENDING', 'SENDING', 'RETRY_REQUESTED'] },
+      },
+      select: {
+        id: true,
+        scanId: true,
+        pdfSizeBytes: true,
+        excelSizeBytes: true,
+      },
+    })) || [];
+
+  const { publicReportStorage } = await import('../services/public-report-storage.js');
 
   for (const req of pendingEmails) {
-    await publicAssessmentQueueApi.enqueueEmailDelivery(req.id, false).catch(() => {});
+    const [hasPdf, hasExcel] = await Promise.all([
+      publicReportStorage.hasValidArtifact(req.id, 'pdf', req.scanId, req.pdfSizeBytes),
+      publicReportStorage.hasValidArtifact(req.id, 'excel', req.scanId, req.excelSizeBytes),
+    ]);
+    if (hasPdf && hasExcel) {
+      await publicAssessmentQueueApi.enqueueEmailDelivery(req.id, false).catch(() => {});
+    } else if (req.scanId) {
+      await publicAssessmentQueueApi.enqueueReportGeneration(req.id).catch(() => {});
+    }
     recovered++;
+  }
+
+  // Also recover completed-scan requests whose artifacts are missing/failed in durable storage
+  // (e.g., ephemeral local files lost across container restarts) without rerunning the scan.
+  const recoverableFailed =
+    (await prisma.publicAssessmentRequest.findMany({
+      where: {
+        requestStatus: 'FAILED',
+        scanId: { not: null },
+        emailStatus: { notIn: ['DELIVERED', 'ACCEPTED', 'BOUNCED', 'RECONCILIATION_REQUIRED'] },
+        scan: { status: 'completed' },
+      },
+      select: {
+        id: true,
+        scanId: true,
+        pdfSizeBytes: true,
+        excelSizeBytes: true,
+        failureReason: true,
+        pdfError: true,
+        excelError: true,
+        emailError: true,
+      },
+    })) || [];
+
+  for (const req of recoverableFailed) {
+    const [hasPdf, hasExcel] = await Promise.all([
+      publicReportStorage.hasValidArtifact(req.id, 'pdf', req.scanId, req.pdfSizeBytes),
+      publicReportStorage.hasValidArtifact(req.id, 'excel', req.scanId, req.excelSizeBytes),
+    ]);
+    const combinedErr = [req.failureReason, req.pdfError, req.excelError, req.emailError].filter(Boolean).join(' ');
+    const isArtifactLoss =
+      !hasPdf ||
+      !hasExcel ||
+      combinedErr.includes('ENOENT') ||
+      combinedErr.includes('REPORT_RETRIEVAL_FAILED') ||
+      combinedErr.includes('REPORT_STORAGE_FAILED');
+    if (isArtifactLoss) {
+      await publicAssessmentQueueApi.enqueueReportGeneration(req.id).catch(() => {});
+      recovered++;
+    }
   }
 
   if (recovered > 0) {

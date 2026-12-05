@@ -1,6 +1,4 @@
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { Resend } from 'resend';
 import { config } from '../config.js';
 import { getPrismaClient } from '../db/client.js';
@@ -9,6 +7,13 @@ import { checkUrlPolicy } from '../security/url-policy.js';
 import { computeCanonicalUrl, getHostname } from '../crawler/url-utils.js';
 import { exportScanPdfBuffer } from '../api/pdf-export.js';
 import { ExcelReportGenerator } from './excel-report-generator.js';
+import {
+  formatFailureMessage,
+  publicReportStorage,
+  PublicReportStorageError,
+  type PublicAssessmentFailureCode,
+  type ReportArtifactFormat,
+} from './public-report-storage.js';
 
 export class PublicAssessmentError extends Error {
   public readonly statusCode: number;
@@ -443,13 +448,18 @@ export class PublicAssessmentService {
     }
 
     const locale: 'en' | 'ar' = request.locale === 'ar' ? 'ar' : 'en';
-    const reportsDir = join(config.outputDir, request.scanId, 'public-reports');
-    await mkdir(reportsDir, { recursive: true });
 
-    let pdfReady = request.pdfStatus === 'READY' && !!request.pdfPath;
-    let excelReady = request.excelStatus === 'READY' && !!request.excelPath;
+    let pdfReady =
+      request.pdfStatus === 'READY' &&
+      (await publicReportStorage.hasValidArtifact(request.id, 'pdf', request.scanId, request.pdfSizeBytes));
+    let excelReady =
+      request.excelStatus === 'READY' &&
+      (await publicReportStorage.hasValidArtifact(request.id, 'excel', request.scanId, request.excelSizeBytes));
 
-    // 1. PDF generation (isolated so Excel failure never discards PDF)
+    let pdfFailureCode: PublicAssessmentFailureCode | null = null;
+    let excelFailureCode: PublicAssessmentFailureCode | null = null;
+
+    // 1. PDF generation + durable storage upload + retrieval verification (isolated so Excel failure never discards PDF)
     if (!pdfReady) {
       await prisma.publicAssessmentRequest.update({
         where: { id: request.id },
@@ -462,34 +472,49 @@ export class PublicAssessmentService {
           includeScreenshots: true,
           profile: 'executive',
         });
-        const pdfPath = join(reportsDir, `basir-assessment-${request.requestCode}-${locale}.pdf`);
-        await writeFile(pdfPath, buffer);
+        const stored = await publicReportStorage.storeAndVerifyArtifact({
+          requestId: request.id,
+          scanId: request.scanId,
+          requestCode: request.requestCode,
+          locale,
+          format: 'pdf',
+          buffer,
+        });
         await prisma.publicAssessmentRequest.update({
           where: { id: request.id },
           data: {
             pdfStatus: 'READY',
-            pdfPath,
-            pdfSizeBytes: buffer.length,
+            pdfPath: stored.objectKey,
+            pdfSizeBytes: stored.sizeBytes,
             pdfGeneratedAt: new Date(),
             pdfError: null,
           },
         });
         await this.appendAuditEvent(request.id, 'PDF_GENERATED', actor, {
-          sizeBytes: buffer.length,
+          sizeBytes: stored.sizeBytes,
+          objectKey: stored.objectKey,
+          sha256: stored.sha256,
           locale,
         });
         pdfReady = true;
       } catch (err) {
-        const errMsg = err instanceof Error ? err.message : 'PDF generation failed';
+        const code: PublicAssessmentFailureCode =
+          err instanceof PublicReportStorageError ? err.code : 'REPORT_GENERATION_FAILED';
+        pdfFailureCode = code;
+        const rawMsg = err instanceof Error ? err.message : 'PDF generation failed';
+        const formattedErr = formatFailureMessage(code, rawMsg);
         await prisma.publicAssessmentRequest.update({
           where: { id: request.id },
-          data: { pdfStatus: 'FAILED', pdfError: errMsg },
+          data: { pdfStatus: 'FAILED', pdfError: formattedErr },
         });
-        await this.appendAuditEvent(request.id, 'PDF_FAILED', actor, { error: errMsg });
+        await this.appendAuditEvent(request.id, 'PDF_FAILED', actor, {
+          code,
+          error: formattedErr,
+        });
       }
     }
 
-    // 2. Excel generation (isolated so PDF failure never discards Excel)
+    // 2. Excel generation + durable storage upload + retrieval verification (isolated so PDF failure never discards Excel)
     if (!excelReady) {
       await prisma.publicAssessmentRequest.update({
         where: { id: request.id },
@@ -500,30 +525,45 @@ export class PublicAssessmentService {
         const workbook = await excelGenerator.generateExcelReport(request.scanId, locale);
         const arrayBuf = await workbook.xlsx.writeBuffer();
         const buffer = Buffer.from(arrayBuf);
-        const excelPath = join(reportsDir, `basir-assessment-${request.requestCode}-${locale}.xlsx`);
-        await writeFile(excelPath, buffer);
+        const stored = await publicReportStorage.storeAndVerifyArtifact({
+          requestId: request.id,
+          scanId: request.scanId,
+          requestCode: request.requestCode,
+          locale,
+          format: 'excel',
+          buffer,
+        });
         await prisma.publicAssessmentRequest.update({
           where: { id: request.id },
           data: {
             excelStatus: 'READY',
-            excelPath,
-            excelSizeBytes: buffer.length,
+            excelPath: stored.objectKey,
+            excelSizeBytes: stored.sizeBytes,
             excelGeneratedAt: new Date(),
             excelError: null,
           },
         });
         await this.appendAuditEvent(request.id, 'EXCEL_GENERATED', actor, {
-          sizeBytes: buffer.length,
+          sizeBytes: stored.sizeBytes,
+          objectKey: stored.objectKey,
+          sha256: stored.sha256,
           locale,
         });
         excelReady = true;
       } catch (err) {
-        const errMsg = err instanceof Error ? err.message : 'Excel generation failed';
+        const code: PublicAssessmentFailureCode =
+          err instanceof PublicReportStorageError ? err.code : 'REPORT_GENERATION_FAILED';
+        excelFailureCode = code;
+        const rawMsg = err instanceof Error ? err.message : 'Excel generation failed';
+        const formattedErr = formatFailureMessage(code, rawMsg);
         await prisma.publicAssessmentRequest.update({
           where: { id: request.id },
-          data: { excelStatus: 'FAILED', excelError: errMsg },
+          data: { excelStatus: 'FAILED', excelError: formattedErr },
         });
-        await this.appendAuditEvent(request.id, 'EXCEL_FAILED', actor, { error: errMsg });
+        await this.appendAuditEvent(request.id, 'EXCEL_FAILED', actor, {
+          code,
+          error: formattedErr,
+        });
       }
     }
 
@@ -533,11 +573,15 @@ export class PublicAssessmentService {
         data: { requestStatus: 'READY_TO_SEND', failureReason: null },
       });
     } else {
+      const failureCode = pdfFailureCode || excelFailureCode || 'REPORT_GENERATION_FAILED';
       await prisma.publicAssessmentRequest.update({
         where: { id: request.id },
         data: {
           requestStatus: 'FAILED',
-          failureReason: 'One or more assessment reports failed to generate.',
+          failureReason: formatFailureMessage(
+            failureCode,
+            'One or more assessment reports failed to generate or persist.'
+          ),
         },
       });
     }
@@ -642,8 +686,66 @@ export class PublicAssessmentService {
       throw new PublicAssessmentError(503, msg);
     }
 
-    const pdfBuffer = await readFile(request.pdfPath);
-    const excelBuffer = await readFile(request.excelPath);
+    let pdfBuffer: Buffer;
+    let excelBuffer: Buffer;
+    try {
+      const [pdfArtifact, excelArtifact] = await Promise.all([
+        publicReportStorage.retrieveVerifiedArtifact({
+          requestId: request.id,
+          scanId: request.scanId,
+          format: 'pdf',
+          expectedSizeBytes: request.pdfSizeBytes,
+        }),
+        publicReportStorage.retrieveVerifiedArtifact({
+          requestId: request.id,
+          scanId: request.scanId,
+          format: 'excel',
+          expectedSizeBytes: request.excelSizeBytes,
+        }),
+      ]);
+
+      if (pdfArtifact.scanId !== excelArtifact.scanId) {
+        throw new PublicReportStorageError(
+          'REPORT_RETRIEVAL_FAILED',
+          `PDF scanId (${pdfArtifact.scanId}) does not match Excel scanId (${excelArtifact.scanId})`
+        );
+      }
+
+      pdfBuffer = pdfArtifact.buffer;
+      excelBuffer = excelArtifact.buffer;
+    } catch (err) {
+      const msg = formatFailureMessage(
+        'REPORT_RETRIEVAL_FAILED',
+        err instanceof Error ? err.message : 'Failed to retrieve verified report artifacts from durable storage'
+      );
+      const [hasPdf, hasExcel] = await Promise.all([
+        publicReportStorage.hasValidArtifact(request.id, 'pdf', request.scanId, request.pdfSizeBytes),
+        publicReportStorage.hasValidArtifact(request.id, 'excel', request.scanId, request.excelSizeBytes),
+      ]);
+      await prisma.publicAssessmentRequest.update({
+        where: { id: request.id },
+        data: {
+          requestStatus: 'FAILED',
+          failureReason: msg,
+          ...(hasPdf ? {} : { pdfStatus: 'FAILED', pdfError: msg }),
+          ...(hasExcel ? {} : { excelStatus: 'FAILED', excelError: msg }),
+        },
+      });
+      await this.appendAuditEvent(
+        request.id,
+        'REPORT_RETRIEVAL_FAILED',
+        { actorType: 'SYSTEM', actorLabel: 'System' },
+        {
+          code: 'REPORT_RETRIEVAL_FAILED',
+          error: msg,
+          hasPdf,
+          hasExcel,
+          emailAttemptIncremented: false,
+        }
+      );
+      throw new PublicAssessmentError(409, msg);
+    }
+
     const totalAttachmentBytes = pdfBuffer.length + excelBuffer.length;
     const useExpiringLinks = totalAttachmentBytes > config.publicAssessment.maxAttachmentBytes;
 
@@ -827,12 +929,13 @@ export class PublicAssessmentService {
       }
     }
 
+    const formattedEmailError = formatFailureMessage('EMAIL_DELIVERY_FAILED', lastError || 'Failed to send email via Resend');
     await prisma.publicAssessmentRequest.updateMany({
       where: { id: request.id, emailStatus: { notIn: ['DELIVERED', 'BOUNCED'] } },
       data: {
         emailStatus: 'FAILED',
         emailFailedAt: new Date(nowMs),
-        emailError: lastError,
+        emailError: formattedEmailError,
         resendAttemptCount: { increment: 1 },
         lastResendAt: isManualResend ? new Date(nowMs) : request.lastResendAt,
       },
@@ -843,14 +946,15 @@ export class PublicAssessmentService {
       'EMAIL_FAILED',
       actor,
       {
-        error: lastError,
+        code: 'EMAIL_DELIVERY_FAILED',
+        error: formattedEmailError,
         attempts: maxAttempts,
         idempotencyKey: activeIdempotencyKey,
         deliveryAttempt: activeAttempt,
       }
     );
 
-    throw new PublicAssessmentError(502, lastError || 'Failed to send email via Resend');
+    throw new PublicAssessmentError(502, formattedEmailError);
   }
 
   async handleResendWebhookEvent(params: {
@@ -965,6 +1069,58 @@ export class PublicAssessmentService {
     }
 
     return { handled: false };
+  }
+
+  async getReportArtifactForDownload(
+    requestId: string,
+    format: ReportArtifactFormat,
+    actor: AuditActor = { actorType: 'SYSTEM', actorLabel: 'On-Demand Recovery' }
+  ): Promise<{ buffer: Buffer; fileName: string; contentType: string; sizeBytes: number }> {
+    const prisma = await getPrismaClient();
+    if (!prisma) throw new PublicAssessmentError(503, 'Database not available');
+
+    const request = await prisma.publicAssessmentRequest.findUnique({
+      where: { id: requestId },
+      include: { scan: { select: { status: true } } },
+    });
+    if (!request) {
+      throw new PublicAssessmentError(404, 'Public assessment request not found');
+    }
+
+    const expectedSize = format === 'excel' ? request.excelSizeBytes : request.pdfSizeBytes;
+    try {
+      const artifact = await publicReportStorage.retrieveVerifiedArtifact({
+        requestId: request.id,
+        scanId: request.scanId,
+        format,
+        expectedSizeBytes: expectedSize,
+      });
+      return {
+        buffer: artifact.buffer,
+        fileName: artifact.fileName,
+        contentType: artifact.contentType,
+        sizeBytes: artifact.sizeBytes,
+      };
+    } catch (err) {
+      if (request.scanId && request.scan?.status === 'completed') {
+        await this.generateReportsForRequest(request.id, actor);
+        const recovered = await publicReportStorage.retrieveVerifiedArtifact({
+          requestId: request.id,
+          scanId: request.scanId,
+          format,
+        });
+        return {
+          buffer: recovered.buffer,
+          fileName: recovered.fileName,
+          contentType: recovered.contentType,
+          sizeBytes: recovered.sizeBytes,
+        };
+      }
+      throw new PublicAssessmentError(
+        404,
+        err instanceof Error ? err.message : `${format.toUpperCase()} report is not available`
+      );
+    }
   }
 }
 

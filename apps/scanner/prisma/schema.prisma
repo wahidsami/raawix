@@ -483,7 +483,8 @@ model PublicAssessmentRequest {
   createdAt              DateTime               @default(now())
   updatedAt              DateTime               @updatedAt
 
-  auditEvents PublicAssessmentAuditEvent[]
+  auditEvents     PublicAssessmentAuditEvent[]
+  reportArtifacts PublicAssessmentReportArtifact[]
 
   @@index([email])
   @@index([hostname])
@@ -507,5 +508,25 @@ model PublicAssessmentAuditEvent {
 
   @@index([requestId, createdAt])
   @@index([eventType])
+  @@schema("public")
+}
+
+model PublicAssessmentReportArtifact {
+  id          String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requestId   String                  @db.Uuid
+  request     PublicAssessmentRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  scanId      String
+  format      String
+  objectKey   String                  @unique
+  contentType String
+  fileName    String
+  sizeBytes   Int
+  sha256      String
+  content     Bytes
+  createdAt   DateTime                @default(now())
+  updatedAt   DateTime                @updatedAt
+
+  @@unique([requestId, format])
+  @@index([scanId])
   @@schema("public")
 }

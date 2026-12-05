@@ -1312,7 +1312,14 @@
       "EMAIL_DELAYED": "تأخر تسليم البريد الإلكتروني",
       "EMAIL_PROVIDER_SENT": "أرسلت Resend الرسالة",
       "EMAIL_RECONCILIATION_REQUIRED": "يتطلب مطابقة يدوية بعد انتهاء نافذة 24 ساعة",
-      "EMAIL_RETRY_REQUESTED": "تم طلب إعادة محاولة الإرسال"
+      "EMAIL_RETRY_REQUESTED": "تم طلب إعادة محاولة الإرسال",
+      "REPORT_RETRIEVAL_FAILED": "تعذر استرجاع التقرير المتحقق منه من التخزين الدائم"
+    },
+    "failureCodes": {
+      "REPORT_GENERATION_FAILED": "فشل إنشاء التقرير",
+      "REPORT_STORAGE_FAILED": "فشل حفظ التقرير في التخزين الدائم",
+      "REPORT_RETRIEVAL_FAILED": "فشل التحقق من استرجاع التقرير",
+      "EMAIL_DELIVERY_FAILED": "فشل تسليم البريد الإلكتروني"
     },
     "actors": {
       "VISITOR": "الزائر",

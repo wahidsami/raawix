@@ -219,6 +219,14 @@ export default function PublicAssessmentsPage() {
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
+  const formatClassifiedError = (err?: string | null) => {
+    if (!err) return null;
+    const match = err.match(/^\[(REPORT_GENERATION_FAILED|REPORT_STORAGE_FAILED|REPORT_RETRIEVAL_FAILED|EMAIL_DELIVERY_FAILED)\]\s*(.*)$/);
+    if (!match) return err;
+    const label = t(`publicAssessmentsAdmin.failureCodes.${match[1]}`);
+    return match[2] ? `${label}: ${match[2]}` : label;
+  };
+
   return (
     <PageContainer>
       <PageHeader
@@ -422,6 +430,12 @@ export default function PublicAssessmentsPage() {
           <div className="py-8 text-center text-sm text-muted-foreground">{t('common.loading')}</div>
         ) : (
           <div className="space-y-6 text-sm max-h-[75vh] overflow-y-auto pe-1">
+            {selectedRequest.failureReason && (
+              <AlertBanner
+                variant="error"
+                message={formatClassifiedError(selectedRequest.failureReason) || selectedRequest.failureReason}
+              />
+            )}
             {/* Visitor & Scan Info */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="p-4 rounded-lg border border-border space-y-1.5">
@@ -485,7 +499,7 @@ export default function PublicAssessmentsPage() {
                   </div>
                 </div>
                 {selectedRequest.pdfError && (
-                  <div className="text-xs text-destructive">{selectedRequest.pdfError}</div>
+                  <div className="text-xs text-destructive">{formatClassifiedError(selectedRequest.pdfError)}</div>
                 )}
                 <div className="flex items-center justify-between">
                   <span>Excel</span>
@@ -506,7 +520,7 @@ export default function PublicAssessmentsPage() {
                   </div>
                 </div>
                 {selectedRequest.excelError && (
-                  <div className="text-xs text-destructive">{selectedRequest.excelError}</div>
+                  <div className="text-xs text-destructive">{formatClassifiedError(selectedRequest.excelError)}</div>
                 )}
                 {(selectedRequest.pdfStatus !== 'READY' || selectedRequest.excelStatus !== 'READY') &&
                   selectedRequest.scan?.status === 'completed' && (
@@ -544,7 +558,7 @@ export default function PublicAssessmentsPage() {
                   {t('publicAssessmentsAdmin.attempts')}: {selectedRequest.resendAttemptCount}
                 </div>
                 {selectedRequest.emailError && (
-                  <div className="text-xs text-destructive">{selectedRequest.emailError}</div>
+                  <div className="text-xs text-destructive">{formatClassifiedError(selectedRequest.emailError)}</div>
                 )}
 
                 {selectedRequest.pdfStatus === 'READY' && selectedRequest.excelStatus === 'READY' && (

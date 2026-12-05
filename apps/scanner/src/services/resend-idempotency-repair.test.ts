@@ -8,6 +8,8 @@ import {
   decryptDownloadToken,
 } from './public-assessment-service.js';
 
+import { publicReportStorage } from './public-report-storage.js';
+
 const sendMock = vi.fn();
 
 vi.mock('resend', () => ({
@@ -18,22 +20,10 @@ vi.mock('resend', () => ({
   })),
 }));
 
-vi.mock('node:fs/promises', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('node:fs/promises')>();
-  return {
-    ...actual,
-    readFile: vi.fn(async (p: any) => {
-      if (String(p).includes('oversized')) {
-        return Buffer.alloc(10 * 1024 * 1024, 1); // 10MB each => 20MB > 15MB threshold
-      }
-      return Buffer.from('small-report-bytes');
-    }),
-  };
-});
-
 const mockPrisma: any = {
   publicAssessmentRequest: {
     findUnique: vi.fn(),
+    update: vi.fn(),
     updateMany: vi.fn(),
   },
   publicAssessmentAuditEvent: {
@@ -74,8 +64,30 @@ describe('BASIR-RESEND-IDEMPOTENCY-REPAIR-01', () => {
     vi.clearAllMocks();
     (config as any).resendApiKey = 're_test_key';
     (config as any).resendFromEmail = 'reports@basir.unifinitylab.com';
+    mockPrisma.publicAssessmentRequest.update.mockResolvedValue({});
     mockPrisma.publicAssessmentRequest.updateMany.mockResolvedValue({ count: 1 });
     mockPrisma.publicAssessmentAuditEvent.create.mockResolvedValue({});
+    vi.spyOn(publicReportStorage, 'retrieveVerifiedArtifact').mockImplementation(async ({ requestId, scanId, format }) => {
+      const req = mockPrisma.publicAssessmentRequest.findUnique.mock.results.at(-1)?.value;
+      const resolved = req ? await req : null;
+      const isOversized = String(resolved?.pdfPath || '').includes('oversized');
+      const buf = isOversized
+        ? Buffer.alloc(10 * 1024 * 1024, 1)
+        : format === 'pdf'
+          ? Buffer.from('%PDF-1.4\nsmall')
+          : Buffer.from([0x50, 0x4b, 0x03, 0x04]);
+      return {
+        requestId,
+        scanId: scanId || 'scan_1',
+        format,
+        objectKey: `public-assessments/${requestId}/scan_1/report.${format === 'excel' ? 'xlsx' : 'pdf'}`,
+        fileName: `report.${format === 'excel' ? 'xlsx' : 'pdf'}`,
+        contentType: format === 'excel' ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'application/pdf',
+        sizeBytes: buf.length,
+        sha256: createHash('sha256').update(buf).digest('hex'),
+        buffer: buf,
+      };
+    });
   });
 
   it('1 & 2. persists idempotencyKey BEFORE calling Resend and passes native { idempotencyKey } option', async () => {

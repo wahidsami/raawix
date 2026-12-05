@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises';
 import { Router, Request, Response } from 'express';
 import { requireAuth } from '../middleware/auth.js';
 import { getPrismaClient } from '../db/client.js';
@@ -150,25 +149,24 @@ router.get('/:id/reports/:format', requireAuth, async (req: Request, res: Respon
       return res.status(404).json({ error: 'Public assessment request not found' });
     }
 
-    const filePath = format === 'excel' ? request.excelPath : request.pdfPath;
-    if (!filePath) {
-      return res.status(404).json({ error: `Requested ${format.toUpperCase()} report is not ready.` });
-    }
-
-    const buffer = await readFile(filePath);
-    res.setHeader(
-      'Content-Type',
-      format === 'excel'
-        ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-        : 'application/pdf'
-    );
+    const user = (req as any).user;
+    const artifact = await publicAssessmentService.getReportArtifactForDownload(request.id, format, {
+      actorType: 'STAFF',
+      actorId: user?.id || null,
+      actorLabel: user?.email || 'Staff',
+    });
+    res.setHeader('Content-Type', artifact.contentType);
     res.setHeader(
       'Content-Disposition',
       `attachment; filename="basir-assessment-${request.requestCode}.${format === 'excel' ? 'xlsx' : 'pdf'}"`
     );
-    res.setHeader('Content-Length', buffer.length.toString());
-    res.send(buffer);
+    res.setHeader('Content-Length', artifact.sizeBytes.toString());
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.send(artifact.buffer);
   } catch (error) {
+    if (error instanceof PublicAssessmentError) {
+      return res.status(error.statusCode).json({ error: error.message });
+    }
     console.error('[PUBLIC-ASSESSMENT-ADMIN] Error downloading report:', error);
     res.status(500).json({ error: 'Failed to download report' });
   }
@@ -188,6 +186,10 @@ router.post('/:id/retry-reports', requireAuth, async (req: Request, res: Respons
     };
 
     const result = await publicAssessmentService.generateReportsForRequest(req.params.id, actor);
+    if (result.pdfReady && result.excelReady) {
+      const { publicAssessmentQueueApi } = await import('../queue/public-assessment-queue.js');
+      await publicAssessmentQueueApi.enqueueEmailDelivery(req.params.id, false, actor).catch(() => {});
+    }
     res.json({ ok: true, ...result });
   } catch (error) {
     if (error instanceof PublicAssessmentError) {

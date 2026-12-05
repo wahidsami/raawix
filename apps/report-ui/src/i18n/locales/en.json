@@ -1312,7 +1312,14 @@
       "EMAIL_DELAYED": "Email delivery delayed",
       "EMAIL_PROVIDER_SENT": "Resend transmitted the email",
       "EMAIL_RECONCILIATION_REQUIRED": "Delivery reconciliation required after 24h window",
-      "EMAIL_RETRY_REQUESTED": "Email retry requested"
+      "EMAIL_RETRY_REQUESTED": "Email retry requested",
+      "REPORT_RETRIEVAL_FAILED": "Failed to retrieve verified report from durable storage"
+    },
+    "failureCodes": {
+      "REPORT_GENERATION_FAILED": "Report generation failed",
+      "REPORT_STORAGE_FAILED": "Durable report storage failed",
+      "REPORT_RETRIEVAL_FAILED": "Report retrieval verification failed",
+      "EMAIL_DELIVERY_FAILED": "Email delivery failed"
     },
     "actors": {
       "VISITOR": "Visitor",

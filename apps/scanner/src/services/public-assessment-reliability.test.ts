@@ -47,8 +47,11 @@ describe('BASIR-PUBLIC-ASSESSMENT-RELIABILITY-HARDENING-01', () => {
   it('1. recovers pending report and email jobs after worker restart', async () => {
     mockPrisma.publicAssessmentRequest.findMany
       .mockResolvedValueOnce([{ id: 'req-rep-1' }])
-      .mockResolvedValueOnce([{ id: 'req-email-1' }]);
+      .mockResolvedValueOnce([{ id: 'req-email-1', scanId: 'scan_email_1' }])
+      .mockResolvedValueOnce([]);
 
+    const { publicReportStorage } = await import('./public-report-storage.js');
+    const hasArtifactSpy = vi.spyOn(publicReportStorage, 'hasValidArtifact').mockResolvedValue(true);
     const reportSpy = vi.spyOn(publicAssessmentQueueApi, 'enqueueReportGeneration').mockResolvedValue();
     const emailSpy = vi.spyOn(publicAssessmentQueueApi, 'enqueueEmailDelivery').mockResolvedValue();
 
@@ -57,6 +60,7 @@ describe('BASIR-PUBLIC-ASSESSMENT-RELIABILITY-HARDENING-01', () => {
     expect(reportSpy).toHaveBeenCalledWith('req-rep-1');
     expect(emailSpy).toHaveBeenCalledWith('req-email-1', false);
 
+    hasArtifactSpy.mockRestore();
     reportSpy.mockRestore();
     emailSpy.mockRestore();
   });
@@ -69,16 +73,20 @@ describe('BASIR-PUBLIC-ASSESSMENT-RELIABILITY-HARDENING-01', () => {
       scanId: 'scan_1',
       locale: 'en',
       pdfStatus: 'READY',
-      pdfPath: '/tmp/existing.pdf',
+      pdfPath: 'public-assessments/req-partial/scan_1/basir-assessment-BASIR-PUB-PART1-en.pdf',
       excelStatus: 'FAILED',
       excelPath: null,
     });
     mockPrisma.publicAssessmentRequest.update.mockResolvedValue({});
     mockPrisma.publicAssessmentAuditEvent.create.mockResolvedValue({});
 
+    const { publicReportStorage } = await import('./public-report-storage.js');
+    const hasArtifactSpy = vi
+      .spyOn(publicReportStorage, 'hasValidArtifact')
+      .mockImplementation(async (_id, format) => format === 'pdf');
     const pdfSpy = vi.spyOn(pdfExport, 'exportScanPdfBuffer');
 
-    // Even if Excel throws, PDF is NOT regenerated because pdfStatus === 'READY'
+    // Even if Excel throws, PDF is NOT regenerated because pdfStatus === 'READY' and durable artifact is valid
     await service.generateReportsForRequest('req-partial', {
       actorType: 'STAFF',
       actorId: 'staff-1',
@@ -86,6 +94,7 @@ describe('BASIR-PUBLIC-ASSESSMENT-RELIABILITY-HARDENING-01', () => {
     });
 
     expect(pdfSpy).not.toHaveBeenCalled();
+    hasArtifactSpy.mockRestore();
     pdfSpy.mockRestore();
   });
 

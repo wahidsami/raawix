@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
 import { Router, Request, Response } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
@@ -113,25 +112,22 @@ router.get('/assessments/download/:token', async (req: Request, res: Response) =
       return res.status(404).json({ error: 'Download link is invalid or has expired.' });
     }
 
-    const filePath = format === 'excel' ? request.excelPath : request.pdfPath;
-    if (!filePath) {
-      return res.status(404).json({ error: 'Requested report is not available.' });
-    }
-
-    const buf = await readFile(filePath);
-    res.setHeader(
-      'Content-Type',
-      format === 'excel'
-        ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-        : 'application/pdf'
-    );
+    const artifact = await publicAssessmentService.getReportArtifactForDownload(request.id, format, {
+      actorType: 'VISITOR',
+      actorLabel: 'Expiring Download Link',
+    });
+    res.setHeader('Content-Type', artifact.contentType);
     res.setHeader(
       'Content-Disposition',
       `attachment; filename="basir-assessment-${request.requestCode}.${format === 'excel' ? 'xlsx' : 'pdf'}"`
     );
-    res.setHeader('Content-Length', buf.length.toString());
-    res.send(buf);
+    res.setHeader('Content-Length', artifact.sizeBytes.toString());
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.send(artifact.buffer);
   } catch (error) {
+    if (error instanceof PublicAssessmentError) {
+      return res.status(error.statusCode).json({ error: error.message });
+    }
     console.error('[PUBLIC-ASSESSMENT] Token download error:', error);
     res.status(500).json({ error: 'Failed to download report.' });
   }
