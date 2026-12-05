@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { apiClient } from '../lib/api';
-import { ScanSearch, PlusCircle } from 'lucide-react';
+import { ScanSearch, PlusCircle, Copy, Check, ExternalLink } from 'lucide-react';
 import GlobalEntityScopeBanner from '../components/GlobalEntityScopeBanner';
 import { useClientPagination } from '../hooks/useClientPagination';
 import { PageContainer } from '../components/ui/PageContainer';
@@ -14,6 +14,7 @@ import { StatusBadge } from '../components/ui/StatusBadge';
 import { Modal } from '../components/ui/Modal';
 import { Tabs } from '../components/ui/Tabs';
 import { useLanguage } from '../hooks/useLanguage';
+import { useToast } from '../components/ui/Toast';
 import { formatDateTime } from '../utils/date-format';
 import { getScanDisplayName } from '../utils/scan-display';
 
@@ -36,7 +37,21 @@ export default function ScansPage() {
   const { t } = useTranslation();
   const { language } = useLanguage();
   const locale = language === 'ar' ? 'ar' : 'en';
+  const { showToast } = useToast();
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const navigate = useNavigate();
+
+  const handleCopy = (e: React.MouseEvent, value: string, key: string) => {
+    e.stopPropagation();
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      navigator.clipboard.writeText(value).catch(() => {});
+    }
+    setCopiedKey(key);
+    showToast(t('common.copied') || 'Copied', 'success');
+    setTimeout(() => {
+      setCopiedKey((prev) => (prev === key ? null : prev));
+    }, 1500);
+  };
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [scans, setScans] = useState<Scan[]>([]);
@@ -186,44 +201,93 @@ export default function ScansPage() {
     {
       id: 'status',
       header: t('scans.status'),
+      widthClass: 'w-[125px] min-w-[125px] whitespace-nowrap',
       accessor: (scan) => <StatusBadge status={scan.status} />,
     },
     {
       id: 'scanId',
       header: t('reportsCenter.colScan'),
-      accessor: (scan) => (
-        <div className="flex flex-col gap-1 min-w-0">
-          <span className="font-semibold text-sm text-foreground truncate max-w-xs">
-            {getScanDisplayName(scan, locale)}
-          </span>
-          <code className="text-[11px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded w-fit" dir="ltr">
-            {scan.scanId}
-          </code>
-        </div>
-      ),
+      widthClass: 'min-w-[220px] max-w-[280px]',
+      accessor: (scan) => {
+        const displayName = getScanDisplayName(scan, locale);
+        const copyIdKey = `id:${scan.scanId}`;
+        return (
+          <div className="flex flex-col gap-1 min-w-0">
+            <span
+              className="font-semibold text-sm text-foreground truncate block"
+              title={displayName}
+            >
+              {displayName}
+            </span>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <code
+                className="text-[11px] font-mono text-muted-foreground bg-muted/70 px-1.5 py-0.5 rounded truncate max-w-[190px]"
+                dir="ltr"
+                title={scan.scanId}
+              >
+                {scan.scanId}
+              </code>
+              <button
+                type="button"
+                onClick={(e) => handleCopy(e, scan.scanId, copyIdKey)}
+                aria-label={`${t('common.copy') || 'Copy'} ${scan.scanId}`}
+                title={scan.scanId}
+                className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors shrink-0"
+              >
+                {copiedKey === copyIdKey ? (
+                  <Check className="w-3 h-3 text-emerald-600" aria-hidden="true" />
+                ) : (
+                  <Copy className="w-3 h-3" aria-hidden="true" />
+                )}
+              </button>
+            </div>
+          </div>
+        );
+      },
     },
     {
       id: 'url',
       header: 'URL',
-      accessor: (scan) => (
-        <a
-          href={scan.seedUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-primary hover:underline text-sm truncate max-w-xs block"
-          dir="ltr"
-          onClick={(e) => e.stopPropagation()}
-        >
-          {scan.seedUrl}
-        </a>
-      ),
+      widthClass: 'min-w-[200px] max-w-[260px]',
+      accessor: (scan) => {
+        const copyUrlKey = `url:${scan.scanId}`;
+        return (
+          <div className="flex items-center gap-1.5 min-w-0" dir="ltr">
+            <a
+              href={scan.seedUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={scan.seedUrl}
+              className="text-primary hover:underline text-sm truncate block min-w-0 flex-1 text-start"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {scan.seedUrl}
+            </a>
+            <ExternalLink className="w-3 h-3 text-muted-foreground shrink-0" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={(e) => handleCopy(e, scan.seedUrl, copyUrlKey)}
+              aria-label={`${t('common.copy') || 'Copy'} ${scan.seedUrl}`}
+              title={scan.seedUrl}
+              className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors shrink-0"
+            >
+              {copiedKey === copyUrlKey ? (
+                <Check className="w-3 h-3 text-emerald-600" aria-hidden="true" />
+              ) : (
+                <Copy className="w-3 h-3" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+        );
+      },
     },
     {
       id: 'startedAt',
       header: t('scans.startedAt'),
       hideOnMobile: true,
+      widthClass: 'min-w-[165px] whitespace-nowrap',
       accessor: (scan) => (
-        <span className="text-sm text-muted-foreground whitespace-nowrap">
+        <span className="text-xs sm:text-sm text-muted-foreground whitespace-nowrap tabular-nums">
           {formatDateTime(scan.startedAt, locale, t('scans.startTimeUnavailable'))}
         </span>
       ),
@@ -232,44 +296,63 @@ export default function ScansPage() {
       id: 'completedAt',
       header: t('scans.completedAt'),
       hideOnMobile: true,
+      widthClass: 'min-w-[165px] whitespace-nowrap',
       accessor: (scan) => (
-        <span className="text-sm text-muted-foreground whitespace-nowrap">
-          {scan.completedAt ? formatDateTime(scan.completedAt, locale, '-') : '-'}
+        <span className="text-xs sm:text-sm text-muted-foreground whitespace-nowrap tabular-nums">
+          {scan.completedAt ? formatDateTime(scan.completedAt, locale, '—') : '—'}
         </span>
       ),
     },
     {
       id: 'pages',
       header: t('scans.pages'),
+      widthClass: 'min-w-[190px] whitespace-nowrap',
       accessor: (scan) =>
         scan.summary ? (
-          <div className="text-sm">
-            <div className="text-foreground">
+          <div className="flex flex-col items-start gap-1.5">
+            <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-muted text-foreground text-xs font-medium whitespace-nowrap">
               {scan.summary.totalPages} {t('scans.pages')}
-            </div>
-            {scan.summary.aFailures > 0 && (
-              <div className="text-xs text-destructive">
-                {scan.summary.aFailures} A {t('overview.wcagAFailures')}
+            </span>
+            {(scan.summary.aFailures > 0 || scan.summary.aaFailures > 0) && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {scan.summary.aFailures > 0 && (
+                  <span
+                    className="inline-flex items-center px-2 py-0.5 rounded-md bg-destructive/10 text-destructive text-xs font-medium whitespace-nowrap"
+                    title={`${scan.summary.aFailures} ${t('overview.wcagAFailures')}`}
+                  >
+                    {scan.summary.aFailures} WCAG A
+                  </span>
+                )}
+                {scan.summary.aaFailures > 0 && (
+                  <span
+                    className="inline-flex items-center px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-700 dark:text-amber-400 text-xs font-medium whitespace-nowrap"
+                    title={`${scan.summary.aaFailures} WCAG AA`}
+                  >
+                    {scan.summary.aaFailures} WCAG AA
+                  </span>
+                )}
               </div>
             )}
           </div>
         ) : (
-          <span className="text-muted-foreground">-</span>
+          <span className="text-muted-foreground">—</span>
         ),
     },
     {
       id: 'actions',
       header: t('common.actions'),
       align: 'end',
+      widthClass: 'min-w-[155px] whitespace-nowrap',
       accessor: (scan) => (
-        <div className="flex items-center justify-end gap-3">
+        <div className="flex items-center justify-end gap-2">
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
               navigate(`/scans/${scan.scanId}`);
             }}
-            className="text-primary hover:underline text-sm font-medium whitespace-nowrap"
+            aria-label={`${t('common.view')} ${getScanDisplayName(scan, locale)}`}
+            className="px-2.5 py-1 rounded-md border border-border bg-background hover:bg-muted text-foreground text-xs font-medium whitespace-nowrap transition-colors"
           >
             {t('common.view')}
           </button>
@@ -279,7 +362,8 @@ export default function ScansPage() {
               e.stopPropagation();
               navigate(`/findings?scanId=${scan.scanId}`);
             }}
-            className="text-primary hover:underline text-sm whitespace-nowrap"
+            aria-label={`${t('findings.title')} ${getScanDisplayName(scan, locale)}`}
+            className="px-2.5 py-1 rounded-md border border-border bg-background hover:bg-muted text-primary text-xs font-medium whitespace-nowrap transition-colors"
           >
             {t('findings.title')}
           </button>
