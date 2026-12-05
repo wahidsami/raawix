@@ -27,7 +27,34 @@ export interface SubmitPublicAssessmentInput {
   consentAccepted: boolean;
   locale?: 'en' | 'ar';
   idempotencyKey?: string;
+  turnstileToken?: string;
   clientIp?: string;
+}
+
+export async function verifyTurnstileToken(params: {
+  token?: string;
+  secretKey: string;
+  remoteIp?: string;
+}): Promise<boolean> {
+  if (!params.secretKey) return true; // Turnstile optional unless configured
+  if (!params.token) return false;
+  try {
+    const body = new URLSearchParams({
+      secret: params.secretKey,
+      response: params.token,
+      ...(params.remoteIp ? { remoteip: params.remoteIp } : {}),
+    });
+    const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString(),
+    });
+    if (!res.ok) return false;
+    const json = (await res.json()) as { success?: boolean };
+    return json.success === true;
+  } catch {
+    return false;
+  }
 }
 
 export interface AuditActor {
@@ -148,6 +175,31 @@ export class PublicAssessmentService {
     }
     if (!rawUrl) {
       throw new PublicAssessmentError(400, 'Please provide a valid website URL.');
+    }
+
+    // Optional server-verified Cloudflare Turnstile check when TURNSTILE_SECRET_KEY is configured
+    if (config.publicAssessment.turnstileSecretKey) {
+      const turnstileOk = await verifyTurnstileToken({
+        token: input.turnstileToken,
+        secretKey: config.publicAssessment.turnstileSecretKey,
+        remoteIp: input.clientIp,
+      });
+      if (!turnstileOk) {
+        throw new PublicAssessmentError(400, 'Bot verification failed. Please complete the verification and retry.');
+      }
+    }
+
+    // Backpressure: prevent public traffic from exhausting worker / Chromium capacity
+    const activePublicCount = await prisma.publicAssessmentRequest.count({
+      where: {
+        requestStatus: { in: ['RECEIVED', 'QUEUED', 'SCANNING'] },
+      },
+    });
+    if (activePublicCount >= config.publicAssessment.maxActiveQueue) {
+      throw new PublicAssessmentError(
+        429,
+        'Public assessment queue is currently busy. Please try again in a few minutes.'
+      );
     }
 
     const normalizedUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
@@ -339,14 +391,11 @@ export class PublicAssessmentService {
         { scanId }
       );
 
-      // Run report generation & email delivery asynchronously so scan worker finishes cleanly
-      setImmediate(() => {
-        this.generateReportsAndDeliver(request.id, {
-          actorType: 'SYSTEM',
-          actorLabel: 'System',
-        }).catch((err) => {
-          console.error('[PUBLIC-ASSESSMENT] Async report/email pipeline failed:', err);
-        });
+      // Enqueue durable BullMQ report generation job (survives API/worker restarts)
+      const { publicAssessmentQueueApi } = await import('../queue/public-assessment-queue.js');
+      await publicAssessmentQueueApi.enqueueReportGeneration(request.id, {
+        actorType: 'SYSTEM',
+        actorLabel: 'System',
       });
     }
   }
@@ -494,9 +543,15 @@ export class PublicAssessmentService {
       throw new PublicAssessmentError(400, 'Both PDF and Excel reports must be generated before sending email.');
     }
 
-    // Idempotency guard for automatic sends
+    // Idempotency & bounce/complaint protection
     if (!isManualResend && (request.emailStatus === 'ACCEPTED' || request.emailStatus === 'DELIVERED')) {
       return { resendMessageId: request.resendMessageId, status: request.emailStatus };
+    }
+    if (request.emailStatus === 'BOUNCED') {
+      throw new PublicAssessmentError(
+        409,
+        'Recipient previously bounced or complained; repeated delivery is blocked to protect sender reputation.'
+      );
     }
 
     if (isManualResend) {
@@ -707,15 +762,21 @@ export class PublicAssessmentService {
       return { handled: true, duplicate: true };
     }
 
+    // Monotonic/precedence state protection against out-of-order webhooks:
+    // Terminal DELIVERED and BOUNCED states must never be overwritten by earlier/transient events.
+    const isTerminal = request.emailStatus === 'DELIVERED' || request.emailStatus === 'BOUNCED';
+
     if (params.eventType === 'email.delivered') {
-      await prisma.publicAssessmentRequest.update({
-        where: { id: request.id },
-        data: {
-          emailStatus: 'DELIVERED',
-          emailDeliveredAt: new Date(),
-          requestStatus: 'DELIVERED',
-        },
-      });
+      if (request.emailStatus !== 'BOUNCED') {
+        await prisma.publicAssessmentRequest.update({
+          where: { id: request.id },
+          data: {
+            emailStatus: 'DELIVERED',
+            emailDeliveredAt: new Date(),
+            requestStatus: 'DELIVERED',
+          },
+        });
+      }
       await this.appendAuditEvent(
         request.id,
         'EMAIL_DELIVERED',
@@ -726,6 +787,7 @@ export class PublicAssessmentService {
     }
 
     if (params.eventType === 'email.bounced' || params.eventType === 'email.complained') {
+      const eventName = params.eventType === 'email.complained' ? 'EMAIL_COMPLAINED' : 'EMAIL_BOUNCED';
       await prisma.publicAssessmentRequest.update({
         where: { id: request.id },
         data: {
@@ -736,7 +798,7 @@ export class PublicAssessmentService {
       });
       await this.appendAuditEvent(
         request.id,
-        'EMAIL_BOUNCED',
+        eventName,
         { actorType: 'PROVIDER_WEBHOOK', actorLabel: 'Resend Webhook' },
         { svixId: params.svixId, resendMessageId: params.emailId, reason: params.reason || params.eventType }
       );
@@ -744,19 +806,36 @@ export class PublicAssessmentService {
     }
 
     if (params.eventType === 'email.delivery_delayed' || params.eventType === 'email.failed') {
-      await prisma.publicAssessmentRequest.update({
-        where: { id: request.id },
-        data: {
-          emailStatus: params.eventType === 'email.failed' ? 'FAILED' : 'RETRY_REQUESTED',
-          emailFailedAt: params.eventType === 'email.failed' ? new Date() : request.emailFailedAt,
-          emailError: params.reason || params.eventType,
-        },
-      });
+      if (!isTerminal) {
+        await prisma.publicAssessmentRequest.update({
+          where: { id: request.id },
+          data: {
+            emailStatus: params.eventType === 'email.failed' ? 'FAILED' : 'RETRY_REQUESTED',
+            emailFailedAt: params.eventType === 'email.failed' ? new Date() : request.emailFailedAt,
+            emailError: params.reason || params.eventType,
+          },
+        });
+      }
       await this.appendAuditEvent(
         request.id,
-        params.eventType === 'email.failed' ? 'EMAIL_FAILED' : 'EMAIL_RETRY_REQUESTED',
+        params.eventType === 'email.failed' ? 'EMAIL_FAILED' : 'EMAIL_DELAYED',
         { actorType: 'PROVIDER_WEBHOOK', actorLabel: 'Resend Webhook' },
-        { svixId: params.svixId, resendMessageId: params.emailId, reason: params.reason || params.eventType }
+        {
+          svixId: params.svixId,
+          resendMessageId: params.emailId,
+          reason: params.reason || params.eventType,
+          ignoredStateRegression: isTerminal,
+        }
+      );
+      return { handled: true };
+    }
+
+    if (params.eventType === 'email.sent') {
+      await this.appendAuditEvent(
+        request.id,
+        'EMAIL_PROVIDER_SENT',
+        { actorType: 'PROVIDER_WEBHOOK', actorLabel: 'Resend Webhook' },
+        { svixId: params.svixId, resendMessageId: params.emailId }
       );
       return { handled: true };
     }

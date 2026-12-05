@@ -17,15 +17,24 @@ export const scanQueue = new Queue<ScanJobData>(SCAN_QUEUE_NAME, {
 
 const logger = new StructuredLogger('scan-queue');
 
+export function getScanJobPriority(request: ScanRequest): number {
+  const reqAny = request as any;
+  if (reqAny?.scanOrigin === 'PUBLIC_ASSESSMENT') return 10; // Lowest priority: never starves partner scans
+  if (reqAny?.scanContext === 'ENTITY_PROPERTY') return 1;  // Highest priority: registered partner scans
+  return 5; // Standard dashboard on-the-fly scans
+}
+
 export const scanQueueApi = {
   submitScanJob: async function(scanId: string, request: ScanRequest, isDiscoveryOnly = false): Promise<void> {
-    logger.info('Submitting job to BullMQ', { scanId, isDiscoveryOnly });
+    const priority = getScanJobPriority(request);
+    logger.info('Submitting job to BullMQ', { scanId, isDiscoveryOnly, priority });
     
     await scanQueue.add(
       'scan',
       { scanId, request, isDiscoveryOnly },
       {
         jobId: scanId, // Ensures idempotency - you cannot submit the same scanId twice concurrently
+        priority,
         attempts: 3,
         backoff: {
           type: 'exponential',

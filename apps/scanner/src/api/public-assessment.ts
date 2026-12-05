@@ -38,6 +38,7 @@ const submitSchema = z.object({
   }),
   locale: z.enum(['en', 'ar']).optional().default('en'),
   idempotencyKey: z.string().trim().max(128).optional(),
+  turnstileToken: z.string().trim().max(4096).optional(),
 });
 
 /**

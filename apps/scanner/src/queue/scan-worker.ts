@@ -97,6 +97,8 @@ export function createWorker() {
       // Update PostgreSQL to explicitly mark it failed
       await scanRepository.updateScanStatus(scanId, 'failed');
       await scanProgressTracker.setPhase(scanId, 'failed');
+      const { publicAssessmentService } = await import('../services/public-assessment-service.js');
+      await publicAssessmentService.handleScanLifecycleTransition(scanId, 'failed', err.message).catch(() => {});
     } catch (dbError) {
       logger.error('Failed to update terminal failure state in database', {
         scanId,
@@ -108,6 +110,17 @@ export function createWorker() {
   worker.on('completed', (job) => {
     logger.info('Worker completed job', { jobId: job.id });
   });
+
+  // Start durable public assessment post-processing worker (PDF, Excel, Resend) + recovery sweep
+  import('./public-assessment-queue.js')
+    .then(({ createPublicAssessmentWorker }) => {
+      createPublicAssessmentWorker();
+    })
+    .catch((err) => {
+      logger.warn('Failed to start public assessment worker', {
+        error: err instanceof Error ? err.message : 'Unknown',
+      });
+    });
 
   return worker;
 }
