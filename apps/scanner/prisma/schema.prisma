@@ -215,6 +215,7 @@ model Scan {
   visionFindings VisionFinding[]
   agentFindings AgentFinding[]
   publicAssessmentRequest PublicAssessmentRequest?
+  evidenceAccessTokens ReportEvidenceAccess[]
 
   @@index([scanId])
   @@index([hostname, completedAt])
@@ -549,5 +550,27 @@ model PublicAssessmentEvidenceArtifact {
 
   @@unique([scanId, pageNumber])
   @@index([requestId])
+  @@schema("public")
+}
+
+model ReportEvidenceAccess {
+  id              String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tokenHash       String      @unique
+  scanId          String
+  scan            Scan        @relation(fields: [scanId], references: [scanId], onDelete: Cascade)
+  scanContext     ScanContext @default(ON_THE_FLY)
+  entityId        String?     @db.Uuid
+  propertyId      String?     @db.Uuid
+  publicRequestId String?     @db.Uuid
+  reportProfile   String      @default("executive")
+  expiresAt       DateTime
+  revokedAt       DateTime?
+  createdByUserId String?     @db.Uuid
+  createdAt       DateTime    @default(now())
+
+  @@index([scanId])
+  @@index([entityId, propertyId])
+  @@index([publicRequestId])
+  @@index([expiresAt])
   @@schema("public")
 }

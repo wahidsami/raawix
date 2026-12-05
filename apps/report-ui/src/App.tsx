@@ -25,6 +25,7 @@ import ResetPasswordPage from './pages/ResetPasswordPage';
 import UsersPage from './pages/UsersPage';
 import PublicAssessmentPage from './pages/PublicAssessmentPage';
 import PublicAssessmentsPage from './pages/PublicAssessmentsPage';
+import EvidenceViewerPage from './pages/EvidenceViewerPage';
 
 function App() {
   const { isAuthenticated, loading } = useAuth();
@@ -46,6 +47,7 @@ function App() {
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/assess" element={<PublicAssessmentPage />} />
         <Route path="/public-assessment" element={<PublicAssessmentPage />} />
+        <Route path="/evidence" element={<EvidenceViewerPage />} />
 
         <Route
           path="/"

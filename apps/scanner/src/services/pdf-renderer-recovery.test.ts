@@ -1,5 +1,5 @@
 import { describe, it, afterAll, expect } from 'vitest';
-import { PDFDocument } from 'pdf-lib';
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFString } from 'pdf-lib';
 import { buildUnifiedPdfTemplateData } from './unified-pdf-builder.js';
 import { PDFTemplateRenderer } from './pdf-template-renderer.js';
 import { pdfBrowserManager, isTransientBrowserClosureError } from './pdf-browser-manager.js';
@@ -426,23 +426,46 @@ describe('BASIR-PDF-RENDERER-RECOVERY-01', () => {
         includeScreenshots: true,
       });
 
-      // All 589 findings must be preserved (and Executive preserves evidenceBaseUrl links)
+      // All 589 findings and Evidence Viewer links must be preserved in BOTH Executive & Technical
       expect(data.findingsBodyHtml).toContain('OCC-001');
       expect(data.findingsBodyHtml).toContain('OCC-589');
-      if (v.profile === 'executive') {
-        expect(data.findingsBodyHtml).toContain('https://dashboard.example.com/scans/scan_1796451593674_1anqsf8');
-      }
-      // Inline evidence bytes must stay strictly within configured budget
-      const inlineBytes =
-        (data.payloadBudgetMeta?.cropBytes ?? 0) + (data.payloadBudgetMeta?.fullPagePreviewBytes ?? 0);
-      expect(inlineBytes).toBeLessThanOrEqual(v.budget.maxInlineEvidenceBytes);
-      expect(data.payloadBudgetMeta?.omittedInlineImages).toBeGreaterThan(0);
+      expect(data.findingsBodyHtml).toContain('https://dashboard.example.com/scans/scan_1796451593674_1anqsf8');
+      // Zero embedded screenshots or crops in link-based architecture
+      expect(data.payloadBudgetMeta?.cropCount ?? 0).toBe(0);
+      expect(data.payloadBudgetMeta?.fullPagePreviewCount ?? 0).toBe(0);
+      expect(data.findingsBodyHtml).not.toContain('data:image/jpeg;base64,');
 
+      const renderStart = Date.now();
       const pdfBuffer = await renderer.renderToPDF(data, { profile: v.profile });
+      const renderMs = Date.now() - renderStart;
       await renderer.close();
 
       const doc = await PDFDocument.load(pdfBuffer);
       const page0 = doc.getPage(0).getSize();
+
+      // Verify actual clickable PDF Link Annotations (/URI) survive HTML -> Playwright -> pdf-lib
+      let linkAnnotationCount = 0;
+      let matchingEvidenceUris = 0;
+      for (const pdfPage of doc.getPages()) {
+        const annots = pdfPage.node.Annots();
+        if (!(annots instanceof PDFArray)) continue;
+        for (let i = 0; i < annots.size(); i += 1) {
+          const annot = doc.context.lookup(annots.get(i));
+          if (!(annot instanceof PDFDict)) continue;
+          const action = doc.context.lookup(annot.get(PDFName.of('A')));
+          if (!(action instanceof PDFDict)) continue;
+          const uriObj = doc.context.lookup(action.get(PDFName.of('URI')));
+          if (uriObj instanceof PDFString) {
+            linkAnnotationCount += 1;
+            if (uriObj.decodeText().includes('dashboard.example.com/scans/scan_1796451593674_1anqsf8')) {
+              matchingEvidenceUris += 1;
+            }
+          }
+        }
+      }
+      expect(linkAnnotationCount).toBeGreaterThanOrEqual(589);
+      expect(matchingEvidenceUris).toBeGreaterThanOrEqual(589);
+
       console.log(
         '[31P-589F-PDF]',
         JSON.stringify({
@@ -452,6 +475,9 @@ describe('BASIR-PDF-RENDERER-RECOVERY-01', () => {
           width: Math.round(page0.width),
           height: Math.round(page0.height),
           pdfBytes: pdfBuffer.length,
+          renderMs,
+          linkAnnotationCount,
+          matchingEvidenceUris,
           ...data.payloadBudgetMeta,
         })
       );

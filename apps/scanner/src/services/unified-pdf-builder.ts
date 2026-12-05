@@ -186,11 +186,10 @@ export function buildUnifiedPdfTemplateData(
           </tr>
           <tr>
             <th>${isRTL ? 'تغطية الصفحات' : 'Page Coverage'}</th>
-            <td>${
-              isRTL
-                ? `تم تقييم ${pageCountLabel} (فشلت ${report.coverage.pagesWithFailures}، تحتاج مراجعة ${report.coverage.pagesWithNeedsReview}، نجحت ${report.coverage.pagesPassed})`
-                : `${pageCountLabel} evaluated (${report.coverage.pagesWithFailures} with failures, ${report.coverage.pagesWithNeedsReview} needing review, ${report.coverage.pagesPassed} passed)`
-            }</td>
+            <td>${isRTL
+      ? `تم تقييم ${pageCountLabel} (فشلت ${report.coverage.pagesWithFailures}، تحتاج مراجعة ${report.coverage.pagesWithNeedsReview}، نجحت ${report.coverage.pagesPassed})`
+      : `${pageCountLabel} evaluated (${report.coverage.pagesWithFailures} with failures, ${report.coverage.pagesWithNeedsReview} needing review, ${report.coverage.pagesPassed} passed)`
+    }</td>
           </tr>
           <tr>
             <th>${isRTL ? 'تغطية المصادقة' : 'Authentication Coverage'}</th>
@@ -198,32 +197,28 @@ export function buildUnifiedPdfTemplateData(
           </tr>
           <tr>
             <th>${isRTL ? 'نتائج المستوى AAA وتوزيع الشدة' : 'WCAG AAA & Severity Breakdown'}</th>
-            <td>${
-              isRTL
-                ? `نتيجة AAA: ${ltrSpan(scoreAAAText)} (${report.scores.aaaCounts.passed}/${report.scores.aaaCounts.total} نجح) | حرج: ${report.counts.severityBreakdown.critical}، مرتفع: ${report.counts.severityBreakdown.high}، متوسط: ${report.counts.severityBreakdown.moderate}، منخفض: ${report.counts.severityBreakdown.low}`
-                : `AAA Score: ${scoreAAAText} (${report.scores.aaaCounts.passed}/${report.scores.aaaCounts.total} passed) | Critical: ${report.counts.severityBreakdown.critical}, High: ${report.counts.severityBreakdown.high}, Moderate: ${report.counts.severityBreakdown.moderate}, Low: ${report.counts.severityBreakdown.low}`
-            }</td>
+            <td>${isRTL
+      ? `نتيجة AAA: ${ltrSpan(scoreAAAText)} (${report.scores.aaaCounts.passed}/${report.scores.aaaCounts.total} نجح) | حرج: ${report.counts.severityBreakdown.critical}، مرتفع: ${report.counts.severityBreakdown.high}، متوسط: ${report.counts.severityBreakdown.moderate}، منخفض: ${report.counts.severityBreakdown.low}`
+      : `AAA Score: ${scoreAAAText} (${report.scores.aaaCounts.passed}/${report.scores.aaaCounts.total} passed) | Critical: ${report.counts.severityBreakdown.critical}, High: ${report.counts.severityBreakdown.high}, Moderate: ${report.counts.severityBreakdown.moderate}, Low: ${report.counts.severityBreakdown.low}`
+    }</td>
           </tr>
           <tr>
             <th>${isRTL ? 'مجموعات القواعد والتقييمات' : 'Rule Groups & Evaluations'}</th>
-            <td>${
-              isRTL
-                ? `${report.counts.actionableFindings} مجموعات قواعد قابلة للإجراء (${report.counts.failedRuleInstances} فشل، ${report.counts.needsReviewResults} مراجعة) | ${report.counts.ruleEvaluationRecords} سجل تقييم قواعد (بدون N/A)`
-                : `${report.counts.actionableFindings} actionable rule groups (${report.counts.failedRuleInstances} failed, ${report.counts.needsReviewResults} needs review) | ${report.counts.ruleEvaluationRecords} rule evaluations (excl. N/A)`
-            }</td>
+            <td>${isRTL
+      ? `${report.counts.actionableFindings} مجموعات قواعد قابلة للإجراء (${report.counts.failedRuleInstances} فشل، ${report.counts.needsReviewResults} مراجعة) | ${report.counts.ruleEvaluationRecords} سجل تقييم قواعد (بدون N/A)`
+      : `${report.counts.actionableFindings} actionable rule groups (${report.counts.failedRuleInstances} failed, ${report.counts.needsReviewResults} needs review) | ${report.counts.ruleEvaluationRecords} rule evaluations (excl. N/A)`
+    }</td>
           </tr>
-          ${
-            report.occurrenceCounts
-              ? `<tr>
+          ${report.occurrenceCounts
+      ? `<tr>
             <th>${isRTL ? 'التكرارات الفردية للعناصر' : 'Individual Element Occurrences'}</th>
-            <td>${
-              isRTL
-                ? `${report.occurrenceCounts.actionableOccurrences} تكراراً قابلاً للإجراء (${report.occurrenceCounts.failedOccurrences} فشل، ${report.occurrenceCounts.needsReviewOccurrences} يحتاج مراجعة) من أصل ${report.occurrenceCounts.totalOccurrences} إجمالي سجلات التكرار`
-                : `${report.occurrenceCounts.actionableOccurrences} actionable element occurrences (${report.occurrenceCounts.failedOccurrences} failed, ${report.occurrenceCounts.needsReviewOccurrences} needs review) out of ${report.occurrenceCounts.totalOccurrences} total occurrence records`
-            }</td>
+            <td>${isRTL
+        ? `${report.occurrenceCounts.actionableOccurrences} تكراراً قابلاً للإجراء (${report.occurrenceCounts.failedOccurrences} فشل، ${report.occurrenceCounts.needsReviewOccurrences} يحتاج مراجعة) من أصل ${report.occurrenceCounts.totalOccurrences} إجمالي سجلات التكرار`
+        : `${report.occurrenceCounts.actionableOccurrences} actionable element occurrences (${report.occurrenceCounts.failedOccurrences} failed, ${report.occurrenceCounts.needsReviewOccurrences} needs review) out of ${report.occurrenceCounts.totalOccurrences} total occurrence records`
+      }</td>
           </tr>`
-              : ''
-          }
+      : ''
+    }
         </tbody>
       </table>
     </div>
@@ -248,15 +243,15 @@ export function buildUnifiedPdfTemplateData(
           </thead>
           <tbody>
             ${topRecs
-              .map((rec) => {
-                const matchingPatterns = consolidatedPatterns
-                  .filter((p) => (p.wcagId || p.ruleId) === (rec.wcagId || rec.ruleId))
-                  .map((p) => p.patternId);
-                const traceLine =
-                  isExecutive && matchingPatterns.length > 0
-                    ? `<div style="margin-top:3px;font-size:8.5px;color:#475569;">${isRTL ? 'الأنماط المرتبطة:' : 'Related patterns:'} ${ltrSpan(matchingPatterns.join(', '))}</div>`
-                    : '';
-                return `
+      .map((rec) => {
+        const matchingPatterns = consolidatedPatterns
+          .filter((p) => (p.wcagId || p.ruleId) === (rec.wcagId || rec.ruleId))
+          .map((p) => p.patternId);
+        const traceLine =
+          isExecutive && matchingPatterns.length > 0
+            ? `<div style="margin-top:3px;font-size:8.5px;color:#475569;">${isRTL ? 'الأنماط المرتبطة:' : 'Related patterns:'} ${ltrSpan(matchingPatterns.join(', '))}</div>`
+            : '';
+        return `
               <tr>
                 <td><strong>#${rec.priority}</strong> <span style="font-size:8.5px;color:#64748b;">${ltrSpan(rec.id)}</span></td>
                 <td><span class="severity-badge severity-${rec.severity}">${escapeHtml(localizeSeverity(rec.severity, locale))}</span></td>
@@ -264,8 +259,8 @@ export function buildUnifiedPdfTemplateData(
                 <td><strong>${escapeHtml(isRTL ? rec.titleAr : rec.titleEn)}</strong><br/><span>${escapeHtml(isRTL ? rec.actionAr : rec.actionEn)}</span>${traceLine}</td>
                 <td>${rec.affectedOccurrences} (${rec.affectedPages} ${isRTL ? (rec.affectedPages === 1 ? 'صفحة' : 'صفحات') : (rec.affectedPages === 1 ? 'page' : 'pages')})</td>
               </tr>`;
-              })
-              .join('')}
+      })
+      .join('')}
           </tbody>
         </table>
       </div>
@@ -313,21 +308,20 @@ export function buildUnifiedPdfTemplateData(
 
     const cropHtml = cropUrl
       ? `<div class="occ-crop-box"><img src="${cropUrl}" alt="${escapeHtml(
-          isRTL ? `لقطة مقربة للهدف ${occId}` : `Target close-up for ${occId}`
-        )}" /></div>`
+        isRTL ? `لقطة مقربة للهدف ${occId}` : `Target close-up for ${occId}`
+      )}" /></div>`
       : fullPageUrl
-        ? `<div class="evidence-img-stage" style="margin:0;"><div class="evidence-img-wrap"><img src="${fullPageUrl}" alt="${escapeHtml(occId)}" />${
-            overlay ? `<div class="evidence-bbox" style="${overlay.cssText}"></div>` : ''
-          }</div></div>`
+        ? `<div class="evidence-img-stage" style="margin:0;"><div class="evidence-img-wrap"><img src="${fullPageUrl}" alt="${escapeHtml(occId)}" />${overlay ? `<div class="evidence-bbox" style="${overlay.cssText}"></div>` : ''
+        }</div></div>`
         : `<div class="evidence-unavailable">${escapeHtml(
-            isRTL ? 'لقطة الشاشة غير متاحة' : 'Screenshot unavailable'
-          )}</div>`;
+          isRTL ? 'لقطة الشاشة غير متاحة' : 'Screenshot unavailable'
+        )}</div>`;
 
     const locatorHtml = fullPageUrl
       ? `<div class="occ-locator-row">
           <div class="occ-locator-thumb"><img src="${fullPageUrl}" alt="${escapeHtml(
-            isRTL ? `موضع الصفحة #${pageNumber}` : `Page #${pageNumber} locator`
-          )}" />${overlay ? `<div class="evidence-bbox" style="${overlay.cssText}border-width:1.5px;"></div>` : ''}</div>
+        isRTL ? `موضع الصفحة #${pageNumber}` : `Page #${pageNumber} locator`
+      )}" />${overlay ? `<div class="evidence-bbox" style="${overlay.cssText}border-width:1.5px;"></div>` : ''}</div>
           <span>${isRTL ? `موضع العنصر في الصفحة #${pageNumber}` : `Page #${pageNumber} locator`}</span>
         </div>`
       : '';
@@ -362,14 +356,11 @@ export function buildUnifiedPdfTemplateData(
       const mechLabel = localizePdfNamingMechanism(te.accessibilityEvidence.namingMechanism, locale);
       const emptyName = isRTL ? '(فارغ)' : '(empty)';
       techLines.push(
-        `<div class="occ-kv"><strong>${isRTL ? 'خصائص إمكانية الوصول:' : 'Accessibility:'}</strong> ${
-          isRTL ? 'الدور' : 'role'
-        }=${ltrSpan(te.accessibilityEvidence.role || '—')}، ${
-          isRTL ? 'الاسم' : 'name'
-        }=${
-          te.accessibilityEvidence.accessibleName
-            ? ltrSpan(te.accessibilityEvidence.accessibleName)
-            : escapeHtml(emptyName)
+        `<div class="occ-kv"><strong>${isRTL ? 'خصائص إمكانية الوصول:' : 'Accessibility:'}</strong> ${isRTL ? 'الدور' : 'role'
+        }=${ltrSpan(te.accessibilityEvidence.role || '—')}، ${isRTL ? 'الاسم' : 'name'
+        }=${te.accessibilityEvidence.accessibleName
+          ? ltrSpan(te.accessibilityEvidence.accessibleName)
+          : escapeHtml(emptyName)
         }، ${isRTL ? 'الآلية' : 'mechanism'}=${escapeHtml(mechLabel)} <span style="color:#6b7280;">(${escapeHtml(verNote)})</span></div>`
       );
     }
@@ -403,8 +394,7 @@ export function buildUnifiedPdfTemplateData(
       const locRem = localizePdfRemediation(te.remediation, f.wcagId, locale);
       if (locRem.recommendedApproach) {
         techLines.push(
-          `<div class="occ-kv" style="color:#065f46;"><strong>${
-            isRTL ? 'التصحيح المقترح:' : 'Illustrative Fix:'
+          `<div class="occ-kv" style="color:#065f46;"><strong>${isRTL ? 'التصحيح المقترح:' : 'Illustrative Fix:'
           }</strong> ${escapeHtml(locRem.recommendedApproach)}</div>`
         );
       }
@@ -422,12 +412,12 @@ export function buildUnifiedPdfTemplateData(
 
     const provLabels = te?.provenance?.length
       ? Array.from(
-          new Set(
-            te.provenance
-              .filter((p) => p.category !== 'source-mapped' || te.sourceMapping?.available === true)
-              .map((p) => p.category)
-          )
-        ).join(', ')
+        new Set(
+          te.provenance
+            .filter((p) => p.category !== 'source-mapped' || te.sourceMapping?.available === true)
+            .map((p) => p.category)
+        )
+      ).join(', ')
       : '';
     const srcNotice =
       te && te.sourceMapping && !te.sourceMapping.available
@@ -471,7 +461,7 @@ export function buildUnifiedPdfTemplateData(
     </div>
   `;
 
-  const buildExecutiveEvidenceUrl = (
+  const buildEvidenceViewerUrl = (
     pageNumber: number,
     occCode: string,
     ev: (typeof report.visualEvidence)[number] | undefined
@@ -495,40 +485,10 @@ export function buildUnifiedPdfTemplateData(
   const renderExecutiveDetailedTable = (): string => {
     const rows = nonPassFindings;
     if (rows.length === 0) {
-      return `<p style="font-size:11px;color:#475569;">${
-        isRTL
-          ? 'لم يتم رصد إخفاقات مؤكدة أو عناصر تحتاج مراجعة يدوية في هذا الفحص.'
-          : 'No confirmed accessibility failures or manual-review items were detected in this scan.'
-      }</p>`;
-    }
-
-    // Pre-allocate inline thumbnail budget by deterministic severity priority (critical -> high -> moderate -> low -> info)
-    const allowedExecThumbByOcc = new Map<string, string>();
-    if (includeScreenshots) {
-      const prioritized = [...rows].sort(
-        (a, b) =>
-          getEvidencePriorityRank({ severity: a.severity, status: a.status, pageNumber: a.pageNumber }) -
-          getEvidencePriorityRank({ severity: b.severity, status: b.status, pageNumber: b.pageNumber })
-      );
-      for (const f of prioritized) {
-        const occCode = 'occurrenceId' in f ? f.occurrenceId : f.findingCode;
-        const parentCode = f.findingCode || occCode;
-        const ev = report.visualEvidence.find((v) => v.occurrenceId === occCode || v.findingCode === parentCode);
-        if (!ev?.available) continue;
-        const cropImg = targetCrops.get(occCode) || targetCrops.get(ev.evidenceId);
-        const pageImg = ev.screenshotPath ? screenshots.get(ev.screenshotPath) : undefined;
-        const candidate = cropImg || pageImg;
-        if (candidate && evidenceBudget.tryConsume(candidate)) {
-          allowedExecThumbByOcc.set(occCode, candidate);
-          if (cropImg && candidate === cropImg) {
-            embeddedCropCount += 1;
-            embeddedCropBytes += Buffer.byteLength(candidate, 'utf8');
-          } else {
-            embeddedPreviewCount += 1;
-            embeddedPreviewBytes += Buffer.byteLength(candidate, 'utf8');
-          }
-        }
-      }
+      return `<p style="font-size:11px;color:#475569;">${isRTL
+        ? 'لم يتم رصد إخفاقات مؤكدة أو عناصر تحتاج مراجعة يدوية في هذا الفحص.'
+        : 'No confirmed accessibility failures or manual-review items were detected in this scan.'
+        }</p>`;
     }
 
     const rowHtml = rows
@@ -559,10 +519,10 @@ export function buildUnifiedPdfTemplateData(
           'Review and remediate according to WCAG 2.2.';
         const locRec = f.wcagId
           ? localizePdfRemediation(
-              { explanation: rawRec, recommendedApproach: rawRec },
-              f.wcagId,
-              locale
-            ).recommendedApproach
+            { explanation: rawRec, recommendedApproach: rawRec },
+            f.wcagId,
+            locale
+          ).recommendedApproach
           : getLocalizedFindingMessage(rawRec, locale);
         const recText =
           locRec && locRec.trim().length > 0
@@ -579,35 +539,20 @@ export function buildUnifiedPdfTemplateData(
             : 'Not detected';
 
         const ev = report.visualEvidence.find((v) => v.occurrenceId === occCode || v.findingCode === parentCode);
-        const thumbSrc = allowedExecThumbByOcc.get(occCode);
-        const evidenceHref = buildExecutiveEvidenceUrl(f.pageNumber, occCode, ev);
+        const evidenceHref = buildEvidenceViewerUrl(f.pageNumber, occCode, ev);
 
-        let visualCellHtml = `<span style="font-size:8.5px;color:#64748b;">${
-          isRTL ? 'لا تتوفر لقطة شاشة لهذا العنصر' : 'No screenshot captured'
-        }</span>`;
-        if (includeScreenshots && thumbSrc) {
-          const imgTag = `<img src="${thumbSrc}" alt="${escapeHtml(occCode)}" />`;
-          const wrappedThumb = evidenceHref
-            ? `<a class="exec-thumb-link" href="${escapeHtml(evidenceHref)}" target="_blank" rel="noopener noreferrer">${imgTag}</a>`
-            : `<span class="exec-thumb-link">${imgTag}</span>`;
-          const viewLink = evidenceHref
-            ? `<a class="view-evidence-link" href="${escapeHtml(evidenceHref)}" target="_blank" rel="noopener noreferrer">${
-                isRTL ? 'عرض الدليل الكامل' : 'View Evidence'
-              }</a>`
-            : `<div style="font-size:8px;color:#64748b;margin-top:3px;">${ltrSpan(ev?.evidenceId || occCode)}</div>`;
-          visualCellHtml = `${wrappedThumb}${viewLink}`;
-        } else if (evidenceHref) {
-          visualCellHtml = `<div style="font-size:8.5px;color:#64748b;margin-bottom:3px;">${
-            ev?.available
-              ? isRTL
-                ? 'معاينة مضمنة متوفرة عبر الرابط'
-                : 'Evidence available via link'
-              : isRTL
-                ? 'لا تتوفر لقطة شاشة لهذا العنصر'
-                : 'No screenshot captured'
-          }</div><a class="view-evidence-link" href="${escapeHtml(evidenceHref)}" target="_blank" rel="noopener noreferrer">${
-            isRTL ? 'عرض الدليل الكامل' : 'View Evidence'
-          }</a>`;
+        let visualCellHtml = `<span style="font-size:8.5px;color:#64748b;">${isRTL ? 'لا تتوفر لقطة شاشة لهذا العنصر' : 'No screenshot captured'
+          }</span>`;
+        if (evidenceHref) {
+          const statusNote = ev?.available
+            ? isRTL
+              ? 'لقطة الشاشة متاحة'
+              : 'Screenshot available'
+            : isRTL
+              ? 'لا تتوفر لقطة شاشة لهذا العنصر'
+              : 'No screenshot captured';
+          visualCellHtml = `<div style="font-size:8.5px;color:#64748b;margin-bottom:4px;">${statusNote}</div><a class="view-evidence-link" href="${escapeHtml(evidenceHref)}" target="_blank" rel="noopener noreferrer">${isRTL ? 'عرض الدليل' : 'View Evidence'
+            }</a>`;
         }
 
         return `<tr>
@@ -659,20 +604,18 @@ export function buildUnifiedPdfTemplateData(
 
   const renderConsolidatedSummaryTable = (): string => {
     if (consolidatedPatterns.length === 0) {
-      return `<p style="font-size:11px;color:#475569;">${
-        isRTL
-          ? 'لم يتم رصد أنماط مشكلات قابلة للإجراء.'
-          : 'No actionable accessibility issue patterns were detected.'
-      }</p>`;
+      return `<p style="font-size:11px;color:#475569;">${isRTL
+        ? 'لم يتم رصد أنماط مشكلات قابلة للإجراء.'
+        : 'No actionable accessibility issue patterns were detected.'
+        }</p>`;
     }
 
     return `
       <div class="methodology-note">
-        ${
-          isRTL
-            ? '<strong>ملاحظة:</strong> يوضح عمود <em>إجمالي التكرارات</em> عدد العناصر المتأثرة عبر الموقع، بينما يوضح عمود <em>الصفحات المتأثرة</em> عدد الصفحات الفريدة التي ظهر فيها النمط نفسه.'
-            : '<strong>Note:</strong> <em>Total Occurrences</em> counts all affected elements across the scan, while <em>Affected Pages</em> counts distinct pages where the issue pattern appears.'
-        }
+        ${isRTL
+        ? '<strong>ملاحظة:</strong> يوضح عمود <em>إجمالي التكرارات</em> عدد العناصر المتأثرة عبر الموقع، بينما يوضح عمود <em>الصفحات المتأثرة</em> عدد الصفحات الفريدة التي ظهر فيها النمط نفسه.'
+        : '<strong>Note:</strong> <em>Total Occurrences</em> counts all affected elements across the scan, while <em>Affected Pages</em> counts distinct pages where the issue pattern appears.'
+      }
       </div>
       <table class="exec-table">
         <thead>
@@ -687,17 +630,17 @@ export function buildUnifiedPdfTemplateData(
         </thead>
         <tbody>
           ${consolidatedPatterns
-            .map((pat) => {
-              const title = (pat.wcagId ? getWCAGRuleTitle(pat.wcagId, locale) : null) || pat.ruleId;
-              const summary = getLocalizedFindingMessage(pat.diagnostic, locale);
-              const sevText =
-                pat.status === 'needs_review'
-                  ? isRTL
-                    ? 'يتطلب مراجعة'
-                    : 'Needs Review'
-                  : localizeSeverity(pat.severity, locale);
-              const levelText = pat.level || (isRTL ? 'مراجعة' : 'Review');
-              return `<tr>
+        .map((pat) => {
+          const title = (pat.wcagId ? getWCAGRuleTitle(pat.wcagId, locale) : null) || pat.ruleId;
+          const summary = getLocalizedFindingMessage(pat.diagnostic, locale);
+          const sevText =
+            pat.status === 'needs_review'
+              ? isRTL
+                ? 'يتطلب مراجعة'
+                : 'Needs Review'
+              : localizeSeverity(pat.severity, locale);
+          const levelText = pat.level || (isRTL ? 'مراجعة' : 'Review');
+          return `<tr>
                 <td><strong>#${pat.priority}</strong><div style="font-size:8px;color:#64748b;">${ltrSpan(pat.patternId)}</div></td>
                 <td><strong>${ltrSpan(pat.wcagId || pat.ruleId)}</strong> (${ltrSpan(levelText)})</td>
                 <td><strong>${escapeHtml(title)}</strong><div style="font-size:9px;color:#475569;margin-top:2px;">${escapeHtml(summary)}</div></td>
@@ -705,8 +648,146 @@ export function buildUnifiedPdfTemplateData(
                 <td><strong>${pat.totalOccurrences}</strong></td>
                 <td><strong>${pat.affectedPages}</strong></td>
               </tr>`;
-            })
-            .join('')}
+        })
+        .join('')}
+        </tbody>
+      </table>`;
+  };
+
+  const renderTechnicalUniquePatterns = (): string => {
+    if (consolidatedPatterns.length === 0) {
+      return `<p style="font-size:11px;color:#475569;">${isRTL
+        ? 'لم يتم رصد أنماط مشكلات قابلة للإجراء.'
+        : 'No actionable accessibility issue patterns were detected.'
+        }</p>`;
+    }
+
+    const patternBlocks = consolidatedPatterns
+      .map((pat) => {
+        const title = (pat.wcagId ? getWCAGRuleTitle(pat.wcagId, locale) : null) || pat.ruleId;
+        const summary = getLocalizedFindingMessage(pat.diagnostic, locale);
+        const sevText =
+          pat.status === 'needs_review'
+            ? isRTL
+              ? 'يتطلب مراجعة'
+              : 'Needs Review'
+            : localizeSeverity(pat.severity, locale);
+        const levelText = pat.level || (isRTL ? 'مراجعة' : 'Review');
+        const repOcc = displayFindings.find(
+          (f) => (f.wcagId || f.ruleId) === (pat.wcagId || pat.ruleId) && f.ruleId === pat.ruleId
+        );
+        const te = repOcc && 'technicalEvidence' in repOcc ? repOcc.technicalEvidence : null;
+        const locRem = te?.remediation
+          ? localizePdfRemediation(te.remediation, pat.wcagId, locale)
+          : null;
+        const recApproach =
+          locRem?.recommendedApproach ||
+          (pat.wcagId
+            ? localizePdfRemediation(
+                { explanation: summary, recommendedApproach: 'Review and remediate according to WCAG 2.2.' },
+                pat.wcagId,
+                locale
+              ).recommendedApproach
+            : 'Review and remediate according to WCAG 2.2.');
+        const exampleCode = te?.remediation?.exampleCode?.code
+          ? truncateAtTokenBoundary(te.remediation.exampleCode.code, 260, locale).text
+          : null;
+
+        return `
+          <div style="border:1px solid #cbd5e1;border-radius:6px;padding:8px 10px;margin-bottom:8px;break-inside:avoid;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
+              <div>
+                <strong>${ltrSpan(pat.patternId)}</strong> · <strong>${ltrSpan(pat.wcagId || pat.ruleId)}</strong> (${ltrSpan(levelText)}) — <strong>${escapeHtml(title)}</strong>
+              </div>
+              <div style="white-space:nowrap;">
+                <span class="severity-badge severity-${pat.severity}">${escapeHtml(sevText)}</span>
+                <span style="font-size:9px;color:#475569;margin-inline-start:6px;">${pat.totalOccurrences} ${isRTL ? 'تكرار' : 'occ'} · ${pat.affectedPages} ${isRTL ? 'صفحة' : 'pages'}</span>
+              </div>
+            </div>
+            <div style="font-size:9.5px;color:#334155;margin-bottom:3px;"><strong>${isRTL ? 'التشخيص:' : 'Technical Explanation:'}</strong> ${escapeHtml(summary)}</div>
+            <div style="font-size:9.5px;color:#065f46;"><strong>${isRTL ? 'المعالجة الموصى بها:' : 'Remediation Reference:'}</strong> ${escapeHtml(recApproach)}</div>
+            ${exampleCode ? `<pre class="code-block" style="margin-top:4px;">${escapeHtml(exampleCode)}</pre>` : ''}
+          </div>`;
+      })
+      .join('');
+
+    return patternBlocks;
+  };
+
+  const renderTechnicalOccurrenceRegister = (): string => {
+    if (displayFindings.length === 0) {
+      return `<p>${isRTL ? 'لا توجد إخفاقات مرصودة.' : 'No failing or needs-review findings observed.'}</p>`;
+    }
+
+    const patternByRuleKey = new Map<string, string>();
+    for (const pat of consolidatedPatterns) {
+      patternByRuleKey.set(`${pat.wcagId || pat.ruleId}::${pat.ruleId}::${pat.status}`, pat.patternId);
+    }
+
+    const rowsHtml = displayFindings
+      .map((f) => {
+        const displayCode = 'occurrenceId' in f ? f.occurrenceId : f.findingCode;
+        const evidenceId = 'visualEvidenceId' in f ? f.visualEvidenceId : f.evidenceIds?.[0] || null;
+        const ev =
+          report.visualEvidence.find((v) => v.occurrenceId === displayCode) ||
+          (evidenceId ? report.visualEvidence.find((v) => v.evidenceId === evidenceId) : undefined);
+        const patId =
+          patternByRuleKey.get(`${f.wcagId || f.ruleId}::${f.ruleId}::${f.status}`) ||
+          f.findingCode ||
+          '—';
+        const rawMsg = 'diagnostic' in f ? f.diagnostic : f.message;
+        const summaryMsg = truncateAtTokenBoundary(getLocalizedFindingMessage(rawMsg, locale), 150, locale).text;
+        const evidenceHref = buildEvidenceViewerUrl(f.pageNumber, displayCode, ev);
+        const evidenceCell = evidenceHref
+          ? `<div style="font-size:8px;color:#64748b;margin-bottom:2px;">${
+              ev?.available
+                ? isRTL
+                  ? 'الدليل متاح'
+                  : 'Available'
+                : isRTL
+                  ? 'لقطة غير متوفرة'
+                  : 'No screenshot'
+            }</div><a class="view-evidence-link" href="${escapeHtml(evidenceHref)}" target="_blank" rel="noopener noreferrer">${isRTL ? 'عرض الدليل' : 'View Evidence'}</a>`
+          : `<span style="font-size:8px;color:#64748b;">${ev?.available ? ltrSpan(ev.evidenceId) : isRTL ? 'غير متاح' : 'Unavailable'}</span>`;
+
+        return `<tr>
+          <td>
+            <div><strong>${ltrSpan(displayCode)}</strong></div>
+            ${evidenceId ? `<div style="font-size:8px;color:#64748b;">${ltrSpan(evidenceId)}</div>` : ''}
+          </td>
+          <td>
+            <div><strong>${ltrSpan(patId)}</strong></div>
+            <div style="font-size:8.5px;color:#475569;">${ltrSpan(f.wcagId || f.ruleId)} (${ltrSpan(f.level || '—')})</div>
+          </td>
+          <td>
+            <div><span class="severity-badge severity-${f.severity}">${escapeHtml(localizeSeverity(f.severity, locale))}</span></div>
+            <div style="font-size:8px;color:#475569;margin-top:2px;">${escapeHtml(localizeStatus(f.status, locale))}</div>
+          </td>
+          <td>
+            <div style="font-size:8.5px;font-weight:600;">${isRTL ? `صفحة #${f.pageNumber}` : `Page #${f.pageNumber}`}</div>
+            <div><a class="url-wrap" href="${escapeHtml(f.pageUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(f.pageUrl)}</a></div>
+            ${f.selector ? `<div style="margin-top:2px;"><code class="ltr-inline">${escapeHtml(truncateAtTokenBoundary(f.selector, 90, locale).text)}</code></div>` : ''}
+          </td>
+          <td style="font-size:8.5px;color:#334155;">${escapeHtml(summaryMsg)}</td>
+          <td>${evidenceCell}</td>
+        </tr>`;
+      })
+      .join('');
+
+    return `
+      <table class="exec-table">
+        <thead>
+          <tr>
+            <th style="width:11%;">${isRTL ? 'التكرار' : 'Occurrence'}</th>
+            <th style="width:12%;">${isRTL ? 'النمط / WCAG' : 'Pattern / WCAG'}</th>
+            <th style="width:11%;">${isRTL ? 'الشدة / الحالة' : 'Severity'}</th>
+            <th style="width:28%;">${isRTL ? 'الصفحة والمحدد' : 'Page & Selector'}</th>
+            <th style="width:25%;">${isRTL ? 'الملخص التقني' : 'Technical Summary'}</th>
+            <th style="width:13%;">${isRTL ? 'الدليل' : 'Evidence'}</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rowsHtml}
         </tbody>
       </table>`;
   };
@@ -725,14 +806,21 @@ export function buildUnifiedPdfTemplateData(
       </div>`
     : `
       <div class="section-block">
-        <h3>${isRTL ? `بطاقات الأدلة التقنية الفردية (${displayFindings.length} تكراراً)` : `Complete Technical Occurrence Cards (${displayFindings.length} Occurrences)`}</h3>
-        <p style="font-size: 12px; color: #4b5563; margin-bottom: 10px;">${escapeHtml(reportContent.keyFindings)}</p>
+        <h3>${isRTL ? 'نظرة عامة تقنية وتوزيع النتائج' : 'Technical Overview & Findings Distribution'}</h3>
+        <p style="font-size: 11px; color: #4b5563; margin-bottom: 10px;">${escapeHtml(reportContent.keyFindings)}</p>
         ${executiveSummaryGridHtml}
-        ${
-          displayFindings.length > 0
-            ? displayFindings.map((f) => renderOccurrenceCard(f)).join('')
-            : `<p>${isRTL ? 'لا توجد إخفاقات مرصودة.' : 'No failing or needs-review findings observed.'}</p>`
-        }
+      </div>
+      <div class="section-block">
+        <h3>${isRTL ? `أنماط المشكلات الفريدة ومرجع المعالجة (${consolidatedPatterns.length})` : `Unique Issue Patterns & Remediation Reference (${consolidatedPatterns.length})`}</h3>
+        ${renderTechnicalUniquePatterns()}
+      </div>
+      <div class="section-block">
+        <h3>${isRTL ? `سجل التكرارات التقني الكامل (${displayFindings.length} تكراراً)` : `Complete Technical Occurrence Register (${displayFindings.length} Occurrences)`}</h3>
+        <p style="font-size: 10px; color: #475569; margin-bottom: 8px;">${isRTL
+          ? 'يحتوي كل صف على رابط مباشر لفتح التكرار المحدد في عارض الأدلة التفاعلي مع لقطة الشاشة الكاملة وتفاصيل DOM والأنماط.'
+          : 'Each row links directly to the interactive Evidence Viewer for full-resolution screenshots, element highlights, DOM snippets, and computed styles.'
+        }</p>
+        ${renderTechnicalOccurrenceRegister()}
       </div>`;
 
   // 4. Visual Evidence Section: Executive embeds thumbnails + links directly inside Detailed Findings Table 2; Technical embeds per card!
@@ -745,15 +833,13 @@ export function buildUnifiedPdfTemplateData(
       <div class="section-block">
         <h3>${isRTL ? 'تحليل وكيل راوي ورحلة المستخدم (مدعوم بالذكاء الاصطناعي)' : 'Raawi Agent & User Journey Analysis (AI-Assisted)'}</h3>
         <p style="font-size:11px;color:#4b5563;margin-bottom:8px;">
-          ${
-            isRTL
-              ? 'ملاحظات تفاعلية بمساعدة الذكاء الاصطناعي — مفصولة عن درجات الامتثال الآلي لـ WCAG.'
-              : 'AI-assisted interaction observations — reported separately and excluded from automated WCAG A/AA/AAA compliance scores.'
-          }
+          ${isRTL
+        ? 'ملاحظات تفاعلية بمساعدة الذكاء الاصطناعي — مفصولة عن درجات الامتثال الآلي لـ WCAG.'
+        : 'AI-assisted interaction observations — reported separately and excluded from automated WCAG A/AA/AAA compliance scores.'
+      }
         </p>
-        ${
-          report.agentAnalysis.findings.length > 0
-            ? `<table class="findings-table">
+        ${report.agentAnalysis.findings.length > 0
+        ? `<table class="findings-table">
                 <thead>
                   <tr>
                     <th style="width:13%;">${isRTL ? 'المعرف' : 'ID'}</th>
@@ -765,9 +851,9 @@ export function buildUnifiedPdfTemplateData(
                 </thead>
                 <tbody>
                   ${report.agentAnalysis.findings
-                    .slice(0, 50)
-                    .map(
-                      (af) => `
+          .slice(0, 50)
+          .map(
+            (af) => `
                     <tr>
                       <td>${ltrSpan(af.findingCode)}</td>
                       <td><span class="severity-badge severity-${af.severity}">${escapeHtml(localizeSeverity(af.severity, locale))}</span></td>
@@ -775,16 +861,15 @@ export function buildUnifiedPdfTemplateData(
                       <td>${escapeHtml(getLocalizedFindingMessage(af.message, locale))}</td>
                       <td>#${af.pageNumber} ${ltrSpan(af.pageUrl)}</td>
                     </tr>`
-                    )
-                    .join('')}
+          )
+          .join('')}
                 </tbody>
               </table>`
-            : `<p style="font-size:12px;color:#4b5563;">${
-                isRTL
-                  ? `تم فحص ${report.agentAnalysis.pagesEvaluatedWithAgent} صفحة عبر وكيل التفاعل دون رصد عوائق إضافية.`
-                  : `${report.agentAnalysis.pagesEvaluatedWithAgent} pages evaluated by Raawi Agent with no additional interaction blockers recorded.`
-              }</p>`
-        }
+        : `<p style="font-size:12px;color:#4b5563;">${isRTL
+          ? `تم فحص ${report.agentAnalysis.pagesEvaluatedWithAgent} صفحة عبر وكيل التفاعل دون رصد عوائق إضافية.`
+          : `${report.agentAnalysis.pagesEvaluatedWithAgent} pages evaluated by Raawi Agent with no additional interaction blockers recorded.`
+        }</p>`
+      }
       </div>
     `
       : '';
@@ -803,21 +888,21 @@ export function buildUnifiedPdfTemplateData(
         </thead>
         <tbody>
           ${report.counts.definitions
-            .map(
-              (def) => `
+      .map(
+        (def) => `
           <tr>
             <td>${escapeHtml(isRTL ? def.labelAr : def.labelEn)}</td>
             <td>${escapeHtml(String((report.counts as unknown as Record<string, unknown>)[def.key] ?? 0))}</td>
             <td>${escapeHtml(isRTL ? def.definitionAr : def.definitionEn)}</td>
           </tr>`
-            )
-            .join('')}
+      )
+      .join('')}
         </tbody>
       </table>
       <ul style="margin-top:6px;padding-inline-start:18px;font-size:10.5px;color:#4b5563;break-inside:avoid;">
         ${(isRTL ? report.methodology.limitationsAr : report.methodology.limitationsEn)
-          .map((lim) => `<li style="margin-bottom:2px;">${escapeHtml(lim)}</li>`)
-          .join('')}
+      .map((lim) => `<li style="margin-bottom:2px;">${escapeHtml(lim)}</li>`)
+      .join('')}
       </ul>
     </div>
   `;
@@ -827,29 +912,26 @@ export function buildUnifiedPdfTemplateData(
     ? `
     <div class="conclusion-box">
       <h3>${isRTL ? 'الخلاصة والخطوات التالية' : 'Conclusion and Next Steps'}</h3>
-      <p>${
-        isRTL
-          ? `شمل هذا التقييم الآلي فحص <strong>${report.coverage.pagesEvaluated}</strong> صفحة ضمن الموقع <strong>${ltrSpan(report.hostname || report.seedUrl)}</strong> وفق معيار <strong>WCAG 2.2</strong> (المستوى المستهدف: <strong>Level AA</strong>)، وتم رصد <strong>${consolidatedPatterns.length}</strong> نمطاً فريداً من مشكلات إمكانية الوصول موزعة على <strong>${report.occurrenceCounts?.actionableOccurrences ?? nonPassFindings.length}</strong> تكراراً عبر <strong>${report.coverage.pagesWithFailures}</strong> صفحة متأثرة.`
-          : `This automated accessibility assessment evaluated <strong>${report.coverage.pagesEvaluated}</strong> page(s) of <strong>${ltrSpan(report.hostname || report.seedUrl)}</strong> against <strong>WCAG 2.2</strong> (target conformance: <strong>Level AA</strong>), identifying <strong>${consolidatedPatterns.length}</strong> unique issue pattern(s) across <strong>${report.occurrenceCounts?.actionableOccurrences ?? nonPassFindings.length}</strong> occurrence(s) on <strong>${report.coverage.pagesWithFailures}</strong> affected page(s).`
-      }</p>
-      ${
-        topPriorityPatterns.length > 0
-          ? `<p style="margin-top:6px;"><strong>${isRTL ? 'أولويات المعالجة القصوى:' : 'Highest-Priority Remediation Areas:'}</strong></p>
+      <p>${isRTL
+      ? `شمل هذا التقييم الآلي فحص <strong>${report.coverage.pagesEvaluated}</strong> صفحة ضمن الموقع <strong>${ltrSpan(report.hostname || report.seedUrl)}</strong> وفق معيار <strong>WCAG 2.2</strong> (المستوى المستهدف: <strong>Level AA</strong>)، وتم رصد <strong>${consolidatedPatterns.length}</strong> نمطاً فريداً من مشكلات إمكانية الوصول موزعة على <strong>${report.occurrenceCounts?.actionableOccurrences ?? nonPassFindings.length}</strong> تكراراً عبر <strong>${report.coverage.pagesWithFailures}</strong> صفحة متأثرة.`
+      : `This automated accessibility assessment evaluated <strong>${report.coverage.pagesEvaluated}</strong> page(s) of <strong>${ltrSpan(report.hostname || report.seedUrl)}</strong> against <strong>WCAG 2.2</strong> (target conformance: <strong>Level AA</strong>), identifying <strong>${consolidatedPatterns.length}</strong> unique issue pattern(s) across <strong>${report.occurrenceCounts?.actionableOccurrences ?? nonPassFindings.length}</strong> occurrence(s) on <strong>${report.coverage.pagesWithFailures}</strong> affected page(s).`
+    }</p>
+      ${topPriorityPatterns.length > 0
+      ? `<p style="margin-top:6px;"><strong>${isRTL ? 'أولويات المعالجة القصوى:' : 'Highest-Priority Remediation Areas:'}</strong></p>
              <ul>
                ${topPriorityPatterns
-                 .map((p) => {
-                   const title = (p.wcagId ? getWCAGRuleTitle(p.wcagId, locale) : null) || p.ruleId;
-                   return `<li>${ltrSpan(p.wcagId || p.ruleId)} — ${escapeHtml(title)} (${p.totalOccurrences} ${isRTL ? 'تكرار' : 'occurrences'}, ${p.affectedPages} ${isRTL ? 'صفحة' : 'pages'})</li>`;
-                 })
-                 .join('')}
+        .map((p) => {
+          const title = (p.wcagId ? getWCAGRuleTitle(p.wcagId, locale) : null) || p.ruleId;
+          return `<li>${ltrSpan(p.wcagId || p.ruleId)} — ${escapeHtml(title)} (${p.totalOccurrences} ${isRTL ? 'تكرار' : 'occurrences'}, ${p.affectedPages} ${isRTL ? 'صفحة' : 'pages'})</li>`;
+        })
+        .join('')}
              </ul>`
-          : ''
-      }
-      <p style="margin-top:6px;"><strong>${isRTL ? 'الخطوات الموصى بها:' : 'Recommended Next Steps:'}</strong> ${
-        isRTL
-          ? 'البدء بمعالجة المشكلات ذات الشدة الحرجة والمرتفعة الموضحة في جدول النتائج التفصيلية، ثم التحقق يدوياً من البنود الموسومة بعبارة «يتطلب مراجعة يدوية»، وإعادة الفحص للتحقق من إغلاق العوائق.'
-          : 'Address Critical and High severity findings using the Detailed Accessibility Findings table, conduct manual verification for items marked Needs Review, and re-run the assessment to confirm remediation.'
-      }</p>
+      : ''
+    }
+      <p style="margin-top:6px;"><strong>${isRTL ? 'الخطوات الموصى بها:' : 'Recommended Next Steps:'}</strong> ${isRTL
+      ? 'البدء بمعالجة المشكلات ذات الشدة الحرجة والمرتفعة الموضحة في جدول النتائج التفصيلية، ثم التحقق يدوياً من البنود الموسومة بعبارة «يتطلب مراجعة يدوية»، وإعادة الفحص للتحقق من إغلاق العوائق.'
+      : 'Address Critical and High severity findings using the Detailed Accessibility Findings table, conduct manual verification for items marked Needs Review, and re-run the assessment to confirm remediation.'
+    }</p>
       <p style="margin-top:6px;font-size:9px;color:#475569;"><strong>${isRTL ? 'نطاق التقييم والقيود:' : 'Scope & Disclaimer:'}</strong> ${escapeHtml(isRTL ? report.methodology.disclaimerAr : report.methodology.disclaimerEn)}</p>
     </div>
   `

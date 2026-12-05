@@ -344,7 +344,7 @@ describe('BASIR-EXECUTIVE-REPORT-CLIENT-EDITION-01', () => {
         includeScreenshots: false,
       });
       expect(techEnData.landscape).toBe('false');
-      expect(techEnData.findingsBodyHtml).toContain('occ-card');
+      expect(techEnData.findingsBodyHtml).toContain('Complete Technical Occurrence Register');
       const techEnPdf = await renderer.renderToPDF(techEnData);
       const techDoc = await PDFDocument.load(techEnPdf);
       const techPage0 = techDoc.getPage(0).getSize();

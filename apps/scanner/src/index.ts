@@ -25,6 +25,7 @@ import complianceRouter from './api/compliance.js';
 import scanDetailRouter, { setJobQueueGetter } from './api/scan-detail.js';
 import { legacyApiSwitch } from './middleware/legacy-api.js';
 import pdfExportRouter from './api/pdf-export.js';
+import evidenceViewerRouter from './api/evidence-viewer.js';
 import excelExportRouter from './api/excel-export.js';
 import scanEventsRouter from './api/scan-events.js';
 import scannerConfigRouter from './api/scanner-config.js';
@@ -164,6 +165,10 @@ app.use('/api', (req, res, next) => {
   if (req.path.startsWith('/auth')) {
     return next();
   }
+  // Skip global IP limiter for /api/evidence (it enforces its own dedicated evidenceViewerLimiter)
+  if (req.path.startsWith('/evidence')) {
+    return next();
+  }
   const hasAuthHeader = Boolean(req.headers.authorization || req.headers['x-api-key']);
   if (hasAuthHeader && req.method === 'GET' && /^\/scan\/[^/]+\/artifact\//.test(req.path)) {
     return authenticatedArtifactLimiter(req, res, next);
@@ -227,6 +232,9 @@ app.use('/api', settingsRouter);
 
 // PDF export routes (require auth)
 app.use('/api/reports', pdfExportRouter);
+
+// Shared Evidence Viewer routes (JWT or report-scoped revocable token)
+app.use('/api/evidence', evidenceViewerRouter);
 
 // Excel export routes (require auth)
 app.use('/api/scans', excelExportRouter);

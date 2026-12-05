@@ -488,10 +488,12 @@ export class PublicAssessmentService {
             },
           });
         }
-        const basePublicApi = (
-          config.publicAssessment.publicPortalUrl || 'https://test-api.unifinitylab.com'
+        const reportUiOrigin = (
+          config.reportUiOrigin ||
+          config.publicAssessment.publicPortalUrl ||
+          'https://test-api.unifinitylab.com'
         ).replace(/\/+$/, '');
-        const evidenceBaseUrl = `${basePublicApi}/api/public/assessments/evidence/${evidenceToken}`;
+        const evidenceBaseUrl = `${reportUiOrigin}/evidence?token=${encodeURIComponent(evidenceToken)}&lang=${locale}`;
 
         const { buffer } = await exportScanPdfBuffer({
           scanId: request.scanId,

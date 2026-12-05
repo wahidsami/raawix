@@ -56,7 +56,8 @@ import { getWCAGRuleTitle, getWCAGRuleDescription, compareFindingsSeverity, deri
 import { getFindingLevel } from '../utils/wcag-rule-registry.js';
 import { buildUnifiedScanReport, type UnifiedReportSourceScan } from '../services/unified-report-builder.js';
 import { buildUnifiedPdfTemplateData } from '../services/unified-pdf-builder.js';
-import { getPdfPayloadBudget, getEvidencePriorityRank } from '../services/pdf-payload-budget.js';
+import { issueReportEvidenceToken } from '../services/evidence-viewer-service.js';
+import { StructuredLogger } from '../utils/logger.js';
 import { validateEvidenceImageBuffer } from '../utils/image-evidence-validator.js';
 import { resolveScanArtifactFile } from '../utils/artifact-path.js';
 import { existsSync } from 'node:fs';
@@ -115,8 +116,11 @@ export async function exportScanPdfBuffer(params: {
   profile?: 'executive' | 'technical';
   evidenceBaseUrl?: string;
   publicRequestId?: string;
+  createdByUserId?: string;
 }): Promise<{ buffer: Buffer; filename: string }> {
-  const { scanId, locale = 'en', includeScreenshots = true, profile = 'technical', evidenceBaseUrl, publicRequestId } = params;
+  const { scanId, locale = 'en', includeScreenshots = true, profile = 'technical', evidenceBaseUrl, publicRequestId, createdByUserId } = params;
+  const exportStartedAt = Date.now();
+  const exportLogger = new StructuredLogger(scanId);
   let templateRenderer: PDFTemplateRenderer | null = null;
 
   try {
@@ -125,6 +129,7 @@ export async function exportScanPdfBuffer(params: {
       throw new PdfExportError(503, 'Database not available');
     }
 
+    const dbStart = Date.now();
     // Get scan with all relations
     const scan = await prisma.scan.findUnique({
       where: { scanId },
@@ -1098,8 +1103,9 @@ export async function exportScanPdfBuffer(params: {
       pageMinHeight: isRaawiAgentReport ? '210mm' : '297mm',
     };
 
-    // Try unified template-based rendering (Single Source of Truth)
+    // Try unified template-based rendering (Single Source of Truth, link-based evidence architecture)
     try {
+      const aggStart = Date.now();
       const scanOutputDir = join(resolve(config.outputDir), scanId);
       const authCtx = await loadAuthScanContext(scanOutputDir).catch(() => null);
       const agentPageSummaries = await loadAnalysisAgentPageSummaries(
@@ -1115,121 +1121,25 @@ export async function exportScanPdfBuffer(params: {
         authContext: authCtx,
         agentPageSummaries,
       });
+      const aggregationMs = Date.now() - aggStart;
 
-      const screenshotDataUrls = new Map<string, string>();
-      const targetCropDataUrls = new Map<string, string>();
-      if (includeScreenshots) {
-        const pathToPageNum = new Map<string, number>();
-        for (const ev of unifiedReport.visualEvidence) {
-          if (ev.available && ev.screenshotPath && !pathToPageNum.has(ev.screenshotPath)) {
-            pathToPageNum.set(ev.screenshotPath, ev.pageNumber);
-          }
-        }
-        const uniquePaths = new Set(pathToPageNum.keys());
-        const sourceBuffers = new Map<string, { buf: Buffer; format: 'png' | 'jpeg'; width: number; height: number }>();
-        const { publicReportStorage } = await import('../services/public-report-storage.js');
-
-        for (const relPath of uniquePaths) {
-          const pageNum = pathToPageNum.get(relPath) || 1;
-          let buf: Buffer | null = null;
-          const resolved = resolveScanArtifactFile(config.outputDir, scanId, relPath);
-          if (resolved) {
-            try {
-              buf = await readFile(resolved.resolvedPath);
-              // Persist page screenshot to durable PostgreSQL storage so evidence survives container restarts
-              await publicReportStorage
-                .storePageEvidenceScreenshot({
-                  requestId: publicRequestId ?? null,
-                  scanId,
-                  pageNumber: pageNum,
-                  buffer: buf,
-                })
-                .catch(() => {});
-            } catch {
-              buf = null;
-            }
-          }
-
-          if (!buf) {
-            try {
-              const durable = await publicReportStorage.retrievePageEvidenceScreenshot({
-                scanId,
-                pageNumber: pageNum,
-                requestId: publicRequestId ?? null,
-              });
-              buf = durable.buffer;
-            } catch {
-              buf = null;
-            }
-          }
-
-          if (!buf) continue;
-          try {
-            const validation = validateEvidenceImageBuffer(buf);
-            if (!validation.valid || !validation.format) continue;
-            sourceBuffers.set(relPath, {
-              buf,
-              format: validation.format,
-              width: validation.width || 1280,
-              height: validation.height || 720,
-            });
-          } catch {
-            // Skip invalid screenshot buffer without failing PDF generation
-          }
-        }
-
-        const budget = getPdfPayloadBudget(profile);
-        const { renderTargetCropThumbnails, renderCompactPagePreviews } = await import(
-          '../utils/thumbnail-highlighter.js'
-        );
-        const eligibleCrops = unifiedReport.visualEvidence
-          .filter((ev) => ev.available && ev.screenshotPath && ev.bbox && sourceBuffers.has(ev.screenshotPath))
-          .sort(
-            (a, b) =>
-              getEvidencePriorityRank({ severity: a.severity, status: a.status, pageNumber: a.pageNumber }) -
-              getEvidencePriorityRank({ severity: b.severity, status: b.status, pageNumber: b.pageNumber })
-          );
-        const boundedCrops = eligibleCrops.slice(0, budget.maxCropCount);
-        const cropReqs = boundedCrops.map((ev) => {
-          const src = sourceBuffers.get(ev.screenshotPath!)!;
-          return {
-            key: ev.occurrenceId || ev.evidenceId,
-            imageBuffer: src.buf,
-            format: src.format,
-            width: src.width,
-            height: src.height,
-            bbox: ev.bbox!,
-            label: ev.occurrenceId || ev.evidenceId,
-          };
+      // Issue durable revocable report-scoped Evidence Viewer link when caller did not supply one
+      const tokenStart = Date.now();
+      let resolvedEvidenceBaseUrl = evidenceBaseUrl;
+      if (!resolvedEvidenceBaseUrl) {
+        const { token } = await issueReportEvidenceToken(prisma, {
+          scanId,
+          scanContext: scan.scanContext,
+          entityId: scan.entityId,
+          propertyId: scan.propertyId,
+          publicRequestId: publicRequestId ?? null,
+          reportProfile: profile,
+          createdByUserId: createdByUserId ?? null,
         });
-        const renderedCrops = await renderTargetCropThumbnails(cropReqs, {
-          maxSingleImageBytes: budget.maxSingleImageBytes,
-        });
-        for (const [k, buf] of renderedCrops.entries()) {
-          const isJpeg = buf.length >= 2 && buf[0] === 0xff && buf[1] === 0xd8;
-          const mime = isJpeg ? 'image/jpeg' : 'image/png';
-          targetCropDataUrls.set(k, `data:${mime};base64,${buf.toString('base64')}`);
-        }
-
-        // Only generate compact resized JPEG page previews (never raw multi-MB full-page PNGs)
-        // Technical PDF uses locator thumbs; Executive relies on prioritized crops + clickable evidence links
-        if (profile === 'technical' && sourceBuffers.size > 0) {
-          const previewReqs = Array.from(sourceBuffers.entries()).map(([relPath, src]) => ({
-            key: relPath,
-            imageBuffer: src.buf,
-            format: src.format,
-          }));
-          const renderedPreviews = await renderCompactPagePreviews(previewReqs, {
-            maxSingleImageBytes: budget.maxPagePreviewBytes,
-          });
-          for (const [relPath, buf] of renderedPreviews.entries()) {
-            screenshotDataUrls.set(relPath, `data:image/jpeg;base64,${buf.toString('base64')}`);
-          }
-        }
-
-        // Release raw full-page PNG buffers immediately before HTML assembly & Chromium PDF render
-        sourceBuffers.clear();
+        const reportUiOrigin = (config.reportUiOrigin || 'http://localhost:5173').replace(/\/+$/, '');
+        resolvedEvidenceBaseUrl = `${reportUiOrigin}/evidence?token=${encodeURIComponent(token)}&lang=${locale}`;
       }
+      const evidenceTokenMs = Date.now() - tokenStart;
 
       const pageLanguages = new Map<number, string>();
       for (const p of scan.pages as Array<{ pageNumber: number; pageFingerprintJson?: any }>) {
@@ -1246,17 +1156,29 @@ export async function exportScanPdfBuffer(params: {
         logoDataUrl,
         poweredByLogoDataUrl,
         entityLogoDataUrl,
-        screenshotDataUrls,
-        targetCropDataUrls,
-        evidenceBaseUrl,
+        evidenceBaseUrl: resolvedEvidenceBaseUrl,
         pageLanguages,
         includeScreenshots,
         isPartialExport,
         inFlight,
       });
 
+      const renderStart = Date.now();
       templateRenderer = new PDFTemplateRenderer(scanId);
       const pdfBuffer = await templateRenderer.renderToPDF(unifiedTemplateData, { profile });
+      const pdfRenderMs = Date.now() - renderStart;
+
+      exportLogger.info('PDF export pipeline completed', {
+        scanId,
+        reportProfile: profile,
+        locale,
+        aggregationMs,
+        evidenceTokenMs,
+        pdfRenderMs,
+        totalMs: Date.now() - exportStartedAt,
+        pdfBytes: pdfBuffer.length,
+      });
+
       return {
         buffer: pdfBuffer,
         filename: `raawi-x-report-${scanId}-${locale}.pdf`,
@@ -1359,6 +1281,7 @@ router.post('/export', requireAuth, async (req: Request, res: Response) => {
     const { buffer, filename } = await exportScanPdfBuffer({
       ...data,
       locale: effectiveLocale,
+      createdByUserId: (req as any).user?.userId,
     });
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
