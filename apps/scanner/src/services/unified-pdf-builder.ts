@@ -15,6 +15,11 @@ import {
   localizePdfVerificationNote,
   truncateAtTokenBoundary,
 } from '../utils/pdf-evidence-i18n.js';
+import {
+  getPdfPayloadBudget,
+  getEvidencePriorityRank,
+  InlineEvidenceBudgetTracker,
+} from './pdf-payload-budget.js';
 
 export type PdfReportProfile = 'executive' | 'technical';
 
@@ -116,6 +121,15 @@ export function buildUnifiedPdfTemplateData(
   const includeScreenshots = options.includeScreenshots !== false;
 
   const isExecutive = profile === 'executive';
+  const budget = getPdfPayloadBudget(profile);
+  const evidenceBudget = new InlineEvidenceBudgetTracker(
+    budget.maxInlineEvidenceBytes,
+    budget.maxSingleImageBytes
+  );
+  let embeddedCropCount = 0;
+  let embeddedCropBytes = 0;
+  let embeddedPreviewCount = 0;
+  let embeddedPreviewBytes = 0;
   const entityName = isRTL && report.entity?.nameAr ? report.entity.nameAr : report.entity?.nameEn || '';
   const propertyName =
     isRTL && report.property?.displayNameAr
@@ -274,8 +288,19 @@ export function buildUnifiedPdfTemplateData(
         isRTL ? 'تم تعطيل تضمين لقطات الشاشة.' : 'Screenshots disabled.'
       )}</div></div>`;
     }
-    const cropUrl = targetCrops.get(occId) || (ev ? targetCrops.get(ev.evidenceId) : undefined);
-    const fullPageUrl = ev?.screenshotPath ? screenshots.get(ev.screenshotPath) : undefined;
+    const rawCropUrl = targetCrops.get(occId) || (ev ? targetCrops.get(ev.evidenceId) : undefined);
+    const rawFullPageUrl = ev?.screenshotPath ? screenshots.get(ev.screenshotPath) : undefined;
+    const cropUrl = rawCropUrl && evidenceBudget.tryConsume(rawCropUrl) ? rawCropUrl : undefined;
+    if (cropUrl) {
+      embeddedCropCount += 1;
+      embeddedCropBytes += Buffer.byteLength(cropUrl, 'utf8');
+    }
+    const fullPageUrl =
+      rawFullPageUrl && evidenceBudget.tryConsume(rawFullPageUrl) ? rawFullPageUrl : undefined;
+    if (fullPageUrl) {
+      embeddedPreviewCount += 1;
+      embeddedPreviewBytes += Buffer.byteLength(fullPageUrl, 'utf8');
+    }
     const refW = ev?.bbox?.screenshotWidth || 1280;
     const refH = ev?.bbox?.screenshotHeight || 720;
     const bboxValid =
@@ -477,6 +502,35 @@ export function buildUnifiedPdfTemplateData(
       }</p>`;
     }
 
+    // Pre-allocate inline thumbnail budget by deterministic severity priority (critical -> high -> moderate -> low -> info)
+    const allowedExecThumbByOcc = new Map<string, string>();
+    if (includeScreenshots) {
+      const prioritized = [...rows].sort(
+        (a, b) =>
+          getEvidencePriorityRank({ severity: a.severity, status: a.status, pageNumber: a.pageNumber }) -
+          getEvidencePriorityRank({ severity: b.severity, status: b.status, pageNumber: b.pageNumber })
+      );
+      for (const f of prioritized) {
+        const occCode = 'occurrenceId' in f ? f.occurrenceId : f.findingCode;
+        const parentCode = f.findingCode || occCode;
+        const ev = report.visualEvidence.find((v) => v.occurrenceId === occCode || v.findingCode === parentCode);
+        if (!ev?.available) continue;
+        const cropImg = targetCrops.get(occCode) || targetCrops.get(ev.evidenceId);
+        const pageImg = ev.screenshotPath ? screenshots.get(ev.screenshotPath) : undefined;
+        const candidate = cropImg || pageImg;
+        if (candidate && evidenceBudget.tryConsume(candidate)) {
+          allowedExecThumbByOcc.set(occCode, candidate);
+          if (cropImg && candidate === cropImg) {
+            embeddedCropCount += 1;
+            embeddedCropBytes += Buffer.byteLength(candidate, 'utf8');
+          } else {
+            embeddedPreviewCount += 1;
+            embeddedPreviewBytes += Buffer.byteLength(candidate, 'utf8');
+          }
+        }
+      }
+    }
+
     const rowHtml = rows
       .map((f) => {
         const occCode = 'occurrenceId' in f ? f.occurrenceId : f.findingCode;
@@ -525,9 +579,7 @@ export function buildUnifiedPdfTemplateData(
             : 'Not detected';
 
         const ev = report.visualEvidence.find((v) => v.occurrenceId === occCode || v.findingCode === parentCode);
-        const cropImg = ev?.available ? targetCrops.get(occCode) : undefined;
-        const pageImg = ev?.available && ev?.screenshotPath ? screenshots.get(ev.screenshotPath) : undefined;
-        const thumbSrc = cropImg || pageImg;
+        const thumbSrc = allowedExecThumbByOcc.get(occCode);
         const evidenceHref = buildExecutiveEvidenceUrl(f.pageNumber, occCode, ev);
 
         let visualCellHtml = `<span style="font-size:8.5px;color:#64748b;">${
@@ -544,6 +596,18 @@ export function buildUnifiedPdfTemplateData(
               }</a>`
             : `<div style="font-size:8px;color:#64748b;margin-top:3px;">${ltrSpan(ev?.evidenceId || occCode)}</div>`;
           visualCellHtml = `${wrappedThumb}${viewLink}`;
+        } else if (evidenceHref) {
+          visualCellHtml = `<div style="font-size:8.5px;color:#64748b;margin-bottom:3px;">${
+            ev?.available
+              ? isRTL
+                ? 'معاينة مضمنة متوفرة عبر الرابط'
+                : 'Evidence available via link'
+              : isRTL
+                ? 'لا تتوفر لقطة شاشة لهذا العنصر'
+                : 'No screenshot captured'
+          }</div><a class="view-evidence-link" href="${escapeHtml(evidenceHref)}" target="_blank" rel="noopener noreferrer">${
+            isRTL ? 'عرض الدليل الكامل' : 'View Evidence'
+          }</a>`;
         }
 
         return `<tr>
@@ -910,5 +974,12 @@ export function buildUnifiedPdfTemplateData(
     landscape: isExecutive ? 'true' : 'false',
     pageWidth: isExecutive ? '297mm' : '210mm',
     pageMinHeight: isExecutive ? '210mm' : '297mm',
+    payloadBudgetMeta: {
+      cropCount: embeddedCropCount,
+      cropBytes: embeddedCropBytes,
+      fullPagePreviewCount: embeddedPreviewCount,
+      fullPagePreviewBytes: embeddedPreviewBytes,
+      omittedInlineImages: evidenceBudget.getStats().omittedCount,
+    },
   };
 }

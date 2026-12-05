@@ -56,6 +56,7 @@ import { getWCAGRuleTitle, getWCAGRuleDescription, compareFindingsSeverity, deri
 import { getFindingLevel } from '../utils/wcag-rule-registry.js';
 import { buildUnifiedScanReport, type UnifiedReportSourceScan } from '../services/unified-report-builder.js';
 import { buildUnifiedPdfTemplateData } from '../services/unified-pdf-builder.js';
+import { getPdfPayloadBudget, getEvidencePriorityRank } from '../services/pdf-payload-budget.js';
 import { validateEvidenceImageBuffer } from '../utils/image-evidence-validator.js';
 import { resolveScanArtifactFile } from '../utils/artifact-path.js';
 import { existsSync } from 'node:fs';
@@ -1166,8 +1167,6 @@ export async function exportScanPdfBuffer(params: {
           try {
             const validation = validateEvidenceImageBuffer(buf);
             if (!validation.valid || !validation.format) continue;
-            const mime = validation.format === 'jpeg' ? 'image/jpeg' : 'image/png';
-            screenshotDataUrls.set(relPath, `data:${mime};base64,${buf.toString('base64')}`);
             sourceBuffers.set(relPath, {
               buf,
               format: validation.format,
@@ -1179,11 +1178,18 @@ export async function exportScanPdfBuffer(params: {
           }
         }
 
-        const { renderTargetCropThumbnails } = await import('../utils/thumbnail-highlighter.js');
-        const eligibleCrops = unifiedReport.visualEvidence.filter(
-          (ev) => ev.available && ev.screenshotPath && ev.bbox && sourceBuffers.has(ev.screenshotPath)
+        const budget = getPdfPayloadBudget(profile);
+        const { renderTargetCropThumbnails, renderCompactPagePreviews } = await import(
+          '../utils/thumbnail-highlighter.js'
         );
-        const boundedCrops = eligibleCrops.slice(0, profile === 'executive' ? 120 : 100);
+        const eligibleCrops = unifiedReport.visualEvidence
+          .filter((ev) => ev.available && ev.screenshotPath && ev.bbox && sourceBuffers.has(ev.screenshotPath))
+          .sort(
+            (a, b) =>
+              getEvidencePriorityRank({ severity: a.severity, status: a.status, pageNumber: a.pageNumber }) -
+              getEvidencePriorityRank({ severity: b.severity, status: b.status, pageNumber: b.pageNumber })
+          );
+        const boundedCrops = eligibleCrops.slice(0, budget.maxCropCount);
         const cropReqs = boundedCrops.map((ev) => {
           const src = sourceBuffers.get(ev.screenshotPath!)!;
           return {
@@ -1196,12 +1202,33 @@ export async function exportScanPdfBuffer(params: {
             label: ev.occurrenceId || ev.evidenceId,
           };
         });
-        const renderedCrops = await renderTargetCropThumbnails(cropReqs);
+        const renderedCrops = await renderTargetCropThumbnails(cropReqs, {
+          maxSingleImageBytes: budget.maxSingleImageBytes,
+        });
         for (const [k, buf] of renderedCrops.entries()) {
           const isJpeg = buf.length >= 2 && buf[0] === 0xff && buf[1] === 0xd8;
           const mime = isJpeg ? 'image/jpeg' : 'image/png';
           targetCropDataUrls.set(k, `data:${mime};base64,${buf.toString('base64')}`);
         }
+
+        // Only generate compact resized JPEG page previews (never raw multi-MB full-page PNGs)
+        // Technical PDF uses locator thumbs; Executive relies on prioritized crops + clickable evidence links
+        if (profile === 'technical' && sourceBuffers.size > 0) {
+          const previewReqs = Array.from(sourceBuffers.entries()).map(([relPath, src]) => ({
+            key: relPath,
+            imageBuffer: src.buf,
+            format: src.format,
+          }));
+          const renderedPreviews = await renderCompactPagePreviews(previewReqs, {
+            maxSingleImageBytes: budget.maxPagePreviewBytes,
+          });
+          for (const [relPath, buf] of renderedPreviews.entries()) {
+            screenshotDataUrls.set(relPath, `data:image/jpeg;base64,${buf.toString('base64')}`);
+          }
+        }
+
+        // Release raw full-page PNG buffers immediately before HTML assembly & Chromium PDF render
+        sourceBuffers.clear();
       }
 
       const pageLanguages = new Map<number, string>();

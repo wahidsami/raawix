@@ -881,6 +881,25 @@ app.get('/api/scan/:id/artifact/*', async (req, res, next) => {
 
   const resolved = resolveScanArtifactFile(config.outputDir, scanId, normalizedRel);
   if (!resolved) {
+    // Fallback to durable PostgreSQL page screenshot storage when container disk artifacts are absent
+    const pageShotMatch = normalizedRel.match(/^pages\/(\d+)\/screenshot\.png$/);
+    if (pageShotMatch) {
+      try {
+        const { publicReportStorage } = await import('./services/public-report-storage.js');
+        const durable = await publicReportStorage.retrievePageEvidenceScreenshot({
+          scanId,
+          pageNumber: parseInt(pageShotMatch[1], 10),
+        });
+        res.type('image/png');
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+        res.setHeader('Pragma', 'no-cache');
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.send(durable.buffer);
+        return;
+      } catch {
+        // Fall through to 404 when screenshot was never captured or stored
+      }
+    }
     res.status(404).json({ error: 'Artifact not found' });
     return;
   }

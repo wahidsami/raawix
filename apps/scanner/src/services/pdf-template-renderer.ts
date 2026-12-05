@@ -13,6 +13,7 @@ import { PDFBool, PDFDict, PDFDocument, PDFName } from 'pdf-lib';
 import { StructuredLogger } from '../utils/logger.js';
 import { buildEmbeddedPdfFontFaces } from '../utils/pdf-embedded-fonts.js';
 import { pdfBrowserManager } from './pdf-browser-manager.js';
+import { getPdfPayloadBudget, measureHtmlPayloadMetrics } from './pdf-payload-budget.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -106,6 +107,15 @@ export interface TemplateData {
   landscape: string;
   pageWidth: string;
   pageMinHeight: string;
+
+  /** Optional payload budget telemetry from unified-pdf-builder */
+  payloadBudgetMeta?: {
+    cropCount: number;
+    cropBytes: number;
+    fullPagePreviewCount: number;
+    fullPagePreviewBytes: number;
+    omittedInlineImages: number;
+  };
 }
 
 export class PDFTemplateRenderer {
@@ -157,6 +167,7 @@ export class PDFTemplateRenderer {
     let template = await readFile(templatePath, 'utf-8');
 
     const embeddedFonts = await buildEmbeddedPdfFontFaces();
+    const fontBytes = Buffer.byteLength(embeddedFonts, 'utf8');
     template = template.replace('</title>', `</title>\n${embeddedFonts}`);
 
     const isLandscape = data.landscape === 'true';
@@ -171,17 +182,69 @@ export class PDFTemplateRenderer {
       `<div><strong>${data.auditModeLabel}:</strong> ${data.auditModeText}</div>`,
     ].join('\n');
 
+    const { payloadBudgetMeta, ...stringFields } = data;
     const mergedData: Record<string, string> = {
-      ...data,
+      ...(stringFields as Record<string, string>),
       pageCss: data.pageCss || defaultPageCss,
       coverInfoHtml: data.coverInfoHtml || defaultCoverInfoHtml,
     };
+
+    // Measure HTML size before inserting findingsBodyHtml (which holds inline evidence images)
+    let htmlWithoutFindings = template;
+    Object.entries(mergedData).forEach(([key, value]) => {
+      if (key === 'findingsBodyHtml') return;
+      const regex = new RegExp(`{{${key}}}`, 'g');
+      htmlWithoutFindings = htmlWithoutFindings.replace(regex, String(value || ''));
+    });
+    const htmlBytesBeforeEvidence = Buffer.byteLength(
+      htmlWithoutFindings.replace(/{{findingsBodyHtml}}/g, ''),
+      'utf8'
+    );
 
     // Replace all template variables
     Object.entries(mergedData).forEach(([key, value]) => {
       const regex = new RegExp(`{{${key}}}`, 'g');
       template = template.replace(regex, String(value || ''));
     });
+
+    const budget = getPdfPayloadBudget(meta.profile);
+    let metrics = measureHtmlPayloadMetrics({
+      html: template,
+      htmlBytesBeforeEvidence,
+      fontBytes,
+      cropCount: payloadBudgetMeta?.cropCount ?? 0,
+      cropBytes: payloadBudgetMeta?.cropBytes ?? 0,
+      fullPagePreviewCount: payloadBudgetMeta?.fullPagePreviewCount ?? 0,
+      fullPagePreviewBytes: payloadBudgetMeta?.fullPagePreviewBytes ?? 0,
+      omittedInlineImages: payloadBudgetMeta?.omittedInlineImages ?? 0,
+      maxTotalHtmlBytes: budget.maxTotalHtmlBytes,
+    });
+
+    // Hard safety guard: if HTML still exceeds maxTotalHtmlBytes, strip inline evidence <img> tags from bottom up
+    if (metrics.budgetExceeded) {
+      let strippedCount = 0;
+      const imgDataRegex = /<img\b[^>]*\bsrc="data:image\/[^"]+"[^>]*>/g;
+      const matches = Array.from(template.matchAll(imgDataRegex));
+      // Keep first 3 images (cover/poweredBy/entity logos) and strip large evidence images from the end
+      for (let i = matches.length - 1; i >= 3 && Buffer.byteLength(template, 'utf8') > budget.maxTotalHtmlBytes; i--) {
+        const m = matches[i];
+        if (m[0].length > 4096) {
+          template = template.replace(m[0], '');
+          strippedCount += 1;
+        }
+      }
+      metrics = measureHtmlPayloadMetrics({
+        html: template,
+        htmlBytesBeforeEvidence,
+        fontBytes,
+        cropCount: payloadBudgetMeta?.cropCount ?? 0,
+        cropBytes: payloadBudgetMeta?.cropBytes ?? 0,
+        fullPagePreviewCount: payloadBudgetMeta?.fullPagePreviewCount ?? 0,
+        fullPagePreviewBytes: payloadBudgetMeta?.fullPagePreviewBytes ?? 0,
+        omittedInlineImages: (payloadBudgetMeta?.omittedInlineImages ?? 0) + strippedCount,
+        maxTotalHtmlBytes: budget.maxTotalHtmlBytes,
+      });
+    }
 
     const htmlPrepMs = Date.now() - htmlStart;
     const renderTimeoutMs = parseInt(process.env.PDF_RENDER_TIMEOUT_MS || '120000', 10);
@@ -193,7 +256,8 @@ export class PDFTemplateRenderer {
       locale: data.locale,
       profile: meta.profile,
       htmlPrepMs,
-      htmlBytes: Buffer.byteLength(template, 'utf8'),
+      htmlBytes: metrics.totalHtmlBytes,
+      ...metrics,
     });
 
     const pdfBuffer = await pdfBrowserManager.withIsolatedPageRetry(

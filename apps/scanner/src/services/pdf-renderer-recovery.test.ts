@@ -3,6 +3,7 @@ import { PDFDocument } from 'pdf-lib';
 import { buildUnifiedPdfTemplateData } from './unified-pdf-builder.js';
 import { PDFTemplateRenderer } from './pdf-template-renderer.js';
 import { pdfBrowserManager, isTransientBrowserClosureError } from './pdf-browser-manager.js';
+import { getPdfPayloadBudget, InlineEvidenceBudgetTracker } from './pdf-payload-budget.js';
 import type { UnifiedScanReport } from '@raawi-x/core';
 
 const TINY_PNG =
@@ -300,4 +301,165 @@ describe('BASIR-PDF-RENDERER-RECOVERY-01', () => {
       }
     }
   }, 90_000);
+
+  it('enforces byte budgets on 31-page 589-finding workload with large screenshots and missing pages 13/14/24', async () => {
+    const missingPages = new Set([13, 14, 24]);
+    const severities = ['critical', 'high', 'moderate', 'low'] as const;
+    const baseReport = makeSampleReport();
+
+    const pageSummaries = Array.from({ length: 31 }, (_, idx) => {
+      const pageNumber = idx + 1;
+      return {
+        pageNumber,
+        url: `https://bad-demo.unifinitylab.com/page-${pageNumber}`,
+        title: `Page ${pageNumber}`,
+        findingsCount: 19,
+        failedCount: 15,
+        needsReviewCount: 4,
+        agentFindingsCount: 3,
+        screenshotPath: missingPages.has(pageNumber) ? undefined : `pages/${pageNumber}/screenshot.png`,
+      };
+    });
+
+    const occurrences = Array.from({ length: 589 }, (_, idx) => {
+      const pageNumber = (idx % 31) + 1;
+      const severity = severities[idx % severities.length];
+      const occId = `OCC-${String(idx + 1).padStart(3, '0')}`;
+      return {
+        occurrenceId: occId,
+        findingCode: `F-${(idx % 20) + 1}`,
+        source: 'dom' as const,
+        wcagId: idx % 2 === 0 ? '1.1.1' : '1.4.3',
+        level: idx % 2 === 0 ? ('A' as const) : ('AA' as const),
+        ruleId: idx % 2 === 0 ? 'img-alt' : 'color-contrast',
+        status: 'fail' as const,
+        severity,
+        confidence: 'high' as const,
+        pageNumber,
+        pageUrl: `https://bad-demo.unifinitylab.com/page-${pageNumber}`,
+        selector: `div.card-${idx + 1} > a.action`,
+        message: 'Element fails accessibility check.',
+        howToVerify: 'Inspect element in DevTools.',
+        evidence: [],
+        screenshotPath: missingPages.has(pageNumber) ? undefined : `pages/${pageNumber}/screenshot.png`,
+        evidenceId: `EV-${idx + 1}`,
+      };
+    });
+
+    const visualEvidence = occurrences.map((o) => ({
+      evidenceId: o.evidenceId,
+      occurrenceId: o.occurrenceId,
+      findingCode: o.findingCode,
+      pageNumber: o.pageNumber,
+      pageUrl: o.pageUrl,
+      screenshotPath: o.screenshotPath,
+      available: !missingPages.has(o.pageNumber),
+      unavailableReason: missingPages.has(o.pageNumber) ? 'Screenshot not captured' : undefined,
+      bbox: { x: 10, y: 20, width: 120, height: 40, screenshotWidth: 1280, screenshotHeight: 720 },
+    }));
+
+    const heavyReport = {
+      ...baseReport,
+      coverage: { ...baseReport.coverage, pageSummaries },
+      occurrences,
+      visualEvidence,
+      occurrenceCounts: {
+        totalOccurrences: 589,
+        actionableOccurrences: 589,
+        failedOccurrences: 589,
+        needsReviewOccurrences: 0,
+        passedOccurrences: 0,
+        naOccurrences: 0,
+      },
+    } as unknown as UnifiedScanReport;
+
+    // Simulate ~90 KB crop images (589 * 90KB = ~53MB if unbounded) + ~150KB page previews + 1 oversized > 250KB image
+    const synthetic90KbJpeg = `data:image/jpeg;base64,${Buffer.alloc(66_000, 0xab).toString('base64')}`;
+    const synthetic150KbJpeg = `data:image/jpeg;base64,${Buffer.alloc(110_000, 0xcd).toString('base64')}`;
+    const oversized300KbJpeg = `data:image/jpeg;base64,${Buffer.alloc(225_000, 0xef).toString('base64')}`;
+
+    const screenshotDataUrls = new Map<string, string>();
+    for (let p = 1; p <= 31; p += 1) {
+      if (!missingPages.has(p)) {
+        screenshotDataUrls.set(`pages/${p}/screenshot.png`, synthetic150KbJpeg);
+      }
+    }
+    const targetCropDataUrls = new Map<string, string>();
+    occurrences.forEach((o, i) => {
+      if (!missingPages.has(o.pageNumber)) {
+        targetCropDataUrls.set(o.occurrenceId, i === 0 ? oversized300KbJpeg : synthetic90KbJpeg);
+      }
+    });
+
+    // Verify InlineEvidenceBudgetTracker rejects oversized single images & enforces total byte cap
+    const tracker = new InlineEvidenceBudgetTracker(200_000, 180_000);
+    expect(tracker.tryConsume(oversized300KbJpeg)).toBe(false);
+    expect(tracker.tryConsume(synthetic90KbJpeg)).toBe(true);
+    expect(tracker.tryConsume(synthetic90KbJpeg)).toBe(true);
+    expect(tracker.tryConsume(synthetic90KbJpeg)).toBe(false);
+
+    const execBudget = getPdfPayloadBudget('executive');
+    const techBudget = getPdfPayloadBudget('technical');
+
+    const variants = [
+      { locale: 'en' as const, profile: 'executive' as const, budget: execBudget, expectLandscape: true },
+      { locale: 'ar' as const, profile: 'executive' as const, budget: execBudget, expectLandscape: true },
+      { locale: 'en' as const, profile: 'technical' as const, budget: techBudget, expectLandscape: false },
+      { locale: 'ar' as const, profile: 'technical' as const, budget: techBudget, expectLandscape: false },
+    ];
+
+    for (const v of variants) {
+      const renderer = new PDFTemplateRenderer(heavyReport.scanId);
+      const data = buildUnifiedPdfTemplateData(heavyReport, {
+        locale: v.locale,
+        profile: v.profile,
+        reportContent: {
+          introduction: v.locale === 'ar' ? 'مقدمة التقرير' : 'Executive introduction',
+          executiveSummary: v.locale === 'ar' ? 'ملخص تنفيذي' : 'Executive summary',
+          keyFindings: v.locale === 'ar' ? 'أهم الملاحظات' : 'Key findings',
+        },
+        logoDataUrl: TINY_PNG,
+        poweredByLogoDataUrl: TINY_PNG,
+        screenshotDataUrls,
+        targetCropDataUrls,
+        evidenceBaseUrl: 'https://dashboard.example.com/scans/scan_1796451593674_1anqsf8',
+        includeScreenshots: true,
+      });
+
+      // All 589 findings must be preserved (and Executive preserves evidenceBaseUrl links)
+      expect(data.findingsBodyHtml).toContain('OCC-001');
+      expect(data.findingsBodyHtml).toContain('OCC-589');
+      if (v.profile === 'executive') {
+        expect(data.findingsBodyHtml).toContain('https://dashboard.example.com/scans/scan_1796451593674_1anqsf8');
+      }
+      // Inline evidence bytes must stay strictly within configured budget
+      const inlineBytes =
+        (data.payloadBudgetMeta?.cropBytes ?? 0) + (data.payloadBudgetMeta?.fullPagePreviewBytes ?? 0);
+      expect(inlineBytes).toBeLessThanOrEqual(v.budget.maxInlineEvidenceBytes);
+      expect(data.payloadBudgetMeta?.omittedInlineImages).toBeGreaterThan(0);
+
+      const pdfBuffer = await renderer.renderToPDF(data, { profile: v.profile });
+      await renderer.close();
+
+      const doc = await PDFDocument.load(pdfBuffer);
+      const page0 = doc.getPage(0).getSize();
+      console.log(
+        '[31P-589F-PDF]',
+        JSON.stringify({
+          locale: v.locale,
+          profile: v.profile,
+          pages: doc.getPageCount(),
+          width: Math.round(page0.width),
+          height: Math.round(page0.height),
+          pdfBytes: pdfBuffer.length,
+          ...data.payloadBudgetMeta,
+        })
+      );
+      if (v.expectLandscape) {
+        expect(page0.width).toBeGreaterThan(page0.height);
+      } else {
+        expect(page0.height).toBeGreaterThan(page0.width);
+      }
+    }
+  }, 120_000);
 });

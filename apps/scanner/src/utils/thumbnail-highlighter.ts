@@ -92,12 +92,20 @@ export async function renderHighlightedThumbnails(
   return results;
 }
 
+export interface CompactPagePreviewRequest {
+  key: string;
+  imageBuffer: Buffer;
+  format: 'png' | 'jpeg';
+}
+
 /**
- * Render readable target close-up crops (520x240 PNG) centered around each occurrence's
- * bounding box with a crisp red highlight rectangle, for Profile B Complete Technical PDFs.
+ * Render readable target close-up crops (520x240 JPEG) centered around each occurrence's
+ * bounding box with a crisp red highlight rectangle.
+ * Groups requests by source imageBuffer so only one full-page base64 data URL is held in memory at a time.
  */
 export async function renderTargetCropThumbnails(
-  requests: ThumbnailHighlightRequest[]
+  requests: ThumbnailHighlightRequest[],
+  options?: { maxSingleImageBytes?: number }
 ): Promise<Map<string, Buffer>> {
   const results = new Map<string, Buffer>();
   if (requests.length === 0) return results;
@@ -107,6 +115,18 @@ export async function renderTargetCropThumbnails(
 
   const outW = 520;
   const outH = 240;
+  const maxBytes = options?.maxSingleImageBytes ?? 180 * 1024;
+
+  // Group by source imageBuffer reference so we only keep ONE full-page base64 string in memory at a time
+  const grouped = new Map<Buffer, ThumbnailHighlightRequest[]>();
+  for (const req of validReqs) {
+    const list = grouped.get(req.imageBuffer);
+    if (list) {
+      list.push(req);
+    } else {
+      grouped.set(req.imageBuffer, [req]);
+    }
+  }
 
   try {
     await pdfBrowserManager.withIsolatedPage(
@@ -118,65 +138,122 @@ export async function renderTargetCropThumbnails(
         blockExternalNetwork: true,
       },
       async (page) => {
-        const dataUrlCache = new Map<Buffer, string>();
-        for (const req of validReqs) {
-          const bbox = req.bbox!;
-          const baseW = req.width || bbox.screenshotWidth || 1280;
-          const baseH = req.height || bbox.screenshotHeight || 720;
+        for (const [imageBuffer, groupReqs] of grouped.entries()) {
+          const mime = groupReqs[0].format === 'jpeg' ? 'image/jpeg' : 'image/png';
+          let dataUrl: string | null = `data:${mime};base64,${imageBuffer.toString('base64')}`;
 
-          let dataUrl = dataUrlCache.get(req.imageBuffer);
-          if (!dataUrl) {
-            const mime = req.format === 'jpeg' ? 'image/jpeg' : 'image/png';
-            dataUrl = `data:${mime};base64,${req.imageBuffer.toString('base64')}`;
-            dataUrlCache.set(req.imageBuffer, dataUrl);
+          for (const req of groupReqs) {
+            const bbox = req.bbox!;
+            const baseW = req.width || bbox.screenshotWidth || 1280;
+            const baseH = req.height || bbox.screenshotHeight || 720;
+
+            const cropW = Math.min(baseW, Math.max(bbox.width + 200, outW));
+            const cropH = Math.min(baseH, Math.max(bbox.height + 120, outH));
+            const centerX = bbox.x + bbox.width / 2;
+            const centerY = bbox.y + bbox.height / 2;
+            const cropX = Math.max(0, Math.min(baseW - cropW, centerX - cropW / 2));
+            const cropY = Math.max(0, Math.min(baseH - cropH, centerY - cropH / 2));
+
+            const scale = Math.min(outW / cropW, outH / cropH);
+            const dispW = cropW * scale;
+            const dispH = cropH * scale;
+            const offsetX = (outW - dispW) / 2;
+            const offsetY = (outH - dispH) / 2;
+
+            const imgLeft = offsetX - cropX * scale;
+            const imgTop = offsetY - cropY * scale;
+            const imgW = baseW * scale;
+            const imgH = baseH * scale;
+
+            const boxLeft = offsetX + (bbox.x - cropX) * scale;
+            const boxTop = offsetY + (bbox.y - cropY) * scale;
+            const boxW = Math.max(8, bbox.width * scale);
+            const boxH = Math.max(8, bbox.height * scale);
+
+            try {
+              await page.setContent(
+                `<!DOCTYPE html>
+                <html>
+                  <body style="margin:0;padding:0;background:#f8fafc;width:${outW}px;height:${outH}px;overflow:hidden;position:relative;">
+                    <img src="${dataUrl}" style="position:absolute;left:${imgLeft.toFixed(2)}px;top:${imgTop.toFixed(2)}px;width:${imgW.toFixed(2)}px;height:${imgH.toFixed(2)}px;max-width:none;" />
+                    <div style="position:absolute;left:${boxLeft.toFixed(2)}px;top:${boxTop.toFixed(2)}px;width:${boxW.toFixed(2)}px;height:${boxH.toFixed(2)}px;border:3px solid #dc2626;background:rgba(220,38,38,0.14);box-sizing:border-box;"></div>
+                  </body>
+                </html>`,
+                { waitUntil: 'domcontentloaded' }
+              );
+
+              const jpgBuf = Buffer.from(await page.screenshot({ type: 'jpeg', quality: 78 }));
+              if (jpgBuf.length <= maxBytes) {
+                results.set(req.key, jpgBuf);
+              }
+            } catch {
+              // Skip failed individual crop without aborting the entire batch
+            }
           }
 
-          // Compute close-up crop window around target with comfortable context
-          const cropW = Math.min(baseW, Math.max(bbox.width + 200, outW));
-          const cropH = Math.min(baseH, Math.max(bbox.height + 120, outH));
-          const centerX = bbox.x + bbox.width / 2;
-          const centerY = bbox.y + bbox.height / 2;
-          const cropX = Math.max(0, Math.min(baseW - cropW, centerX - cropW / 2));
-          const cropY = Math.max(0, Math.min(baseH - cropH, centerY - cropH / 2));
-
-          const scale = Math.min(outW / cropW, outH / cropH);
-          const dispW = cropW * scale;
-          const dispH = cropH * scale;
-          const offsetX = (outW - dispW) / 2;
-          const offsetY = (outH - dispH) / 2;
-
-          const imgLeft = offsetX - cropX * scale;
-          const imgTop = offsetY - cropY * scale;
-          const imgW = baseW * scale;
-          const imgH = baseH * scale;
-
-          const boxLeft = offsetX + (bbox.x - cropX) * scale;
-          const boxTop = offsetY + (bbox.y - cropY) * scale;
-          const boxW = Math.max(8, bbox.width * scale);
-          const boxH = Math.max(8, bbox.height * scale);
-
-          try {
-            await page.setContent(
-              `<!DOCTYPE html>
-              <html>
-                <body style="margin:0;padding:0;background:#f8fafc;width:${outW}px;height:${outH}px;overflow:hidden;position:relative;">
-                  <img src="${dataUrl}" style="position:absolute;left:${imgLeft.toFixed(2)}px;top:${imgTop.toFixed(2)}px;width:${imgW.toFixed(2)}px;height:${imgH.toFixed(2)}px;max-width:none;" />
-                  <div style="position:absolute;left:${boxLeft.toFixed(2)}px;top:${boxTop.toFixed(2)}px;width:${boxW.toFixed(2)}px;height:${boxH.toFixed(2)}px;border:3px solid #dc2626;background:rgba(220,38,38,0.14);box-sizing:border-box;"></div>
-                </body>
-              </html>`,
-              { waitUntil: 'domcontentloaded' }
-            );
-
-            const jpgBuf = await page.screenshot({ type: 'jpeg', quality: 82 });
-            results.set(req.key, Buffer.from(jpgBuf));
-          } catch {
-            // Skip failed individual crop without aborting the entire batch
-          }
+          // Release page base64 string before moving to next page
+          dataUrl = null;
         }
       }
     );
   } catch {
     // Fallback gracefully without crashing export
+  }
+
+  return results;
+}
+
+/**
+ * Render compact resized JPEG page previews (480x270) so PDFs never embed raw multi-MB full-page PNGs.
+ */
+export async function renderCompactPagePreviews(
+  requests: CompactPagePreviewRequest[],
+  options?: { maxSingleImageBytes?: number }
+): Promise<Map<string, Buffer>> {
+  const results = new Map<string, Buffer>();
+  if (requests.length === 0) return results;
+
+  const outW = 480;
+  const outH = 270;
+  const maxBytes = options?.maxSingleImageBytes ?? 220 * 1024;
+
+  try {
+    await pdfBrowserManager.withIsolatedPage(
+      {
+        renderRequestId: `prev_${randomUUID().slice(0, 8)}`,
+        profile: 'thumbnail',
+        viewport: { width: outW, height: outH },
+        timeoutMs: 60_000,
+        blockExternalNetwork: true,
+      },
+      async (page) => {
+        for (const req of requests) {
+          const mime = req.format === 'jpeg' ? 'image/jpeg' : 'image/png';
+          let dataUrl: string | null = `data:${mime};base64,${req.imageBuffer.toString('base64')}`;
+          try {
+            await page.setContent(
+              `<!DOCTYPE html>
+              <html>
+                <body style="margin:0;padding:0;background:#f8fafc;width:${outW}px;height:${outH}px;overflow:hidden;">
+                  <img src="${dataUrl}" style="display:block;width:${outW}px;height:${outH}px;object-fit:contain;" />
+                </body>
+              </html>`,
+              { waitUntil: 'domcontentloaded' }
+            );
+            const jpgBuf = Buffer.from(await page.screenshot({ type: 'jpeg', quality: 74 }));
+            if (jpgBuf.length <= maxBytes) {
+              results.set(req.key, jpgBuf);
+            }
+          } catch {
+            // Skip failed preview
+          } finally {
+            dataUrl = null;
+          }
+        }
+      }
+    );
+  } catch {
+    // Fallback gracefully
   }
 
   return results;
