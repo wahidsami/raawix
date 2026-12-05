@@ -7,6 +7,7 @@
     "dev": "tsx watch src/index.ts",
     "build": "tsc -b && node ./scripts/copy-static-assets.mjs",
     "type-check": "tsc -b --noEmit",
+    "type-check:tests": "tsc -p tsconfig.test.json --noEmit",
     "lint": "eslint src --ext .ts",
     "start": "node dist/index.js",
     "test": "vitest",

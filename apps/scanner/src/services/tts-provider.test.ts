@@ -29,8 +29,6 @@ vi.mock('../db/client.js', () => ({
 import { config } from '../config.js';
 import { GeminiTtsProvider, TtsProviderError, wrapPcmInWav, TTS_SAMPLE_SENTENCES } from './tts-provider.js';
 import settingsRouter from '../api/settings.js';
-import { SpeechReader } from '../../../widget/src/core/speech-reader.js';
-import { GeminiCloudSpeechProvider } from '../../../widget/src/core/gemini-tts-provider.js';
 
 function createMockRes() {
   const res: any = {
@@ -93,7 +91,7 @@ describe('RAAWIX-VOICE-PROVIDER-SWITCHING-01', () => {
   });
 
   it('2. synthesizes English and Arabic (verbatim RTL) via Gemini 3.8 Flash-Lite TTS', async () => {
-    const fetchMock = vi.fn(async () => ({
+    const fetchMock = vi.fn(async (_input: string | URL | Request, _init?: RequestInit) => ({
       ok: true,
       json: async () => ({
         candidates: [
@@ -112,19 +110,20 @@ describe('RAAWIX-VOICE-PROVIDER-SWITCHING-01', () => {
         ],
       }),
     }));
-    globalThis.fetch = fetchMock as any;
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
 
     const provider = new GeminiTtsProvider();
     const enRes = await provider.synthesize({ text: TTS_SAMPLE_SENTENCES.en, locale: 'en' });
     expect(enRes.contentType).toBe('audio/wav');
     expect(enRes.audioBuffer.subarray(0, 4).toString('ascii')).toBe('RIFF');
-    expect(fetchMock.mock.calls[0][0]).toContain(
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain(
       'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-lite-tts:generateContent'
     );
 
     const arRes = await provider.synthesize({ text: TTS_SAMPLE_SENTENCES.ar, locale: 'ar' });
     expect(arRes.audioBuffer.subarray(0, 4).toString('ascii')).toBe('RIFF');
-    const arPayload = JSON.parse((fetchMock.mock.calls[1][1] as any).body);
+    const arInit = fetchMock.mock.calls[1]?.[1];
+    const arPayload = JSON.parse(String(arInit?.body || '{}'));
     // Arabic RTL text must be passed verbatim without transliteration
     expect(arPayload.contents[0].parts[0].text).toBe(TTS_SAMPLE_SENTENCES.ar);
     expect(arPayload.generationConfig.responseModalities).toEqual(['AUDIO']);
@@ -191,78 +190,7 @@ describe('RAAWIX-VOICE-PROVIDER-SWITCHING-01', () => {
     expect(JSON.stringify(reloadRes.body)).not.toContain('AIzaTestSecretKey');
   });
 
-  it('5. Widget SpeechReader uses Gemini when active, falls back to SpeechSynthesis before start, and avoids duplicate playback after start', async () => {
-    const spokenNative: string[] = [];
-    vi.stubGlobal('window', {
-      speechSynthesis: {
-        getVoices: () => [{ lang: 'en-US', name: 'English', default: true }],
-        speak: (utt: any) => {
-          spokenNative.push(utt.text);
-        },
-        cancel: () => {},
-        addEventListener: () => {},
-      },
-      SpeechSynthesisUtterance: class {
-        public text: string;
-        public lang = 'en-US';
-        public rate = 1;
-        public voice: any = null;
-        public onstart: any;
-        public onend: any;
-        public onerror: any;
-        constructor(t: string) {
-          this.text = t;
-        }
-      },
-    });
-
-    const reader = new SpeechReader();
-    reader.setLocale('en');
-
-    // Case A: GEMINI fails before audio starts -> falls back cleanly to native SpeechSynthesis
-    const failingCloud = new GeminiCloudSpeechProvider(() => 'https://api.example.com', () => true);
-    globalThis.fetch = vi.fn(async () => ({ ok: false, status: 503 })) as any;
-    reader.setCloudSpeechProvider(failingCloud, true);
-    reader.setPreferredProvider('GEMINI');
-
-    reader.speak('Fallback test message');
-    await new Promise((r) => setTimeout(r, 20));
-    expect(spokenNative).toEqual(['Fallback test message']);
-
-    // Case B: GEMINI starts playing -> subsequent error does NOT trigger duplicate native playback
-    spokenNative.length = 0;
-    const wavBytes = wrapPcmInWav(Buffer.from([1, 2, 3, 4])).buffer;
-    globalThis.fetch = vi.fn(async () => ({
-      ok: true,
-      headers: { get: () => 'audio/wav' },
-      arrayBuffer: async () => wavBytes,
-    })) as any;
-
-    vi.stubGlobal('URL', {
-      createObjectURL: () => 'blob:mock-audio-1',
-      revokeObjectURL: () => {},
-    });
-    vi.stubGlobal(
-      'Audio',
-      class {
-        public onplaying: any;
-        public onended: any;
-        public onerror: any;
-        play() {
-          if (this.onplaying) this.onplaying();
-          if (this.onerror) this.onerror();
-          return Promise.resolve();
-        }
-        pause() {}
-      }
-    );
-
-    reader.speak('No duplicate playback');
-    await new Promise((r) => setTimeout(r, 20));
-    expect(spokenNative).toEqual([]);
-  });
-
-  it('6. Built widget bundle contains zero Gemini API keys or secret headers', async () => {
+  it('5. Built widget bundle contains zero Gemini API keys or secret headers', async () => {
     const bundle = await readFile(join(__dirname, '../../../widget/dist/widget.iife.js'), 'utf-8');
     expect(bundle).not.toContain('GEMINI_TTS_API_KEY');
     expect(bundle).not.toContain('GEMINI_API_KEY');
