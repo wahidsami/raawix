@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Resend } from 'resend';
@@ -64,6 +64,34 @@ export interface AuditActor {
 }
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+// Conservative 23h window within Resend's 24h Idempotency-Key retention period
+export const RESEND_IDEMPOTENCY_WINDOW_MS = 23 * 60 * 60 * 1000;
+
+function getTokenEncryptionKey(): Buffer {
+  const material = config.jwtSecret || config.apiKey || 'basir-public-token-encryption-fallback';
+  return createHash('sha256').update(material).digest();
+}
+
+export function encryptDownloadToken(token: string): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', getTokenEncryptionKey(), iv);
+  const encrypted = Buffer.concat([cipher.update(token, 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `${iv.toString('hex')}:${tag.toString('hex')}:${encrypted.toString('hex')}`;
+}
+
+export function decryptDownloadToken(payload: string): string | null {
+  try {
+    const [ivHex, tagHex, dataHex] = payload.split(':');
+    if (!ivHex || !tagHex || !dataHex) return null;
+    const decipher = createDecipheriv('aes-256-gcm', getTokenEncryptionKey(), Buffer.from(ivHex, 'hex'));
+    decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
+    const decrypted = Buffer.concat([decipher.update(Buffer.from(dataHex, 'hex')), decipher.final()]);
+    return decrypted.toString('utf8');
+  } catch {
+    return null;
+  }
+}
 
 function hashValue(val: string): string {
   return createHash('sha256').update(val).digest('hex');
@@ -527,11 +555,13 @@ export class PublicAssessmentService {
   async deliverReportEmail(
     requestId: string,
     actor: AuditActor,
-    isManualResend: boolean
+    isManualResend: boolean,
+    options?: { nowMs?: number }
   ): Promise<{ resendMessageId: string | null; status: string }> {
     const prisma = await getPrismaClient();
     if (!prisma) throw new PublicAssessmentError(503, 'Database not available');
 
+    const nowMs = options?.nowMs ?? Date.now();
     const request = await prisma.publicAssessmentRequest.findUnique({
       where: { id: requestId },
     });
@@ -554,6 +584,42 @@ export class PublicAssessmentService {
       );
     }
 
+    if (!isManualResend && request.emailStatus === 'RECONCILIATION_REQUIRED') {
+      return { resendMessageId: request.resendMessageId, status: 'RECONCILIATION_REQUIRED' };
+    }
+
+    const existingKeyCreatedAtMs = request.emailIdempotencyCreatedAt
+      ? new Date(request.emailIdempotencyCreatedAt).getTime()
+      : null;
+    const withinIdempotencyWindow =
+      Boolean(request.emailIdempotencyKey) &&
+      existingKeyCreatedAtMs !== null &&
+      nowMs - existingKeyCreatedAtMs <= RESEND_IDEMPOTENCY_WINDOW_MS;
+
+    // 24-hour expiry policy: if previous attempt is stuck in SENDING and provider retention window expired,
+    // transition to RECONCILIATION_REQUIRED rather than blindly sending a potentially duplicate email.
+    if (!isManualResend && request.emailStatus === 'SENDING' && request.emailIdempotencyKey && !withinIdempotencyWindow) {
+      const msg =
+        'Previous delivery status uncertain after Resend 24-hour idempotency window expired. Manual staff reconciliation required.';
+      await prisma.publicAssessmentRequest.updateMany({
+        where: { id: request.id, emailStatus: 'SENDING' },
+        data: {
+          emailStatus: 'RECONCILIATION_REQUIRED',
+          emailError: msg,
+        },
+      });
+      await this.appendAuditEvent(
+        request.id,
+        'EMAIL_RECONCILIATION_REQUIRED',
+        { actorType: 'SYSTEM', actorLabel: 'System' },
+        {
+          previousIdempotencyKey: request.emailIdempotencyKey,
+          emailIdempotencyCreatedAt: request.emailIdempotencyCreatedAt,
+        }
+      );
+      return { resendMessageId: request.resendMessageId, status: 'RECONCILIATION_REQUIRED' };
+    }
+
     if (isManualResend) {
       await this.appendAuditEvent(request.id, 'MANUAL_RESEND_REQUESTED', actor, {
         recipient: request.email,
@@ -562,11 +628,11 @@ export class PublicAssessmentService {
 
     if (!config.resendApiKey) {
       const msg = 'RESEND_API_KEY is not configured on the server.';
-      await prisma.publicAssessmentRequest.update({
-        where: { id: request.id },
+      await prisma.publicAssessmentRequest.updateMany({
+        where: { id: request.id, emailStatus: { notIn: ['DELIVERED', 'BOUNCED'] } },
         data: {
           emailStatus: 'FAILED',
-          emailFailedAt: new Date(),
+          emailFailedAt: new Date(nowMs),
           emailError: msg,
         },
       });
@@ -581,22 +647,70 @@ export class PublicAssessmentService {
     const totalAttachmentBytes = pdfBuffer.length + excelBuffer.length;
     const useExpiringLinks = totalAttachmentBytes > config.publicAssessment.maxAttachmentBytes;
 
+    // Resolve stable or new idempotency key & download token BEFORE calling Resend
+    const reuseAutomaticAttempt = !isManualResend && withinIdempotencyWindow;
+    const activeAttempt = reuseAutomaticAttempt
+      ? Math.max(1, request.emailDeliveryAttempt || 1)
+      : (request.emailDeliveryAttempt || 0) + 1;
+    const activeIdempotencyKey = reuseAutomaticAttempt
+      ? request.emailIdempotencyKey!
+      : `basir-pub-${request.id}-att-${activeAttempt}-${randomBytes(4).toString('hex')}`;
+    const activeKeyCreatedAt = reuseAutomaticAttempt
+      ? new Date(request.emailIdempotencyCreatedAt)
+      : new Date(nowMs);
+
     let downloadToken: string | null = null;
+    let tokenPatch: Record<string, unknown> = {};
     if (useExpiringLinks) {
-      downloadToken = randomBytes(32).toString('hex');
-      await prisma.publicAssessmentRequest.update({
-        where: { id: request.id },
-        data: {
+      const existingToken =
+        !isManualResend &&
+        request.downloadTokenEncrypted &&
+        request.downloadTokenExpiresAt &&
+        new Date(request.downloadTokenExpiresAt).getTime() > nowMs
+          ? decryptDownloadToken(request.downloadTokenEncrypted)
+          : null;
+
+      if (existingToken) {
+        downloadToken = existingToken;
+      } else {
+        downloadToken = randomBytes(32).toString('hex');
+        tokenPatch = {
           downloadTokenHash: hashValue(downloadToken),
-          downloadTokenExpiresAt: new Date(Date.now() + config.publicAssessment.downloadTokenTtlMs),
-        },
-      });
+          downloadTokenEncrypted: encryptDownloadToken(downloadToken),
+          downloadTokenExpiresAt: new Date(nowMs + config.publicAssessment.downloadTokenTtlMs),
+        };
+      }
     }
 
-    await prisma.publicAssessmentRequest.update({
-      where: { id: request.id },
-      data: { emailStatus: 'SENDING', emailError: null },
+    // Atomic conditional claim prevents concurrent workers from starting conflicting sends
+    const claimResult = await prisma.publicAssessmentRequest.updateMany({
+      where: {
+        id: request.id,
+        emailStatus: {
+          notIn: isManualResend
+            ? ['BOUNCED']
+            : ['ACCEPTED', 'DELIVERED', 'BOUNCED', 'RECONCILIATION_REQUIRED'],
+        },
+        ...(request.emailIdempotencyKey
+          ? { emailIdempotencyKey: request.emailIdempotencyKey }
+          : { emailIdempotencyKey: null }),
+      },
+      data: {
+        emailStatus: 'SENDING',
+        emailIdempotencyKey: activeIdempotencyKey,
+        emailIdempotencyCreatedAt: activeKeyCreatedAt,
+        emailDeliveryAttempt: activeAttempt,
+        emailError: null,
+        ...tokenPatch,
+      },
     });
+
+    if (claimResult.count === 0) {
+      throw new PublicAssessmentError(
+        409,
+        'Email delivery state changed concurrently; skipping duplicate send.'
+      );
+    }
 
     const isArabic = request.locale === 'ar';
     const subject = isArabic
@@ -649,50 +763,55 @@ export class PublicAssessmentService {
 
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
-        const result = await resend.emails.send({
-          from: config.resendFromEmail,
-          to: request.email,
-          subject,
-          html,
-          ...(useExpiringLinks
-            ? {}
-            : {
-                attachments: [
-                  {
-                    filename: `basir-assessment-${request.requestCode}.pdf`,
-                    content: pdfBuffer,
-                  },
-                  {
-                    filename: `basir-assessment-${request.requestCode}.xlsx`,
-                    content: excelBuffer,
-                  },
-                ],
-              }),
-        });
+        const result = await resend.emails.send(
+          {
+            from: config.resendFromEmail,
+            to: request.email,
+            subject,
+            html,
+            ...(useExpiringLinks
+              ? {}
+              : {
+                  attachments: [
+                    {
+                      filename: `basir-assessment-${request.requestCode}.pdf`,
+                      content: pdfBuffer,
+                    },
+                    {
+                      filename: `basir-assessment-${request.requestCode}.xlsx`,
+                      content: excelBuffer,
+                    },
+                  ],
+                }),
+          },
+          { idempotencyKey: activeIdempotencyKey }
+        );
 
         if ((result as any)?.error) {
           throw new Error((result as any).error.message || 'Resend API returned an error');
         }
 
         const messageId = (result as any)?.data?.id || (result as any)?.id || null;
-        await prisma.publicAssessmentRequest.update({
-          where: { id: request.id },
+        await prisma.publicAssessmentRequest.updateMany({
+          where: { id: request.id, emailStatus: { notIn: ['DELIVERED', 'BOUNCED'] } },
           data: {
             emailStatus: 'ACCEPTED',
             resendMessageId: messageId,
-            emailSentAt: new Date(),
+            emailSentAt: new Date(nowMs),
             emailError: null,
             resendAttemptCount: { increment: 1 },
-            lastResendAt: isManualResend ? new Date() : request.lastResendAt,
+            lastResendAt: isManualResend ? new Date(nowMs) : request.lastResendAt,
           },
         });
 
         await this.appendAuditEvent(
           request.id,
           'EMAIL_SUBMITTED',
-          { actorType: 'SYSTEM', actorLabel: 'System' },
+          actor,
           {
             resendMessageId: messageId,
+            idempotencyKey: activeIdempotencyKey,
+            deliveryAttempt: activeAttempt,
             recipient: request.email,
             deliveryMode: useExpiringLinks ? 'expiring_links' : 'attachments',
             attempt,
@@ -708,22 +827,27 @@ export class PublicAssessmentService {
       }
     }
 
-    await prisma.publicAssessmentRequest.update({
-      where: { id: request.id },
+    await prisma.publicAssessmentRequest.updateMany({
+      where: { id: request.id, emailStatus: { notIn: ['DELIVERED', 'BOUNCED'] } },
       data: {
         emailStatus: 'FAILED',
-        emailFailedAt: new Date(),
+        emailFailedAt: new Date(nowMs),
         emailError: lastError,
         resendAttemptCount: { increment: 1 },
-        lastResendAt: isManualResend ? new Date() : request.lastResendAt,
+        lastResendAt: isManualResend ? new Date(nowMs) : request.lastResendAt,
       },
     });
 
     await this.appendAuditEvent(
       request.id,
       'EMAIL_FAILED',
-      { actorType: 'SYSTEM', actorLabel: 'System' },
-      { error: lastError, attempts: maxAttempts }
+      actor,
+      {
+        error: lastError,
+        attempts: maxAttempts,
+        idempotencyKey: activeIdempotencyKey,
+        deliveryAttempt: activeAttempt,
+      }
     );
 
     throw new PublicAssessmentError(502, lastError || 'Failed to send email via Resend');

@@ -58,6 +58,7 @@ enum EmailDeliveryStatus {
   FAILED
   BOUNCED
   RETRY_REQUESTED
+  RECONCILIATION_REQUIRED
 
   @@schema("public")
 }
@@ -440,6 +441,7 @@ model PublicAssessmentRequest {
   id                     String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   requestCode            String                 @unique
   downloadTokenHash      String?                @unique
+  downloadTokenEncrypted String?
   downloadTokenExpiresAt DateTime?
   fullName               String
   email                  String
@@ -465,8 +467,11 @@ model PublicAssessmentRequest {
   excelSizeBytes         Int?
   excelGeneratedAt       DateTime?
   excelError             String?
-  emailStatus            EmailDeliveryStatus    @default(PENDING)
-  resendMessageId        String?
+  emailStatus               EmailDeliveryStatus    @default(PENDING)
+  emailIdempotencyKey       String?                @unique
+  emailIdempotencyCreatedAt DateTime?
+  emailDeliveryAttempt      Int                    @default(0)
+  resendMessageId           String?
   emailSentAt            DateTime?
   emailDeliveredAt       DateTime?
   emailFailedAt          DateTime?
