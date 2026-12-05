@@ -91,6 +91,13 @@ export interface ConfidenceSummary {
   actionIntents: { high: number; medium: number; low: number };
 }
 
+export type TtsProviderType = 'CURRENT' | 'GEMINI';
+
+export interface WidgetVoiceConfig {
+  ttsProvider: TtsProviderType;
+  geminiAvailable: boolean;
+}
+
 export interface PagePackageResponse {
   siteId?: string | null;
   entityId?: string | null;
@@ -106,6 +113,7 @@ export interface PagePackageResponse {
   confidenceSummary?: ConfidenceSummary | null;
   guidance?: GuidanceData | null;
   issuesSummary?: { total: number; critical: number; important: number };
+  voiceConfig?: WidgetVoiceConfig | null;
   scanTimestamp?: string | null;
 }
 

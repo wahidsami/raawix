@@ -126,6 +126,13 @@ export const config = {
     maxDelayMs: parseInt(process.env.GEMINI_MAX_DELAY_MS || '5000', 10), // Max single backoff delay
     maxRetryBudgetMs: parseInt(process.env.GEMINI_MAX_RETRY_BUDGET_MS || '10000', 10), // Max total backoff time per scan
   },
+  tts: {
+    geminiApiKey: (process.env.GEMINI_TTS_API_KEY || process.env.GEMINI_API_KEY || '').trim(),
+    geminiModel: (process.env.GEMINI_TTS_MODEL || 'gemini-3.8-flash-lite-tts').trim(),
+    geminiVoice: (process.env.GEMINI_TTS_VOICE || 'Kore').trim(),
+    timeoutMs: parseInt(process.env.GEMINI_TTS_TIMEOUT_MS || '12000', 10),
+    maxChars: parseInt(process.env.GEMINI_TTS_MAX_CHARS || '2000', 10),
+  },
   agent: {
     enabled: process.env.AGENT_ENABLED !== 'false', // Default enabled
     maxSteps: parseInt(process.env.AGENT_MAX_STEPS || '50', 10),

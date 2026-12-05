@@ -1016,15 +1016,23 @@ app.get('/api/widget/config', async (req, res) => {
       translation: GeminiTranslator.isEnabled(),
     };
 
-    const config = {
+    const { getScannerSettings } = await import('./config/scanner-settings.js');
+    const { geminiTtsProvider } = await import('./services/tts-provider.js');
+    const scannerSettings = await getScannerSettings();
+
+    const widgetConfig = {
       scanId,
       domain,
       language: (req.query.lang as string) || 'en',
       featureFlags,
+      voiceConfig: {
+        ttsProvider: scannerSettings.ttsProvider,
+        geminiAvailable: geminiTtsProvider.isConfigured(),
+      },
       apiUrl: `${req.protocol}://${req.get('host')}`,
     };
 
-    res.json(config);
+    res.json(widgetConfig);
   } catch (error) {
     console.error('Error fetching widget config:', error);
     res.status(500).json({ error: 'Failed to fetch widget config' });
@@ -1542,6 +1550,10 @@ app.get('/api/widget/page-package', async (req, res) => {
         })
       : null;
 
+    const { getScannerSettings } = await import('./config/scanner-settings.js');
+    const { geminiTtsProvider } = await import('./services/tts-provider.js');
+    const scannerSettings = await getScannerSettings();
+
     // Build response (when provenance is unverified, return unavailable map state rather than historical data)
     const response: any = {
       siteId: pageVersion?.siteId || null,
@@ -1564,6 +1576,10 @@ app.get('/api/widget/page-package', async (req, res) => {
         keyActions: guidance.keyActions,
       } : null,
       issuesSummary,
+      voiceConfig: {
+        ttsProvider: scannerSettings.ttsProvider,
+        geminiAvailable: geminiTtsProvider.isConfigured(),
+      },
       scanTimestamp: latestScan?.completedAt?.toISOString() || guidance?.scanTimestamp || null,
     };
 
@@ -1571,6 +1587,49 @@ app.get('/api/widget/page-package', async (req, res) => {
   } catch (error) {
     console.error('Error fetching page package:', error);
     res.status(500).json({ error: 'Failed to fetch page package' });
+  }
+});
+
+// POST /api/widget/tts - Server-side Gemini TTS synthesis for the widget (when GEMINI is active)
+const widgetTtsSchema = z.object({
+  text: z.string().min(1).max(2000),
+  locale: z.enum(['en', 'ar']).default('en'),
+});
+
+app.post('/api/widget/tts', conversationalLimiter, async (req, res) => {
+  try {
+    const parsed = widgetTtsSchema.parse(req.body);
+    const { getScannerSettings } = await import('./config/scanner-settings.js');
+    const { geminiTtsProvider, TtsProviderError } = await import('./services/tts-provider.js');
+
+    const settings = await getScannerSettings();
+    if (settings.ttsProvider !== 'GEMINI') {
+      return res.status(409).json({
+        error: 'Gemini TTS is not the active voice provider.',
+        fallback: 'CURRENT',
+      });
+    }
+
+    try {
+      const result = await geminiTtsProvider.synthesize({
+        text: parsed.text,
+        locale: parsed.locale,
+      });
+      res.setHeader('Content-Type', result.contentType);
+      res.setHeader('Content-Length', result.audioBuffer.length.toString());
+      res.setHeader('Cache-Control', 'no-store');
+      return res.send(result.audioBuffer);
+    } catch (err) {
+      if (err instanceof TtsProviderError) {
+        return res.status(err.statusCode).json({ error: err.message, fallback: 'CURRENT' });
+      }
+      throw err;
+    }
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({ error: 'Invalid TTS request', details: error.errors });
+    }
+    return res.status(503).json({ error: 'TTS service unavailable', fallback: 'CURRENT' });
   }
 });
 

@@ -19,6 +19,7 @@ import { LauncherComponent } from '../components/launcher';
 import { PanelComponent } from '../components/panel';
 import { LiveAnnouncerComponent } from '../components/live-announcer';
 import { SpeechReader } from './speech-reader';
+import { GeminiCloudSpeechProvider } from './gemini-tts-provider';
 import { ReadingFocusOverlay } from '../components/reading-focus-overlay';
 import { ReadingStripComponent } from '../components/reading-strip';
 import { GuidedFormAssistant } from '../components/guided-form-assistant';
@@ -207,8 +208,18 @@ export class RaawiAccessibilityWidget extends HTMLElement {
     // 7b. Initialize Reading Strip Component (Phase 2C)
     this.readingStrip = new ReadingStripComponent(this.state, this.i18n, this.shadow);
 
+    // Wire Gemini Cloud TTS provider (activated dynamically only when backend voiceConfig selects GEMINI)
+    const geminiProvider = new GeminiCloudSpeechProvider(
+      () => this.apiClient.getApiUrl(),
+      () => this.geminiAvailableFromBackend
+    );
+    this.speechReader.setCloudSpeechProvider(geminiProvider, true);
+
     // Wire MapApiClient changes to remediator
     this.apiClient.subscribe((status, data) => {
+      if (data?.voiceConfig) {
+        this.applyVoiceConfig(data.voiceConfig);
+      }
       if ((status === 'ready' || status === 'unknown') && data?.assistiveMap) {
         this.remediator.setAssistiveMap(data.assistiveMap);
         this.domObserver.setAssistiveMap(data.assistiveMap);
@@ -298,6 +309,18 @@ export class RaawiAccessibilityWidget extends HTMLElement {
     });
   }
 
+  private geminiAvailableFromBackend = false;
+
+  private applyVoiceConfig(voiceConfig?: { ttsProvider?: 'CURRENT' | 'GEMINI'; geminiAvailable?: boolean } | null): void {
+    if (!voiceConfig) return;
+    this.geminiAvailableFromBackend = Boolean(voiceConfig.geminiAvailable);
+    if (voiceConfig.ttsProvider === 'GEMINI' && this.geminiAvailableFromBackend) {
+      this.speechReader.setPreferredProvider('GEMINI');
+    } else {
+      this.speechReader.setPreferredProvider('CURRENT');
+    }
+  }
+
   public connectedCallback(): void {
     document.addEventListener('keydown', this.onDocumentKeyDown, true);
     document.addEventListener('focusin', this.onDocumentFocusIn, true);
@@ -308,9 +331,26 @@ export class RaawiAccessibilityWidget extends HTMLElement {
     }
     this.telemetry.dispatch('session_start');
     this.telemetry.dispatch('page_view');
-    this.apiClient.fetchPagePackage().catch(() => {
-      // Graceful error fallback
-    });
+    this.apiClient
+      .fetchPagePackage()
+      .then((pkg) => {
+        if (!pkg?.voiceConfig) {
+          const base = this.apiClient.getApiUrl().replace(/\/+$/, '');
+          if (base) {
+            fetch(`${base}/api/widget/config`)
+              .then((r) => (r.ok ? r.json() : null))
+              .then((cfg) => {
+                if (cfg?.voiceConfig) {
+                  this.applyVoiceConfig(cfg.voiceConfig);
+                }
+              })
+              .catch(() => {});
+          }
+        }
+      })
+      .catch(() => {
+        // Graceful error fallback
+      });
   }
 
   public disconnectedCallback(): void {

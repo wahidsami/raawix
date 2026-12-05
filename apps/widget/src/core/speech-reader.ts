@@ -42,7 +42,10 @@ export type SpeechState = 'idle' | 'playing' | 'paused' | 'stopped' | 'unsupport
 export interface ICloudSpeechProvider {
   name: string;
   isAvailable(): boolean;
-  synthesize(text: string, lang: string): Promise<{ audioUrl?: string; audioBuffer?: ArrayBuffer }>;
+  synthesize(
+    text: string,
+    lang: string
+  ): Promise<{ audioUrl?: string; audioBuffer?: ArrayBuffer; contentType?: string }>;
 }
 
 /**
@@ -184,6 +187,17 @@ export class SpeechReader {
     });
   }
 
+  private preferredProvider: 'CURRENT' | 'GEMINI' = 'CURRENT';
+  private activeObjectUrl: string | null = null;
+
+  public setPreferredProvider(provider: 'CURRENT' | 'GEMINI'): void {
+    this.preferredProvider = provider;
+  }
+
+  public getPreferredProvider(): 'CURRENT' | 'GEMINI' {
+    return this.preferredProvider;
+  }
+
   public setCloudSpeechProvider(provider: ICloudSpeechProvider | null, consent: boolean = false): void {
     this.cloudSpeechProvider = provider;
     this.cloudTtsConsent = consent;
@@ -197,51 +211,88 @@ export class SpeechReader {
     return this.cloudTtsConsent;
   }
 
+  private revokeActiveObjectUrl(): void {
+    if (this.activeObjectUrl && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+      try {
+        URL.revokeObjectURL(this.activeObjectUrl);
+      } catch {}
+    }
+    this.activeObjectUrl = null;
+  }
+
   private playViaCloudTts(
     text: string,
     lang: string,
-    onEnd?: () => void
+    onEnd?: () => void,
+    onFallbackBeforeStart?: () => void
   ): { success: boolean; message?: string } {
     if (!this.cloudSpeechProvider || !this.cloudSpeechProvider.isAvailable()) {
+      if (onFallbackBeforeStart) {
+        onFallbackBeforeStart();
+        return { success: true };
+      }
       return { success: false, message: 'Cloud TTS provider is not available' };
     }
     const sessionId = this.activeSessionId;
     this.setState('playing');
 
     const safeText = sanitizeTextForSpeech(text);
+    let audioStarted = false;
+
+    const handleFailure = () => {
+      if (sessionId !== this.activeSessionId) return;
+      this.currentAudioElement = null;
+      this.revokeActiveObjectUrl();
+      if (!audioStarted && onFallbackBeforeStart) {
+        onFallbackBeforeStart();
+        return;
+      }
+      this.setState('error');
+      if (onEnd) onEnd();
+    };
 
     this.cloudSpeechProvider
       .synthesize(safeText, lang)
       .then((res) => {
         if (sessionId !== this.activeSessionId) return;
-        if (res.audioUrl && typeof Audio !== 'undefined') {
-          const audio = new Audio(res.audioUrl);
+
+        let playbackUrl = res.audioUrl || null;
+        if (!playbackUrl && res.audioBuffer && typeof Blob !== 'undefined' && typeof URL !== 'undefined') {
+          this.revokeActiveObjectUrl();
+          const blob = new Blob([res.audioBuffer], { type: res.contentType || 'audio/wav' });
+          playbackUrl = URL.createObjectURL(blob);
+          this.activeObjectUrl = playbackUrl;
+        }
+
+        if (playbackUrl && typeof Audio !== 'undefined') {
+          const audio = new Audio(playbackUrl);
           this.currentAudioElement = audio;
+          audio.onplaying = () => {
+            audioStarted = true;
+          };
           audio.onended = () => {
             if (sessionId === this.activeSessionId) {
               this.currentAudioElement = null;
+              this.revokeActiveObjectUrl();
               this.setState('idle');
               if (onEnd) onEnd();
             }
           };
           audio.onerror = () => {
-            if (sessionId === this.activeSessionId) {
-              this.currentAudioElement = null;
-              this.setState('error');
-            }
+            handleFailure();
           };
           audio.play().catch(() => {
-            this.setState('error');
+            handleFailure();
           });
+        } else if (!audioStarted && onFallbackBeforeStart) {
+          onFallbackBeforeStart();
         } else {
           this.setState('idle');
           if (onEnd) onEnd();
         }
       })
       .catch(() => {
-        if (sessionId === this.activeSessionId) {
-          this.setState('error');
-        }
+        handleFailure();
       });
 
     return { success: true };
@@ -955,6 +1006,37 @@ export class SpeechReader {
     const textToSpeak = isAr ? prepareArabicTextForSpeech(rawText) : sanitizeTextForSpeech(rawText);
     this.lastSpokenText = textToSpeak;
 
+    // Route to Gemini Cloud TTS when centrally selected & available, with safe fallback to native synthesis
+    if (this.preferredProvider === 'GEMINI' && this.cloudSpeechProvider?.isAvailable()) {
+      return this.playViaCloudTts(
+        textToSpeak,
+        isAr ? 'ar-SA' : 'en-US',
+        () => {
+          if (this.isSegmentQueueActive && this.state !== 'paused' && this.state !== 'stopped') {
+            if (this.currentSegmentIndex + 1 < this.segmentQueue.length) {
+              this.currentSegmentIndex++;
+              this.playCurrentSegment();
+            } else {
+              this.clearHighlight();
+              this.isSegmentQueueActive = false;
+              this.setState('idle');
+            }
+          }
+        },
+        () => {
+          this.playSegmentViaNativeSynthesis(textToSpeak, isAr, langRes);
+        }
+      );
+    }
+
+    return this.playSegmentViaNativeSynthesis(textToSpeak, isAr, langRes);
+  }
+
+  private playSegmentViaNativeSynthesis(
+    textToSpeak: string,
+    isAr: boolean,
+    langRes: { lang: string; source: string }
+  ): { success: boolean; message?: string } {
     // Guard against sending Arabic text to an English fallback synthesizer when no Arabic voice is installed
     if (isAr && !this.hasArabicVoice()) {
       if (this.cloudSpeechProvider && this.cloudSpeechProvider.isAvailable() && this.cloudTtsConsent) {
@@ -1149,6 +1231,28 @@ export class SpeechReader {
       return { success: true, message: 'Spoken feedback is disabled by user setting' };
     }
 
+    // Route to Gemini Cloud TTS when centrally selected & available, with safe fallback to native synthesis
+    if (this.preferredProvider === 'GEMINI' && this.cloudSpeechProvider?.isAvailable()) {
+      return this.playViaCloudTts(
+        textToSpeak,
+        targetLocale,
+        onEnd,
+        () => {
+          this.speakViaNativeSynthesis(textToSpeak, targetLocale, isAr, typeof localeOrOnEnd === 'string', onEnd);
+        }
+      );
+    }
+
+    return this.speakViaNativeSynthesis(textToSpeak, targetLocale, isAr, typeof localeOrOnEnd === 'string', onEnd);
+  }
+
+  private speakViaNativeSynthesis(
+    textToSpeak: string,
+    targetLocale: string,
+    isAr: boolean,
+    hasExplicitLocale: boolean,
+    onEnd?: () => void
+  ): { success: boolean; message?: string } {
     // Guard against speaking Arabic with an English synthesizer when no Arabic voice is installed
     if (isAr && !this.hasArabicVoice()) {
       if (this.cloudSpeechProvider && this.cloudSpeechProvider.isAvailable() && this.cloudTtsConsent) {
@@ -1201,7 +1305,7 @@ export class SpeechReader {
           voiceName: voice?.name || 'native-browser-default',
           voiceLocale: voice?.lang || utterance.lang,
           utteranceLang: utterance.lang,
-          contentLanguageSource: typeof localeOrOnEnd === 'string' ? 'element' : 'user_preference',
+          contentLanguageSource: hasExplicitLocale ? 'element' : 'user_preference',
           hasArabicVoice: Boolean(voice),
           usedFallback: Boolean(!voice && isAr),
           charCount: textToSpeak.length,

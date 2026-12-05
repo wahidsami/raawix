@@ -426,12 +426,13 @@ model WidgetDailyAggregate {
 }
 
 model ScannerSettings {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  maxPages    Int      @default(200)
-  maxDepth    Int      @default(10)
-  maxRuntimeMs Int     @default(600000) // 10 minutes
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  maxPages     Int      @default(200)
+  maxDepth     Int      @default(10)
+  maxRuntimeMs Int      @default(600000) // 10 minutes
+  ttsProvider  String   @default("CURRENT") // CURRENT | GEMINI
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   @@map("scanner_settings")
   @@schema("public")

@@ -5,10 +5,13 @@
  * To change settings, edit the values below and restart the scanner.
  */
 
+export type TtsProviderType = 'CURRENT' | 'GEMINI';
+
 export interface ScannerSettingsConfig {
   maxPages: number;
   maxDepth: number;
   maxRuntimeMs: number;
+  ttsProvider: TtsProviderType;
 }
 
 /**
@@ -34,6 +37,9 @@ export const DEFAULT_SCANNER_SETTINGS: ScannerSettingsConfig = {
   //   90 minutes = 5400000 ms
   //   180 minutes = 10800000 ms (3 HOURS - PLENTY of time for large government sites!)
   maxRuntimeMs: 10800000, // 180 minutes (3 HOURS - bulletproof for www.mim.gov.sa!)
+
+  // Default TTS provider for the Raawi X accessibility widget
+  ttsProvider: 'CURRENT',
 };
 
 /**
@@ -48,11 +54,11 @@ export async function getScannerSettings(): Promise<ScannerSettingsConfig> {
     if (prisma && prisma.scannerSettings) {
       const dbSettings = await prisma.scannerSettings.findFirst();
       if (dbSettings) {
-        console.log('[SETTINGS] Loaded from database:', dbSettings);
         return {
           maxPages: dbSettings.maxPages,
           maxDepth: dbSettings.maxDepth,
           maxRuntimeMs: dbSettings.maxRuntimeMs,
+          ttsProvider: (dbSettings as { ttsProvider?: string }).ttsProvider === 'GEMINI' ? 'GEMINI' : 'CURRENT',
         };
       }
     }
@@ -61,6 +67,5 @@ export async function getScannerSettings(): Promise<ScannerSettingsConfig> {
   }
 
   // Fallback to config file
-  console.log('[SETTINGS] Using config file defaults:', DEFAULT_SCANNER_SETTINGS);
   return DEFAULT_SCANNER_SETTINGS;
 }
