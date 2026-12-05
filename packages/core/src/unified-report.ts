@@ -375,6 +375,182 @@ export interface UnifiedRecommendationItem {
   affectedPages: number;
 }
 
+export interface ConsolidatedIssuePattern {
+  patternId: string;
+  priority: number;
+  patternKey: string;
+  ruleId: string;
+  wcagId: string | null;
+  level: string | null;
+  status: 'fail' | 'needs_review';
+  severity: UnifiedSeverity;
+  diagnostic: string;
+  recommendedAction: string;
+  totalOccurrences: number;
+  affectedPages: number;
+  affectedPageNumbers: number[];
+  affectedPageUrls: string[];
+  findingIds: string[];
+  occurrenceIds: string[];
+}
+
+function normalizePatternText(text: string | null | undefined): string {
+  return String(text || '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 180);
+}
+
+export function buildIssuePatternKey(item: {
+  ruleId: string;
+  wcagId: string | null;
+  status: 'fail' | 'needs_review';
+  diagnostic: string;
+  recommendedAction?: string | null;
+}): string {
+  return [
+    item.ruleId.trim().toLowerCase(),
+    (item.wcagId || 'none').trim().toLowerCase(),
+    item.status,
+    normalizePatternText(item.diagnostic),
+    normalizePatternText(item.recommendedAction),
+  ].join('::');
+}
+
+export function consolidateIssuePatterns(
+  occurrences: UnifiedFindingOccurrence[],
+  findings: UnifiedFindingItem[] = []
+): ConsolidatedIssuePattern[] {
+  const actionableOccurrences = occurrences.filter(
+    (o) => o.status === 'fail' || o.status === 'needs_review'
+  );
+
+  type PatternAcc = {
+    patternKey: string;
+    ruleId: string;
+    wcagId: string | null;
+    level: string | null;
+    status: 'fail' | 'needs_review';
+    severity: UnifiedSeverity;
+    diagnostic: string;
+    recommendedAction: string;
+    totalOccurrences: number;
+    pageNumbers: Set<number>;
+    pageUrls: Set<string>;
+    findingIds: Set<string>;
+    occurrenceIds: Set<string>;
+  };
+
+  const map = new Map<string, PatternAcc>();
+
+  const addItem = (item: {
+    ruleId: string;
+    wcagId: string | null;
+    level: string | null;
+    status: 'fail' | 'needs_review';
+    severity: UnifiedSeverity;
+    diagnostic: string;
+    recommendedAction: string;
+    pageNumber: number;
+    pageUrl: string;
+    findingId: string;
+    occurrenceId: string;
+  }) => {
+    const key = buildIssuePatternKey(item);
+    const existing = map.get(key);
+    if (!existing) {
+      map.set(key, {
+        patternKey: key,
+        ruleId: item.ruleId,
+        wcagId: item.wcagId,
+        level: item.level,
+        status: item.status,
+        severity: item.severity,
+        diagnostic: item.diagnostic,
+        recommendedAction: item.recommendedAction,
+        totalOccurrences: 1,
+        pageNumbers: new Set([item.pageNumber]),
+        pageUrls: new Set(item.pageUrl ? [item.pageUrl] : []),
+        findingIds: new Set([item.findingId]),
+        occurrenceIds: new Set([item.occurrenceId]),
+      });
+    } else {
+      existing.totalOccurrences += 1;
+      existing.pageNumbers.add(item.pageNumber);
+      if (item.pageUrl) existing.pageUrls.add(item.pageUrl);
+      existing.findingIds.add(item.findingId);
+      existing.occurrenceIds.add(item.occurrenceId);
+      if (SEVERITY_ORDER[item.severity] < SEVERITY_ORDER[existing.severity]) {
+        existing.severity = item.severity;
+      }
+    }
+  };
+
+  if (actionableOccurrences.length > 0) {
+    for (const occ of actionableOccurrences) {
+      addItem({
+        ruleId: occ.ruleId,
+        wcagId: occ.wcagId,
+        level: occ.level,
+        status: occ.status as 'fail' | 'needs_review',
+        severity: occ.severity,
+        diagnostic: occ.diagnostic,
+        recommendedAction: occ.recommendedAction,
+        pageNumber: occ.pageNumber,
+        pageUrl: occ.pageUrl,
+        findingId: occ.findingId,
+        occurrenceId: occ.occurrenceId,
+      });
+    }
+  } else {
+    for (const f of findings) {
+      if (f.status !== 'fail' && f.status !== 'needs_review') continue;
+      addItem({
+        ruleId: f.ruleId,
+        wcagId: f.wcagId,
+        level: f.level,
+        status: f.status,
+        severity: f.severity,
+        diagnostic: f.message,
+        recommendedAction: f.recommendation,
+        pageNumber: f.pageNumber,
+        pageUrl: f.pageUrl,
+        findingId: f.id,
+        occurrenceId: f.findingCode,
+      });
+    }
+  }
+
+  const sorted = Array.from(map.values()).sort((a, b) => {
+    const cmp = compareFindingsSeverity(a, b);
+    if (cmp !== 0) return cmp;
+    if (b.totalOccurrences !== a.totalOccurrences) {
+      return b.totalOccurrences - a.totalOccurrences;
+    }
+    return b.pageNumbers.size - a.pageNumbers.size;
+  });
+
+  return sorted.map((item, idx) => ({
+    patternId: `PAT-${String(idx + 1).padStart(3, '0')}`,
+    priority: idx + 1,
+    patternKey: item.patternKey,
+    ruleId: item.ruleId,
+    wcagId: item.wcagId,
+    level: item.level,
+    status: item.status,
+    severity: item.severity,
+    diagnostic: item.diagnostic,
+    recommendedAction: item.recommendedAction,
+    totalOccurrences: item.totalOccurrences,
+    affectedPages: item.pageNumbers.size,
+    affectedPageNumbers: Array.from(item.pageNumbers).sort((x, y) => x - y),
+    affectedPageUrls: Array.from(item.pageUrls),
+    findingIds: Array.from(item.findingIds),
+    occurrenceIds: Array.from(item.occurrenceIds),
+  }));
+}
+
 export interface UnifiedPageSummary {
   pageNumber: number;
   url: string;

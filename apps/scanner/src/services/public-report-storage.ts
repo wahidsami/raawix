@@ -311,6 +311,113 @@ export class PublicReportStorageService {
       return false;
     }
   }
+
+  async storePageEvidenceScreenshot(params: {
+    requestId?: string | null;
+    scanId: string;
+    pageNumber: number;
+    buffer: Buffer;
+  }): Promise<{ objectKey: string; sizeBytes: number; sha256: string }> {
+    const prisma = await getPrismaClient();
+    if (!prisma) {
+      throw new PublicReportStorageError('REPORT_STORAGE_FAILED', 'Database storage is not available');
+    }
+    if (!Buffer.isBuffer(params.buffer) || params.buffer.length === 0) {
+      throw new PublicReportStorageError('REPORT_STORAGE_FAILED', 'Evidence screenshot buffer is empty');
+    }
+
+    const objectKey = `public-evidence/${params.scanId}/page-${params.pageNumber}.png`;
+    const sha256 = computeArtifactSha256(params.buffer);
+    const sizeBytes = params.buffer.length;
+
+    await prisma.publicAssessmentEvidenceArtifact.upsert({
+      where: {
+        scanId_pageNumber: {
+          scanId: params.scanId,
+          pageNumber: params.pageNumber,
+        },
+      },
+      create: {
+        requestId: params.requestId ?? null,
+        scanId: params.scanId,
+        pageNumber: params.pageNumber,
+        objectKey,
+        contentType: 'image/png',
+        sizeBytes,
+        sha256,
+        content: new Uint8Array(params.buffer),
+      },
+      update: {
+        ...(params.requestId ? { requestId: params.requestId } : {}),
+        objectKey,
+        contentType: 'image/png',
+        sizeBytes,
+        sha256,
+        content: new Uint8Array(params.buffer),
+      },
+    });
+
+    return { objectKey, sizeBytes, sha256 };
+  }
+
+  async retrievePageEvidenceScreenshot(params: {
+    scanId: string;
+    pageNumber: number;
+    requestId?: string | null;
+  }): Promise<{ buffer: Buffer; contentType: string; sizeBytes: number; objectKey: string }> {
+    const prisma = await getPrismaClient();
+    if (!prisma) {
+      throw new PublicReportStorageError('REPORT_RETRIEVAL_FAILED', 'Database storage is not available');
+    }
+
+    const record = await prisma.publicAssessmentEvidenceArtifact.findUnique({
+      where: {
+        scanId_pageNumber: {
+          scanId: params.scanId,
+          pageNumber: params.pageNumber,
+        },
+      },
+      select: {
+        requestId: true,
+        scanId: true,
+        pageNumber: true,
+        objectKey: true,
+        contentType: true,
+        sizeBytes: true,
+        sha256: true,
+        content: true,
+      },
+    });
+
+    if (!record) {
+      throw new PublicReportStorageError(
+        'REPORT_RETRIEVAL_FAILED',
+        `Evidence screenshot not found for scan ${params.scanId} page ${params.pageNumber}`
+      );
+    }
+
+    if (params.requestId && record.requestId && record.requestId !== params.requestId) {
+      throw new PublicReportStorageError(
+        'REPORT_RETRIEVAL_FAILED',
+        'Evidence screenshot does not belong to this assessment request'
+      );
+    }
+
+    const buffer = Buffer.isBuffer(record.content) ? record.content : Buffer.from(record.content);
+    if (buffer.length !== record.sizeBytes || computeArtifactSha256(buffer) !== record.sha256) {
+      throw new PublicReportStorageError(
+        'REPORT_RETRIEVAL_FAILED',
+        `Evidence screenshot integrity check failed for scan ${params.scanId} page ${params.pageNumber}`
+      );
+    }
+
+    return {
+      buffer,
+      contentType: record.contentType || 'image/png',
+      sizeBytes: buffer.length,
+      objectKey: record.objectKey,
+    };
+  }
 }
 
 export const publicReportStorage = new PublicReportStorageService();

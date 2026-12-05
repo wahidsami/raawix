@@ -33,6 +33,8 @@ export interface TemplateData {
   entityCode: string;
   auditModeLabel: string;
   auditModeText: string;
+  pageCss?: string;
+  coverInfoHtml?: string;
   
   // Labels (i18n)
   entityLabel: string;
@@ -148,9 +150,27 @@ export class PDFTemplateRenderer {
 
       const embeddedFonts = await buildEmbeddedPdfFontFaces();
       template = template.replace('</title>', `</title>\n${embeddedFonts}`);
+
+      const isLandscape = data.landscape === 'true';
+      const defaultPageCss = isLandscape
+        ? `@page { size: A4 landscape; margin: 14mm 12mm 16mm 12mm; }\n@page :first { size: A4 landscape; margin: 0mm; }`
+        : `@page { size: A4; margin: 15mm 14mm 18mm 14mm; }\n@page :first { size: A4; margin: 0mm; }`;
+      const defaultCoverInfoHtml = [
+        `<div><strong>${data.entityLabel}:</strong> ${data.entityName}</div>`,
+        `<div><strong>${data.propertyLabel}:</strong> ${data.propertyName}</div>`,
+        `<div><strong>${data.scanDateLabel}:</strong> ${data.scanDate}</div>`,
+        `<div><strong>${data.entityCodeLabel}:</strong> ${data.entityCode}</div>`,
+        `<div><strong>${data.auditModeLabel}:</strong> ${data.auditModeText}</div>`,
+      ].join('\n');
+
+      const mergedData: Record<string, string> = {
+        ...data,
+        pageCss: data.pageCss || defaultPageCss,
+        coverInfoHtml: data.coverInfoHtml || defaultCoverInfoHtml,
+      };
       
       // Replace all template variables
-      Object.entries(data).forEach(([key, value]) => {
+      Object.entries(mergedData).forEach(([key, value]) => {
         const regex = new RegExp(`{{${key}}}`, 'g');
         template = template.replace(regex, String(value || ''));
       });
@@ -169,14 +189,18 @@ export class PDFTemplateRenderer {
         .catch(() => undefined);
       
       // Generate PDF
+      const safeFooterMeta = String(data.footerText || data.reportTitle || 'Basir Accessibility Report')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
       const pdfOptions = {
         format: 'A4' as const,
-        landscape: data.landscape === 'true',
+        landscape: isLandscape,
         printBackground: true,
         preferCSSPageSize: true,
         displayHeaderFooter: true,
         headerTemplate: '<div></div>',
-        footerTemplate: `<div style="width:100%;font-size:9px;color:#6b7280;text-align:center;font-family:sans-serif;padding:0 14mm;"><span>${data.locale === 'ar' ? 'صفحة' : 'Page'} <span class="pageNumber"></span> ${data.locale === 'ar' ? 'من' : 'of'} <span class="totalPages"></span></span></div>`,
+        footerTemplate: `<div style="width:100%;font-size:8.5px;color:#64748b;display:flex;justify-content:space-between;align-items:center;font-family:sans-serif;padding:0 14mm;direction:${data.direction || 'ltr'};"><span>${safeFooterMeta}</span><span>${data.locale === 'ar' ? 'صفحة' : 'Page'} <span class="pageNumber"></span> ${data.locale === 'ar' ? 'من' : 'of'} <span class="totalPages"></span></span></div>`,
         tagged: true,
         outline: true,
       };

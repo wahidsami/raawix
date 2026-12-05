@@ -171,3 +171,67 @@ export async function renderTargetCropThumbnails(
 
   return results;
 }
+
+/**
+ * Render a full-resolution annotated screenshot PNG with a bounding-box highlight.
+ * Falls back to the original buffer if no valid bbox is present or Chromium is unavailable.
+ */
+export async function renderFullResolutionAnnotatedScreenshot(params: {
+  imageBuffer: Buffer;
+  format: 'png' | 'jpeg';
+  width: number;
+  height: number;
+  bbox: UnifiedBoundingBox | null;
+  label?: string;
+}): Promise<Buffer> {
+  if (!params.bbox || params.bbox.width <= 0 || params.bbox.height <= 0) {
+    return params.imageBuffer;
+  }
+
+  let browser: Awaited<ReturnType<typeof launchChromium>> | null = null;
+  try {
+    const viewW = Math.min(1920, Math.max(640, params.width || 1280));
+    const viewH = Math.min(2400, Math.max(480, params.height || 720));
+    browser = await launchChromium();
+    const page = await browser.newPage({ viewport: { width: viewW, height: viewH } });
+
+    const mime = params.format === 'jpeg' ? 'image/jpeg' : 'image/png';
+    const dataUrl = `data:${mime};base64,${params.imageBuffer.toString('base64')}`;
+    const baseW = params.width || viewW;
+    const baseH = params.height || viewH;
+
+    const leftPct = Math.max(0, Math.min(98, (params.bbox.x / baseW) * 100)).toFixed(3);
+    const topPct = Math.max(0, Math.min(98, (params.bbox.y / baseH) * 100)).toFixed(3);
+    const widthPct = Math.max(1, Math.min(100, (params.bbox.width / baseW) * 100)).toFixed(3);
+    const heightPct = Math.max(1, Math.min(100, (params.bbox.height / baseH) * 100)).toFixed(3);
+
+    const safeLabel = String(params.label || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+
+    await page.setContent(
+      `<!DOCTYPE html>
+      <html>
+        <body style="margin:0;padding:0;background:#ffffff;width:${viewW}px;height:${viewH}px;overflow:hidden;position:relative;">
+          <img src="${dataUrl}" style="display:block;width:100%;height:100%;object-fit:contain;" />
+          <div style="position:absolute;left:${leftPct}%;top:${topPct}%;width:${widthPct}%;height:${heightPct}%;border:4px solid #dc2626;background:rgba(220,38,38,0.16);box-sizing:border-box;">
+            ${
+              safeLabel
+                ? `<span style="position:absolute;top:-22px;left:0;background:#dc2626;color:#ffffff;font-family:Arial,sans-serif;font-size:12px;font-weight:700;padding:2px 6px;border-radius:3px;white-space:nowrap;">${safeLabel}</span>`
+                : ''
+            }
+          </div>
+        </body>
+      </html>`,
+      { waitUntil: 'load' }
+    );
+    return await page.screenshot({ type: 'png' });
+  } catch {
+    return params.imageBuffer;
+  } finally {
+    if (browser) {
+      await browser.close().catch(() => {});
+    }
+  }
+}

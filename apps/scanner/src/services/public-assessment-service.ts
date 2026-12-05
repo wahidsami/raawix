@@ -466,11 +466,40 @@ export class PublicAssessmentService {
         data: { pdfStatus: 'GENERATING', pdfError: null },
       });
       try {
+        // Ensure a 7-day expiring token exists so Executive PDF "View Evidence" links remain authorized and durable
+        const nowMs = Date.now();
+        let evidenceToken: string | null =
+          request.downloadTokenEncrypted &&
+          request.downloadTokenExpiresAt &&
+          new Date(request.downloadTokenExpiresAt).getTime() > nowMs
+            ? decryptDownloadToken(request.downloadTokenEncrypted)
+            : null;
+        if (!evidenceToken) {
+          evidenceToken = randomBytes(32).toString('hex');
+          const tokenHash = createHash('sha256').update(evidenceToken).digest('hex');
+          const tokenEncrypted = encryptDownloadToken(evidenceToken);
+          const tokenExpiresAt = new Date(nowMs + config.publicAssessment.downloadTokenTtlMs);
+          await prisma.publicAssessmentRequest.update({
+            where: { id: request.id },
+            data: {
+              downloadTokenHash: tokenHash,
+              downloadTokenEncrypted: tokenEncrypted,
+              downloadTokenExpiresAt: tokenExpiresAt,
+            },
+          });
+        }
+        const basePublicApi = (
+          config.publicAssessment.publicPortalUrl || 'https://test-api.unifinitylab.com'
+        ).replace(/\/+$/, '');
+        const evidenceBaseUrl = `${basePublicApi}/api/public/assessments/evidence/${evidenceToken}`;
+
         const { buffer } = await exportScanPdfBuffer({
           scanId: request.scanId,
           locale,
           includeScreenshots: true,
           profile: 'executive',
+          evidenceBaseUrl,
+          publicRequestId: request.id,
         });
         const stored = await publicReportStorage.storeAndVerifyArtifact({
           requestId: request.id,

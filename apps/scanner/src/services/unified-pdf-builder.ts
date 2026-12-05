@@ -1,4 +1,5 @@
 import {
+  consolidateIssuePatterns,
   getLocalizedAuthCoverage,
   getLocalizedFindingMessage,
   getWCAGRuleTitle,
@@ -26,6 +27,8 @@ export interface UnifiedPdfBuilderOptions {
   entityLogoDataUrl?: string;
   screenshotDataUrls?: Map<string, string>;
   targetCropDataUrls?: Map<string, string>;
+  evidenceBaseUrl?: string;
+  pageLanguages?: Map<number, string>;
   includeScreenshots?: boolean;
   isPartialExport?: boolean;
   inFlight?: boolean;
@@ -112,16 +115,18 @@ export function buildUnifiedPdfTemplateData(
   const targetCrops = options.targetCropDataUrls ?? new Map<string, string>();
   const includeScreenshots = options.includeScreenshots !== false;
 
-  const entityName = isRTL && report.entity?.nameAr ? report.entity.nameAr : report.entity?.nameEn || 'Unknown Entity';
+  const isExecutive = profile === 'executive';
+  const entityName = isRTL && report.entity?.nameAr ? report.entity.nameAr : report.entity?.nameEn || '';
   const propertyName =
     isRTL && report.property?.displayNameAr
       ? report.property.displayNameAr
-      : report.property?.displayNameEn || report.property?.domain || report.hostname || 'Unknown Property';
+      : report.property?.displayNameEn || report.property?.domain || report.hostname || report.seedUrl;
   const scanDate = new Date(report.completedAt || report.startedAt || Date.now()).toLocaleDateString(
     isRTL ? 'ar-SA' : 'en-US'
   );
   const generationDate = new Date().toLocaleDateString(isRTL ? 'ar-SA' : 'en-US');
 
+  const notAvailableText = isRTL ? 'غير متوفر' : 'Not Available';
   const auditModeText =
     report.auditMode === 'raawi-agent'
       ? isRTL
@@ -131,9 +136,9 @@ export function buildUnifiedPdfTemplateData(
         ? 'تقييم راوي الموحد (الفحص الآلي القياسي)'
         : 'Unified Raawi Assessment (Classic Automated Audit)';
 
-  const scoreAText = report.scores.scoreA !== null ? `${report.scores.scoreA.toFixed(1)}%` : 'N/A';
-  const scoreAAText = report.scores.scoreAA !== null ? `${report.scores.scoreAA.toFixed(1)}%` : 'N/A';
-  const scoreAAAText = report.scores.scoreAAA !== null ? `${report.scores.scoreAAA.toFixed(1)}%` : 'N/A';
+  const scoreAText = report.scores.scoreA !== null ? `${report.scores.scoreA.toFixed(1)}%` : notAvailableText;
+  const scoreAAText = report.scores.scoreAA !== null ? `${report.scores.scoreAA.toFixed(1)}%` : notAvailableText;
+  const scoreAAAText = report.scores.scoreAAA !== null ? `${report.scores.scoreAAA.toFixed(1)}%` : notAvailableText;
   const needsReviewRateText = `${report.scores.needsReviewRate.toFixed(1)}%`;
 
   const authLoc = getLocalizedAuthCoverage(
@@ -210,34 +215,42 @@ export function buildUnifiedPdfTemplateData(
     </div>
   `;
 
-  // 2. Priority Recommendations Section
+  // 2. Consolidated Issue Patterns + Priority Recommendations
+  const consolidatedPatterns = consolidateIssuePatterns(report.occurrences || [], report.findings || []);
   const topRecs = report.recommendations.slice(0, 12);
   const recommendationsHtml = topRecs.length
     ? `
       <div class="section-block">
-        <h3>${isRTL ? 'توصيات المعالجة ذات الأولوية' : 'Prioritized Remediation Recommendations'}</h3>
-        <table class="findings-table" style="font-size:10.5px;">
+        <h3>${isRTL ? 'توصيات المعالجة ذات الأولوية' : 'Recommendations and Remediation Priorities'}</h3>
+        <table class="${isExecutive ? 'exec-table' : 'findings-table'}" style="font-size:10px;">
           <thead>
             <tr>
-              <th style="width: 10%;">${isRTL ? 'الأولوية' : 'Priority'}</th>
-              <th style="width: 14%;">${isRTL ? 'الشدة' : 'Severity'}</th>
-              <th style="width: 16%;">${isRTL ? 'المعيار' : 'Criterion'}</th>
-              <th style="width: 45%;">${isRTL ? 'الإجراء الموصى به' : 'Recommended Action'}</th>
-              <th style="width: 15%;">${isRTL ? 'التكرارات' : 'Occurrences'}</th>
+              <th style="width: 9%;">${isRTL ? 'الأولوية' : 'Priority'}</th>
+              <th style="width: 13%;">${isRTL ? 'الشدة' : 'Severity'}</th>
+              <th style="width: 15%;">${isRTL ? 'المعيار' : 'Criterion'}</th>
+              <th style="width: 47%;">${isRTL ? 'الإجراء الموصى به' : 'Recommended Action'}</th>
+              <th style="width: 16%;">${isRTL ? 'التكرارات والصفحات' : 'Occurrences & Pages'}</th>
             </tr>
           </thead>
           <tbody>
             ${topRecs
-              .map(
-                (rec) => `
+              .map((rec) => {
+                const matchingPatterns = consolidatedPatterns
+                  .filter((p) => (p.wcagId || p.ruleId) === (rec.wcagId || rec.ruleId))
+                  .map((p) => p.patternId);
+                const traceLine =
+                  isExecutive && matchingPatterns.length > 0
+                    ? `<div style="margin-top:3px;font-size:8.5px;color:#475569;">${isRTL ? 'الأنماط المرتبطة:' : 'Related patterns:'} ${ltrSpan(matchingPatterns.join(', '))}</div>`
+                    : '';
+                return `
               <tr>
-                <td>#${rec.priority}</td>
+                <td><strong>#${rec.priority}</strong> <span style="font-size:8.5px;color:#64748b;">${ltrSpan(rec.id)}</span></td>
                 <td><span class="severity-badge severity-${rec.severity}">${escapeHtml(localizeSeverity(rec.severity, locale))}</span></td>
                 <td>${ltrSpan(rec.wcagId || rec.ruleId)}</td>
-                <td><strong>${escapeHtml(isRTL ? rec.titleAr : rec.titleEn)}</strong><br/><span>${escapeHtml(isRTL ? rec.actionAr : rec.actionEn)}</span></td>
+                <td><strong>${escapeHtml(isRTL ? rec.titleAr : rec.titleEn)}</strong><br/><span>${escapeHtml(isRTL ? rec.actionAr : rec.actionEn)}</span>${traceLine}</td>
                 <td>${rec.affectedOccurrences} (${rec.affectedPages} ${isRTL ? (rec.affectedPages === 1 ? 'صفحة' : 'صفحات') : (rec.affectedPages === 1 ? 'page' : 'pages')})</td>
-              </tr>`
-              )
+              </tr>`;
+              })
               .join('')}
           </tbody>
         </table>
@@ -415,7 +428,16 @@ export function buildUnifiedPdfTemplateData(
       </div>`;
   };
 
-  const executiveSummaryGridHtml = `
+  const executiveSummaryGridHtml = isExecutive
+    ? `
+    <div class="exec-kpi-grid">
+      <div class="exec-kpi-card"><div class="exec-kpi-val">${ltrSpan(scoreAAAText)}</div><div class="exec-kpi-lbl">${isRTL ? 'نتيجة WCAG AAA' : 'WCAG Level AAA'}</div></div>
+      <div class="exec-kpi-card"><div class="exec-kpi-val">${consolidatedPatterns.length}</div><div class="exec-kpi-lbl">${isRTL ? 'أنماط المشكلات الفريدة' : 'Unique Issue Patterns'}</div></div>
+      <div class="exec-kpi-card"><div class="exec-kpi-val">${report.occurrenceCounts?.actionableOccurrences ?? nonPassFindings.length}</div><div class="exec-kpi-lbl">${isRTL ? 'إجمالي تكرارات النتائج' : 'Total Finding Occurrences'}</div></div>
+      <div class="exec-kpi-card"><div class="exec-kpi-val">${report.coverage.pagesWithFailures}</div><div class="exec-kpi-lbl">${isRTL ? 'الصفحات المتأثرة' : 'Affected Pages'}</div></div>
+    </div>
+  `
+    : `
     <div class="exec-kpi-grid">
       <div class="exec-kpi-card"><div class="exec-kpi-val">${ltrSpan(scoreAAAText)}</div><div class="exec-kpi-lbl">${isRTL ? 'نتيجة WCAG AAA' : 'WCAG Level AAA'}</div></div>
       <div class="exec-kpi-card"><div class="exec-kpi-val">${report.counts.actionableFindings}</div><div class="exec-kpi-lbl">${isRTL ? 'مجموعات القواعد القابلة للإجراء' : 'Actionable Rule Groups'}</div></div>
@@ -424,41 +446,220 @@ export function buildUnifiedPdfTemplateData(
     </div>
   `;
 
-  const findingsTableHtml =
-    profile === 'executive'
-      ? `
+  const buildExecutiveEvidenceUrl = (
+    pageNumber: number,
+    occCode: string,
+    ev: (typeof report.visualEvidence)[number] | undefined
+  ): string | null => {
+    if (!options.evidenceBaseUrl) return null;
+    const sep = options.evidenceBaseUrl.includes('?') ? '&' : '?';
+    const params = new URLSearchParams({
+      scanId: report.scanId,
+      page: String(pageNumber),
+      occ: occCode,
+    });
+    if (ev?.bbox && ev.bbox.width > 0 && ev.bbox.height > 0) {
+      params.set(
+        'bbox',
+        `${Math.round(ev.bbox.x)},${Math.round(ev.bbox.y)},${Math.round(ev.bbox.width)},${Math.round(ev.bbox.height)}`
+      );
+    }
+    return `${options.evidenceBaseUrl}${sep}${params.toString()}`;
+  };
+
+  const renderExecutiveDetailedTable = (): string => {
+    const rows = nonPassFindings;
+    if (rows.length === 0) {
+      return `<p style="font-size:11px;color:#475569;">${
+        isRTL
+          ? 'لم يتم رصد إخفاقات مؤكدة أو عناصر تحتاج مراجعة يدوية في هذا الفحص.'
+          : 'No confirmed accessibility failures or manual-review items were detected in this scan.'
+      }</p>`;
+    }
+
+    const rowHtml = rows
+      .map((f) => {
+        const occCode = 'occurrenceId' in f ? f.occurrenceId : f.findingCode;
+        const parentCode = f.findingCode || occCode;
+        const wcagId = f.wcagId || f.ruleId;
+        const wcagTitle = (f.wcagId ? getWCAGRuleTitle(f.wcagId, locale) : null) || f.ruleId;
+        const levelLabel = f.level || (isRTL ? 'غير محدد' : 'Review');
+        const statusLabel =
+          f.status === 'needs_review'
+            ? isRTL
+              ? 'يتطلب مراجعة يدوية'
+              : 'Needs Review'
+            : isRTL
+              ? 'إخفاق مؤكد'
+              : 'Confirmed Failure';
+        const sevLabel =
+          f.status === 'needs_review'
+            ? isRTL
+              ? 'يتطلب مراجعة'
+              : 'Needs Review'
+            : localizeSeverity(f.severity, locale);
+        const rawMsg = 'diagnostic' in f ? f.diagnostic : f.message;
+        const descText = getLocalizedFindingMessage(rawMsg, locale);
+        const rawRec =
+          ('recommendedAction' in f ? f.recommendedAction : f.recommendation) ||
+          'Review and remediate according to WCAG 2.2.';
+        const locRec = f.wcagId
+          ? localizePdfRemediation(
+              { explanation: rawRec, recommendedApproach: rawRec },
+              f.wcagId,
+              locale
+            ).recommendedApproach
+          : getLocalizedFindingMessage(rawRec, locale);
+        const recText =
+          locRec && locRec.trim().length > 0
+            ? locRec
+            : isRTL
+              ? 'يتطلب هذا البند تقييماً يدوياً لتحديد المعالجة المناسبة.'
+              : 'Requires manual remediation assessment.';
+
+        const detectedLang = options.pageLanguages?.get(f.pageNumber);
+        const langDisplay = detectedLang
+          ? detectedLang.toUpperCase()
+          : isRTL
+            ? 'غير محدد'
+            : 'Not detected';
+
+        const ev = report.visualEvidence.find((v) => v.occurrenceId === occCode || v.findingCode === parentCode);
+        const cropImg = ev?.available ? targetCrops.get(occCode) : undefined;
+        const pageImg = ev?.available && ev?.screenshotPath ? screenshots.get(ev.screenshotPath) : undefined;
+        const thumbSrc = cropImg || pageImg;
+        const evidenceHref = buildExecutiveEvidenceUrl(f.pageNumber, occCode, ev);
+
+        let visualCellHtml = `<span style="font-size:8.5px;color:#64748b;">${
+          isRTL ? 'لا تتوفر لقطة شاشة لهذا العنصر' : 'No screenshot captured'
+        }</span>`;
+        if (includeScreenshots && thumbSrc) {
+          const imgTag = `<img src="${thumbSrc}" alt="${escapeHtml(occCode)}" />`;
+          const wrappedThumb = evidenceHref
+            ? `<a class="exec-thumb-link" href="${escapeHtml(evidenceHref)}" target="_blank" rel="noopener noreferrer">${imgTag}</a>`
+            : `<span class="exec-thumb-link">${imgTag}</span>`;
+          const viewLink = evidenceHref
+            ? `<a class="view-evidence-link" href="${escapeHtml(evidenceHref)}" target="_blank" rel="noopener noreferrer">${
+                isRTL ? 'عرض الدليل الكامل' : 'View Evidence'
+              }</a>`
+            : `<div style="font-size:8px;color:#64748b;margin-top:3px;">${ltrSpan(ev?.evidenceId || occCode)}</div>`;
+          visualCellHtml = `${wrappedThumb}${viewLink}`;
+        }
+
+        return `<tr>
+          <td>
+            <div><strong>${ltrSpan(occCode)}</strong></div>
+            ${parentCode !== occCode ? `<div style="font-size:8.5px;color:#64748b;">${isRTL ? 'الأصل:' : 'Parent:'} ${ltrSpan(parentCode)}</div>` : ''}
+          </td>
+          <td>
+            <div><strong>${ltrSpan(wcagId)}</strong> (${ltrSpan(levelLabel)})</div>
+            <div style="font-size:8.5px;color:#475569;margin-top:2px;">${escapeHtml(wcagTitle)}</div>
+          </td>
+          <td>
+            <div><span class="severity-badge severity-${f.severity}">${escapeHtml(sevLabel)}</span></div>
+            <div style="font-size:8.5px;color:#475569;margin-top:3px;">${escapeHtml(statusLabel)}</div>
+          </td>
+          <td>
+            <div><strong>${escapeHtml(wcagTitle)}</strong></div>
+            <div style="margin-top:2px;color:#334155;">${escapeHtml(descText)}</div>
+          </td>
+          <td>
+            <div><a class="url-wrap" href="${escapeHtml(f.pageUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(f.pageUrl)}</a></div>
+            <div style="font-size:8.5px;color:#475569;margin-top:2px;">${isRTL ? `الصفحة #${f.pageNumber}` : `Page #${f.pageNumber}`} · ${isRTL ? 'اللغة:' : 'Language:'} ${escapeHtml(langDisplay)}</div>
+            <div style="margin-top:2px;">${f.selector ? `<code class="ltr-inline">${escapeHtml(f.selector)}</code>` : `<span style="color:#64748b;">${isRTL ? 'مستوى الصفحة' : 'Page-level'}</span>`}</div>
+          </td>
+          <td>${escapeHtml(recText)}</td>
+          <td>${visualCellHtml}</td>
+        </tr>`;
+      })
+      .join('');
+
+    return `
+      <table class="exec-table">
+        <thead>
+          <tr>
+            <th style="width:10%;">${isRTL ? 'المرجع' : 'Reference'}</th>
+            <th style="width:12%;">${isRTL ? 'معيار WCAG' : 'WCAG Criterion'}</th>
+            <th style="width:10%;">${isRTL ? 'الشدة / الحالة' : 'Severity / Status'}</th>
+            <th style="width:19%;">${isRTL ? 'المشكلة والوصف' : 'Issue & Description'}</th>
+            <th style="width:20%;">${isRTL ? 'الموقع' : 'Location'}</th>
+            <th style="width:16%;">${isRTL ? 'الحل الموصى به' : 'Recommended Solution'}</th>
+            <th style="width:13%;">${isRTL ? 'الدليل المرئي' : 'Visual Evidence'}</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rowHtml}
+        </tbody>
+      </table>`;
+  };
+
+  const renderConsolidatedSummaryTable = (): string => {
+    if (consolidatedPatterns.length === 0) {
+      return `<p style="font-size:11px;color:#475569;">${
+        isRTL
+          ? 'لم يتم رصد أنماط مشكلات قابلة للإجراء.'
+          : 'No actionable accessibility issue patterns were detected.'
+      }</p>`;
+    }
+
+    return `
+      <div class="methodology-note">
+        ${
+          isRTL
+            ? '<strong>ملاحظة:</strong> يوضح عمود <em>إجمالي التكرارات</em> عدد العناصر المتأثرة عبر الموقع، بينما يوضح عمود <em>الصفحات المتأثرة</em> عدد الصفحات الفريدة التي ظهر فيها النمط نفسه.'
+            : '<strong>Note:</strong> <em>Total Occurrences</em> counts all affected elements across the scan, while <em>Affected Pages</em> counts distinct pages where the issue pattern appears.'
+        }
+      </div>
+      <table class="exec-table">
+        <thead>
+          <tr>
+            <th style="width:9%;">${isRTL ? 'الأولوية' : 'Priority'}</th>
+            <th style="width:14%;">${isRTL ? 'معيار WCAG' : 'WCAG Criterion'}</th>
+            <th style="width:41%;">${isRTL ? 'مشكلة إمكانية الوصول' : 'Accessibility Issue'}</th>
+            <th style="width:14%;">${isRTL ? 'الشدة' : 'Severity'}</th>
+            <th style="width:11%;">${isRTL ? 'إجمالي التكرارات' : 'Total Occurrences'}</th>
+            <th style="width:11%;">${isRTL ? 'الصفحات المتأثرة' : 'Affected Pages'}</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${consolidatedPatterns
+            .map((pat) => {
+              const title = (pat.wcagId ? getWCAGRuleTitle(pat.wcagId, locale) : null) || pat.ruleId;
+              const summary = getLocalizedFindingMessage(pat.diagnostic, locale);
+              const sevText =
+                pat.status === 'needs_review'
+                  ? isRTL
+                    ? 'يتطلب مراجعة'
+                    : 'Needs Review'
+                  : localizeSeverity(pat.severity, locale);
+              const levelText = pat.level || (isRTL ? 'مراجعة' : 'Review');
+              return `<tr>
+                <td><strong>#${pat.priority}</strong><div style="font-size:8px;color:#64748b;">${ltrSpan(pat.patternId)}</div></td>
+                <td><strong>${ltrSpan(pat.wcagId || pat.ruleId)}</strong> (${ltrSpan(levelText)})</td>
+                <td><strong>${escapeHtml(title)}</strong><div style="font-size:9px;color:#475569;margin-top:2px;">${escapeHtml(summary)}</div></td>
+                <td><span class="severity-badge severity-${pat.severity}">${escapeHtml(sevText)}</span></td>
+                <td><strong>${pat.totalOccurrences}</strong></td>
+                <td><strong>${pat.affectedPages}</strong></td>
+              </tr>`;
+            })
+            .join('')}
+        </tbody>
+      </table>`;
+  };
+
+  const findingsTableHtml = isExecutive
+    ? `
       <div class="section-block">
-        <h3>${isRTL ? 'ملخص مجموعات القواعد ذات الأولوية' : 'Priority Rule Groups Summary'}</h3>
-        <p style="font-size: 12px; color: #4b5563; margin-bottom: 10px;">${escapeHtml(reportContent.keyFindings)}</p>
+        <h3>${isRTL ? 'ملخص مشكلات إمكانية الوصول الموحد' : 'Consolidated Accessibility Issues Summary'}</h3>
+        <p style="font-size: 11px; color: #4b5563; margin-bottom: 10px;">${escapeHtml(reportContent.keyFindings)}</p>
         ${executiveSummaryGridHtml}
-        <table class="findings-table" style="font-size:10.5px;">
-          <thead>
-            <tr>
-              <th style="width:14%;">${isRTL ? 'المعيار' : 'Criterion'}</th>
-              <th style="width:10%;">${isRTL ? 'المستوى' : 'Level'}</th>
-              <th style="width:12%;">${isRTL ? 'الحالة' : 'Status'}</th>
-              <th style="width:14%;">${isRTL ? 'التكرارات' : 'Occurrences'}</th>
-              <th style="width:50%;">${isRTL ? 'الوصف' : 'Summary'}</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${report.findings
-              .filter((f) => f.status === 'fail' || f.status === 'needs_review')
-              .map((f) => {
-                const occCount = nonPassFindings.filter((o) => 'findingId' in o && o.findingId === f.id).length || 1;
-                return `<tr>
-                  <td>${ltrSpan(f.wcagId || f.ruleId)}</td>
-                  <td>${ltrSpan(f.level || 'AA')}</td>
-                  <td>${escapeHtml(localizeStatus(f.status, locale))}</td>
-                  <td>${occCount}</td>
-                  <td>${escapeHtml(getLocalizedFindingMessage(f.message || f.ruleId, locale))}</td>
-                </tr>`;
-              })
-              .join('')}
-          </tbody>
-        </table>
+        ${renderConsolidatedSummaryTable()}
+      </div>
+      <div class="section-block">
+        <h3>${isRTL ? `النتائج التفصيلية لإمكانية الوصول (${nonPassFindings.length} تكراراً)` : `Detailed Accessibility Findings (${nonPassFindings.length} Occurrences)`}</h3>
+        ${renderExecutiveDetailedTable()}
       </div>`
-      : `
+    : `
       <div class="section-block">
         <h3>${isRTL ? `بطاقات الأدلة التقنية الفردية (${displayFindings.length} تكراراً)` : `Complete Technical Occurrence Cards (${displayFindings.length} Occurrences)`}</h3>
         <p style="font-size: 12px; color: #4b5563; margin-bottom: 10px;">${escapeHtml(reportContent.keyFindings)}</p>
@@ -470,37 +671,8 @@ export function buildUnifiedPdfTemplateData(
         }
       </div>`;
 
-  // 4. Visual Evidence Section: Executive shows up to 6 representative cropped cards; Technical already embeds all crops per card!
-  const repExecutiveItems = nonPassFindings.filter(
-    (o, idx, arr) => arr.findIndex((x) => x.wcagId === o.wcagId) === idx
-  ).slice(0, 6);
-  const visualEvidenceHtml =
-    profile === 'executive' && repExecutiveItems.length > 0
-      ? `
-      <div class="section-block">
-        <h3>${isRTL ? 'أدلة مرئية ممثلة' : 'Representative Visual Evidence'}</h3>
-        ${repExecutiveItems
-          .map((f) => {
-            const displayCode = 'occurrenceId' in f ? f.occurrenceId : f.findingCode;
-            const ev = report.visualEvidence.find((v) => v.occurrenceId === displayCode);
-            const rawMsg = 'diagnostic' in f ? f.diagnostic : f.message;
-            return `<div class="occ-card">
-              <div class="occ-head">
-                <strong dir="ltr" class="ltr-inline">${escapeHtml(displayCode)}${ev ? ` (${escapeHtml(ev.evidenceId)})` : ''} · WCAG ${escapeHtml(f.wcagId || f.ruleId)}</strong>
-                <span class="severity-badge severity-${f.severity}">${escapeHtml(localizeSeverity(f.severity, locale))}</span>
-              </div>
-              <div class="occ-body">
-                <div>
-                  <div class="occ-kv"><strong>${isRTL ? 'المحدد:' : 'Selector:'}</strong> ${f.selector ? `<code class="ltr-inline">${escapeHtml(f.selector)}</code>` : '—'}</div>
-                  <div class="occ-kv">${escapeHtml(getLocalizedFindingMessage(rawMsg, locale))}</div>
-                </div>
-                ${renderVisualCol(displayCode, ev, f.pageNumber)}
-              </div>
-            </div>`;
-          })
-          .join('')}
-      </div>`
-      : '';
+  // 4. Visual Evidence Section: Executive embeds thumbnails + links directly inside Detailed Findings Table 2; Technical embeds per card!
+  const visualEvidenceHtml = '';
 
   // 5. Raawi Agent & User Journey Analysis (if available)
   const agentHtml =
@@ -586,36 +758,100 @@ export function buildUnifiedPdfTemplateData(
     </div>
   `;
 
-  const findingsBodyHtml = `${recommendationsHtml}${findingsTableHtml}${visualEvidenceHtml}${agentHtml}${appendixHtml}`;
+  const topPriorityPatterns = consolidatedPatterns.slice(0, 3);
+  const conclusionHtml = isExecutive
+    ? `
+    <div class="conclusion-box">
+      <h3>${isRTL ? 'الخلاصة والخطوات التالية' : 'Conclusion and Next Steps'}</h3>
+      <p>${
+        isRTL
+          ? `شمل هذا التقييم الآلي فحص <strong>${report.coverage.pagesEvaluated}</strong> صفحة ضمن الموقع <strong>${ltrSpan(report.hostname || report.seedUrl)}</strong> وفق معيار <strong>WCAG 2.2</strong> (المستوى المستهدف: <strong>Level AA</strong>)، وتم رصد <strong>${consolidatedPatterns.length}</strong> نمطاً فريداً من مشكلات إمكانية الوصول موزعة على <strong>${report.occurrenceCounts?.actionableOccurrences ?? nonPassFindings.length}</strong> تكراراً عبر <strong>${report.coverage.pagesWithFailures}</strong> صفحة متأثرة.`
+          : `This automated accessibility assessment evaluated <strong>${report.coverage.pagesEvaluated}</strong> page(s) of <strong>${ltrSpan(report.hostname || report.seedUrl)}</strong> against <strong>WCAG 2.2</strong> (target conformance: <strong>Level AA</strong>), identifying <strong>${consolidatedPatterns.length}</strong> unique issue pattern(s) across <strong>${report.occurrenceCounts?.actionableOccurrences ?? nonPassFindings.length}</strong> occurrence(s) on <strong>${report.coverage.pagesWithFailures}</strong> affected page(s).`
+      }</p>
+      ${
+        topPriorityPatterns.length > 0
+          ? `<p style="margin-top:6px;"><strong>${isRTL ? 'أولويات المعالجة القصوى:' : 'Highest-Priority Remediation Areas:'}</strong></p>
+             <ul>
+               ${topPriorityPatterns
+                 .map((p) => {
+                   const title = (p.wcagId ? getWCAGRuleTitle(p.wcagId, locale) : null) || p.ruleId;
+                   return `<li>${ltrSpan(p.wcagId || p.ruleId)} — ${escapeHtml(title)} (${p.totalOccurrences} ${isRTL ? 'تكرار' : 'occurrences'}, ${p.affectedPages} ${isRTL ? 'صفحة' : 'pages'})</li>`;
+                 })
+                 .join('')}
+             </ul>`
+          : ''
+      }
+      <p style="margin-top:6px;"><strong>${isRTL ? 'الخطوات الموصى بها:' : 'Recommended Next Steps:'}</strong> ${
+        isRTL
+          ? 'البدء بمعالجة المشكلات ذات الشدة الحرجة والمرتفعة الموضحة في جدول النتائج التفصيلية، ثم التحقق يدوياً من البنود الموسومة بعبارة «يتطلب مراجعة يدوية»، وإعادة الفحص للتحقق من إغلاق العوائق.'
+          : 'Address Critical and High severity findings using the Detailed Accessibility Findings table, conduct manual verification for items marked Needs Review, and re-run the assessment to confirm remediation.'
+      }</p>
+      <p style="margin-top:6px;font-size:9px;color:#475569;"><strong>${isRTL ? 'نطاق التقييم والقيود:' : 'Scope & Disclaimer:'}</strong> ${escapeHtml(isRTL ? report.methodology.disclaimerAr : report.methodology.disclaimerEn)}</p>
+    </div>
+  `
+    : '';
+
+  const findingsBodyHtml = isExecutive
+    ? `${findingsTableHtml}${recommendationsHtml}${conclusionHtml}${agentHtml}${appendixHtml}`
+    : `${recommendationsHtml}${findingsTableHtml}${visualEvidenceHtml}${agentHtml}${appendixHtml}`;
+
+  const coverRows: string[] = [
+    `<div><strong>${isRTL ? 'الموقع الإلكتروني / النطاق:' : 'Website / Domain:'}</strong> ${ltrSpan(report.hostname || report.seedUrl)}</div>`,
+  ];
+  if (entityName) {
+    coverRows.push(`<div><strong>${isRTL ? 'الجهة / المؤسسة:' : 'Organization / Entity:'}</strong> ${escapeHtml(entityName)}</div>`);
+  }
+  if (propertyName && propertyName !== (report.hostname || report.seedUrl)) {
+    coverRows.push(`<div><strong>${isRTL ? 'الأصل الرقمي:' : 'Property:'}</strong> ${escapeHtml(propertyName)}</div>`);
+  }
+  coverRows.push(
+    `<div><strong>${isRTL ? 'تاريخ التقييم:' : 'Assessment Date:'}</strong> ${escapeHtml(scanDate)}</div>`,
+    `<div><strong>${isRTL ? 'مرجع الفحص:' : 'Scan Reference:'}</strong> ${ltrSpan(report.scanId)}</div>`,
+    `<div><strong>${isRTL ? 'معيار التقييم:' : 'Assessment Standard:'}</strong> WCAG 2.2 · ${isRTL ? 'الهدف: المستوى AA' : 'Conformance Target: Level AA'}</div>`,
+    `<div><strong>${isRTL ? 'ملف التقرير:' : 'Report Profile:'}</strong> ${escapeHtml(isExecutive ? (isRTL ? 'تنفيذي' : 'Executive') : (isRTL ? 'تقني' : 'Technical'))}</div>`
+  );
+  const coverInfoHtml = coverRows.join('\n');
+
+  const pageCss = isExecutive
+    ? `@page { size: A4 landscape; margin: 14mm 12mm 16mm 12mm; }\n@page :first { size: A4 landscape; margin: 0mm; }`
+    : `@page { size: A4; margin: 15mm 14mm 18mm 14mm; }\n@page :first { size: A4; margin: 0mm; }`;
 
   return {
     logoDataUrl,
     poweredByLogoDataUrl,
     entityLogoDataUrl,
     entityLogoDisplay: entityLogoDataUrl ? 'display: block;' : 'display: none;',
-    reportTitle: isRTL ? 'تقرير تقييم إمكانية الوصول الموحد' : 'Unified Accessibility Assessment Report',
+    reportTitle: isExecutive
+      ? isRTL
+        ? 'تقرير تقييم إمكانية الوصول'
+        : 'Accessibility Assessment Report'
+      : isRTL
+        ? 'تقرير تقييم إمكانية الوصول الموحد'
+        : 'Unified Accessibility Assessment Report',
     subtitle: options.isPartialExport
       ? isRTL
         ? 'تصدير جزئي للفحص'
         : 'Partial Scan Export'
-      : profile === 'executive'
+      : isExecutive
         ? isRTL
-          ? 'تقييم إمكانية الوصول التنفيذي (الملف التنفيذي)'
-          : 'Executive Accessibility Assessment (Profile A)'
+          ? 'التقرير التنفيذي المعتمد للعملاء'
+          : 'Executive Accessibility Assessment (Client Edition)'
         : isRTL
           ? 'التقييم التقني الكامل لإمكانية الوصول (الملف التقني)'
           : 'Complete Technical Accessibility Assessment (Profile B)',
-    entityName,
+    entityName: entityName || propertyName,
     propertyName,
     scanDate,
-    entityCode: report.entity?.code || 'N/A',
+    entityCode: report.entity?.code || (isRTL ? 'غير مسجل' : 'Unregistered'),
     auditModeLabel: isRTL ? 'منهجية التقييم' : 'Assessment Mode',
     auditModeText,
+    pageCss,
+    coverInfoHtml,
     entityLabel: isRTL ? 'الجهة' : 'Entity',
     propertyLabel: isRTL ? 'الموقع الإلكتروني' : 'Website / Property',
     scanDateLabel: isRTL ? 'تاريخ الفحص' : 'Scan Date',
     entityCodeLabel: isRTL ? 'رمز الجهة' : 'Entity Code',
-    introductionTitle: isRTL ? 'الملخص التنفيذي' : 'Executive Summary',
+    introductionTitle: isRTL ? 'النظرة التنفيذية العامة' : 'Executive Overview',
     introductionContent: escapeHtml(reportContent.introduction),
     reportGeneratedOn: isRTL ? 'تاريخ إنشاء التقرير' : 'Generated On',
     generationDate,
@@ -631,11 +867,17 @@ export function buildUnifiedPdfTemplateData(
     needsReviewDetail: reviewItemsLabel,
     scanStatisticsTitle: isRTL ? 'إحصائيات الفحص الموحدة' : 'Unified Scan Statistics',
     totalPagesLabel: isRTL ? 'الصفحات المقيمة' : 'Pages Evaluated',
-    totalFindingsLabel: isRTL ? 'مجموعات القواعد القابلة للإجراء' : 'Actionable Rule Groups',
+    totalFindingsLabel: isExecutive
+      ? isRTL
+        ? 'أنماط المشكلات الفريدة'
+        : 'Unique Issue Patterns'
+      : isRTL
+        ? 'مجموعات القواعد القابلة للإجراء'
+        : 'Actionable Rule Groups',
     failedRulesLabel: isRTL ? 'تقييمات القواعد الفاشلة' : 'Failed Rule Evaluations',
     needsReviewRulesLabel: isRTL ? 'سجلات التقييم (باستثناء N/A)' : 'Rule Evaluations (excl. N/A)',
     totalPages: String(report.coverage.pagesEvaluated),
-    totalFindings: String(report.counts.actionableFindings),
+    totalFindings: String(isExecutive ? consolidatedPatterns.length : report.counts.actionableFindings),
     failedRules: String(report.counts.failedRuleInstances),
     needsReviewRules: String(report.counts.ruleEvaluationRecords),
     keyFindingsTitle: isRTL ? 'النتائج والأدلة الموحدة' : 'Unified Findings & Evidence',
@@ -658,13 +900,15 @@ export function buildUnifiedPdfTemplateData(
     analysisAgentTableOrEmpty: '',
     modeOverviewHtml,
     findingsBodyHtml,
-    footerText: isRTL ? 'منصة راوي إكس لتقييم إمكانية الوصول الرقمي' : 'Raawi X Digital Accessibility Assessment Platform',
-    reportGeneratedBy: isRTL ? 'تم الإنشاء بواسطة محرك التقارير الموحد — راوي إكس' : 'Generated by Raawi X Unified Reporting Engine',
+    footerText: isRTL
+      ? `تقرير بصير لإمكانية الوصول · ${report.scanId}`
+      : `Basir Accessibility Report · ${report.scanId}`,
+    reportGeneratedBy: isRTL ? 'تم الإنشاء بواسطة محرك التقارير الموحد — بصير' : 'Generated by Basir Unified Reporting Engine',
     disclaimerText: isRTL ? report.methodology.disclaimerAr : report.methodology.disclaimerEn,
     locale,
     direction: isRTL ? 'rtl' : 'ltr',
-    landscape: 'false',
-    pageWidth: '210mm',
-    pageMinHeight: '297mm',
+    landscape: isExecutive ? 'true' : 'false',
+    pageWidth: isExecutive ? '297mm' : '210mm',
+    pageMinHeight: isExecutive ? '210mm' : '297mm',
   };
 }

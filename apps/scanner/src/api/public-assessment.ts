@@ -134,6 +134,97 @@ router.get('/assessments/download/:token', async (req: Request, res: Response) =
 });
 
 /**
+ * GET /api/public/assessments/evidence/:token?page=1&scanId=...&occ=...&bbox=x,y,w,h
+ * Secure expiring token endpoint for full-resolution annotated visual evidence.
+ * Scoped strictly to the token's own PublicAssessmentRequest and scanId.
+ */
+router.get('/assessments/evidence/:token', async (req: Request, res: Response) => {
+  try {
+    const { token } = req.params;
+    if (!token || token.length < 32) {
+      return res.status(400).json({ error: 'Invalid evidence token.' });
+    }
+
+    const prisma = await getPrismaClient();
+    if (!prisma) {
+      return res.status(503).json({ error: 'Database unavailable.' });
+    }
+
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+    const request = await prisma.publicAssessmentRequest.findUnique({
+      where: { downloadTokenHash: tokenHash },
+      select: {
+        id: true,
+        requestCode: true,
+        scanId: true,
+        downloadTokenExpiresAt: true,
+      },
+    });
+
+    if (!request || !request.downloadTokenExpiresAt || request.downloadTokenExpiresAt < new Date()) {
+      return res.status(404).json({ error: 'Evidence link is invalid or has expired.' });
+    }
+
+    if (!request.scanId) {
+      return res.status(404).json({ error: 'Evidence is not available for this request.' });
+    }
+
+    const requestedScanId = typeof req.query.scanId === 'string' ? req.query.scanId : request.scanId;
+    if (requestedScanId !== request.scanId) {
+      return res.status(403).json({ error: 'Forbidden: scan mismatch.' });
+    }
+
+    const pageNumber = Math.max(1, parseInt(String(req.query.page || '1'), 10) || 1);
+    const occurrenceLabel = typeof req.query.occ === 'string' ? req.query.occ.slice(0, 40) : undefined;
+    const rawBbox = typeof req.query.bbox === 'string' ? req.query.bbox : '';
+    const bboxParts = rawBbox.split(',').map((n) => Number(n));
+    const bbox =
+      bboxParts.length === 4 && bboxParts.every((n) => Number.isFinite(n)) && bboxParts[2] > 0 && bboxParts[3] > 0
+        ? { x: bboxParts[0], y: bboxParts[1], width: bboxParts[2], height: bboxParts[3] }
+        : null;
+
+    const { publicReportStorage } = await import('../services/public-report-storage.js');
+    const evidence = await publicReportStorage.retrievePageEvidenceScreenshot({
+      scanId: request.scanId,
+      pageNumber,
+      requestId: request.id,
+    });
+
+    let outputBuffer = evidence.buffer;
+    if (bbox) {
+      const { validateEvidenceImageBuffer } = await import('../utils/image-evidence-validator.js');
+      const { renderFullResolutionAnnotatedScreenshot } = await import('../utils/thumbnail-highlighter.js');
+      const validation = validateEvidenceImageBuffer(evidence.buffer);
+      if (validation.valid && validation.format && validation.width && validation.height) {
+        outputBuffer = await renderFullResolutionAnnotatedScreenshot({
+          imageBuffer: evidence.buffer,
+          format: validation.format,
+          width: validation.width,
+          height: validation.height,
+          bbox,
+          label: occurrenceLabel,
+        });
+      }
+    }
+
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader(
+      'Content-Disposition',
+      `inline; filename="basir-evidence-${request.requestCode}-page-${pageNumber}.png"`
+    );
+    res.setHeader('Content-Length', outputBuffer.length.toString());
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.send(outputBuffer);
+  } catch (error) {
+    if (error instanceof PublicAssessmentError) {
+      return res.status(error.statusCode).json({ error: error.message });
+    }
+    console.error('[PUBLIC-ASSESSMENT] Evidence endpoint error:', error);
+    res.status(404).json({ error: 'Visual evidence not found.' });
+  }
+});
+
+/**
  * POST /api/webhooks/resend
  * Signed Resend/Svix delivery webhook handler.
  */

@@ -72,13 +72,13 @@ function renderPdfTable(headers: string[], rows: Array<Array<string | number>>, 
   const headerHtml = headers.map((header) => `<th>${escapeHtml(header)}</th>`).join('');
   const bodyHtml = rows.length
     ? rows
-        .map(
-          (row) =>
-            `<tr>${row
-              .map((cell) => `<td>${renderPdfCell(cell)}</td>`)
-              .join('')}</tr>`,
-        )
-        .join('')
+      .map(
+        (row) =>
+          `<tr>${row
+            .map((cell) => `<td>${renderPdfCell(cell)}</td>`)
+            .join('')}</tr>`,
+      )
+      .join('')
     : `<tr><td colspan="${headers.length}">No rows</td></tr>`;
 
   return `<table class="findings-table ${className}"><thead><tr>${headerHtml}</tr></thead><tbody>${bodyHtml}</tbody></table>`;
@@ -110,8 +110,10 @@ export async function exportScanPdfBuffer(params: {
   locale?: 'en' | 'ar';
   includeScreenshots?: boolean;
   profile?: 'executive' | 'technical';
+  evidenceBaseUrl?: string;
+  publicRequestId?: string;
 }): Promise<{ buffer: Buffer; filename: string }> {
-  const { scanId, locale = 'en', includeScreenshots = true, profile = 'technical' } = params;
+  const { scanId, locale = 'en', includeScreenshots = true, profile = 'technical', evidenceBaseUrl, publicRequestId } = params;
   let templateRenderer: PDFTemplateRenderer | null = null;
 
   try {
@@ -145,6 +147,10 @@ export async function exportScanPdfBuffer(params: {
             findings: {
               orderBy: [{ level: 'asc' }, { status: 'asc' }, { wcagId: 'asc' }],
               // Include ALL findings, not just failed ones
+            },
+            visionFindings: true,
+            agentFindings: {
+              orderBy: { createdAt: 'asc' },
             },
           },
           orderBy: { pageNumber: 'asc' },
@@ -286,29 +292,29 @@ export async function exportScanPdfBuffer(params: {
     const authContext = await loadAuthScanContext(scanOutputDir);
     const raawiExportData = isRaawiAgentReport
       ? await buildRaawiExportData({
-          locale,
-          hostname: scan.hostname || scan.property?.domain || null,
-          pages: (scan.pages as Array<{
-            id: string;
-            pageNumber: number;
-            url: string;
-            canonicalUrl?: string | null;
-            finalUrl?: string | null;
-            title?: string | null;
-            agentPath?: string | null;
-          }>).map((page) => ({
-            id: page.id,
-            pageNumber: page.pageNumber,
-            url: page.url,
-            canonicalUrl: page.canonicalUrl,
-            finalUrl: page.finalUrl,
-            title: page.title,
-            agentPath: page.agentPath,
-          })),
-          ruleFindings: (scan.findings || []) as any[],
-          visionFindings: (scan.visionFindings || []) as any[],
-          agentFindings: (scan.agentFindings || []) as any[],
-        })
+        locale,
+        hostname: scan.hostname || scan.property?.domain || null,
+        pages: (scan.pages as Array<{
+          id: string;
+          pageNumber: number;
+          url: string;
+          canonicalUrl?: string | null;
+          finalUrl?: string | null;
+          title?: string | null;
+          agentPath?: string | null;
+        }>).map((page) => ({
+          id: page.id,
+          pageNumber: page.pageNumber,
+          url: page.url,
+          canonicalUrl: page.canonicalUrl,
+          finalUrl: page.finalUrl,
+          title: page.title,
+          agentPath: page.agentPath,
+        })),
+        ruleFindings: (scan.findings || []) as any[],
+        visionFindings: (scan.visionFindings || []) as any[],
+        agentFindings: (scan.agentFindings || []) as any[],
+      })
       : null;
 
     const scoreAText = scores.scoreA !== null ? `${scores.scoreA.toFixed(1)}%` : 'N/A';
@@ -535,75 +541,75 @@ export async function exportScanPdfBuffer(params: {
     const raawiLabels =
       locale === 'ar'
         ? {
-            reportTitle: 'تقرير وكيل راوي لإمكانية الوصول',
-            keyFindingsTitle: 'نتائج وكيل راوي والأدلة الداعمة',
-            modeOverviewTitle: 'ملخص تقييم وكيل راوي',
-            modeOverviewIntro:
-              'هذا التقرير يعرض نتيجة وكيل راوي أولاً. نتائج DOM/WCAG والرؤية تبقى كأدلة تقنية داعمة وليست النتيجة الأساسية لهذا الوضع.',
-            pagesWithTrace: 'صفحات لها تتبّع',
-            passPages: 'نجح',
-            failPages: 'لم ينجح',
-            notRunPages: 'لم يعمل',
-            totalIssues: 'مشكلات راوي',
-            technicalSummaryTitle: 'درجات WCAG الداعمة',
-            technicalStatsTitle: 'إحصائيات تقنية داعمة',
-            technicalFindingsTitle: 'أدلة DOM/WCAG الداعمة',
-            technicalFindingsIntro:
-              'الجدول التالي يوضح نتائج الطبقة التقنية. تُستخدم هذه النتائج لتفسير تقرير راوي وليست بديلاً عن نتيجة التفاعل.',
-            agentTitle: 'نتائج وكيل راوي',
-            agentIntro:
-              'تتبّع تفاعل كل صفحة ونتائج وكيل راوي. يوضح هذا القسم ما الذي حاول الوكيل تنفيذه وما إذا سجل مشكلات.',
-            traceTitle: 'تتبّع راوي لكل صفحة',
-            traceIntro: 'صف واحد لكل صفحة يوضح حالة التفاعل وعدد الخطوات والاختبارات والمشكلات.',
-            findingsLabel: 'نتائج راوي',
-            domFindingsLabel: 'نتائج DOM/WCAG',
-            continuationTitle: 'سجل الاستكمال اليدوي',
-            continuationIntro:
-              'يوضح هذا القسم متى توقّف فحص راوي عند نقطة تحقق يدوية ومتى تم استئناف الفحص بعد إدخال رمز التحقق.',
-            continuationTime: 'الوقت',
-            continuationEvent: 'الحدث',
-            continuationPage: 'الصفحة',
-            continuationDetails: 'التفاصيل',
-            continuationPaused: 'توقّف بانتظار إدخال يدوي',
-            continuationResumed: 'تم الاستئناف',
-            continuationResumeFailed: 'تعذّر الاستئناف',
-            authCoverageTitle: 'تغطية المصادقة',
-          }
+          reportTitle: 'تقرير وكيل راوي لإمكانية الوصول',
+          keyFindingsTitle: 'نتائج وكيل راوي والأدلة الداعمة',
+          modeOverviewTitle: 'ملخص تقييم وكيل راوي',
+          modeOverviewIntro:
+            'هذا التقرير يعرض نتيجة وكيل راوي أولاً. نتائج DOM/WCAG والرؤية تبقى كأدلة تقنية داعمة وليست النتيجة الأساسية لهذا الوضع.',
+          pagesWithTrace: 'صفحات لها تتبّع',
+          passPages: 'نجح',
+          failPages: 'لم ينجح',
+          notRunPages: 'لم يعمل',
+          totalIssues: 'مشكلات راوي',
+          technicalSummaryTitle: 'درجات WCAG الداعمة',
+          technicalStatsTitle: 'إحصائيات تقنية داعمة',
+          technicalFindingsTitle: 'أدلة DOM/WCAG الداعمة',
+          technicalFindingsIntro:
+            'الجدول التالي يوضح نتائج الطبقة التقنية. تُستخدم هذه النتائج لتفسير تقرير راوي وليست بديلاً عن نتيجة التفاعل.',
+          agentTitle: 'نتائج وكيل راوي',
+          agentIntro:
+            'تتبّع تفاعل كل صفحة ونتائج وكيل راوي. يوضح هذا القسم ما الذي حاول الوكيل تنفيذه وما إذا سجل مشكلات.',
+          traceTitle: 'تتبّع راوي لكل صفحة',
+          traceIntro: 'صف واحد لكل صفحة يوضح حالة التفاعل وعدد الخطوات والاختبارات والمشكلات.',
+          findingsLabel: 'نتائج راوي',
+          domFindingsLabel: 'نتائج DOM/WCAG',
+          continuationTitle: 'سجل الاستكمال اليدوي',
+          continuationIntro:
+            'يوضح هذا القسم متى توقّف فحص راوي عند نقطة تحقق يدوية ومتى تم استئناف الفحص بعد إدخال رمز التحقق.',
+          continuationTime: 'الوقت',
+          continuationEvent: 'الحدث',
+          continuationPage: 'الصفحة',
+          continuationDetails: 'التفاصيل',
+          continuationPaused: 'توقّف بانتظار إدخال يدوي',
+          continuationResumed: 'تم الاستئناف',
+          continuationResumeFailed: 'تعذّر الاستئناف',
+          authCoverageTitle: 'تغطية المصادقة',
+        }
         : {
-            reportTitle: 'Raawi Agent Accessibility Report',
-            keyFindingsTitle: 'Raawi Results and Supporting Evidence',
-            modeOverviewTitle: 'Raawi Assessment Overview',
-            modeOverviewIntro:
-              'This report presents the Raawi agent result first. DOM/WCAG and vision observations remain supporting technical evidence, not the primary result for this mode.',
-            pagesWithTrace: 'Pages with trace',
-            passPages: 'Pass',
-            failPages: 'Not pass',
-            notRunPages: 'Not run',
-            totalIssues: 'Raawi issues',
-            technicalSummaryTitle: 'Supporting WCAG Compliance Scores',
-            technicalStatsTitle: 'Supporting Technical Statistics',
-            technicalFindingsTitle: 'Supporting DOM/WCAG Evidence',
-            technicalFindingsIntro:
-              'The table below shows technical layer findings. These explain what the DOM/WCAG layer observed and support the Raawi report.',
-            agentTitle: 'Raawi Agent Results',
-            agentIntro:
-              'Per-page interaction trace and Raawi findings for this scan. This section shows what the agent attempted and whether it recorded issues.',
-            traceTitle: 'Raawi Per-page Trace',
-            traceIntro: 'One row per page showing interaction status, steps, probes, and issues.',
-            findingsLabel: 'Raawi findings',
-            domFindingsLabel: 'DOM/WCAG findings',
-            continuationTitle: 'Manual Continuation Timeline',
-            continuationIntro:
-              'This section records when the Raawi scan paused at a manual verification checkpoint and when it resumed after operator input.',
-            continuationTime: 'Time',
-            continuationEvent: 'Event',
-            continuationPage: 'Page',
-            continuationDetails: 'Details',
-            continuationPaused: 'Paused for manual checkpoint',
-            continuationResumed: 'Resumed after code entry',
-            continuationResumeFailed: 'Resume failed',
-            authCoverageTitle: 'Authentication Coverage',
-          };
+          reportTitle: 'Raawi Agent Accessibility Report',
+          keyFindingsTitle: 'Raawi Results and Supporting Evidence',
+          modeOverviewTitle: 'Raawi Assessment Overview',
+          modeOverviewIntro:
+            'This report presents the Raawi agent result first. DOM/WCAG and vision observations remain supporting technical evidence, not the primary result for this mode.',
+          pagesWithTrace: 'Pages with trace',
+          passPages: 'Pass',
+          failPages: 'Not pass',
+          notRunPages: 'Not run',
+          totalIssues: 'Raawi issues',
+          technicalSummaryTitle: 'Supporting WCAG Compliance Scores',
+          technicalStatsTitle: 'Supporting Technical Statistics',
+          technicalFindingsTitle: 'Supporting DOM/WCAG Evidence',
+          technicalFindingsIntro:
+            'The table below shows technical layer findings. These explain what the DOM/WCAG layer observed and support the Raawi report.',
+          agentTitle: 'Raawi Agent Results',
+          agentIntro:
+            'Per-page interaction trace and Raawi findings for this scan. This section shows what the agent attempted and whether it recorded issues.',
+          traceTitle: 'Raawi Per-page Trace',
+          traceIntro: 'One row per page showing interaction status, steps, probes, and issues.',
+          findingsLabel: 'Raawi findings',
+          domFindingsLabel: 'DOM/WCAG findings',
+          continuationTitle: 'Manual Continuation Timeline',
+          continuationIntro:
+            'This section records when the Raawi scan paused at a manual verification checkpoint and when it resumed after operator input.',
+          continuationTime: 'Time',
+          continuationEvent: 'Event',
+          continuationPage: 'Page',
+          continuationDetails: 'Details',
+          continuationPaused: 'Paused for manual checkpoint',
+          continuationResumed: 'Resumed after code entry',
+          continuationResumeFailed: 'Resume failed',
+          authCoverageTitle: 'Authentication Coverage',
+        };
 
     const getContinuationEventLabel = (event: ManualCheckpointHistoryEntry['event']) => {
       if (event === 'paused') return raawiLabels.continuationPaused;
@@ -633,15 +639,15 @@ export async function exportScanPdfBuffer(params: {
                 : 'Unauthenticated';
     const authCoverageText = authContext
       ? [
-          `${locale === 'ar' ? 'الحالة' : 'Status'}: ${authCoverageLabel}`,
-          authContext.method !== 'none' ? `${locale === 'ar' ? 'الطريقة' : 'Method'}: ${authContext.method}` : '',
-          typeof authContext.postLoginSeedPathCount === 'number'
-            ? `${locale === 'ar' ? 'مسارات ما بعد الدخول' : 'Post-login seed paths'}: ${authContext.postLoginSeedPathCount}`
-            : '',
-          authContext.message,
-        ]
-          .filter(Boolean)
-          .join(' | ')
+        `${locale === 'ar' ? 'الحالة' : 'Status'}: ${authCoverageLabel}`,
+        authContext.method !== 'none' ? `${locale === 'ar' ? 'الطريقة' : 'Method'}: ${authContext.method}` : '',
+        typeof authContext.postLoginSeedPathCount === 'number'
+          ? `${locale === 'ar' ? 'مسارات ما بعد الدخول' : 'Post-login seed paths'}: ${authContext.postLoginSeedPathCount}`
+          : '',
+        authContext.message,
+      ]
+        .filter(Boolean)
+        .join(' | ')
       : locale === 'ar'
         ? 'لا توجد بيانات مصادقة محفوظة لهذا الفحص.'
         : 'No authentication coverage metadata was saved for this scan.';
@@ -670,22 +676,22 @@ export async function exportScanPdfBuffer(params: {
             <th>${escapeHtml(raawiLabels.continuationDetails)}</th>
           </tr></thead><tbody>
           ${manualCheckpointHistory
-            .map((entry) => {
-              const detailParts = [
-                entry.formPurpose ? `Form: ${entry.formPurpose}` : '',
-                entry.otpLikeFields ? `OTP-like fields: ${entry.otpLikeFields}` : '',
-                entry.checkpointHeading ? `Heading: ${entry.checkpointHeading}` : '',
-                entry.verificationCodeLength ? `Code length: ${entry.verificationCodeLength}` : '',
-                entry.message || '',
-              ].filter(Boolean);
-              return `<tr>
+          .map((entry) => {
+            const detailParts = [
+              entry.formPurpose ? `Form: ${entry.formPurpose}` : '',
+              entry.otpLikeFields ? `OTP-like fields: ${entry.otpLikeFields}` : '',
+              entry.checkpointHeading ? `Heading: ${entry.checkpointHeading}` : '',
+              entry.verificationCodeLength ? `Code length: ${entry.verificationCodeLength}` : '',
+              entry.message || '',
+            ].filter(Boolean);
+            return `<tr>
                 <td>${escapeHtml(new Date(entry.timestamp).toLocaleString(locale === 'ar' ? 'ar-SA' : 'en-US'))}</td>
                 <td>${escapeHtml(getContinuationEventLabel(entry.event))}</td>
                 <td style="font-size:9px;word-break:break-all;">${escapeHtml(entry.pageUrl.slice(0, 100))}</td>
                 <td>${escapeHtml(detailParts.join(' | '))}</td>
               </tr>`;
-            })
-            .join('')}
+          })
+          .join('')}
           </tbody></table>
         </div>`
         : '';
@@ -739,191 +745,186 @@ export async function exportScanPdfBuffer(params: {
     const raawiFindingsBodyHtml =
       isRaawiAgentReport && raawiExportData
         ? (() => {
-            const auditorRows = raawiExportData.auditorFindings.map((finding) => [
-              [finding.serviceName, finding.sourceLabel].filter(Boolean).join('\n'),
-              [
-                finding.issueTitle,
-                finding.issueCode,
-                finding.wcagIds.length > 0 ? `WCAG: ${finding.wcagIds.join(', ')}` : '',
-              ]
-                .filter(Boolean)
-                .join('\n'),
-              finding.resultLabel,
-              finding.severity,
-              finding.category,
-              finding.subcategory,
-              finding.pageUrl,
-              finding.evidence || finding.selector || finding.howToVerify || '—',
-            ]);
-            const traceRows = raawiExportData.traceRows.map((trace) => [
-              trace.pageNumber,
-              trace.pageUrl,
-              trace.understanding,
-              trace.journeys,
-              trace.statusLabel,
-              trace.stepCount,
-              trace.probesText,
-              trace.issueCount,
-              trace.summary,
-            ]);
-            const findingRows = raawiExportData.findingRows.map((finding, index) => [
-              index + 1,
-              finding.pageUrl,
-              finding.kind,
-              finding.sourceLabel,
-              finding.confidenceLabel,
-              finding.message,
-            ]);
-            const evidenceRows = raawiExportData.supportingEvidenceRows.map((row) => [
-              row.pageNumber,
-              row.wcagId,
-              row.status,
-              row.message,
-            ]);
-            const pagesRows = raawiExportData.pagesRows.map((page) => [
-              page.pageNumber,
-              page.url,
-              page.raawiAgent,
-              page.layer1,
-              page.layer2,
-              page.layer3,
-              page.actions,
-            ]);
+          const auditorRows = raawiExportData.auditorFindings.map((finding) => [
+            [finding.serviceName, finding.sourceLabel].filter(Boolean).join('\n'),
+            [
+              finding.issueTitle,
+              finding.issueCode,
+              finding.wcagIds.length > 0 ? `WCAG: ${finding.wcagIds.join(', ')}` : '',
+            ]
+              .filter(Boolean)
+              .join('\n'),
+            finding.resultLabel,
+            finding.severity,
+            finding.category,
+            finding.subcategory,
+            finding.pageUrl,
+            finding.evidence || finding.selector || finding.howToVerify || '—',
+          ]);
+          const traceRows = raawiExportData.traceRows.map((trace) => [
+            trace.pageNumber,
+            trace.pageUrl,
+            trace.understanding,
+            trace.journeys,
+            trace.statusLabel,
+            trace.stepCount,
+            trace.probesText,
+            trace.issueCount,
+            trace.summary,
+          ]);
+          const findingRows = raawiExportData.findingRows.map((finding, index) => [
+            index + 1,
+            finding.pageUrl,
+            finding.kind,
+            finding.sourceLabel,
+            finding.confidenceLabel,
+            finding.message,
+          ]);
+          const evidenceRows = raawiExportData.supportingEvidenceRows.map((row) => [
+            row.pageNumber,
+            row.wcagId,
+            row.status,
+            row.message,
+          ]);
+          const pagesRows = raawiExportData.pagesRows.map((page) => [
+            page.pageNumber,
+            page.url,
+            page.raawiAgent,
+            page.layer1,
+            page.layer2,
+            page.layer3,
+            page.actions,
+          ]);
 
-            const auditorSection = `<div class="section">
+          const auditorSection = `<div class="section">
               <h2 class="section-title">${escapeHtml(locale === 'ar' ? 'نتائج مدقق راوي' : 'Raawi auditor findings')}</h2>
               <p class="intro-content">${escapeHtml(
+            locale === 'ar'
+              ? 'هذا هو نفس جدول مراجعة راوي المعروض داخل شاشة التقرير.'
+              : 'This is the same Raawi review table shown in the report screen.',
+          )}</p>
+              ${auditorRows.length > 0
+              ? renderPdfTable(
+                [
+                  locale === 'ar' ? 'اسم الخدمة' : 'Service Name',
+                  locale === 'ar' ? 'عنوان المشكلة' : 'Issue Title',
+                  locale === 'ar' ? 'النتيجة' : 'Result',
+                  locale === 'ar' ? 'الخطورة' : 'Severity',
+                  locale === 'ar' ? 'الفئة' : 'Category',
+                  locale === 'ar' ? 'الفئة الفرعية' : 'Subcategory',
+                  locale === 'ar' ? 'رابط الصفحة' : 'Page URL',
+                  locale === 'ar' ? 'الدليل' : 'Evidence',
+                ],
+                auditorRows,
+                'wide-table',
+              )
+              : `<p class="intro-content">${escapeHtml(
                 locale === 'ar'
-                  ? 'هذا هو نفس جدول مراجعة راوي المعروض داخل شاشة التقرير.'
-                  : 'This is the same Raawi review table shown in the report screen.',
-              )}</p>
-              ${
-                auditorRows.length > 0
-                  ? renderPdfTable(
-                      [
-                        locale === 'ar' ? 'اسم الخدمة' : 'Service Name',
-                        locale === 'ar' ? 'عنوان المشكلة' : 'Issue Title',
-                        locale === 'ar' ? 'النتيجة' : 'Result',
-                        locale === 'ar' ? 'الخطورة' : 'Severity',
-                        locale === 'ar' ? 'الفئة' : 'Category',
-                        locale === 'ar' ? 'الفئة الفرعية' : 'Subcategory',
-                        locale === 'ar' ? 'رابط الصفحة' : 'Page URL',
-                        locale === 'ar' ? 'الدليل' : 'Evidence',
-                      ],
-                      auditorRows,
-                      'wide-table',
-                    )
-                  : `<p class="intro-content">${escapeHtml(
-                      locale === 'ar'
-                        ? 'لا توجد نتائج مدقق راوي محفوظة لهذا الفحص.'
-                        : 'No Raawi auditor findings were recorded for this scan.',
-                    )}</p>`
-              }
+                  ? 'لا توجد نتائج مدقق راوي محفوظة لهذا الفحص.'
+                  : 'No Raawi auditor findings were recorded for this scan.',
+              )}</p>`
+            }
             </div>`;
 
-            const agentSection = `<div class="section">
+          const agentSection = `<div class="section">
               <h2 class="section-title">${escapeHtml(locale === 'ar' ? 'نتائج وكيل راوي' : 'Raawi agent results')}</h2>
               <p class="intro-content">${escapeHtml(
-                locale === 'ar'
-                  ? 'يعرض هذا القسم نفس جدولي التتبّع والنتائج الموجودين في شاشة التقرير.'
-                  : 'This section shows the same trace and findings tables used in the report screen.',
-              )}</p>
+            locale === 'ar'
+              ? 'يعرض هذا القسم نفس جدولي التتبّع والنتائج الموجودين في شاشة التقرير.'
+              : 'This section shows the same trace and findings tables used in the report screen.',
+          )}</p>
               <h3 class="section-title sub-section-title">${escapeHtml(locale === 'ar' ? 'تتبّع راوي لكل صفحة' : 'Raawi per-page trace')}</h3>
-              ${
-                traceRows.length > 0
-                  ? renderPdfTable(
-                      [
-                        '#',
-                        locale === 'ar' ? 'الصفحة' : 'Page',
-                        locale === 'ar' ? 'الفهم' : 'Understanding',
-                        locale === 'ar' ? 'المسارات' : 'Journeys',
-                        locale === 'ar' ? 'الحالة' : 'Status',
-                        locale === 'ar' ? 'الخطوات' : 'Steps',
-                        locale === 'ar' ? 'الاختبارات' : 'Probes',
-                        locale === 'ar' ? 'المشكلات' : 'Issues',
-                        locale === 'ar' ? 'الملخص' : 'Summary',
-                      ],
-                      traceRows,
-                      'wide-table',
-                    )
-                  : `<p class="intro-content">${escapeHtml(
-                      locale === 'ar' ? 'لا يوجد تتبّع تفاعل محفوظ.' : 'No interaction trace was recorded.',
-                    )}</p>`
-              }
+              ${traceRows.length > 0
+              ? renderPdfTable(
+                [
+                  '#',
+                  locale === 'ar' ? 'الصفحة' : 'Page',
+                  locale === 'ar' ? 'الفهم' : 'Understanding',
+                  locale === 'ar' ? 'المسارات' : 'Journeys',
+                  locale === 'ar' ? 'الحالة' : 'Status',
+                  locale === 'ar' ? 'الخطوات' : 'Steps',
+                  locale === 'ar' ? 'الاختبارات' : 'Probes',
+                  locale === 'ar' ? 'المشكلات' : 'Issues',
+                  locale === 'ar' ? 'الملخص' : 'Summary',
+                ],
+                traceRows,
+                'wide-table',
+              )
+              : `<p class="intro-content">${escapeHtml(
+                locale === 'ar' ? 'لا يوجد تتبّع تفاعل محفوظ.' : 'No interaction trace was recorded.',
+              )}</p>`
+            }
               <div style="height: 18px;"></div>
               <h3 class="section-title sub-section-title">${escapeHtml(locale === 'ar' ? 'نتائج راوي' : 'Raawi findings')}</h3>
-              ${
-                findingRows.length > 0
-                  ? renderPdfTable(
-                      [
-                        '#',
-                        locale === 'ar' ? 'الصفحة' : 'Page',
-                        locale === 'ar' ? 'النوع' : 'Kind',
-                        locale === 'ar' ? 'المصدر' : 'Source',
-                        locale === 'ar' ? 'الثقة' : 'Confidence',
-                        locale === 'ar' ? 'الرسالة' : 'Message',
-                      ],
-                      findingRows,
-                      'wide-table',
-                    )
-                  : `<p class="intro-content">${escapeHtml(
-                      locale === 'ar' ? 'لا توجد نتائج راوي محفوظة.' : 'No Raawi findings were recorded.',
-                    )}</p>`
-              }
+              ${findingRows.length > 0
+              ? renderPdfTable(
+                [
+                  '#',
+                  locale === 'ar' ? 'الصفحة' : 'Page',
+                  locale === 'ar' ? 'النوع' : 'Kind',
+                  locale === 'ar' ? 'المصدر' : 'Source',
+                  locale === 'ar' ? 'الثقة' : 'Confidence',
+                  locale === 'ar' ? 'الرسالة' : 'Message',
+                ],
+                findingRows,
+                'wide-table',
+              )
+              : `<p class="intro-content">${escapeHtml(
+                locale === 'ar' ? 'لا توجد نتائج راوي محفوظة.' : 'No Raawi findings were recorded.',
+              )}</p>`
+            }
             </div>`;
 
-            const supportingSection = `<div class="section">
+          const supportingSection = `<div class="section">
               <h2 class="section-title">${escapeHtml(locale === 'ar' ? 'أدلة تقنية داعمة' : 'Supporting technical evidence')}</h2>
               <p class="intro-content">${escapeHtml(
+            locale === 'ar'
+              ? 'نتائج DOM/WCAG التالية تُستخدم كأدلة داعمة لتفسير نتيجة وكيل راوي.'
+              : 'The DOM/WCAG results below are kept as supporting evidence for the Raawi agent result.',
+          )}</p>
+              ${evidenceRows.length > 0
+              ? renderPdfTable(
+                [
+                  locale === 'ar' ? 'الصفحة' : 'Page',
+                  locale === 'ar' ? 'معرف WCAG' : 'WCAG ID',
+                  locale === 'ar' ? 'الحالة' : 'Status',
+                  locale === 'ar' ? 'الرسالة' : 'Message',
+                ],
+                evidenceRows,
+                'wide-table',
+              )
+              : `<p class="intro-content">${escapeHtml(
                 locale === 'ar'
-                  ? 'نتائج DOM/WCAG التالية تُستخدم كأدلة داعمة لتفسير نتيجة وكيل راوي.'
-                  : 'The DOM/WCAG results below are kept as supporting evidence for the Raawi agent result.',
-              )}</p>
-              ${
-                evidenceRows.length > 0
-                  ? renderPdfTable(
-                      [
-                        locale === 'ar' ? 'الصفحة' : 'Page',
-                        locale === 'ar' ? 'معرف WCAG' : 'WCAG ID',
-                        locale === 'ar' ? 'الحالة' : 'Status',
-                        locale === 'ar' ? 'الرسالة' : 'Message',
-                      ],
-                      evidenceRows,
-                      'wide-table',
-                    )
-                  : `<p class="intro-content">${escapeHtml(
-                      locale === 'ar'
-                        ? 'لا توجد نتائج WCAG داعمة محفوظة.'
-                        : 'No supporting WCAG findings were recorded.',
-                    )}</p>`
-              }
+                  ? 'لا توجد نتائج WCAG داعمة محفوظة.'
+                  : 'No supporting WCAG findings were recorded.',
+              )}</p>`
+            }
             </div>`;
 
-            const pagesSection = `<div class="section">
+          const pagesSection = `<div class="section">
               <h2 class="section-title">${escapeHtml(locale === 'ar' ? 'الصفحات' : 'Pages')}</h2>
-              ${
-                pagesRows.length > 0
-                  ? renderPdfTable(
-                      [
-                        '#',
-                        locale === 'ar' ? 'الرابط' : 'URL',
-                        locale === 'ar' ? 'وكيل راوي' : 'Raawi Agent',
-                        locale === 'ar' ? 'الطبقة 1 (WCAG)' : 'Layer 1 (WCAG)',
-                        locale === 'ar' ? 'الطبقة 2 (الرؤية)' : 'Layer 2 (Vision)',
-                        locale === 'ar' ? 'الطبقة 3 (الخريطة المساندة)' : 'Layer 3 (Assistive Map)',
-                        locale === 'ar' ? 'الإجراءات' : 'Actions',
-                      ],
-                      pagesRows,
-                      'wide-table',
-                    )
-                  : `<p class="intro-content">${escapeHtml(
-                      locale === 'ar' ? 'لا توجد صفحات محفوظة لهذا الفحص.' : 'No pages were recorded for this scan.',
-                    )}</p>`
-              }
+              ${pagesRows.length > 0
+              ? renderPdfTable(
+                [
+                  '#',
+                  locale === 'ar' ? 'الرابط' : 'URL',
+                  locale === 'ar' ? 'وكيل راوي' : 'Raawi Agent',
+                  locale === 'ar' ? 'الطبقة 1 (WCAG)' : 'Layer 1 (WCAG)',
+                  locale === 'ar' ? 'الطبقة 2 (الرؤية)' : 'Layer 2 (Vision)',
+                  locale === 'ar' ? 'الطبقة 3 (الخريطة المساندة)' : 'Layer 3 (Assistive Map)',
+                  locale === 'ar' ? 'الإجراءات' : 'Actions',
+                ],
+                pagesRows,
+                'wide-table',
+              )
+              : `<p class="intro-content">${escapeHtml(
+                locale === 'ar' ? 'لا توجد صفحات محفوظة لهذا الفحص.' : 'No pages were recorded for this scan.',
+              )}</p>`
+            }
             </div>`;
 
-            return `${authCoverageSectionHtml}${auditorSection}${agentSection}${supportingSection}${pagesSection}${continuationHistorySectionHtml}`;
-          })()
+          return `${authCoverageSectionHtml}${auditorSection}${agentSection}${supportingSection}${pagesSection}${continuationHistorySectionHtml}`;
+        })()
         : '';
 
     const findingsBodyHtml = isRaawiAgentReport
@@ -1115,17 +1116,52 @@ export async function exportScanPdfBuffer(params: {
       const screenshotDataUrls = new Map<string, string>();
       const targetCropDataUrls = new Map<string, string>();
       if (includeScreenshots) {
-        const uniquePaths = new Set(
-          unifiedReport.visualEvidence
-            .filter((ev) => ev.available && ev.screenshotPath)
-            .map((ev) => ev.screenshotPath!)
-        );
+        const pathToPageNum = new Map<string, number>();
+        for (const ev of unifiedReport.visualEvidence) {
+          if (ev.available && ev.screenshotPath && !pathToPageNum.has(ev.screenshotPath)) {
+            pathToPageNum.set(ev.screenshotPath, ev.pageNumber);
+          }
+        }
+        const uniquePaths = new Set(pathToPageNum.keys());
         const sourceBuffers = new Map<string, { buf: Buffer; format: 'png' | 'jpeg'; width: number; height: number }>();
+        const { publicReportStorage } = await import('../services/public-report-storage.js');
+
         for (const relPath of uniquePaths) {
+          const pageNum = pathToPageNum.get(relPath) || 1;
+          let buf: Buffer | null = null;
           const resolved = resolveScanArtifactFile(config.outputDir, scanId, relPath);
-          if (!resolved) continue;
+          if (resolved) {
+            try {
+              buf = await readFile(resolved.resolvedPath);
+              // Persist page screenshot to durable PostgreSQL storage so evidence survives container restarts
+              await publicReportStorage
+                .storePageEvidenceScreenshot({
+                  requestId: publicRequestId ?? null,
+                  scanId,
+                  pageNumber: pageNum,
+                  buffer: buf,
+                })
+                .catch(() => {});
+            } catch {
+              buf = null;
+            }
+          }
+
+          if (!buf) {
+            try {
+              const durable = await publicReportStorage.retrievePageEvidenceScreenshot({
+                scanId,
+                pageNumber: pageNum,
+                requestId: publicRequestId ?? null,
+              });
+              buf = durable.buffer;
+            } catch {
+              buf = null;
+            }
+          }
+
+          if (!buf) continue;
           try {
-            const buf = await readFile(resolved.resolvedPath);
             const validation = validateEvidenceImageBuffer(buf);
             if (!validation.valid || !validation.format) continue;
             const mime = validation.format === 'jpeg' ? 'image/jpeg' : 'image/png';
@@ -1137,29 +1173,38 @@ export async function exportScanPdfBuffer(params: {
               height: validation.height || 720,
             });
           } catch {
-            // Skip unreadable screenshot file without failing PDF generation
+            // Skip invalid screenshot buffer without failing PDF generation
           }
         }
 
         const { renderTargetCropThumbnails } = await import('../utils/thumbnail-highlighter.js');
-        const cropReqs = unifiedReport.visualEvidence
-          .filter((ev) => ev.available && ev.screenshotPath && ev.bbox && sourceBuffers.has(ev.screenshotPath))
-          .slice(0, profile === 'executive' ? 12 : 100)
-          .map((ev) => {
-            const src = sourceBuffers.get(ev.screenshotPath!)!;
-            return {
-              key: ev.occurrenceId || ev.evidenceId,
-              imageBuffer: src.buf,
-              format: src.format,
-              width: src.width,
-              height: src.height,
-              bbox: ev.bbox!,
-              label: ev.occurrenceId || ev.evidenceId,
-            };
-          });
+        const eligibleCrops = unifiedReport.visualEvidence.filter(
+          (ev) => ev.available && ev.screenshotPath && ev.bbox && sourceBuffers.has(ev.screenshotPath)
+        );
+        const boundedCrops = profile === 'executive' ? eligibleCrops : eligibleCrops.slice(0, 100);
+        const cropReqs = boundedCrops.map((ev) => {
+          const src = sourceBuffers.get(ev.screenshotPath!)!;
+          return {
+            key: ev.occurrenceId || ev.evidenceId,
+            imageBuffer: src.buf,
+            format: src.format,
+            width: src.width,
+            height: src.height,
+            bbox: ev.bbox!,
+            label: ev.occurrenceId || ev.evidenceId,
+          };
+        });
         const renderedCrops = await renderTargetCropThumbnails(cropReqs);
         for (const [k, buf] of renderedCrops.entries()) {
           targetCropDataUrls.set(k, `data:image/png;base64,${buf.toString('base64')}`);
+        }
+      }
+
+      const pageLanguages = new Map<number, string>();
+      for (const p of scan.pages as Array<{ pageNumber: number; pageFingerprintJson?: any }>) {
+        const lang = p.pageFingerprintJson?.lang || p.pageFingerprintJson?.language;
+        if (typeof lang === 'string' && lang.trim()) {
+          pageLanguages.set(p.pageNumber, lang.trim());
         }
       }
 
@@ -1172,6 +1217,8 @@ export async function exportScanPdfBuffer(params: {
         entityLogoDataUrl,
         screenshotDataUrls,
         targetCropDataUrls,
+        evidenceBaseUrl,
+        pageLanguages,
         includeScreenshots,
         isPartialExport,
         inFlight,
