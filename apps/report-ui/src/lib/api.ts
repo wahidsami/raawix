@@ -506,6 +506,36 @@ class ApiClient {
     return this.request('/api/overview');
   }
 
+  async getEnterpriseAnalytics(filters: Record<string, string | number | undefined>): Promise<any> {
+    const qs = new URLSearchParams();
+    Object.entries(filters).forEach(([k, v]) => {
+      if (v !== undefined && v !== '' && v !== 'all') {
+        qs.set(k, String(v));
+      } else if (k === 'datePreset' && v) {
+        qs.set(k, String(v));
+      }
+    });
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return this.request(`/api/analytics/enterprise${suffix}`);
+  }
+
+  async downloadOrganizationRankingsCsv(filters: Record<string, string | number | undefined>): Promise<Blob> {
+    const qs = new URLSearchParams();
+    Object.entries(filters).forEach(([k, v]) => {
+      if (v !== undefined && v !== '' && v !== 'all') {
+        qs.set(k, String(v));
+      }
+    });
+    const token = this.getToken();
+    const res = await fetch(`${API_URL}/api/analytics/export/organizations.csv?${qs.toString()}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`);
+    }
+    return res.blob();
+  }
+
   async getWidgetAnalytics(): Promise<{
     uniqueSessions: number;
     widgetOpens: number;

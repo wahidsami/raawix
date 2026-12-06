@@ -1,445 +1,1082 @@
-import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../hooks/useLanguage';
+import { useAuth } from '../hooks/useAuth';
 import { apiClient } from '../lib/api';
-import {
-  LineChart,
-  Line,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  Legend,
-  ResponsiveContainer,
-} from 'recharts';
-import {
-  Globe,
-  ScanSearch,
-  FileText,
-  AlertTriangle,
-  Eye,
-  Clock,
-  PlusCircle,
-  FileSpreadsheet,
-  ArrowRight,
-  ArrowLeft,
-} from 'lucide-react';
 import { PageContainer } from '../components/ui/PageContainer';
 import { PageHeader } from '../components/ui/PageHeader';
 import { SectionHeader } from '../components/ui/SectionHeader';
 import { LoadingSkeleton } from '../components/ui/LoadingSkeleton';
 import { AlertBanner } from '../components/ui/AlertBanner';
 import { StatusBadge } from '../components/ui/StatusBadge';
-import { EmptyState } from '../components/ui/EmptyState';
-import { formatDateTime } from '../utils/date-format';
-import { getScanDisplayName } from '../utils/scan-display';
+import { SeverityBadge } from '../components/ui/SeverityBadge';
+import {
+  ANALYTICS_COPY,
+  ANALYTICS_TABS,
+  type AnalyticsTabId,
+} from '../components/analytics/analyticsCopy';
+import {
+  DonutBreakdownChart,
+  HorizontalRankingBarChart,
+  MultiAreaTrendChart,
+  MultiLineScoreChart,
+  VerticalBarComparisonChart,
+} from '../components/analytics/AnalyticsCharts';
+import {
+  ArrowDownRight,
+  ArrowUpRight,
+  Building2,
+  Download,
+  FileSpreadsheet,
+  Filter,
+  Mail,
+  PlusCircle,
+  Search,
+} from 'lucide-react';
 
-interface RecentScanItem {
-  scanId: string;
-  hostname: string;
-  seedUrl: string;
-  status: string;
-  startedAt: string;
-  summary?: {
-    totalPages: number;
-    aFailures: number;
-    aaFailures: number;
-  };
+function KpiCard({
+  label,
+  value,
+  sublabel,
+  tone = 'default',
+  onClick,
+}: {
+  label: string;
+  value: string | number;
+  sublabel?: string;
+  tone?: 'default' | 'success' | 'warning' | 'danger' | 'info';
+  onClick?: () => void;
+}) {
+  const toneBorder =
+    tone === 'success'
+      ? 'border-emerald-500/30'
+      : tone === 'warning'
+        ? 'border-amber-500/30'
+        : tone === 'danger'
+          ? 'border-red-500/30'
+          : tone === 'info'
+            ? 'border-sky-500/30'
+            : 'border-border';
+
+  const Tag = onClick ? 'button' : 'div';
+  return (
+    <Tag
+      type={onClick ? 'button' : undefined}
+      onClick={onClick}
+      className={`text-start bg-card border ${toneBorder} rounded-lg p-4 shadow-sm transition-colors ${
+        onClick ? 'hover:border-primary/50 cursor-pointer' : ''
+      }`}
+    >
+      <div className="text-xs font-medium text-muted-foreground">{label}</div>
+      <div className="text-2xl font-bold text-foreground mt-1 tabular-nums">{value}</div>
+      {sublabel && <div className="text-[11px] text-muted-foreground mt-1">{sublabel}</div>}
+    </Tag>
+  );
 }
 
 export default function OverviewPage() {
-  const { t } = useTranslation();
   const { isRTL, language } = useLanguage();
-  const locale = language === 'ar' ? 'ar' : 'en';
+  const locale: 'en' | 'ar' = language === 'ar' ? 'ar' : 'en';
+  const copy = ANALYTICS_COPY[locale];
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const tabParam = searchParams.get('tab') as AnalyticsTabId | null;
+  const activeTab: AnalyticsTabId =
+    tabParam && (ANALYTICS_TABS as readonly string[]).includes(tabParam) ? tabParam : 'overview';
+
+  const [filters, setFilters] = useState({
+    datePreset: '30d',
+    dateFrom: '',
+    dateTo: '',
+    entityId: 'all',
+    entityType: 'all',
+    wcagLevel: 'all',
+    severity: 'all',
+  });
+
+  const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [kpis, setKpis] = useState([
-    { label: 'overview.totalSites', value: '0', icon: Globe, color: 'text-sky-500' },
-    { label: 'overview.totalScans', value: '0', icon: ScanSearch, color: 'text-emerald-500' },
-    { label: 'overview.pagesScanned', value: '0', icon: FileText, color: 'text-violet-500' },
-    { label: 'overview.wcagAFailures', value: '0', icon: AlertTriangle, color: 'text-red-500' },
-    { label: 'overview.wcagAAFailures', value: '0', icon: AlertTriangle, color: 'text-orange-500' },
-    { label: 'overview.needsReview', value: '0', icon: Clock, color: 'text-amber-500' },
-    { label: 'overview.visionFindings', value: '0', icon: Eye, color: 'text-indigo-500' },
-  ]);
-  const [scansOverTime, setScansOverTime] = useState<Array<{ date: string; count: number }>>([]);
-  const [failuresByLevel, setFailuresByLevel] = useState<Array<{ level: string; failures: number }>>([]);
-  const [topFailingRules, setTopFailingRules] = useState<Array<{ rule: string; failures: number }>>([]);
-  const [topAffectedSites, setTopAffectedSites] = useState<Array<{ domain: string; issues: number }>>([]);
-  const [recentScans, setRecentScans] = useState<RecentScanItem[]>([]);
-  const [domainToLogoMap, setDomainToLogoMap] = useState<Record<string, string>>({});
+  const [exportingCsv, setExportingCsv] = useState(false);
+
+  // Organizations table state
+  const [orgSearch, setOrgSearch] = useState('');
+  const [orgSort, setOrgSort] = useState<'score_desc' | 'score_asc' | 'critical_desc' | 'delta_desc' | 'last_scan'>('score_desc');
+  const [orgPage, setOrgPage] = useState(1);
+  const ORG_PAGE_SIZE = 10;
+
+  // Performance comparison state
+  const [compareOrgA, setCompareOrgA] = useState('');
+  const [compareOrgB, setCompareOrgB] = useState('');
 
   useEffect(() => {
-    fetchOverview();
-  }, []);
-
-  const fetchOverview = async () => {
-    try {
-      setLoading(true);
-      const [data, entitiesResponse, scansResponse] = await Promise.all([
-        apiClient.getOverview(),
-        apiClient.getEntities().catch(() => ({ entities: [] })),
-        apiClient.getScans({ limit: 6, offset: 0 }).catch(() => ({ scans: [] })),
-      ]);
-
-      const logoMap: Record<string, string> = {};
-      entitiesResponse.entities.forEach((entity) => {
-        const logoPath = (entity as any).logoPath;
-        if (logoPath && entity.properties) {
-          entity.properties.forEach((prop) => {
-            logoMap[prop.domain] = logoPath;
-          });
+    let active = true;
+    async function load() {
+      try {
+        setLoading(true);
+        const res = await apiClient.getEnterpriseAnalytics(filters);
+        if (active) {
+          setData(res);
+          setError(null);
         }
-      });
-      setDomainToLogoMap(logoMap);
+      } catch (err) {
+        if (active) {
+          setError(err instanceof Error ? err.message : 'Failed to load analytics');
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    load();
+    return () => {
+      active = false;
+    };
+  }, [filters]);
 
-      setKpis([
-        { label: 'overview.totalSites', value: data.kpis.totalSites.toLocaleString(), icon: Globe, color: 'text-sky-500' },
-        { label: 'overview.totalScans', value: data.kpis.totalScans.toLocaleString(), icon: ScanSearch, color: 'text-emerald-500' },
-        { label: 'overview.pagesScanned', value: data.kpis.pagesScanned.toLocaleString(), icon: FileText, color: 'text-violet-500' },
-        { label: 'overview.wcagAFailures', value: data.kpis.wcagAFailures.toLocaleString(), icon: AlertTriangle, color: 'text-red-500' },
-        { label: 'overview.wcagAAFailures', value: data.kpis.wcagAAFailures.toLocaleString(), icon: AlertTriangle, color: 'text-orange-500' },
-        { label: 'overview.needsReview', value: data.kpis.needsReview.toLocaleString(), icon: Clock, color: 'text-amber-500' },
-        { label: 'overview.visionFindings', value: data.kpis.visionFindings.toLocaleString(), icon: Eye, color: 'text-indigo-500' },
-      ]);
+  const setTab = (tab: AnalyticsTabId) => {
+    const next = new URLSearchParams(searchParams);
+    next.set('tab', tab);
+    setSearchParams(next);
+  };
 
-      setScansOverTime(data.charts.scansOverTime);
-      setFailuresByLevel(data.charts.failuresByLevel);
-      setTopFailingRules(data.charts.topFailingRules);
-      setTopAffectedSites(data.charts.topAffectedSites);
-      setRecentScans((scansResponse.scans || []) as RecentScanItem[]);
-
-      setError(null);
+  const handleExportCsv = async () => {
+    try {
+      setExportingCsv(true);
+      const blob = await apiClient.downloadOrganizationRankingsCsv(filters);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'basir-organization-rankings.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to fetch overview data');
+      setError(err instanceof Error ? err.message : 'CSV export failed');
     } finally {
-      setLoading(false);
+      setExportingCsv(false);
     }
   };
 
-  const ArrowIcon = isRTL ? ArrowLeft : ArrowRight;
+  const orgRows = useMemo(() => {
+    const rows = (data?.organizations?.rows || []) as any[];
+    const q = orgSearch.trim().toLowerCase();
+    const filtered = q
+      ? rows.filter(
+          (r) =>
+            r.nameEn.toLowerCase().includes(q) ||
+            r.nameAr.toLowerCase().includes(q) ||
+            r.code.toLowerCase().includes(q)
+        )
+      : rows;
 
-  if (loading) {
+    return [...filtered].sort((a, b) => {
+      if (orgSort === 'score_desc') return (b.compositeScore ?? -1) - (a.compositeScore ?? -1);
+      if (orgSort === 'score_asc') return (a.compositeScore ?? 999) - (b.compositeScore ?? 999);
+      if (orgSort === 'critical_desc') return b.criticalCount - a.criticalCount;
+      if (orgSort === 'delta_desc') return (b.scoreDeltaPoints ?? -999) - (a.scoreDeltaPoints ?? -999);
+      return new Date(b.lastScanAt || 0).getTime() - new Date(a.lastScanAt || 0).getTime();
+    });
+  }, [data?.organizations?.rows, orgSearch, orgSort]);
+
+  const totalOrgPages = Math.max(1, Math.ceil(orgRows.length / ORG_PAGE_SIZE));
+  const pagedOrgRows = orgRows.slice((orgPage - 1) * ORG_PAGE_SIZE, orgPage * ORG_PAGE_SIZE);
+
+  if (loading && !data) {
     return (
       <PageContainer>
-        <PageHeader title={t('overview.title')} description={t('dashboard.subtitle')} />
-        <LoadingSkeleton variant="cards" rows={4} />
-        <LoadingSkeleton variant="table" rows={5} />
+        <PageHeader title={copy.pageTitle} description={copy.pageSubtitle} />
+        <LoadingSkeleton variant="cards" />
       </PageContainer>
     );
   }
 
-  if (error) {
-    return (
-      <PageContainer>
-        <PageHeader title={t('overview.title')} description={t('dashboard.subtitle')} />
-        <AlertBanner
-          variant="error"
-          message={error}
-          action={
-            <button
-              type="button"
-              onClick={fetchOverview}
-              className="px-3 py-1.5 rounded-md bg-background border border-border text-xs font-medium text-foreground hover:bg-muted"
-            >
-              {t('common.retry')}
-            </button>
-          }
-        />
-      </PageContainer>
-    );
-  }
+  const kpis = data?.overview?.kpis || {};
+  const orgEntitiesList = (data?.organizations?.rows || []) as any[];
+
+  const scoreBandChartData = [
+    { name: copy.bands['90-100'], value: data?.overview?.orgScoreBands?.['90-100'] || 0, color: '#10b981' },
+    { name: copy.bands['75-89'], value: data?.overview?.orgScoreBands?.['75-89'] || 0, color: '#3b82f6' },
+    { name: copy.bands['50-74'], value: data?.overview?.orgScoreBands?.['50-74'] || 0, color: '#f59e0b' },
+    { name: copy.bands['<50'], value: data?.overview?.orgScoreBands?.['<50'] || 0, color: '#ef4444' },
+    { name: copy.bands.unassessed, value: data?.overview?.orgScoreBands?.unassessed || 0, color: '#94a3b8' },
+  ];
+
+  const severityChartData = [
+    { name: isRTL ? 'حرج' : 'Critical', value: data?.findings?.severityDist?.critical || 0, color: '#dc2626', filterKey: 'critical' },
+    { name: isRTL ? 'مرتفع' : 'High', value: data?.findings?.severityDist?.high || 0, color: '#ea580c', filterKey: 'high' },
+    { name: isRTL ? 'متوسط' : 'Moderate', value: data?.findings?.severityDist?.moderate || 0, color: '#d97706', filterKey: 'moderate' },
+    { name: isRTL ? 'منخفض' : 'Low', value: data?.findings?.severityDist?.low || 0, color: '#2563eb', filterKey: 'low' },
+    { name: isRTL ? 'معلومة' : 'Info', value: data?.findings?.severityDist?.info || 0, color: '#64748b', filterKey: 'info' },
+  ];
+
+  const orgComparisonA = orgEntitiesList.find((o) => o.entityId === compareOrgA);
+  const orgComparisonB = orgEntitiesList.find((o) => o.entityId === compareOrgB);
 
   return (
     <PageContainer>
-      <PageHeader
-        title={t('overview.title')}
-        description={t('dashboard.subtitle')}
-        secondaryActions={
-          <button
-            type="button"
-            onClick={() => navigate('/reports')}
-            className="px-3.5 py-2 rounded-md border border-border bg-card text-sm font-medium text-foreground hover:bg-muted inline-flex items-center gap-2 transition-colors"
-          >
-            <FileSpreadsheet className="w-4 h-4" aria-hidden="true" />
-            <span>{t('nav.reportsCenter')}</span>
-          </button>
-        }
-        actions={
-          <button
-            type="button"
-            onClick={() => navigate('/scans/new')}
-            className="bg-primary text-primary-foreground px-4 py-2 rounded-md hover:bg-primary/90 inline-flex items-center gap-2 text-sm font-medium transition-colors"
-          >
-            <PlusCircle className="w-4 h-4" aria-hidden="true" />
-            <span>{t('overview.newScan')}</span>
-          </button>
-        }
-      />
-
-      {/* Quick Actions */}
-      <div className="bg-card border border-border rounded-lg p-5">
-        <SectionHeader title={t('overview.quickActions')} className="mb-4" />
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <Link
-            to="/scans/new"
-            className="flex flex-col items-center justify-center p-4 border border-input rounded-md hover:bg-muted/50 transition-colors gap-2 text-center"
-          >
-            <ScanSearch className="w-6 h-6 text-emerald-500" aria-hidden="true" />
-            <span className="text-sm font-medium">{t('overview.newScan')}</span>
-          </Link>
-          <Link
-            to="/findings?level=critical"
-            className="flex flex-col items-center justify-center p-4 border border-input rounded-md hover:bg-muted/50 transition-colors gap-2 text-center"
-          >
-            <AlertTriangle className="w-6 h-6 text-destructive" aria-hidden="true" />
-            <span className="text-sm font-medium">{t('overview.criticalIssues')}</span>
-          </Link>
-          <Link
-            to="/findings?status=needs_review"
-            className="flex flex-col items-center justify-center p-4 border border-input rounded-md hover:bg-muted/50 transition-colors gap-2 text-center"
-          >
-            <Clock className="w-6 h-6 text-amber-500" aria-hidden="true" />
-            <span className="text-sm font-medium">{t('overview.needsReview')}</span>
-          </Link>
-          <Link
-            to="/sites"
-            className="flex flex-col items-center justify-center p-4 border border-input rounded-md hover:bg-muted/50 transition-colors gap-2 text-center"
-          >
-            <Globe className="w-6 h-6 text-sky-500" aria-hidden="true" />
-            <span className="text-sm font-medium">{t('nav.websites')}</span>
-          </Link>
-        </div>
+      <div className="flex flex-wrap items-start justify-between gap-4 mb-4">
+        <PageHeader title={copy.pageTitle} description={copy.pageSubtitle} />
+        <button
+          type="button"
+          disabled={exportingCsv}
+          onClick={handleExportCsv}
+          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-border bg-card text-xs font-medium hover:bg-muted disabled:opacity-50"
+        >
+          <Download className="w-4 h-4 text-primary" />
+          <span>{copy.exportCsv}</span>
+        </button>
       </div>
 
-      {/* KPIs Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {kpis.map((kpi) => {
-          const Icon = kpi.icon;
-          return (
-            <div key={kpi.label} className="bg-card border border-border rounded-lg p-5">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-sm text-muted-foreground">{t(kpi.label)}</span>
-                <Icon className={`w-5 h-5 ${kpi.color}`} aria-hidden="true" />
-              </div>
-              <div className="text-2xl font-bold text-foreground">{kpi.value}</div>
+      {error && <AlertBanner variant="error" message={error} onDismiss={() => setError(null)} />}
+
+      {/* Global Analytics Filter Bar */}
+      <div className="bg-card border border-border rounded-lg p-3.5 mb-5 shadow-sm">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+            <Filter className="w-3.5 h-3.5" />
+            <span>{copy.filters.dateRange}:</span>
+          </div>
+          <select
+            value={filters.datePreset}
+            onChange={(e) => setFilters((f) => ({ ...f, datePreset: e.target.value }))}
+            className="px-2.5 py-1.5 rounded-md border border-input bg-background text-xs"
+          >
+            <option value="7d">{copy.filters.d7}</option>
+            <option value="30d">{copy.filters.d30}</option>
+            <option value="90d">{copy.filters.d90}</option>
+            <option value="6m">{copy.filters.m6}</option>
+            <option value="12m">{copy.filters.m12}</option>
+            <option value="all">{copy.filters.allTime}</option>
+            <option value="custom">{copy.filters.custom}</option>
+          </select>
+
+          {filters.datePreset === 'custom' && (
+            <div className="flex items-center gap-2">
+              <input
+                type="date"
+                value={filters.dateFrom}
+                onChange={(e) => setFilters((f) => ({ ...f, dateFrom: e.target.value }))}
+                className="px-2 py-1 rounded-md border border-input bg-background text-xs"
+              />
+              <input
+                type="date"
+                value={filters.dateTo}
+                onChange={(e) => setFilters((f) => ({ ...f, dateTo: e.target.value }))}
+                className="px-2 py-1 rounded-md border border-input bg-background text-xs"
+              />
             </div>
+          )}
+
+          <select
+            value={filters.entityType}
+            onChange={(e) => setFilters((f) => ({ ...f, entityType: e.target.value }))}
+            className="px-2.5 py-1.5 rounded-md border border-input bg-background text-xs"
+          >
+            <option value="all">{copy.filters.allTypes}</option>
+            <option value="government">{copy.filters.government}</option>
+            <option value="private">{copy.filters.private}</option>
+          </select>
+
+          <select
+            value={filters.entityId}
+            onChange={(e) => setFilters((f) => ({ ...f, entityId: e.target.value }))}
+            className="px-2.5 py-1.5 rounded-md border border-input bg-background text-xs max-w-[200px]"
+          >
+            <option value="all">{copy.filters.allEntities}</option>
+            {orgEntitiesList.map((e) => (
+              <option key={e.entityId} value={e.entityId}>
+                {isRTL ? e.nameAr : e.nameEn}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={filters.wcagLevel}
+            onChange={(e) => setFilters((f) => ({ ...f, wcagLevel: e.target.value }))}
+            className="px-2.5 py-1.5 rounded-md border border-input bg-background text-xs"
+          >
+            <option value="all">{copy.filters.allLevels}</option>
+            <option value="A">WCAG A</option>
+            <option value="AA">WCAG AA</option>
+            <option value="AAA">WCAG AAA</option>
+          </select>
+
+          <select
+            value={filters.severity}
+            onChange={(e) => setFilters((f) => ({ ...f, severity: e.target.value }))}
+            className="px-2.5 py-1.5 rounded-md border border-input bg-background text-xs"
+          >
+            <option value="all">{copy.filters.allSeverities}</option>
+            <option value="critical">Critical</option>
+            <option value="high">High</option>
+            <option value="moderate">Moderate</option>
+            <option value="low">Low</option>
+          </select>
+
+          <button
+            type="button"
+            onClick={() =>
+              setFilters({
+                datePreset: '30d',
+                dateFrom: '',
+                dateTo: '',
+                entityId: 'all',
+                entityType: 'all',
+                wcagLevel: 'all',
+                severity: 'all',
+              })
+            }
+            className="text-xs text-primary hover:underline ms-auto"
+          >
+            {copy.filters.reset}
+          </button>
+        </div>
+        <p className="text-[11px] text-muted-foreground mt-2">{copy.snapshotNote}</p>
+      </div>
+
+      {/* 8-Tab Navigation */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-2 mb-6 border-b border-border">
+        {ANALYTICS_TABS.map((tabId) => {
+          const isActive = activeTab === tabId;
+          return (
+            <button
+              key={tabId}
+              type="button"
+              onClick={() => setTab(tabId)}
+              className={`px-3 py-2 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
+                isActive
+                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+              }`}
+            >
+              {copy.tabs[tabId]}
+            </button>
           );
         })}
       </div>
 
-      {/* Recent Scans & Top Affected Sites */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Recent Scans Activity */}
-        <div className="bg-card border border-border rounded-lg p-5">
-          <SectionHeader
-            title={t('scans.title')}
-            className="mb-4"
-            actions={
-              <Link
-                to="/scans"
-                className="text-xs font-medium text-primary hover:underline inline-flex items-center gap-1"
-              >
-                <span>{t('common.view')}</span>
-                <ArrowIcon className="w-3.5 h-3.5" aria-hidden="true" />
-              </Link>
-            }
-          />
-          {recentScans.length === 0 ? (
-            <EmptyState icon={ScanSearch} title={t('scans.noScans')} className="border-0 p-6" />
-          ) : (
-            <div className="space-y-2.5">
-              {recentScans.map((scan) => (
-                <div
-                  key={scan.scanId}
-                  onClick={() => navigate(`/scans/${scan.scanId}`)}
-                  className="flex items-center justify-between gap-3 p-3 rounded-md bg-muted/40 hover:bg-muted transition-colors cursor-pointer"
-                >
-                  <div className="min-w-0">
-                    <div className="font-medium text-sm text-foreground truncate">
-                      {getScanDisplayName(scan, locale)}
-                    </div>
-                    <div className="text-xs text-muted-foreground">
-                      {formatDateTime(scan.startedAt, locale, t('scans.startTimeUnavailable'))}
-                      {scan.summary ? ` · ${scan.summary.totalPages} ${t('scans.pages')}` : ''}
-                    </div>
-                  </div>
-                  <StatusBadge status={scan.status} />
-                </div>
-              ))}
+      {/* TAB 1: EXECUTIVE OVERVIEW */}
+      {activeTab === 'overview' && (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+          <div className="xl:col-span-9 space-y-6">
+            {/* Grouped KPI Grid */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <KpiCard
+                label={isRTL ? 'الجهات المسجلة' : 'Registered Organizations'}
+                value={kpis.totalOrganizations ?? 0}
+                sublabel={`${kpis.organizationsAssessed ?? 0} ${isRTL ? 'مقيّمة' : 'assessed'}`}
+                onClick={() => setTab('organizations')}
+              />
+              <KpiCard
+                label={isRTL ? 'الأصول المسجلة' : 'Registered Properties'}
+                value={kpis.totalProperties ?? 0}
+                sublabel={`${kpis.websitesAssessed ?? 0} ${isRTL ? 'مفحوصة' : 'assessed'} · ${kpis.websitesNotAssessed ?? 0} ${isRTL ? 'غير مفحوصة' : 'pending'}`}
+                onClick={() => setTab('accessibility')}
+              />
+              <KpiCard
+                label={isRTL ? 'متوسط WCAG A / AA' : 'Avg WCAG A / AA'}
+                value={`${kpis.avgScoreA ?? '—'}% / ${kpis.avgScoreAA ?? '—'}%`}
+                sublabel={isRTL ? 'درجة آلية للمحفظة' : 'Automated portfolio avg'}
+                tone="info"
+                onClick={() => setTab('accessibility')}
+              />
+              <KpiCard
+                label={isRTL ? 'النتائج الحرجة / المرتفعة' : 'Critical / High Findings'}
+                value={`${kpis.criticalFindings ?? 0} / ${kpis.highFindings ?? 0}`}
+                sublabel={`${kpis.needsReviewFindings ?? 0} ${isRTL ? 'تحتاج مراجعة' : 'needs review'}`}
+                tone={kpis.criticalFindings > 0 ? 'danger' : 'default'}
+                onClick={() => setTab('findings')}
+              />
+              <KpiCard
+                label={isRTL ? 'جهات تتحسن / تحتاج انتباه' : 'Improving / Needs Attention'}
+                value={`${kpis.organizationsImproving ?? 0} / ${kpis.organizationsNeedingAttention ?? 0}`}
+                tone="warning"
+                onClick={() => setTab('trends')}
+              />
+              <KpiCard
+                label={isRTL ? 'الفحوصات في الفترة' : 'Scans in Period'}
+                value={kpis.scansInPeriod ?? 0}
+                sublabel={`${kpis.completedScansInPeriod ?? 0} ${isRTL ? 'مكتمل' : 'completed'} · ${kpis.runningScans ?? 0} ${isRTL ? 'قيد التشغيل' : 'running'}`}
+                onClick={() => setTab('operations')}
+              />
+              <KpiCard
+                label={isRTL ? 'التقييمات العامة (الزوار)' : 'Public Assessments'}
+                value={kpis.publicRequestsInPeriod ?? 0}
+                sublabel={`${kpis.publicEmailsDelivered ?? 0} ${isRTL ? 'تم التسليم' : 'delivered'}`}
+                tone="success"
+                onClick={() => setTab('external')}
+              />
+              <KpiCard
+                label={isRTL ? 'الفحوصات السريعة (On-the-fly)' : 'Quick Scans (On-the-fly)'}
+                value={kpis.quickScansInPeriod ?? 0}
+                sublabel={isRTL ? 'نشاط مستخدمي اللوحة' : 'Dashboard user scans'}
+                onClick={() => setTab('external')}
+              />
             </div>
-          )}
-        </div>
 
-        {/* Top Affected Sites */}
-        <div className="bg-card border border-border rounded-lg p-5">
-          <SectionHeader
-            title={t('overview.topAffectedSites')}
-            className="mb-4"
-            actions={
-              <Link
-                to="/sites"
-                className="text-xs font-medium text-primary hover:underline inline-flex items-center gap-1"
-              >
-                <span>{t('nav.websites')}</span>
-                <ArrowIcon className="w-3.5 h-3.5" aria-hidden="true" />
-              </Link>
-            }
-          />
-          <div className="space-y-2.5">
-            {topAffectedSites.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-8">{t('overview.chartNoSites')}</p>
-            ) : (
-              topAffectedSites.map((site, index) => {
-                const logoPath = domainToLogoMap[site.domain];
-                return (
-                  <div
-                    key={index}
-                    onClick={() => navigate(`/scans?hostname=${encodeURIComponent(site.domain)}`)}
-                    className="flex items-center justify-between p-3 bg-muted/40 hover:bg-muted rounded-md cursor-pointer transition-colors"
-                  >
-                    <div className="flex items-center gap-3 overflow-hidden pe-2">
-                      <div className="w-8 h-8 shrink-0 bg-background border border-border rounded-md flex items-center justify-center overflow-hidden">
-                        {logoPath ? (
-                          <img
-                            src={`${import.meta.env.VITE_API_URL || 'http://localhost:3001'}/${logoPath}`}
-                            alt=""
-                            className="w-full h-full object-contain"
-                            onError={(e) => {
-                              (e.target as HTMLImageElement).style.display = 'none';
-                              e.currentTarget.parentElement?.querySelector('svg')?.classList.remove('hidden');
-                            }}
-                          />
-                        ) : null}
-                        <Globe className={`w-4 h-4 text-muted-foreground ${logoPath ? 'hidden' : ''}`} />
-                      </div>
-                      <span className="font-medium truncate">{site.domain}</span>
-                    </div>
-                    <span className="text-sm text-muted-foreground shrink-0">
-                      {site.issues} {t('overview.chartIssues').toLowerCase()}
-                    </span>
+            {/* Portfolio Snapshot + Activity Trend */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="bg-card border border-border rounded-lg p-5 shadow-sm">
+                <SectionHeader
+                  title={isRTL ? 'توزيع الجهات حسب نطاق الدرجة' : 'Organizations by Score Band'}
+                />
+                <DonutBreakdownChart
+                  data={scoreBandChartData}
+                  emptyTitle={copy.noData}
+                  emptyHint={copy.noDataHint}
+                />
+              </div>
+
+              <div className="bg-card border border-border rounded-lg p-5 shadow-sm">
+                <SectionHeader
+                  title={isRTL ? 'اتجاه نشاط المحفظة والتقييمات' : 'Portfolio Activity Trend'}
+                />
+                <MultiAreaTrendChart
+                  data={data?.overview?.activityTrend || []}
+                  series={[
+                    { key: 'completedScans', label: isRTL ? 'فحوصات مكتملة' : 'Completed Scans', color: '#059669' },
+                    { key: 'websitesAssessed', label: isRTL ? 'مواقع مفحوصة' : 'Websites Assessed', color: '#2563eb' },
+                    { key: 'publicRequests', label: isRTL ? 'طلبات عامة' : 'Public Requests', color: '#d97706' },
+                  ]}
+                  emptyTitle={copy.noData}
+                  emptyHint={copy.noDataHint}
+                />
+              </div>
+            </div>
+
+            {/* Leaderboard Preview */}
+            <div className="bg-card border border-border rounded-lg p-5 shadow-sm">
+              <div className="flex items-center justify-between mb-4">
+                <SectionHeader title={isRTL ? 'معاينة تصنيف الجهات' : 'Customer Leaderboard Preview'} />
+                <button
+                  type="button"
+                  onClick={() => setTab('organizations')}
+                  className="text-xs font-medium text-primary hover:underline"
+                >
+                  {copy.viewAll} →
+                </button>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {[
+                  {
+                    title: isRTL ? 'الأعلى أداءً' : 'Highest Performing',
+                    list: data?.overview?.highestPerforming || [],
+                    mode: 'score',
+                  },
+                  {
+                    title: isRTL ? 'الأكثر تحسناً' : 'Most Improved',
+                    list: data?.overview?.mostImproved || [],
+                    mode: 'delta',
+                  },
+                  {
+                    title: isRTL ? 'تحتاج انتباه' : 'Needs Attention',
+                    list: data?.overview?.needsAttention || [],
+                    mode: 'attention',
+                  },
+                ].map((col, idx) => (
+                  <div key={idx} className="border border-border rounded-lg p-3 bg-muted/20 space-y-2">
+                    <div className="text-xs font-semibold text-foreground">{col.title}</div>
+                    {col.list.length === 0 ? (
+                      <div className="text-xs text-muted-foreground py-3">{copy.noData}</div>
+                    ) : (
+                      col.list.map((o: any) => (
+                        <Link
+                          key={o.entityId}
+                          to={`/entities/${o.entityId}`}
+                          className="flex items-center justify-between text-xs p-2 rounded bg-card border border-border/60 hover:border-primary/40"
+                        >
+                          <span className="truncate font-medium me-2">
+                            {isRTL ? o.nameAr : o.nameEn}
+                          </span>
+                          <span className="font-mono font-semibold shrink-0">
+                            {col.mode === 'delta'
+                              ? `+${o.scoreDeltaPoints} pp`
+                              : col.mode === 'attention'
+                                ? `${o.criticalCount} crit`
+                                : `${o.compositeScore ?? '—'}%`}
+                          </span>
+                        </Link>
+                      ))
+                    )}
                   </div>
-                );
-              })
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Compact Quick Actions Side Panel (Desktop right/end, Mobile below) */}
+          <aside className="xl:col-span-3 space-y-4">
+            <div className="bg-card border border-border rounded-lg p-4 shadow-sm space-y-2.5">
+              <div className="text-sm font-semibold text-foreground mb-2">{copy.quickActions}</div>
+              <Link
+                to="/scans/new"
+                className="flex items-center gap-2.5 p-2.5 rounded-lg border border-border hover:bg-muted text-xs font-medium"
+              >
+                <PlusCircle className="w-4 h-4 text-primary" />
+                <span>{isRTL ? 'فحص سريع جديد' : 'New Quick Scan'}</span>
+              </Link>
+              {isAdmin && (
+                <Link
+                  to="/entities"
+                  className="flex items-center gap-2.5 p-2.5 rounded-lg border border-border hover:bg-muted text-xs font-medium"
+                >
+                  <Building2 className="w-4 h-4 text-sky-600" />
+                  <span>{isRTL ? 'تسجيل جهة جديدة' : 'Register Entity'}</span>
+                </Link>
+              )}
+              <Link
+                to="/reports"
+                className="flex items-center gap-2.5 p-2.5 rounded-lg border border-border hover:bg-muted text-xs font-medium"
+              >
+                <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+                <span>{isRTL ? 'مركز التقارير' : 'Open Reports Center'}</span>
+              </Link>
+              <Link
+                to="/public-assessments"
+                className="flex items-center gap-2.5 p-2.5 rounded-lg border border-border hover:bg-muted text-xs font-medium"
+              >
+                <Mail className="w-4 h-4 text-amber-600" />
+                <span>{isRTL ? 'التقييمات العامة' : 'Open Public Assessments'}</span>
+              </Link>
+            </div>
+            <div className="bg-muted/30 border border-border rounded-lg p-3.5 text-[11px] text-muted-foreground">
+              {copy.automatedDisclaimer}
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* TAB 2: REGISTERED ORGANIZATIONS */}
+      {activeTab === 'organizations' && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <KpiCard label={isRTL ? 'إجمالي الجهات' : 'Total Organizations'} value={kpis.totalOrganizations ?? 0} />
+            <KpiCard label={isRTL ? 'جهات مقيّمة' : 'Assessed Organizations'} value={kpis.organizationsAssessed ?? 0} tone="success" />
+            <KpiCard label={isRTL ? 'جهات غير مقيّمة' : 'Never Assessed'} value={kpis.organizationsNeverAssessed ?? 0} tone="warning" />
+            <KpiCard label={isRTL ? 'جهات تتحسن' : 'Improving Organizations'} value={kpis.organizationsImproving ?? 0} tone="info" />
+          </div>
+
+          {/* Search & Sort Controls */}
+          <div className="bg-card border border-border rounded-lg p-4 shadow-sm space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="relative flex-1 min-w-[220px] max-w-sm">
+                <Search className="w-4 h-4 text-muted-foreground absolute start-3 top-2.5" />
+                <input
+                  type="text"
+                  value={orgSearch}
+                  onChange={(e) => {
+                    setOrgSearch(e.target.value);
+                    setOrgPage(1);
+                  }}
+                  placeholder={isRTL ? 'ابحث باسم الجهة أو الرمز...' : 'Search organization name or code...'}
+                  className="w-full ps-9 pe-3 py-1.5 rounded-md border border-input bg-background text-xs"
+                />
+              </div>
+              <select
+                value={orgSort}
+                onChange={(e) => setOrgSort(e.target.value as any)}
+                className="px-3 py-1.5 rounded-md border border-input bg-background text-xs"
+              >
+                <option value="score_desc">{isRTL ? 'الأعلى درجة' : 'Highest Score'}</option>
+                <option value="score_asc">{isRTL ? 'الأقل درجة' : 'Lowest Score'}</option>
+                <option value="critical_desc">{isRTL ? 'الأكثر نتائج حرجة' : 'Most Critical Issues'}</option>
+                <option value="delta_desc">{isRTL ? 'الأكثر تحسناً' : 'Most Improved'}</option>
+                <option value="last_scan">{isRTL ? 'أحدث فحص' : 'Latest Assessment'}</option>
+              </select>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead className="bg-muted/50 border-b border-border">
+                  <tr>
+                    <th className="text-start p-2.5 font-semibold">{isRTL ? 'الجهة' : 'Organization'}</th>
+                    <th className="text-start p-2.5 font-semibold">{isRTL ? 'النوع' : 'Type'}</th>
+                    <th className="text-end p-2.5 font-semibold">{isRTL ? 'الأصول' : 'Websites'}</th>
+                    <th className="text-end p-2.5 font-semibold">{isRTL ? 'آخر درجة' : 'Latest Score'}</th>
+                    <th className="text-end p-2.5 font-semibold">{isRTL ? 'حرج' : 'Critical'}</th>
+                    <th className="text-end p-2.5 font-semibold">{isRTL ? 'مرتفع' : 'High'}</th>
+                    <th className="text-end p-2.5 font-semibold">{isRTL ? 'التحسن' : 'Trend'}</th>
+                    <th className="text-start p-2.5 font-semibold">{isRTL ? 'أسباب الانتباه' : 'Attention Signals'}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {pagedOrgRows.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="p-6 text-center text-muted-foreground">
+                        {copy.noData}
+                      </td>
+                    </tr>
+                  ) : (
+                    pagedOrgRows.map((o) => (
+                      <tr key={o.entityId} className="hover:bg-muted/30">
+                        <td className="p-2.5 font-medium">
+                          <Link to={`/entities/${o.entityId}`} className="text-primary hover:underline">
+                            {isRTL ? o.nameAr : o.nameEn}
+                          </Link>
+                          <div className="text-[10px] text-muted-foreground" dir="ltr">
+                            {o.code}
+                          </div>
+                        </td>
+                        <td className="p-2.5 capitalize">{o.type}</td>
+                        <td className="p-2.5 text-end tabular-nums">
+                          {o.assessedProperties}/{o.totalProperties}
+                        </td>
+                        <td className="p-2.5 text-end font-semibold tabular-nums">
+                          {o.compositeScore !== null ? `${o.compositeScore}%` : '—'}
+                        </td>
+                        <td className="p-2.5 text-end tabular-nums text-red-600 font-medium">{o.criticalCount}</td>
+                        <td className="p-2.5 text-end tabular-nums text-orange-600">{o.highCount}</td>
+                        <td className="p-2.5 text-end tabular-nums">
+                          {o.scoreDeltaPoints !== null ? (
+                            <span className={o.scoreDeltaPoints >= 0 ? 'text-emerald-600' : 'text-red-600'}>
+                              {o.scoreDeltaPoints >= 0 ? `+${o.scoreDeltaPoints}` : o.scoreDeltaPoints} pp
+                            </span>
+                          ) : (
+                            '—'
+                          )}
+                        </td>
+                        <td className="p-2.5">
+                          <div className="flex flex-wrap gap-1">
+                            {o.attentionReasons.map((r: string) => (
+                              <span
+                                key={r}
+                                className="px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-700 dark:text-amber-300 text-[10px]"
+                              >
+                                {(copy.reasons as Record<string, string>)[r] || r}
+                              </span>
+                            ))}
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {totalOrgPages > 1 && (
+              <div className="flex items-center justify-between text-xs pt-2">
+                <span className="text-muted-foreground">
+                  {orgPage} / {totalOrgPages} ({orgRows.length})
+                </span>
+                <div className="flex gap-2">
+                  <button
+                    disabled={orgPage <= 1}
+                    onClick={() => setOrgPage((p) => p - 1)}
+                    className="px-2.5 py-1 rounded border border-border disabled:opacity-40"
+                  >
+                    {isRTL ? 'السابق' : 'Prev'}
+                  </button>
+                  <button
+                    disabled={orgPage >= totalOrgPages}
+                    onClick={() => setOrgPage((p) => p + 1)}
+                    className="px-2.5 py-1 rounded border border-border disabled:opacity-40"
+                  >
+                    {isRTL ? 'التالي' : 'Next'}
+                  </button>
+                </div>
+              </div>
             )}
           </div>
         </div>
-      </div>
+      )}
 
-      {/* Charts Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Scans Over Time */}
-        <div className="bg-card border border-border rounded-lg p-6">
-          <SectionHeader title={t('overview.scansOverTime')} className="mb-3" />
-          {!scansOverTime.some((d) => d.count > 0) ? (
-            <p className="text-sm text-muted-foreground py-12 text-center">{t('overview.chartNoScansInRange')}</p>
-          ) : (
-            <ResponsiveContainer width="100%" height={300}>
-              <LineChart data={scansOverTime} margin={{ top: 8, right: 8, left: 0, bottom: 8 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" strokeOpacity={0.55} />
-                <XAxis
-                  dataKey="date"
-                  tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }}
-                  tickFormatter={(v) => String(v).slice(5)}
-                  minTickGap={32}
-                  style={{ direction: isRTL ? 'rtl' : 'ltr' }}
-                />
-                <YAxis tick={{ fill: 'currentColor' }} allowDecimals={false} width={36} />
-                <Tooltip
-                  labelFormatter={(label) => String(label)}
-                  contentStyle={{
-                    backgroundColor: 'hsl(var(--card))',
-                    border: '1px solid hsl(var(--border))',
-                    borderRadius: 'var(--radius)',
-                  }}
-                />
-                <Legend />
-                <Line
-                  type="monotone"
-                  dataKey="count"
-                  name={t('overview.chartScansPerDay')}
-                  stroke="hsl(var(--primary))"
-                  strokeWidth={2}
-                  dot={{ r: 2 }}
-                  connectNulls
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          )}
-        </div>
+      {/* TAB 3: ACCESSIBILITY PERFORMANCE */}
+      {activeTab === 'accessibility' && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <KpiCard label="WCAG Level A" value={data?.accessibility?.avgScoreA !== null ? `${data.accessibility.avgScoreA}%` : '—'} />
+            <KpiCard label="WCAG Level AA" value={data?.accessibility?.avgScoreAA !== null ? `${data.accessibility.avgScoreAA}%` : '—'} tone="info" />
+            <KpiCard label={isRTL ? 'الوسيط' : 'Median Score'} value={data?.accessibility?.medianCompositeScore !== null ? `${data.accessibility.medianCompositeScore}%` : '—'} />
+            <KpiCard
+              label={isRTL ? 'نسبة التغطية' : 'Assessment Coverage'}
+              value={`${data?.metadata?.assessedPropertiesCount || 0} / ${data?.metadata?.registeredPropertiesCount || 0}`}
+              sublabel={isRTL ? 'أصول مفحوصة / إجمالي الأصول' : 'Assessed / Registered Properties'}
+              tone="success"
+            />
+          </div>
 
-        {/* Open issues by WCAG level */}
-        <div className="bg-card border border-border rounded-lg p-6">
-          <SectionHeader
-            title={t('overview.failuresByLevel')}
-            description={t('overview.failuresByLevelHint')}
-            className="mb-3"
-          />
-          {!failuresByLevel.some((d) => d.failures > 0) ? (
-            <p className="text-sm text-muted-foreground py-12 text-center">{t('overview.chartNoIssuesByLevel')}</p>
-          ) : (
-            <ResponsiveContainer width="100%" height={280}>
-              <BarChart data={failuresByLevel} margin={{ top: 8, right: 8, left: 0, bottom: 8 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" strokeOpacity={0.55} />
-                <XAxis
-                  dataKey="level"
-                  tick={{ fill: 'hsl(var(--muted-foreground))' }}
-                  tickFormatter={(v) => (v === 'Other' ? t('overview.levelOther') : String(v))}
-                  style={{ direction: isRTL ? 'rtl' : 'ltr' }}
-                />
-                <YAxis tick={{ fill: 'currentColor' }} allowDecimals={false} width={36} />
-                <Tooltip
-                  labelFormatter={(v) => (v === 'Other' ? t('overview.levelOther') : String(v))}
-                  contentStyle={{
-                    backgroundColor: 'hsl(var(--card))',
-                    border: '1px solid hsl(var(--border))',
-                    borderRadius: 'var(--radius)',
-                  }}
-                />
-                <Bar dataKey="failures" name={t('overview.chartIssues')} fill="hsl(var(--primary))" />
-              </BarChart>
-            </ResponsiveContainer>
-          )}
-        </div>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="bg-card border border-border rounded-lg p-5 shadow-sm">
+              <SectionHeader title={isRTL ? 'درجات الجهات (انقر للتفاصيل)' : 'Accessibility Score by Organization'} />
+              <HorizontalRankingBarChart
+                data={orgEntitiesList
+                  .filter((o) => o.compositeScore !== null)
+                  .slice(0, 12)
+                  .map((o) => ({
+                    id: o.entityId,
+                    name: isRTL ? o.nameAr : o.nameEn,
+                    value: o.compositeScore,
+                  }))}
+                valueLabel={isRTL ? 'الدرجة %' : 'Score %'}
+                emptyTitle={copy.noData}
+                emptyHint={copy.noDataHint}
+                onSelectBar={(id) => navigate(`/entities/${id}`)}
+              />
+            </div>
 
-        {/* Top rules */}
-        <div className="bg-card border border-border rounded-lg p-6 lg:col-span-2">
-          <SectionHeader title={t('overview.topFailingRules')} className="mb-4" />
-          {topFailingRules.length === 0 ? (
-            <p className="text-sm text-muted-foreground py-12 text-center">{t('overview.chartNoRules')}</p>
-          ) : (
-            <ResponsiveContainer width="100%" height={Math.max(260, topFailingRules.length * 36)}>
-              <BarChart
-                layout="vertical"
-                data={topFailingRules}
-                margin={{ top: 8, right: 24, left: 8, bottom: 8 }}
+            <div className="bg-card border border-border rounded-lg p-5 shadow-sm">
+              <SectionHeader title={isRTL ? 'توزيع درجات الأصول' : 'Website Score Distribution'} />
+              <VerticalBarComparisonChart
+                data={[
+                  { band: '90-100', count: data?.accessibility?.propScoreBands?.['90-100'] || 0 },
+                  { band: '75-89', count: data?.accessibility?.propScoreBands?.['75-89'] || 0 },
+                  { band: '50-74', count: data?.accessibility?.propScoreBands?.['50-74'] || 0 },
+                  { band: '<50', count: data?.accessibility?.propScoreBands?.['<50'] || 0 },
+                ]}
+                xKey="band"
+                bars={[{ key: 'count', label: isRTL ? 'عدد المواقع' : 'Properties', color: '#2563eb' }]}
+                emptyTitle={copy.noData}
+                emptyHint={copy.noDataHint}
+              />
+            </div>
+          </div>
+
+          {/* Organization Side-by-Side Comparison */}
+          <div className="bg-card border border-border rounded-lg p-5 shadow-sm space-y-4">
+            <SectionHeader title={isRTL ? 'مقارنة أداء جهتين' : 'Compare Two Organizations'} />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <select
+                value={compareOrgA}
+                onChange={(e) => setCompareOrgA(e.target.value)}
+                className="px-3 py-2 rounded-md border border-input bg-background text-xs"
               >
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" strokeOpacity={0.55} />
-                <XAxis type="number" tick={{ fill: 'hsl(var(--muted-foreground))' }} allowDecimals={false} />
-                <YAxis
-                  type="category"
-                  dataKey="rule"
-                  width={isRTL ? 110 : 160}
-                  tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }}
-                />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: 'hsl(var(--card))',
-                    border: '1px solid hsl(var(--border))',
-                    borderRadius: 'var(--radius)',
-                    color: 'hsl(var(--foreground))',
-                  }}
-                />
-                <Bar dataKey="failures" name={t('overview.chartIssues')} fill="hsl(var(--destructive))" />
-              </BarChart>
-            </ResponsiveContainer>
-          )}
+                <option value="">{isRTL ? 'اختر الجهة الأولى' : 'Select Organization A'}</option>
+                {orgEntitiesList.map((o) => (
+                  <option key={o.entityId} value={o.entityId}>{isRTL ? o.nameAr : o.nameEn}</option>
+                ))}
+              </select>
+              <select
+                value={compareOrgB}
+                onChange={(e) => setCompareOrgB(e.target.value)}
+                className="px-3 py-2 rounded-md border border-input bg-background text-xs"
+              >
+                <option value="">{isRTL ? 'اختر الجهة الثانية' : 'Select Organization B'}</option>
+                {orgEntitiesList.map((o) => (
+                  <option key={o.entityId} value={o.entityId}>{isRTL ? o.nameAr : o.nameEn}</option>
+                ))}
+              </select>
+            </div>
+            {orgComparisonA && orgComparisonB && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                {[orgComparisonA, orgComparisonB].map((item) => (
+                  <div key={item.entityId} className="border border-border rounded-lg p-4 bg-muted/20 space-y-1.5">
+                    <div className="font-bold text-sm">{isRTL ? item.nameAr : item.nameEn}</div>
+                    <div>{isRTL ? 'الدرجة المجمعة:' : 'Composite Score:'} <strong>{item.compositeScore ?? '—'}%</strong></div>
+                    <div>{isRTL ? 'التغطية:' : 'Coverage:'} {item.assessedProperties}/{item.totalProperties} ({item.assessmentCoveragePct}%)</div>
+                    <div>{isRTL ? 'حرج / مرتفع:' : 'Critical / High:'} {item.criticalCount} / {item.highCount}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      )}
+
+      {/* TAB 4: FINDINGS & WCAG INSIGHTS */}
+      {activeTab === 'findings' && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <KpiCard label={isRTL ? 'إجمالي التكرارات (اللقطة الحالية)' : 'Total Occurrences (Snapshot)'} value={data?.findings?.totalOccurrences ?? 0} />
+            <KpiCard label={isRTL ? 'الأنماط الفريدة' : 'Unique Issue Patterns'} value={data?.findings?.uniquePatternsCount ?? 0} tone="info" />
+            <KpiCard label={isRTL ? 'حرج' : 'Critical'} value={data?.findings?.severityDist?.critical ?? 0} tone="danger" />
+            <KpiCard label={isRTL ? 'يحتاج مراجعة' : 'Needs Review'} value={data?.findings?.needsReviewCount ?? 0} tone="warning" onClick={() => navigate('/findings?status=needs_review')} />
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="bg-card border border-border rounded-lg p-5 shadow-sm">
+              <SectionHeader title={isRTL ? 'توزيع الشدة (انقر للتصفية)' : 'Severity Distribution (Click to Drill Down)'} />
+              <DonutBreakdownChart
+                data={severityChartData}
+                emptyTitle={copy.noData}
+                emptyHint={copy.noDataHint}
+                onSelectSlice={(item) => item.filterKey && navigate(`/findings?severity=${item.filterKey}`)}
+              />
+            </div>
+
+            <div className="bg-card border border-border rounded-lg p-5 shadow-sm">
+              <SectionHeader title={isRTL ? 'النتائج حسب مبادئ WCAG' : 'Findings by WCAG Principle'} />
+              <VerticalBarComparisonChart
+                data={[
+                  { principle: 'Perceivable', count: data?.findings?.wcagPrincipleDist?.Perceivable || 0 },
+                  { principle: 'Operable', count: data?.findings?.wcagPrincipleDist?.Operable || 0 },
+                  { principle: 'Understandable', count: data?.findings?.wcagPrincipleDist?.Understandable || 0 },
+                  { principle: 'Robust', count: data?.findings?.wcagPrincipleDist?.Robust || 0 },
+                ]}
+                xKey="principle"
+                bars={[{ key: 'count', label: isRTL ? 'التكرارات' : 'Occurrences', color: '#7c3aed' }]}
+                emptyTitle={copy.noData}
+                emptyHint={copy.noDataHint}
+              />
+            </div>
+          </div>
+
+          <div className="bg-card border border-border rounded-lg p-5 shadow-sm">
+            <SectionHeader title={isRTL ? 'مقارنة الشدة عبر الجهات' : 'Severity Comparison Across Organizations'} />
+            <VerticalBarComparisonChart
+              data={orgEntitiesList.slice(0, 10).map((o) => ({
+                name: (isRTL ? o.nameAr : o.nameEn).slice(0, 18),
+                critical: o.criticalCount,
+                high: o.highCount,
+                moderate: o.moderateCount,
+                low: o.lowCount,
+              }))}
+              xKey="name"
+              stacked
+              bars={[
+                { key: 'critical', label: isRTL ? 'حرج' : 'Critical', color: '#dc2626' },
+                { key: 'high', label: isRTL ? 'مرتفع' : 'High', color: '#ea580c' },
+                { key: 'moderate', label: isRTL ? 'متوسط' : 'Moderate', color: '#d97706' },
+                { key: 'low', label: isRTL ? 'منخفض' : 'Low', color: '#2563eb' },
+              ]}
+              emptyTitle={copy.noData}
+              emptyHint={copy.noDataHint}
+            />
+          </div>
+
+          <div className="bg-card border border-border rounded-lg p-5 shadow-sm">
+            <SectionHeader title={isRTL ? 'أكثر الأنماط تكراراً' : 'Top Recurring Issue Patterns'} />
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead className="bg-muted/50 border-b border-border">
+                  <tr>
+                    <th className="text-start p-2.5">Rule / WCAG</th>
+                    <th className="text-start p-2.5">{isRTL ? 'المستوى' : 'Level'}</th>
+                    <th className="text-start p-2.5">{isRTL ? 'الشدة' : 'Severity'}</th>
+                    <th className="text-end p-2.5">{isRTL ? 'التكرارات' : 'Occurrences'}</th>
+                    <th className="text-end p-2.5">{isRTL ? 'الفحوصات المتأثرة' : 'Affected Scans'}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {(data?.findings?.topPatterns || []).map((p: any, idx: number) => (
+                    <tr
+                      key={idx}
+                      onClick={() => navigate(`/findings?wcagId=${encodeURIComponent(p.wcagId || p.ruleId)}`)}
+                      className="hover:bg-muted/40 cursor-pointer"
+                    >
+                      <td className="p-2.5 font-mono" dir="ltr">{p.wcagId || p.ruleId} ({p.ruleId})</td>
+                      <td className="p-2.5">{p.level}</td>
+                      <td className="p-2.5"><SeverityBadge severity={p.severity} /></td>
+                      <td className="p-2.5 text-end font-semibold">{p.occurrences}</td>
+                      <td className="p-2.5 text-end">{p.affectedScans}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 5: TRENDS & IMPROVEMENTS */}
+      {activeTab === 'trends' && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <KpiCard label={isRTL ? 'جهات تتحسن' : 'Improving Organizations'} value={data?.trends?.improvingCount ?? 0} tone="success" />
+            <KpiCard label={isRTL ? 'جهات تتراجع' : 'Declining Organizations'} value={data?.trends?.decliningCount ?? 0} tone="danger" />
+            <KpiCard label={isRTL ? 'جهات مستقرة' : 'Stable Organizations'} value={data?.trends?.stableCount ?? 0} />
+            <KpiCard
+              label={isRTL ? 'متوسط التغير (نقطة مئوية)' : 'Avg Change (Percentage Points)'}
+              value={data?.trends?.avgImprovementPoints !== null ? `${data.trends.avgImprovementPoints > 0 ? '+' : ''}${data.trends.avgImprovementPoints} pp` : '—'}
+              tone="info"
+            />
+          </div>
+
+          <div className="bg-card border border-border rounded-lg p-5 shadow-sm">
+            <SectionHeader title={isRTL ? 'تطور متوسط درجات WCAG A و AA' : 'Historical WCAG A & AA Score Trend'} />
+            <MultiLineScoreChart
+              data={data?.trends?.historicalScoreTrend || []}
+              series={[
+                { key: 'avgScoreA', label: 'WCAG A', color: '#059669' },
+                { key: 'avgScoreAA', label: 'WCAG AA', color: '#2563eb' },
+              ]}
+              emptyTitle={copy.noData}
+              emptyHint={copy.noDataHint}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="bg-card border border-border rounded-lg p-5 shadow-sm">
+              <SectionHeader title={isRTL ? 'الأكثر تحسناً (نقاط مئوية)' : 'Greatest Property Improvements (pp)'} />
+              {(data?.trends?.topImprovers || []).length === 0 ? (
+                <div className="text-xs text-muted-foreground py-4">{copy.noData}</div>
+              ) : (
+                <div className="space-y-2 text-xs">
+                  {data.trends.topImprovers.map((p: any) => (
+                    <div key={p.propertyId} className="flex items-center justify-between p-2.5 rounded border border-border">
+                      <div>
+                        <div className="font-semibold" dir="ltr">{p.domain}</div>
+                        <div className="text-[11px] text-muted-foreground">{p.previousComposite}% → {p.latestComposite}%</div>
+                      </div>
+                      <span className="inline-flex items-center gap-1 text-emerald-600 font-bold">
+                        <ArrowUpRight className="w-3.5 h-3.5" />+{p.deltaPoints} pp
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="bg-card border border-border rounded-lg p-5 shadow-sm">
+              <SectionHeader title={isRTL ? 'الأكثر تراجعاً (نقاط مئوية)' : 'Greatest Property Deteriorations (pp)'} />
+              {(data?.trends?.topDecliners || []).length === 0 ? (
+                <div className="text-xs text-muted-foreground py-4">{copy.noData}</div>
+              ) : (
+                <div className="space-y-2 text-xs">
+                  {data.trends.topDecliners.map((p: any) => (
+                    <div key={p.propertyId} className="flex items-center justify-between p-2.5 rounded border border-border">
+                      <div>
+                        <div className="font-semibold" dir="ltr">{p.domain}</div>
+                        <div className="text-[11px] text-muted-foreground">{p.previousComposite}% → {p.latestComposite}%</div>
+                      </div>
+                      <span className="inline-flex items-center gap-1 text-red-600 font-bold">
+                        <ArrowDownRight className="w-3.5 h-3.5" />{p.deltaPoints} pp
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 6: EXTERNAL ASSESSMENTS */}
+      {activeTab === 'external' && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <KpiCard label={isRTL ? 'طلبات التقييم العام' : 'Public Requests (Period)'} value={data?.externalAssessments?.kpis?.requestsInPeriod ?? 0} />
+            <KpiCard label={isRTL ? 'مكتملة' : 'Completed'} value={data?.externalAssessments?.kpis?.completed ?? 0} tone="success" />
+            <KpiCard label={isRTL ? 'رسائل البريد المسلمة' : 'Emails Delivered'} value={data?.externalAssessments?.kpis?.emailsDelivered ?? 0} tone="info" />
+            <KpiCard label={isRTL ? 'الفحوصات السريعة (On-the-fly)' : 'Quick Scans (Dashboard)'} value={data?.externalAssessments?.quickScans?.inPeriod ?? 0} sublabel={`${data?.externalAssessments?.quickScans?.uniqueDomains ?? 0} ${isRTL ? 'نطاقات فريدة' : 'unique domains'}`} />
+          </div>
+
+          <div className="bg-card border border-border rounded-lg p-5 shadow-sm">
+            <SectionHeader title={isRTL ? 'سجل الزوار والجهات المحتملة (التقييم العام)' : 'External Prospect Requests (Public Assessment)'} />
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead className="bg-muted/50 border-b border-border">
+                  <tr>
+                    <th className="text-start p-2.5">{isRTL ? 'الرمز' : 'Code'}</th>
+                    <th className="text-start p-2.5">{isRTL ? 'الاسم / الجهة' : 'Visitor / Organization'}</th>
+                    <th className="text-start p-2.5">{isRTL ? 'البريد' : 'Email'}</th>
+                    <th className="text-start p-2.5">{isRTL ? 'الموقع' : 'Website'}</th>
+                    <th className="text-start p-2.5">{isRTL ? 'الحالة' : 'Status'}</th>
+                    <th className="text-start p-2.5">{isRTL ? 'البريد' : 'Email Delivery'}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {(data?.externalAssessments?.prospects || []).length === 0 ? (
+                    <tr><td colSpan={6} className="p-6 text-center text-muted-foreground">{copy.noData}</td></tr>
+                  ) : (
+                    data.externalAssessments.prospects.map((p: any) => (
+                      <tr key={p.id} className="hover:bg-muted/30">
+                        <td className="p-2.5 font-mono" dir="ltr">{p.requestCode}</td>
+                        <td className="p-2.5">{p.organization || p.fullName}</td>
+                        <td className="p-2.5 font-mono" dir="ltr">{p.email}</td>
+                        <td className="p-2.5 font-mono" dir="ltr">{p.hostname}</td>
+                        <td className="p-2.5"><StatusBadge status={p.requestStatus.toLowerCase()} /></td>
+                        <td className="p-2.5">{p.emailStatus}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 7: WIDGET & ASSISTIVE EXPERIENCE */}
+      {activeTab === 'widget' && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <KpiCard label={isRTL ? 'مواقع الشركاء' : 'Partner Sites'} value={data?.widgetExperience?.kpis?.partnerSitesTotal ?? 0} />
+            <KpiCard label={isRTL ? 'مواقع بخرائط مساعدة' : 'Sites with AssistiveMaps'} value={data?.widgetExperience?.kpis?.sitesWithAssistiveMaps ?? 0} tone="success" />
+            <KpiCard label={isRTL ? 'مرات فتح الأداة' : 'Widget Opens (Events)'} value={data?.widgetExperience?.kpis?.widgetOpens ?? 0} tone="info" />
+            <KpiCard label={isRTL ? 'تفعيل الصوت / الأوامر' : 'Voice / Commands'} value={`${data?.widgetExperience?.kpis?.voiceEnabled ?? 0} / ${data?.widgetExperience?.kpis?.commandsUsed ?? 0}`} />
+          </div>
+
+          <div className="bg-card border border-border rounded-lg p-5 shadow-sm">
+            <SectionHeader title={isRTL ? 'اتجاه استخدام الأداة المساعدة' : 'Widget Usage Trend (Event Totals)'} />
+            <MultiAreaTrendChart
+              data={data?.widgetExperience?.usageTrend || []}
+              series={[
+                { key: 'pageViews', label: isRTL ? 'جلسات فريدة' : 'Unique Sessions', color: '#64748b' },
+                { key: 'widgetOpens', label: isRTL ? 'فتح الأداة' : 'Widget Opens', color: '#059669' },
+                { key: 'voiceEnabled', label: isRTL ? 'تفعيل الصوت' : 'Voice Enabled', color: '#2563eb' },
+                { key: 'commandsUsed', label: isRTL ? 'استخدام الأوامر' : 'Commands Used', color: '#d97706' },
+              ]}
+              emptyTitle={copy.noData}
+              emptyHint={copy.noDataHint}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* TAB 8: PLATFORM OPERATIONS */}
+      {activeTab === 'operations' && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <KpiCard label={isRTL ? 'فحوصات قيد التشغيل' : 'Running / Queued Scans'} value={data?.operations?.scanOps?.running ?? 0} tone="info" />
+            <KpiCard
+              label={isRTL ? 'معدل نجاح الفحص' : 'Scan Success Rate'}
+              value={data?.operations?.scanOps?.successRatePct !== null ? `${data.operations.scanOps.successRatePct}%` : '—'}
+              tone="success"
+            />
+            <KpiCard
+              label={isRTL ? 'متوسط مدة الفحص' : 'Avg Scan Duration'}
+              value={
+                data?.operations?.scanOps?.avgDurationMs !== null
+                  ? `${Math.round(data.operations.scanOps.avgDurationMs / 1000)}s`
+                  : '—'
+              }
+            />
+            <KpiCard
+              label={isRTL ? 'حسابات لوحة التحكم' : 'Dashboard Accounts'}
+              value={`${data?.operations?.users?.totalAccounts ?? 0} (${data?.operations?.users?.adminCount ?? 0} admin)`}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="bg-card border border-border rounded-lg p-5 shadow-sm space-y-2 text-xs">
+              <SectionHeader title={isRTL ? 'عمليات التقارير والبريد' : 'Report & Delivery Operations'} />
+              <div className="flex justify-between py-1.5 border-b border-border">
+                <span>{isRTL ? 'ملفات PDF العامة الجاهزة' : 'Public PDFs Ready'}</span>
+                <strong>{data?.operations?.reportOps?.publicPdfsReady ?? 0}</strong>
+              </div>
+              <div className="flex justify-between py-1.5 border-b border-border">
+                <span>{isRTL ? 'ملفات Excel العامة الجاهزة' : 'Public Excels Ready'}</span>
+                <strong>{data?.operations?.reportOps?.publicExcelsReady ?? 0}</strong>
+              </div>
+              <div className="flex justify-between py-1.5 border-b border-border">
+                <span>{isRTL ? 'رسائل البريد المسلمة' : 'Public Emails Delivered'}</span>
+                <strong className="text-emerald-600">{data?.operations?.reportOps?.publicEmailsDelivered ?? 0}</strong>
+              </div>
+              <div className="flex justify-between py-1.5">
+                <span>{isRTL ? 'رسائل البريد الفاشلة' : 'Public Emails Failed'}</span>
+                <strong className="text-red-600">{data?.operations?.reportOps?.publicEmailsFailed ?? 0}</strong>
+              </div>
+            </div>
+
+            {isAdmin && (data?.operations?.users?.recentAccounts || []).length > 0 && (
+              <div className="bg-card border border-border rounded-lg p-5 shadow-sm space-y-2 text-xs">
+                <SectionHeader title={isRTL ? 'أحدث الحسابات المضافة' : 'Recently Provisioned Accounts (Admin)'} />
+                {data.operations.users.recentAccounts.map((u: any, idx: number) => (
+                  <div key={idx} className="flex items-center justify-between py-1.5 border-b border-border last:border-0">
+                    <span className="font-mono" dir="ltr">{u.email}</span>
+                    <span className="px-2 py-0.5 rounded bg-muted uppercase text-[10px] font-semibold">{u.role}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </PageContainer>
   );
 }

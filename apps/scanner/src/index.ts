@@ -20,6 +20,7 @@ import { apiKeyAuth, requireAuth } from './middleware/auth.js';
 import { resolveAndValidateTenant } from './security/tenant-validator.js';
 import authRouter from './api/auth.js';
 import dashboardRouter from './api/dashboard.js';
+import analyticsRouter from './api/analytics.js';
 import entitiesRouter from './api/entities.js';
 import complianceRouter from './api/compliance.js';
 import scanDetailRouter, { setJobQueueGetter } from './api/scan-detail.js';
@@ -202,6 +203,7 @@ app.use('/api/auth', authRouter);
 
 // Dashboard routes (require auth)
 app.use('/api', dashboardRouter);
+app.use('/api/analytics', analyticsRouter);
 
 // Entities routes (require auth)
 app.use('/api/entities', entitiesRouter);
