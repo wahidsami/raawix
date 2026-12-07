@@ -217,3 +217,155 @@ test('DashboardSpeechService returns cancelled on interrupted/canceled without i
   assert.equal(await p2, 'delivered');
   assert.equal(raceService.getState(), 'idle');
 });
+
+test('Gemini interruption settles immediately even when Audio.pause() emits no onended/onerror and coordinator continues', async () => {
+  const audios: Array<{ paused: boolean; onended: (() => void) | null; onerror: (() => void) | null }> = [];
+  const deliveredIds: string[] = [];
+
+  const service = new DashboardSpeechService({
+    getToken: () => 'jwt-token',
+    getSpeechSynthesis: () => null,
+    fetchFn: async () => new Response(new Blob(['RIFF'], { type: 'audio/wav' }), { status: 200 }),
+    createObjectUrl: () => 'blob:mock-gemini',
+    revokeObjectUrl: () => {},
+    createAudio: () => {
+      const audio = {
+        playbackRate: 1,
+        paused: false,
+        currentTime: 0,
+        onended: null as (() => void) | null,
+        onerror: null as (() => void) | null,
+        pause() {
+          // Intentionally do NOT emit onended or onerror
+          this.paused = true;
+        },
+        play: async () => {
+          // Stay playing until interrupted or ended externally
+        },
+      };
+      audios.push(audio);
+      return audio as unknown as HTMLAudioElement;
+    },
+  });
+
+  const coordinator = new AnnouncementCoordinator(FULL_GUIDANCE_PROFILE, {
+    deliver: async (a) => {
+      deliveredIds.push(a.id);
+      await service.speak(a.text, { locale: a.locale });
+    },
+    stop: () => {
+      service.stop();
+    },
+  });
+
+  assert.equal(coordinator.enqueueFocusGuidance('g-1', 'First Gemini item', 'ar'), true);
+  // Wait for fetch + audio.play() to reach active playback
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(audios.length, 1);
+
+  // Interrupt active Gemini playback with a second focus guidance item
+  assert.equal(coordinator.enqueueFocusGuidance('g-2', 'Second Gemini item', 'ar'), true);
+  await new Promise((r) => setTimeout(r, 20));
+
+  assert.equal(audios[0].paused, true);
+  assert.equal(audios.length, 2);
+  assert.deepEqual(deliveredIds, ['g-1', 'g-2']);
+
+  // Complete second playback cleanly
+  audios[1].onended?.();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(service.getState(), 'idle');
+  coordinator.dispose();
+});
+
+test('Browser speechSynthesis.cancel() without onend/onerror settles immediately and coordinator delivers next item', async () => {
+  const utterances: Array<{ onend: (() => void) | null; onerror: ((e?: unknown) => void) | null }> = [];
+  const deliveredIds: string[] = [];
+
+  const service = new DashboardSpeechService({
+    getSpeechSynthesis: () =>
+      ({
+        getVoices: () => [{ lang: 'en-US', name: 'Mock EN' } as SpeechSynthesisVoice],
+        speak: (u: any) => {
+          utterances.push(u);
+        },
+        cancel: () => {
+          // Intentionally do NOT fire onend or onerror
+        },
+      }) as unknown as SpeechSynthesis,
+    createUtterance: (text) =>
+      ({ text, lang: '', voice: null, rate: 1, onend: null, onerror: null }) as unknown as SpeechSynthesisUtterance,
+  });
+
+  const coordinator = new AnnouncementCoordinator(FULL_GUIDANCE_PROFILE, {
+    deliver: async (a) => {
+      deliveredIds.push(a.id);
+      await service.speak(a.text, { locale: a.locale });
+    },
+    stop: () => {
+      service.stop();
+    },
+  });
+
+  assert.equal(coordinator.enqueueFocusGuidance('b-1', 'First button'), true);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(utterances.length, 1);
+
+  assert.equal(coordinator.enqueueFocusGuidance('b-2', 'Second button'), true);
+  await new Promise((r) => setTimeout(r, 10));
+
+  assert.equal(utterances.length, 2);
+  assert.deepEqual(deliveredIds, ['b-1', 'b-2']);
+
+  utterances[1].onend?.();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(service.getState(), 'idle');
+  coordinator.dispose();
+});
+
+test('Consecutive interruptions recover without queue lock and stale callbacks do not corrupt newer playback', async () => {
+  const utterances: Array<{ onend: (() => void) | null; onerror: ((e?: unknown) => void) | null }> = [];
+  const deliveredIds: string[] = [];
+
+  const service = new DashboardSpeechService({
+    getSpeechSynthesis: () =>
+      ({
+        getVoices: () => [{ lang: 'en-US', name: 'Mock EN' } as SpeechSynthesisVoice],
+        speak: (u: any) => {
+          utterances.push(u);
+        },
+        cancel: () => {},
+      }) as unknown as SpeechSynthesis,
+    createUtterance: (text) =>
+      ({ text, lang: '', voice: null, rate: 1, onend: null, onerror: null }) as unknown as SpeechSynthesisUtterance,
+  });
+
+  const coordinator = new AnnouncementCoordinator(FULL_GUIDANCE_PROFILE, {
+    deliver: async (a) => {
+      deliveredIds.push(a.id);
+      await service.speak(a.text, { locale: a.locale });
+    },
+    stop: () => {
+      service.stop();
+    },
+  });
+
+  for (let i = 1; i <= 5; i++) {
+    assert.equal(coordinator.enqueueFocusGuidance(`r-${i}`, `Control ${i}`), true);
+    await new Promise((r) => setTimeout(r, 5));
+  }
+
+  assert.equal(deliveredIds.length, 5);
+  assert.equal(utterances.length, 5);
+  assert.equal(service.getState(), 'speaking');
+
+  // Fire stale callback from earlier utterance (should be no-op and leave 'speaking' intact)
+  utterances[0].onend?.();
+  assert.equal(service.getState(), 'speaking');
+
+  // Complete latest utterance
+  utterances[4].onend?.();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(service.getState(), 'idle');
+  coordinator.dispose();
+});

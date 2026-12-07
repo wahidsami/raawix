@@ -95,6 +95,8 @@ export class DashboardSpeechService {
   private activeAudio: HTMLAudioElement | null = null;
   private activeObjectUrl: string | null = null;
   private activeAbortController: AbortController | null = null;
+  private activeUtterance: SpeechSynthesisUtterance | null = null;
+  private activeCancelCallback: (() => void) | null = null;
   private currentRequestId = 0;
   private listeners = new Set<(state: SpeechDeliveryState) => void>();
   private deps: Required<SpeechProviderDeps>;
@@ -153,12 +155,32 @@ export class DashboardSpeechService {
     }
     if (this.activeAudio) {
       try {
+        this.activeAudio.onended = null;
+        this.activeAudio.onerror = null;
         this.activeAudio.pause();
         this.activeAudio.currentTime = 0;
       } catch {
         // Ignore audio cleanup errors
       }
       this.activeAudio = null;
+    }
+    if (this.activeUtterance) {
+      try {
+        this.activeUtterance.onend = null;
+        this.activeUtterance.onerror = null;
+      } catch {
+        // Ignore utterance cleanup errors
+      }
+      this.activeUtterance = null;
+    }
+    const cancelPending = this.activeCancelCallback;
+    this.activeCancelCallback = null;
+    if (cancelPending) {
+      try {
+        cancelPending();
+      } catch {
+        // Ignore settlement errors
+      }
     }
     if (this.activeObjectUrl) {
       try {
@@ -256,26 +278,59 @@ export class DashboardSpeechService {
     synth: SpeechSynthesis,
     requestId: number
   ): Promise<'delivered' | 'cancelled' | 'failed'> {
+    if (requestId !== this.currentRequestId || this.muted) {
+      return 'cancelled';
+    }
+
     return new Promise((resolve) => {
       let settled = false;
+      let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
+      let utterance: SpeechSynthesisUtterance | null = null;
+
+      const onStop = () => {
+        finish('cancelled');
+      };
+
+      const cleanup = () => {
+        if (timeoutHandle !== null) {
+          clearTimeout(timeoutHandle);
+          timeoutHandle = null;
+        }
+        if (this.activeCancelCallback === onStop) {
+          this.activeCancelCallback = null;
+        }
+        if (utterance) {
+          if (this.activeUtterance === utterance) {
+            this.activeUtterance = null;
+          }
+          try {
+            utterance.onend = null;
+            utterance.onerror = null;
+          } catch {
+            // Ignore utterance cleanup errors
+          }
+        }
+      };
+
       const finish = (outcome: 'delivered' | 'cancelled' | 'failed') => {
         if (settled) return;
         settled = true;
+        cleanup();
         resolve(outcome);
       };
 
       try {
-        const utterance = this.deps.createUtterance(text);
+        utterance = this.deps.createUtterance(text);
         utterance.lang = locale === 'ar' ? 'ar-SA' : 'en-US';
         utterance.voice = voice;
         utterance.rate = rate;
 
         utterance.onend = () => {
-          if (requestId !== this.currentRequestId) {
+          if (requestId !== this.currentRequestId || this.muted) {
             finish('cancelled');
             return;
           }
-          if (!this.muted) this.setState('idle');
+          this.setState('idle');
           finish('delivered');
         };
         utterance.onerror = (event) => {
@@ -300,13 +355,23 @@ export class DashboardSpeechService {
           finish('failed');
         };
 
+        this.activeUtterance = utterance;
+        this.activeCancelCallback = onStop;
+        timeoutHandle = setTimeout(() => {
+          if (settled) return;
+          if (requestId === this.currentRequestId && !this.muted) {
+            this.setState('failed');
+          }
+          finish(requestId !== this.currentRequestId || this.muted ? 'cancelled' : 'failed');
+        }, this.deps.timeoutMs);
+
         this.setState('speaking');
         synth.speak(utterance);
       } catch {
         if (requestId === this.currentRequestId && !this.muted) {
           this.setState('failed');
         }
-        finish(requestId !== this.currentRequestId ? 'cancelled' : 'failed');
+        finish(requestId !== this.currentRequestId || this.muted ? 'cancelled' : 'failed');
       }
     });
   }
@@ -361,33 +426,77 @@ export class DashboardSpeechService {
       }
 
       return await new Promise<'delivered' | 'cancelled' | 'failed'>((resolve) => {
+        let settled = false;
+        let playbackTimeoutHandle: ReturnType<typeof setTimeout> | null = null;
+
+        const onStop = () => {
+          finish('cancelled');
+        };
+
+        const cleanup = () => {
+          if (playbackTimeoutHandle !== null) {
+            clearTimeout(playbackTimeoutHandle);
+            playbackTimeoutHandle = null;
+          }
+          if (this.activeCancelCallback === onStop) {
+            this.activeCancelCallback = null;
+          }
+          try {
+            audio.onended = null;
+            audio.onerror = null;
+          } catch {
+            // Ignore audio handler cleanup errors
+          }
+          this.cleanupAudioOnly(audio, objectUrl);
+        };
+
+        const finish = (outcome: 'delivered' | 'cancelled' | 'failed') => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          resolve(outcome);
+        };
+
         audio.onended = () => {
-          this.cleanupAudioOnly();
-          if (requestId !== this.currentRequestId) {
-            resolve('cancelled');
+          if (requestId !== this.currentRequestId || this.muted) {
+            finish('cancelled');
             return;
           }
-          if (!this.muted) this.setState('idle');
-          resolve('delivered');
+          this.setState('idle');
+          finish('delivered');
         };
         audio.onerror = () => {
-          this.cleanupAudioOnly();
           if (requestId !== this.currentRequestId || this.muted) {
-            resolve('cancelled');
+            finish('cancelled');
             return;
           }
           this.setState('failed');
-          resolve('failed');
+          finish('failed');
         };
+
+        this.activeCancelCallback = onStop;
+        playbackTimeoutHandle = setTimeout(() => {
+          if (settled) return;
+          try {
+            audio.pause();
+            audio.currentTime = 0;
+          } catch {
+            // Ignore audio stop errors on timeout
+          }
+          if (requestId === this.currentRequestId && !this.muted) {
+            this.setState('failed');
+          }
+          finish(requestId !== this.currentRequestId || this.muted ? 'cancelled' : 'failed');
+        }, this.deps.timeoutMs);
+
         this.setState('speaking');
         void audio.play().catch(() => {
-          this.cleanupAudioOnly();
           if (requestId !== this.currentRequestId || this.muted) {
-            resolve('cancelled');
+            finish('cancelled');
             return;
           }
           this.setState('failed');
-          resolve('failed');
+          finish('failed');
         });
       });
     } catch {
@@ -403,16 +512,24 @@ export class DashboardSpeechService {
     }
   }
 
-  private cleanupAudioOnly(): void {
-    if (this.activeObjectUrl) {
+  private cleanupAudioOnly(expectedAudio?: HTMLAudioElement, expectedUrl?: string): void {
+    if (this.activeObjectUrl && (!expectedUrl || this.activeObjectUrl === expectedUrl)) {
       try {
         this.deps.revokeObjectUrl(this.activeObjectUrl);
       } catch {
         // Ignore cleanup errors
       }
       this.activeObjectUrl = null;
+    } else if (expectedUrl && expectedUrl !== this.activeObjectUrl) {
+      try {
+        this.deps.revokeObjectUrl(expectedUrl);
+      } catch {
+        // Ignore cleanup errors
+      }
     }
-    this.activeAudio = null;
+    if (!expectedAudio || this.activeAudio === expectedAudio) {
+      this.activeAudio = null;
+    }
   }
 }
 

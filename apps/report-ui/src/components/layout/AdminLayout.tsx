@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useLanguage } from '../../hooks/useLanguage';
@@ -20,7 +20,9 @@ export default function AdminLayout() {
   const { language } = useLanguage();
   const location = useLocation();
   const mainRef = useRef<HTMLElement>(null);
-  const previousPathnameRef = useRef<string | null>(null);
+  const previousLocationRef = useRef<{ pathname: string; search: string } | null>(null);
+  const pendingSidebarFocusRef = useRef(false);
+  const pendingSidebarRafRef = useRef<number | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
     try {
       return localStorage.getItem(SIDEBAR_STORAGE_KEY) === 'true';
@@ -40,17 +42,7 @@ export default function AdminLayout() {
     }
   }, [sidebarCollapsed]);
 
-  // Move focus to the destination page's primary heading (or <main> fallback) on genuine route transitions
-  useEffect(() => {
-    if (previousPathnameRef.current === null) {
-      previousPathnameRef.current = location.pathname;
-      return;
-    }
-    if (previousPathnameRef.current === location.pathname) {
-      return;
-    }
-    previousPathnameRef.current = location.pathname;
-
+  const focusMainContent = useCallback(() => {
     const mainEl = mainRef.current;
     if (!mainEl) return;
 
@@ -67,7 +59,72 @@ export default function AdminLayout() {
       heading.setAttribute('tabindex', '-1');
     }
     target.focus({ preventScroll: true });
-  }, [location.pathname]);
+  }, []);
+
+  const handleSidebarNavigate = useCallback(() => {
+    pendingSidebarFocusRef.current = true;
+    if (pendingSidebarRafRef.current !== null) {
+      cancelAnimationFrame(pendingSidebarRafRef.current);
+    }
+    pendingSidebarRafRef.current = requestAnimationFrame(() => {
+      pendingSidebarRafRef.current = null;
+      if (pendingSidebarFocusRef.current) {
+        pendingSidebarFocusRef.current = false;
+        focusMainContent();
+      }
+    });
+  }, [focusMainContent]);
+
+  useEffect(() => {
+    return () => {
+      if (pendingSidebarRafRef.current !== null) {
+        cancelAnimationFrame(pendingSidebarRafRef.current);
+      }
+    };
+  }, []);
+
+  // Move focus to the destination page's primary heading (or <main> fallback) on initial entry,
+  // route/query transitions, Back/Forward navigation, and same-route sidebar activation.
+  useEffect(() => {
+    const prev = previousLocationRef.current;
+    previousLocationRef.current = { pathname: location.pathname, search: location.search };
+
+    const fromSidebar = pendingSidebarFocusRef.current;
+    if (fromSidebar) {
+      pendingSidebarFocusRef.current = false;
+      if (pendingSidebarRafRef.current !== null) {
+        cancelAnimationFrame(pendingSidebarRafRef.current);
+        pendingSidebarRafRef.current = null;
+      }
+    }
+
+    const mainEl = mainRef.current;
+    if (!mainEl) return;
+
+    if (prev === null) {
+      // On direct initial page load (location.key === 'default'), keep focus at the document start
+      // so the skip-to-content link remains the first Tab stop; on SPA entry (e.g., from /login),
+      // establish focus on the destination heading or main landmark.
+      if (location.key !== 'default') {
+        const active = document.activeElement;
+        if (!active || active === document.body || active === document.documentElement || !mainEl.contains(active)) {
+          focusMainContent();
+        }
+      }
+      return;
+    }
+
+    const pathnameChanged = prev.pathname !== location.pathname;
+    const searchChanged = prev.search !== location.search;
+    const shouldFocus =
+      pathnameChanged ||
+      fromSidebar ||
+      (searchChanged && !mainEl.contains(document.activeElement));
+
+    if (shouldFocus) {
+      focusMainContent();
+    }
+  }, [location.pathname, location.search, location.key, focusMainContent]);
 
   return (
     <OperationalEventProvider>
@@ -86,6 +143,7 @@ export default function AdminLayout() {
         onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
+        onNavigate={handleSidebarNavigate}
       />
 
       {/* Main content area */}
@@ -102,7 +160,7 @@ export default function AdminLayout() {
           id="main-content"
           tabIndex={-1}
           aria-label={sectionTitle}
-          className="flex-1 overflow-x-hidden overflow-y-auto focus:outline-none"
+          className="flex-1 overflow-x-hidden overflow-y-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         >
           <div className="p-4 sm:p-6 max-w-[1600px] mx-auto w-full min-w-0">
             <ErrorBoundary>

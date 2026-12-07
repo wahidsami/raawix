@@ -39,7 +39,11 @@ export function PageHeader({
           <div className="flex flex-wrap items-center gap-2.5">
             <HeadingTag
               tabIndex={HeadingTag === 'h1' ? -1 : undefined}
-              className="text-2xl font-bold tracking-tight text-foreground truncate focus:outline-none"
+              className={`text-2xl font-bold tracking-tight text-foreground truncate focus:outline-none ${
+                HeadingTag === 'h1'
+                  ? 'focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:rounded-sm'
+                  : ''
+              }`}
             >
               {title}
             </HeadingTag>

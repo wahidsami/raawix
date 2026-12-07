@@ -42,6 +42,7 @@ interface SidebarProps {
   onToggleCollapse: () => void;
   mobileOpen: boolean;
   onCloseMobile: () => void;
+  onNavigate?: () => void;
   enableNewScanNav?: boolean;
   enableReportsNav?: boolean;
 }
@@ -51,6 +52,7 @@ export default function Sidebar({
   onToggleCollapse,
   mobileOpen,
   onCloseMobile,
+  onNavigate,
 }: SidebarProps) {
   const { t } = useTranslation();
   const { isRTL } = useLanguage();
@@ -209,6 +211,7 @@ export default function Sidebar({
                           navigatingFromDrawerRef.current = true;
                           onCloseMobile();
                         }
+                        onNavigate?.();
                       }}
                       title={isCollapsedMode ? label : undefined}
                       aria-label={label}
@@ -265,12 +268,13 @@ export default function Sidebar({
       >
         <div className="app-header-h flex items-center justify-between px-3 border-b border-border shrink-0">
           {!collapsed ? (
-            <NavLink to="/" className="flex items-center gap-2 min-w-0 px-1">
+            <NavLink to="/" onClick={() => onNavigate?.()} className="flex items-center gap-2 min-w-0 px-1">
               <img src="/dashboardlogo.svg" alt={t('auth.logoAlt')} className="h-9 w-auto" />
             </NavLink>
           ) : (
             <NavLink
               to="/"
+              onClick={() => onNavigate?.()}
               title="Raawi X"
               aria-label="Raawi X"
               className="mx-auto flex items-center justify-center w-9 h-9 rounded-lg bg-primary/10 text-primary font-bold text-sm"
@@ -339,6 +343,7 @@ export default function Sidebar({
                 onClick={() => {
                   navigatingFromDrawerRef.current = true;
                   onCloseMobile();
+                  onNavigate?.();
                 }}
                 className="flex items-center gap-2 min-w-0"
               >

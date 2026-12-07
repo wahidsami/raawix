@@ -29,6 +29,7 @@ export interface TimerApi {
 
 const MAX_QUEUE_SIZE = 12;
 const MAX_SEEN_KEYS = 500;
+const DEFAULT_DELIVERY_TIMEOUT_MS = 15_000;
 
 function phaseLabel(phase: string | undefined, locale: 'en' | 'ar'): string {
   const p = (phase || 'running').toLowerCase();
@@ -166,6 +167,8 @@ export class AnnouncementCoordinator {
   private activeIntervalMinutes: number | null = null;
   private delivering = false;
   private activeAnnouncementPriority: AnnouncementPriority | null = null;
+  private deliveryEpoch = 0;
+  private deliveryTimeoutMs: number;
   private paused = false;
   private disposed = false;
 
@@ -175,11 +178,13 @@ export class AnnouncementCoordinator {
     timers: TimerApi = {
       setInterval: (fn, ms) => globalThis.setInterval(fn, ms),
       clearInterval: (id) => globalThis.clearInterval(id),
-    }
+    },
+    deliveryTimeoutMs = DEFAULT_DELIVERY_TIMEOUT_MS
   ) {
     this.preferences = initialPreferences;
     this.deliveryTarget = deliveryTarget;
     this.timers = timers;
+    this.deliveryTimeoutMs = deliveryTimeoutMs;
   }
 
   resolveLocale(): 'en' | 'ar' {
@@ -515,11 +520,33 @@ export class AnnouncementCoordinator {
 
     this.delivering = true;
     this.activeAnnouncementPriority = next.priority;
+    const epoch = ++this.deliveryEpoch;
+    let watchdogTimer: ReturnType<typeof setTimeout> | null = null;
+
     try {
-      await this.deliveryTarget.deliver(next);
+      await Promise.race([
+        Promise.resolve(this.deliveryTarget.deliver(next)),
+        new Promise<void>((resolve) => {
+          watchdogTimer = globalThis.setTimeout(() => {
+            if (this.deliveryEpoch === epoch) {
+              try {
+                this.deliveryTarget.stop?.();
+              } catch {
+                // Ignore stop errors in watchdog
+              }
+            }
+            resolve();
+          }, this.deliveryTimeoutMs);
+        }),
+      ]);
     } finally {
-      this.delivering = false;
-      this.activeAnnouncementPriority = null;
+      if (watchdogTimer !== null) {
+        globalThis.clearTimeout(watchdogTimer);
+      }
+      if (this.deliveryEpoch === epoch) {
+        this.delivering = false;
+        this.activeAnnouncementPriority = null;
+      }
       if (!this.disposed && !this.paused && this.queue.length > 0) {
         void this.flushNext();
       }

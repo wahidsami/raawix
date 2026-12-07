@@ -689,4 +689,90 @@ test.describe('SPA Navigation Focus Management & Sidebar Escape', () => {
     const inMainAfterTab = await page.evaluate(() => Boolean(document.activeElement?.closest('#main-content')));
     expect(inMainAfterTab).toBe(true);
   });
+
+  test('RX-AUDIO-02: Initial entry, same-path activation, query-string navigation, Back/Forward, and visible focus ring', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await mockAllApiRoutes(page);
+    await page.addInitScript(() => {
+      localStorage.setItem('raawix_token', 'test-jwt-token');
+      localStorage.setItem('raawix_lang', 'en-US');
+    });
+
+    // 1. Initial dashboard load preserves skip-to-content as first Tab stop, which moves focus to #main-content
+    await page.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
+    await page.keyboard.press('Tab');
+    const skipLink = page.locator('a[href="#main-content"]');
+    await expect(skipLink).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#main-content')).toBeFocused();
+
+    // 2. Visible keyboard focus ring class is present on h1 / main
+    const hasFocusRingClass = await page.evaluate(() => {
+      const h1 = document.querySelector('#main-content h1');
+      const main = document.querySelector('#main-content');
+      return Boolean(
+        (h1 && h1.className.includes('focus-visible:ring-2')) ||
+          (main && main.className.includes('focus-visible:ring-2'))
+      );
+    });
+    expect(hasFocusRingClass).toBe(true);
+
+    // 3. Same-path route activation: focus Overview link while already on / and press Enter -> escapes sidebar to #main-content/h1
+    const overviewLink = page.locator('aside[aria-label="Sidebar"] a[href="/"]').last();
+    await overviewLink.focus();
+    await expect(overviewLink).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/$/);
+    await expect
+      .poll(async () =>
+        page.evaluate(() => {
+          const a = document.activeElement;
+          return Boolean(a && (a.id === 'main-content' || (a.tagName === 'H1' && a.closest('#main-content'))));
+        })
+      )
+      .toBe(true);
+
+    // 4. Query-string navigation via sidebar (/findings -> /findings?status=needs_review)
+    const findingsLink = page.locator('aside[aria-label="Sidebar"] a[href="/findings"]');
+    await findingsLink.focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/findings$/);
+    await expect(page.locator('#main-content h1').first()).toBeFocused();
+
+    const needsReviewLink = page.locator('aside[aria-label="Sidebar"] a[href="/findings?status=needs_review"]');
+    await needsReviewLink.focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/findings\?status=needs_review$/);
+    await expect
+      .poll(async () =>
+        page.evaluate(() => {
+          const a = document.activeElement;
+          return Boolean(a && (a.id === 'main-content' || (a.tagName === 'H1' && a.closest('#main-content'))));
+        })
+      )
+      .toBe(true);
+
+    // 5. Back and Forward browser navigation restores focus to #main-content/h1
+    await page.goBack();
+    await expect(page).toHaveURL(/\/findings$/);
+    await expect
+      .poll(async () =>
+        page.evaluate(() => {
+          const a = document.activeElement;
+          return Boolean(a && (a.id === 'main-content' || (a.tagName === 'H1' && a.closest('#main-content'))));
+        })
+      )
+      .toBe(true);
+
+    await page.goForward();
+    await expect(page).toHaveURL(/\/findings\?status=needs_review$/);
+    await expect
+      .poll(async () =>
+        page.evaluate(() => {
+          const a = document.activeElement;
+          return Boolean(a && (a.id === 'main-content' || (a.tagName === 'H1' && a.closest('#main-content'))));
+        })
+      )
+      .toBe(true);
+  });
 });
