@@ -1,0 +1,67 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  DEFAULT_SPOKEN_FEEDBACK_PREFERENCES,
+  normalizeUserPreferences,
+  userPreferencesUpdateSchema,
+} from './user-preferences.js';
+
+test('normalizeUserPreferences defaults spoken feedback to disabled for null and legacy records', () => {
+  assert.deepEqual(normalizeUserPreferences(null).spokenFeedback, DEFAULT_SPOKEN_FEEDBACK_PREFERENCES);
+  assert.deepEqual(normalizeUserPreferences(undefined).spokenFeedback, DEFAULT_SPOKEN_FEEDBACK_PREFERENCES);
+  assert.deepEqual(normalizeUserPreferences({}).spokenFeedback, DEFAULT_SPOKEN_FEEDBACK_PREFERENCES);
+
+  const partial = normalizeUserPreferences({
+    spokenFeedback: { enabled: true, progressIntervalMinutes: 10 },
+  });
+  assert.equal(partial.spokenFeedback.enabled, true);
+  assert.equal(partial.spokenFeedback.progressIntervalMinutes, 10);
+  assert.equal(partial.spokenFeedback.detail, 'detailed');
+  assert.equal(partial.spokenFeedback.language, 'auto');
+  assert.equal(partial.spokenFeedback.rate, 1.0);
+  assert.equal(partial.spokenFeedback.events.export, true);
+});
+
+test('userPreferencesUpdateSchema accepts agreed product-owner testing profile', () => {
+  const agreed = {
+    spokenFeedback: {
+      enabled: true,
+      events: {
+        start: true,
+        progress: true,
+        complete: true,
+        errors: true,
+        export: true,
+      },
+      progressIntervalMinutes: 5,
+      detail: 'detailed',
+      language: 'auto',
+      rate: 1.0,
+    },
+  };
+  const parsed = userPreferencesUpdateSchema.parse(agreed);
+  assert.deepEqual(parsed, agreed);
+});
+
+test('userPreferencesUpdateSchema rejects unsupported intervals, rates, languages, and extra keys', () => {
+  const invalidInterval = userPreferencesUpdateSchema.safeParse({
+    spokenFeedback: { ...DEFAULT_SPOKEN_FEEDBACK_PREFERENCES, progressIntervalMinutes: 3 },
+  });
+  assert.equal(invalidInterval.success, false);
+
+  const invalidRate = userPreferencesUpdateSchema.safeParse({
+    spokenFeedback: { ...DEFAULT_SPOKEN_FEEDBACK_PREFERENCES, rate: 2.5 },
+  });
+  assert.equal(invalidRate.success, false);
+
+  const invalidLanguage = userPreferencesUpdateSchema.safeParse({
+    spokenFeedback: { ...DEFAULT_SPOKEN_FEEDBACK_PREFERENCES, language: 'fr' },
+  });
+  assert.equal(invalidLanguage.success, false);
+
+  const extraField = userPreferencesUpdateSchema.safeParse({
+    spokenFeedback: DEFAULT_SPOKEN_FEEDBACK_PREFERENCES,
+    apiKey: 'secret',
+  });
+  assert.equal(extraField.success, false);
+});

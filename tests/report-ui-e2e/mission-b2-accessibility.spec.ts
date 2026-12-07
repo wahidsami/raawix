@@ -153,8 +153,32 @@ async function mockAllApiRoutes(page: import('@playwright/test').Page) {
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({
-          sites: [{ id: 'site-1', domain: 'example.com', entityName: 'DGA', lastScanAt: NOW_ISO, scoreAA: 88, scanCount: 2 }],
-          websites: [{ id: 'site-1', domain: 'example.com', entityName: 'DGA', lastScanAt: NOW_ISO, scoreAA: 88, scanCount: 2 }],
+          sites: [
+            {
+              id: 'site-1',
+              domain: 'example.com',
+              entityName: 'DGA',
+              lastScanAt: NOW_ISO,
+              scoreAA: 88,
+              totalScans: 2,
+              scanCount: 2,
+              lastScan: { scanId: 'scan-1', status: 'completed', totalPages: 2, scoreAA: 88, startedAt: NOW_ISO },
+              issueSummary: { total: 2, aFailures: 1, aaFailures: 1, needsReview: 0 },
+            },
+          ],
+          websites: [
+            {
+              id: 'site-1',
+              domain: 'example.com',
+              entityName: 'DGA',
+              lastScanAt: NOW_ISO,
+              scoreAA: 88,
+              totalScans: 2,
+              scanCount: 2,
+              lastScan: { scanId: 'scan-1', status: 'completed', totalPages: 2, scoreAA: 88, startedAt: NOW_ISO },
+              issueSummary: { total: 2, aFailures: 1, aaFailures: 1, needsReview: 0 },
+            },
+          ],
         }),
       });
     }
@@ -554,6 +578,7 @@ test.describe('SPA Navigation Focus Management & Sidebar Escape', () => {
     const mainContent = page.locator('#main-content');
     await expect(mainContent).toBeFocused();
     await expect(mainContent).toHaveAttribute('aria-label', 'Websites');
+    await expect(mainContent.locator('button, a[href], input, select').first()).toBeVisible();
 
     // Pressing Tab moves directly into the destination page's interactive content
     await page.keyboard.press('Tab');
@@ -573,6 +598,7 @@ test.describe('SPA Navigation Focus Management & Sidebar Escape', () => {
       return Boolean(a && (a.id === 'main-content' || (a.tagName === 'H1' && a.closest('#main-content'))));
     });
     expect(settingsFocusTarget).toBe(true);
+    await expect(mainContent.locator('button, a[href], input, select').first()).toBeVisible();
 
     await page.keyboard.press('Tab');
     const inSettingsMainAfterTab = await page.evaluate(() => Boolean(document.activeElement?.closest('#main-content')));
