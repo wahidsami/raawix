@@ -11,7 +11,7 @@ const router: express.Router = express.Router();
 const updateSettingsSchema = z.object({
   maxPages: z.number().int().min(1).max(500).optional(),
   maxDepth: z.number().int().min(1).max(20).optional(),
-  maxRuntimeMs: z.number().int().min(60000).max(7200000).optional(), // 1 min to 2 hours in ms
+  maxRuntimeMs: z.number().int().min(60000).max(10800000).optional(), // 1 min to 3 hours (180 min) in ms
   ttsProvider: z.enum(['CURRENT', 'GEMINI']).optional(),
 });
 

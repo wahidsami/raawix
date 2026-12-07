@@ -301,13 +301,13 @@ export default function SettingsPage() {
                   id="settings-max-runtime"
                   type="number"
                   min="1"
-                  max="120"
+                  max="180"
                   value={settings.maxRuntimeMinutes}
                   onChange={(e) => setSettings({ ...settings, maxRuntimeMinutes: parseInt(e.target.value) || 1 })}
                   className="w-full px-3 py-2 border border-input rounded-md bg-background"
                 />
                 <p className="text-xs text-muted-foreground mt-1">
-                  {t('settings.maxRuntimeDesc') || 'Maximum scan duration (1-120 minutes)'}
+                  {t('settings.maxRuntimeDesc') || 'Maximum scan duration (1-180 minutes)'}
                 </p>
               </div>
             </div>
@@ -483,14 +483,18 @@ export default function SettingsPage() {
               {saveMessage.text}
             </div>
           )}
-          <div className="ml-auto">
+          <div className="ml-auto flex flex-col items-end gap-1">
             <button
+              type="button"
               onClick={handleSave}
               disabled={saving}
               className="px-6 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {saving ? (t('settings.saving') || 'Saving...') : t('common.save')}
+              {saving ? (t('settings.saving') || 'Saving...') : (t('settings.saveScannerBtn') || 'Save Scanner Settings')}
             </button>
+            <p className="text-xs text-muted-foreground">
+              {t('settings.saveScannerScopeNote') || 'Saves scanner limits, central voice provider, and dashboard language.'}
+            </p>
           </div>
         </div>
       </div>

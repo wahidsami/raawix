@@ -197,4 +197,34 @@ describe('RAAWIX-VOICE-PROVIDER-SWITCHING-01', () => {
     expect(bundle).not.toContain('x-goog-api-key');
     expect(bundle).toContain('/api/widget/tts');
   });
+
+  it('6. GET /api/settings returns 10,800,000 ms default, PUT accepts 10,800,000 ms, and rejects > 180 minutes', async () => {
+    const putHandler = getRouteHandler('put', '/settings');
+    const getHandler = getRouteHandler('get', '/settings');
+
+    // Simulate no existing DB row -> GET /api/settings creates/returns DEFAULT_SCANNER_SETTINGS (10800000 ms)
+    mockPrisma.scannerSettings.findFirst.mockResolvedValueOnce(null as any);
+    const defaultRes = createMockRes();
+    await getHandler({ user: { role: 'admin' } } as any, defaultRes);
+    expect(defaultRes.statusCode).toBe(200);
+    expect(defaultRes.body.maxRuntimeMs).toBe(10800000);
+
+    // Submitting that same 10,800,000 ms (180 min) value back to PUT /api/settings succeeds
+    const validRes = createMockRes();
+    await putHandler(
+      { user: { role: 'admin' }, body: { maxPages: 500, maxDepth: 10, maxRuntimeMs: 10800000 } } as any,
+      validRes
+    );
+    expect(validRes.statusCode).toBe(200);
+    expect(validRes.body.maxRuntimeMs).toBe(10800000);
+
+    // A value above 180 minutes (10,860,000 ms = 181 min) is rejected with HTTP 400
+    const overLimitRes = createMockRes();
+    await putHandler(
+      { user: { role: 'admin' }, body: { maxRuntimeMs: 10860000 } } as any,
+      overLimitRes
+    );
+    expect(overLimitRes.statusCode).toBe(400);
+    expect(overLimitRes.body.error).toBe('Validation failed');
+  });
 });

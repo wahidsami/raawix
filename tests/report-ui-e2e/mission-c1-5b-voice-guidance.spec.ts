@@ -265,3 +265,116 @@ test('C1.5b: Settings Preview uses unsaved draft language and rate before Save, 
     return log[0] ? `${log[0].lang}:${log[0].rate}` : '';
   }).toBe('ar-SA:1.25');
 });
+
+test('RX-AUDIO-04: Settings supports 180-minute runtime, separates Save Scanner Settings from Save spoken feedback preferences, and persists voice prefs across reload', async ({ page }) => {
+  await installSpeechMock(page);
+  let persistedPrefs = {
+    spokenFeedback: {
+      enabled: false,
+      deliveryMode: 'native',
+      events: { start: true, progress: true, complete: true, errors: true, export: true },
+      guidance: {
+        pageEntry: true,
+        focusedControls: true,
+        controlState: true,
+        formErrors: true,
+        actionOutcomes: true,
+        tableContext: true,
+      },
+      progressIntervalMinutes: 5,
+      detail: 'detailed',
+      language: 'auto',
+      rate: 1.0,
+    },
+  };
+  let scannerSettings = {
+    id: 'settings-1',
+    maxPages: 500,
+    maxDepth: 10,
+    maxRuntimeMs: 10800000,
+    ttsProvider: 'CURRENT',
+    ttsStatus: { activeProvider: 'CURRENT', configured: false, available: false },
+  };
+  const putSettingsPayloads: Array<Record<string, unknown>> = [];
+  const putPrefsPayloads: Array<Record<string, unknown>> = [];
+
+  await page.route('**/api/**', async (route) => {
+    const url = new URL(route.request().url());
+    const path = url.pathname;
+    const method = route.request().method();
+
+    if (path === '/api/auth/me') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ user: { id: 'u1', email: 'admin@raawix.test', role: 'admin' } }),
+      });
+    }
+    if (path === '/api/auth/me/preferences') {
+      if (method === 'PUT') {
+        const body = route.request().postDataJSON();
+        putPrefsPayloads.push(body);
+        persistedPrefs = body;
+      }
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(persistedPrefs),
+      });
+    }
+    if (path === '/api/settings') {
+      if (method === 'PUT') {
+        const body = route.request().postDataJSON();
+        putSettingsPayloads.push(body);
+        if (typeof body.maxRuntimeMs === 'number' && body.maxRuntimeMs > 10800000) {
+          return route.fulfill({
+            status: 400,
+            contentType: 'application/json',
+            body: JSON.stringify({ error: 'Validation failed' }),
+          });
+        }
+        scannerSettings = { ...scannerSettings, ...body };
+      }
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(scannerSettings),
+      });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({}) });
+  });
+
+  await page.addInitScript(() => {
+    localStorage.setItem('raawix_token', 'test-jwt-token');
+    localStorage.setItem('raawix_lang', 'en');
+  });
+
+  await page.goto(`${baseUrl}/settings`, { waitUntil: 'networkidle' });
+
+  // 1. UI accepts 180 minutes and does not advertise 120 minutes
+  const runtimeInput = page.locator('#settings-max-runtime');
+  await expect(runtimeInput).toHaveValue('180');
+  await expect(runtimeInput).toHaveAttribute('max', '180');
+  await expect(page.getByText('Maximum scan duration (1-180 minutes)')).toBeVisible();
+  await expect(page.getByText('1-120 minutes')).toHaveCount(0);
+
+  // 2. Enabling Voice Guidance shows unsaved-changes notice and saves via PUT /api/auth/me/preferences
+  await page.locator('#spoken-feedback-enabled').click();
+  await expect(page.getByText(/You have unsaved voice preference changes/i)).toBeVisible();
+  await page.getByRole('button', { name: /Save spoken feedback preferences/i }).click();
+  await expect(page.getByText(/Spoken feedback preferences saved/i)).toBeVisible();
+  expect(putPrefsPayloads.length).toBe(1);
+  expect((putPrefsPayloads[0] as any).spokenFeedback.enabled).toBe(true);
+  expect((putPrefsPayloads[0] as any).spokenFeedback.deliveryMode).toBe('full_guidance');
+
+  // 3. Clicking Save Scanner Settings calls PUT /api/settings with 10,800,000 ms and succeeds
+  await page.getByRole('button', { name: /Save Scanner Settings/i }).click();
+  await expect(page.getByText(/Settings saved successfully/i)).toBeVisible();
+  expect(putSettingsPayloads.length).toBe(1);
+  expect(putSettingsPayloads[0].maxRuntimeMs).toBe(10800000);
+
+  // 4. Voice preferences survive full page reload
+  await page.reload({ waitUntil: 'networkidle' });
+  await expect(page.locator('#spoken-feedback-enabled')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('input[name="spoken-delivery-mode"][value="full_guidance"]')).toBeChecked();
+});

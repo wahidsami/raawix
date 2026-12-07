@@ -28,6 +28,8 @@ export default function SpokenFeedbackSettingsSection() {
 
   if (!op) return null;
 
+  const hasUnsavedChanges = JSON.stringify(draft) !== JSON.stringify(op.preferences);
+
   const handleToggleMaster = () => {
     setDraft((prev) => {
       const nextEnabled = !prev.enabled;
@@ -347,25 +349,33 @@ export default function SpokenFeedbackSettingsSection() {
       </div>
 
       {/* Save Spoken Feedback Preferences */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="status" aria-live="polite" className="text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-border">
+        <div role="status" aria-live="polite" className="text-sm space-y-1">
           {feedback && (
             <span
               className={
                 feedback.type === 'success'
-                  ? 'text-status-success-fg font-medium'
-                  : 'text-status-danger-fg font-medium'
+                  ? 'text-status-success-fg font-medium block'
+                  : 'text-status-danger-fg font-medium block'
               }
             >
               {feedback.text}
             </span>
           )}
+          {hasUnsavedChanges && (
+            <span className="text-xs font-medium text-amber-600 dark:text-amber-400 block">
+              {t('settings.spokenUnsavedChanges')}
+            </span>
+          )}
+          <span className="text-xs text-muted-foreground block">
+            {t('settings.spokenSaveScopeNote')}
+          </span>
         </div>
         <button
           type="button"
           onClick={handleSave}
           disabled={saving || op.preferencesLoading}
-          className="px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors disabled:opacity-50 text-sm font-medium"
+          className="px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors disabled:opacity-50 text-sm font-medium shrink-0"
         >
           {saving ? t('settings.saving') : t('settings.spokenSaveBtn')}
         </button>
