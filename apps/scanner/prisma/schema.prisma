@@ -386,6 +386,7 @@ model AdminUser {
   role                    String    @default("admin") // admin, viewer, etc.
   passwordResetToken      String?
   passwordResetExpiresAt  DateTime?
+  preferences             Json?
   createdAt               DateTime  @default(now())
   updatedAt               DateTime  @updatedAt
 

@@ -7,6 +7,9 @@ import rateLimit from 'express-rate-limit';
 import { getPrismaClient } from '../db/client.js';
 import { config } from '../config.js';
 import { sendPasswordResetEmail } from '../services/email.js';
+import { requireAuth, AuthRequest } from '../middleware/auth.js';
+import { normalizeUserPreferences, userPreferencesUpdateSchema } from '../services/user-preferences.js';
+import { geminiTtsProvider, TtsProviderError } from '../services/tts-provider.js';
 
 const router: Router = Router();
 
@@ -145,6 +148,113 @@ router.get('/me', async (req: Request, res: Response) => {
     }
     console.error('Auth me error:', error);
     res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+/**
+ * GET /api/auth/me/preferences
+ * Read current authenticated user's persisted preferences (with safe defaults).
+ */
+router.get('/me/preferences', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const prisma = await getPrismaClient();
+    if (!prisma) {
+      return res.status(503).json({ error: 'Database not available' });
+    }
+
+    const user = await prisma.adminUser.findUnique({
+      where: { id: req.user!.userId },
+      select: { preferences: true },
+    });
+
+    if (!user) {
+      return res.status(401).json({ error: 'User not found' });
+    }
+
+    return res.json(normalizeUserPreferences(user.preferences));
+  } catch (error) {
+    console.error('Get user preferences error:', error);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+/**
+ * PUT /api/auth/me/preferences
+ * Update current authenticated user's persisted preferences.
+ */
+router.put('/me/preferences', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const validated = userPreferencesUpdateSchema.parse(req.body);
+
+    const prisma = await getPrismaClient();
+    if (!prisma) {
+      return res.status(503).json({ error: 'Database not available' });
+    }
+
+    const existing = await prisma.adminUser.findUnique({
+      where: { id: req.user!.userId },
+      select: { id: true, preferences: true },
+    });
+
+    if (!existing) {
+      return res.status(401).json({ error: 'User not found' });
+    }
+
+    const prevObj =
+      existing.preferences && typeof existing.preferences === 'object' && !Array.isArray(existing.preferences)
+        ? (existing.preferences as Record<string, unknown>)
+        : {};
+
+    const nextStored = {
+      ...prevObj,
+      spokenFeedback: validated.spokenFeedback,
+    };
+
+    await prisma.adminUser.update({
+      where: { id: req.user!.userId },
+      data: { preferences: nextStored },
+    });
+
+    return res.json(normalizeUserPreferences(nextStored));
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({ error: 'Invalid preferences', details: error.errors });
+    }
+    console.error('Update user preferences error:', error);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+const authTtsSchema = z.object({
+  text: z.string().trim().min(1).max(2000),
+  locale: z.enum(['en', 'ar']).default('en'),
+});
+
+/**
+ * POST /api/auth/tts
+ * Authorized dashboard speech synthesis via Gemini TTS (used for Arabic fallback or cloud TTS).
+ */
+router.post('/tts', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const { text, locale } = authTtsSchema.parse(req.body);
+    if (!geminiTtsProvider.isConfigured()) {
+      return res.status(503).json({ error: 'Gemini TTS is not configured', fallback: 'CURRENT' });
+    }
+
+    const result = await geminiTtsProvider.synthesize({ text, locale });
+    res.setHeader('Content-Type', result.contentType);
+    res.setHeader('Content-Length', String(result.audioBuffer.length));
+    res.setHeader('Cache-Control', 'no-store');
+    return res.send(result.audioBuffer);
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({ error: 'Invalid TTS request', details: error.errors });
+    }
+    if (error instanceof TtsProviderError) {
+      return res.status(error.statusCode).json({ error: error.message, fallback: 'CURRENT' });
+    }
+    console.error('Auth TTS error:', error);
+    return res.status(503).json({ error: 'TTS service unavailable', fallback: 'CURRENT' });
   }
 });
 
