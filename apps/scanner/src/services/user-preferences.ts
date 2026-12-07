@@ -4,6 +4,7 @@ export const ALLOWED_PROGRESS_INTERVALS = [2, 5, 10, 15] as const;
 export type ProgressIntervalMinutes = (typeof ALLOWED_PROGRESS_INTERVALS)[number];
 export type AnnouncementDetail = 'concise' | 'detailed';
 export type SpokenFeedbackLanguage = 'auto' | 'en' | 'ar';
+export type VoiceDeliveryMode = 'native' | 'full_guidance' | 'operational_only';
 
 export interface SpokenFeedbackEventsPreferences {
   start: boolean;
@@ -13,9 +14,20 @@ export interface SpokenFeedbackEventsPreferences {
   export: boolean;
 }
 
+export interface VoiceGuidanceOptionsPreferences {
+  pageEntry: boolean;
+  focusedControls: boolean;
+  controlState: boolean;
+  formErrors: boolean;
+  actionOutcomes: boolean;
+  tableContext: boolean;
+}
+
 export interface SpokenFeedbackPreferences {
   enabled: boolean;
+  deliveryMode: VoiceDeliveryMode;
   events: SpokenFeedbackEventsPreferences;
+  guidance: VoiceGuidanceOptionsPreferences;
   progressIntervalMinutes: ProgressIntervalMinutes;
   detail: AnnouncementDetail;
   language: SpokenFeedbackLanguage;
@@ -26,8 +38,18 @@ export interface UserPreferences {
   spokenFeedback: SpokenFeedbackPreferences;
 }
 
+export const DEFAULT_VOICE_GUIDANCE_OPTIONS: VoiceGuidanceOptionsPreferences = {
+  pageEntry: true,
+  focusedControls: true,
+  controlState: true,
+  formErrors: true,
+  actionOutcomes: true,
+  tableContext: true,
+};
+
 export const DEFAULT_SPOKEN_FEEDBACK_PREFERENCES: SpokenFeedbackPreferences = {
   enabled: false,
+  deliveryMode: 'native',
   events: {
     start: true,
     progress: true,
@@ -35,6 +57,7 @@ export const DEFAULT_SPOKEN_FEEDBACK_PREFERENCES: SpokenFeedbackPreferences = {
     errors: true,
     export: true,
   },
+  guidance: { ...DEFAULT_VOICE_GUIDANCE_OPTIONS },
   progressIntervalMinutes: 5,
   detail: 'detailed',
   language: 'auto',
@@ -51,10 +74,23 @@ export const spokenFeedbackEventsSchema = z
   })
   .strict();
 
+export const voiceGuidanceOptionsSchema = z
+  .object({
+    pageEntry: z.boolean(),
+    focusedControls: z.boolean(),
+    controlState: z.boolean(),
+    formErrors: z.boolean(),
+    actionOutcomes: z.boolean(),
+    tableContext: z.boolean(),
+  })
+  .strict();
+
 export const spokenFeedbackPreferencesSchema = z
   .object({
     enabled: z.boolean(),
+    deliveryMode: z.enum(['native', 'full_guidance', 'operational_only']).optional(),
     events: spokenFeedbackEventsSchema,
+    guidance: voiceGuidanceOptionsSchema.optional(),
     progressIntervalMinutes: z
       .number()
       .int()
@@ -86,6 +122,10 @@ export function normalizeUserPreferences(raw: unknown): UserPreferences {
     sfRaw.events && typeof sfRaw.events === 'object' && !Array.isArray(sfRaw.events)
       ? (sfRaw.events as Record<string, unknown>)
       : {};
+  const guidanceRaw =
+    sfRaw.guidance && typeof sfRaw.guidance === 'object' && !Array.isArray(sfRaw.guidance)
+      ? (sfRaw.guidance as Record<string, unknown>)
+      : {};
 
   const interval =
     typeof sfRaw.progressIntervalMinutes === 'number' &&
@@ -108,9 +148,47 @@ export function normalizeUserPreferences(raw: unknown): UserPreferences {
       ? Math.round(sfRaw.rate * 100) / 100
       : DEFAULT_SPOKEN_FEEDBACK_PREFERENCES.rate;
 
+  const enabled = typeof sfRaw.enabled === 'boolean' ? sfRaw.enabled : DEFAULT_SPOKEN_FEEDBACK_PREFERENCES.enabled;
+  const guidance: VoiceGuidanceOptionsPreferences = {
+    pageEntry:
+      typeof guidanceRaw.pageEntry === 'boolean' ? guidanceRaw.pageEntry : DEFAULT_VOICE_GUIDANCE_OPTIONS.pageEntry,
+    focusedControls:
+      typeof guidanceRaw.focusedControls === 'boolean'
+        ? guidanceRaw.focusedControls
+        : DEFAULT_VOICE_GUIDANCE_OPTIONS.focusedControls,
+    controlState:
+      typeof guidanceRaw.controlState === 'boolean'
+        ? guidanceRaw.controlState
+        : DEFAULT_VOICE_GUIDANCE_OPTIONS.controlState,
+    formErrors:
+      typeof guidanceRaw.formErrors === 'boolean'
+        ? guidanceRaw.formErrors
+        : DEFAULT_VOICE_GUIDANCE_OPTIONS.formErrors,
+    actionOutcomes:
+      typeof guidanceRaw.actionOutcomes === 'boolean'
+        ? guidanceRaw.actionOutcomes
+        : DEFAULT_VOICE_GUIDANCE_OPTIONS.actionOutcomes,
+    tableContext:
+      typeof guidanceRaw.tableContext === 'boolean'
+        ? guidanceRaw.tableContext
+        : DEFAULT_VOICE_GUIDANCE_OPTIONS.tableContext,
+  };
+
+  let deliveryMode: VoiceDeliveryMode;
+  if (
+    sfRaw.deliveryMode === 'native' ||
+    sfRaw.deliveryMode === 'full_guidance' ||
+    sfRaw.deliveryMode === 'operational_only'
+  ) {
+    deliveryMode = sfRaw.deliveryMode;
+  } else {
+    deliveryMode = !enabled ? 'native' : guidance.focusedControls ? 'full_guidance' : 'operational_only';
+  }
+
   return {
     spokenFeedback: {
-      enabled: typeof sfRaw.enabled === 'boolean' ? sfRaw.enabled : DEFAULT_SPOKEN_FEEDBACK_PREFERENCES.enabled,
+      enabled,
+      deliveryMode,
       events: {
         start: typeof eventsRaw.start === 'boolean' ? eventsRaw.start : DEFAULT_SPOKEN_FEEDBACK_PREFERENCES.events.start,
         progress:
@@ -126,6 +204,7 @@ export function normalizeUserPreferences(raw: unknown): UserPreferences {
         export:
           typeof eventsRaw.export === 'boolean' ? eventsRaw.export : DEFAULT_SPOKEN_FEEDBACK_PREFERENCES.events.export,
       },
+      guidance,
       progressIntervalMinutes: interval,
       detail,
       language,

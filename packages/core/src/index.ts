@@ -489,6 +489,32 @@ export * from './wcag-metadata.js';
 export * from './localization.js';
 export * from './technical-evidence.js';
 export * from './unified-report.js';
-export * from './accessible-name.js';
-export * from './arabic-text-normalizer.js';
-export * from './speech-capability.js';
+export {
+  computeAccessibleName,
+  computeAccessibleDescription,
+  type AccessibleNameResult,
+  type AccessibleDescriptionResult,
+} from './accessible-name.js';
+export {
+  isArabicText,
+  normalizeArabicNumerals,
+  normalizeArabicCurrencies,
+  normalizePercentages,
+  normalizeArabicPunctuation,
+  normalizeArabicDates,
+  normalizeArabicAbbreviations,
+  normalizeMixedLanguageTokens,
+  sanitizeTextForSpeech,
+  chunkTextForSpeech,
+  prepareArabicTextForSpeech,
+  resolveContentLanguage,
+  normalizeVoiceText,
+} from './arabic-text-normalizer.js';
+export {
+  detectSpeechCapabilities,
+  isSensitiveFormField,
+  assessWakePhraseFeasibility,
+  type RecognitionPrivacyMode,
+  type SpeechCapabilities,
+  type WakePhraseAssessment,
+} from './speech-capability.js';

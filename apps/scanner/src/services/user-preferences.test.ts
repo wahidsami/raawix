@@ -15,11 +15,20 @@ test('normalizeUserPreferences defaults spoken feedback to disabled for null and
     spokenFeedback: { enabled: true, progressIntervalMinutes: 10 },
   });
   assert.equal(partial.spokenFeedback.enabled, true);
+  assert.equal(partial.spokenFeedback.deliveryMode, 'full_guidance');
+  assert.equal(partial.spokenFeedback.guidance.pageEntry, true);
+  assert.equal(partial.spokenFeedback.guidance.focusedControls, true);
   assert.equal(partial.spokenFeedback.progressIntervalMinutes, 10);
   assert.equal(partial.spokenFeedback.detail, 'detailed');
   assert.equal(partial.spokenFeedback.language, 'auto');
   assert.equal(partial.spokenFeedback.rate, 1.0);
   assert.equal(partial.spokenFeedback.events.export, true);
+
+  const opOnly = normalizeUserPreferences({
+    spokenFeedback: { enabled: true, deliveryMode: 'operational_only', guidance: { focusedControls: false } },
+  });
+  assert.equal(opOnly.spokenFeedback.deliveryMode, 'operational_only');
+  assert.equal(opOnly.spokenFeedback.guidance.focusedControls, false);
 });
 
 test('userPreferencesUpdateSchema accepts agreed product-owner testing profile', () => {
