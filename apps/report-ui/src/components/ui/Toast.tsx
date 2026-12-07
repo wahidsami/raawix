@@ -45,8 +45,6 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     <ToastContext.Provider value={{ showToast }}>
       {children}
       <div
-        aria-live="polite"
-        aria-atomic="true"
         className={`fixed bottom-4 z-50 flex flex-col gap-2 max-w-sm w-full px-4 pointer-events-none ${
           isRTL ? 'left-0' : 'right-0'
         }`}
@@ -68,7 +66,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           return (
             <div
               key={toast.id}
-              role="status"
+              role={toast.variant === 'error' ? 'alert' : 'status'}
+              aria-live={toast.variant === 'error' ? 'assertive' : 'polite'}
+              aria-atomic="true"
               className={`pointer-events-auto flex items-start gap-2.5 rounded-lg border px-4 py-3 shadow-lg text-sm ${colors}`}
             >
               <Icon className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />

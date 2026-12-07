@@ -88,6 +88,16 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+
   /* RTL Support with Cairo font for Arabic */
   [dir="rtl"],
   [dir="rtl"] *,
