@@ -489,3 +489,6 @@ export * from './wcag-metadata.js';
 export * from './localization.js';
 export * from './technical-evidence.js';
 export * from './unified-report.js';
+export * from './accessible-name.js';
+export * from './arabic-text-normalizer.js';
+export * from './speech-capability.js';
