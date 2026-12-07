@@ -295,7 +295,7 @@ export default function EntitiesPage() {
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'active':
-        return 'bg-emerald-600 text-white';
+        return 'bg-emerald-700 text-white';
       case 'onboarding':
         return 'bg-amber-500 text-amber-950';
       case 'paused':

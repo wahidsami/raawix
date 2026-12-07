@@ -135,14 +135,15 @@ export default function ScanDashboard({ apiUrl, apiKey, scanId, onScanStart, onN
         <header style={{ marginBottom: '30px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div>
             <h1 style={{ fontSize: '2em', color: '#2c3e50', marginBottom: '5px' }}>Raawi X Dashboard</h1>
-            <p style={{ color: '#7f8c8d' }}>Compliance Audit Scanner</p>
+            <p style={{ color: '#4b5563' }}>Compliance Audit Scanner</p>
           </div>
           <div>
             <button
+              type="button"
               onClick={onNewScan}
               style={{
                 padding: '10px 20px',
-                background: '#95a5a6',
+                background: '#475569',
                 color: 'white',
                 border: 'none',
                 borderRadius: '4px',
@@ -152,7 +153,7 @@ export default function ScanDashboard({ apiUrl, apiKey, scanId, onScanStart, onN
             >
               New Scan
             </button>
-            <span style={{ color: '#7f8c8d', fontSize: '0.9em' }}>API: {apiUrl}</span>
+            <span style={{ color: '#4b5563', fontSize: '0.9em' }}>API: {apiUrl}</span>
           </div>
         </header>
 

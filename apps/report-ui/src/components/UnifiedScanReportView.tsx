@@ -463,6 +463,7 @@ export const UnifiedScanReportView: React.FC<UnifiedScanReportViewProps> = ({
               </div>
               <button
                 type="button"
+                aria-pressed={findingFilter === 'non_pass'}
                 onClick={() => setFindingFilter('non_pass')}
                 className={`px-3 py-1.5 rounded-md text-xs font-medium border ${
                   findingFilter === 'non_pass'
@@ -474,6 +475,7 @@ export const UnifiedScanReportView: React.FC<UnifiedScanReportViewProps> = ({
               </button>
               <button
                 type="button"
+                aria-pressed={findingFilter === 'all'}
                 onClick={() => setFindingFilter('all')}
                 className={`px-3 py-1.5 rounded-md text-xs font-medium border ${
                   findingFilter === 'all'
@@ -597,13 +599,13 @@ export const UnifiedScanReportView: React.FC<UnifiedScanReportViewProps> = ({
                           <table className="w-full text-sm border-collapse">
                             <thead>
                               <tr className="border-b border-border text-start text-xs text-muted-foreground">
-                                <th className="py-2.5 px-3">{isRTL ? 'المعرف' : 'ID'}</th>
-                                <th className="py-2.5 px-3">{isRTL ? 'الشدة' : 'Severity'}</th>
-                                <th className="py-2.5 px-3">WCAG</th>
-                                <th className="py-2.5 px-3">{isRTL ? 'الحالة' : 'Status'}</th>
-                                <th className="py-2.5 px-3">{isRTL ? 'التشخيص والمحدد' : 'Diagnostic & Selector'}</th>
-                                <th className="py-2.5 px-3">{isRTL ? 'الصفحة' : 'Page'}</th>
-                                <th className="py-2.5 px-3">{isRTL ? 'الأدلة' : 'Evidence'}</th>
+                                <th scope="col" className="py-2.5 px-3">{isRTL ? 'المعرف' : 'ID'}</th>
+                                <th scope="col" className="py-2.5 px-3">{isRTL ? 'الشدة' : 'Severity'}</th>
+                                <th scope="col" className="py-2.5 px-3">WCAG</th>
+                                <th scope="col" className="py-2.5 px-3">{isRTL ? 'الحالة' : 'Status'}</th>
+                                <th scope="col" className="py-2.5 px-3">{isRTL ? 'التشخيص والمحدد' : 'Diagnostic & Selector'}</th>
+                                <th scope="col" className="py-2.5 px-3">{isRTL ? 'الصفحة' : 'Page'}</th>
+                                <th scope="col" className="py-2.5 px-3">{isRTL ? 'الأدلة' : 'Evidence'}</th>
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-border">
@@ -647,9 +649,15 @@ export const UnifiedScanReportView: React.FC<UnifiedScanReportViewProps> = ({
                                           onClick={() => copyText(`sel-${f.occurrenceId}`, f.selector!)}
                                           className="inline-flex items-center gap-1 hover:text-foreground shrink-0"
                                           title={t('unifiedReport.copySelector')}
+                                          aria-label={`${t('unifiedReport.copySelector')} ${f.selector}`}
                                         >
-                                          {copiedId === `sel-${f.occurrenceId}` ? <Check className="w-3 h-3 text-emerald-600" /> : <ClipboardCopy className="w-3 h-3" />}
+                                          {copiedId === `sel-${f.occurrenceId}` ? <Check className="w-3 h-3 text-emerald-600" aria-hidden="true" /> : <ClipboardCopy className="w-3 h-3" aria-hidden="true" />}
                                         </button>
+                                        {copiedId === `sel-${f.occurrenceId}` && (
+                                          <span role="status" aria-live="polite" className="sr-only">
+                                            {t('unifiedReport.copied')}
+                                          </span>
+                                        )}
                                       </div>
                                     )}
                                     {f.howToVerify && (

@@ -12,7 +12,6 @@ import {
   FileText,
   Download,
   Layers,
-  X,
   Image as ImageIcon,
   Maximize2,
   Loader2,
@@ -107,11 +106,12 @@ function VisionFindingImage({
           style={{ maxHeight: '200px' }}
         />
         <button
+          type="button"
           onClick={onViewFullSize}
-          className="absolute top-2 right-2 bg-black/50 hover:bg-black/70 text-white p-1.5 rounded opacity-0 group-hover:opacity-100 transition-opacity"
-          aria-label="View full size"
+          className="absolute top-2 right-2 bg-black/70 hover:bg-black/85 text-white p-1.5 rounded opacity-90 hover:opacity-100 focus-visible:opacity-100 transition-opacity"
+          aria-label={t('scanExecution.viewScreenshot') || 'View full size screenshot'}
         >
-          <Maximize2 className="w-4 h-4" />
+          <Maximize2 className="w-4 h-4" aria-hidden="true" />
         </button>
       </div>
       <p className="text-xs text-muted-foreground mt-1">
@@ -442,6 +442,7 @@ export default function ScanDetailPage() {
   const [scanDetail, setScanDetail] = useState<ScanDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [isExporting, setIsExporting] = useState(false);
+  const [exportAnnouncement, setExportAnnouncement] = useState('');
   const { reportLanguage, setReportLanguage } = useReportLanguage(i18n.language);
   const [error, setError] = useState<string | null>(null);
   const [pollWarning, setPollWarning] = useState(false);
@@ -981,63 +982,62 @@ export default function ScanDetailPage() {
               <span>{t('compare.compareWithAnother')}</span>
             </button>
           )}
+          <div
+            className="inline-flex items-center rounded-md border border-border bg-background p-0.5"
+            role="group"
+            aria-label={t('common.reportLanguage')}
+          >
+            <button
+              type="button"
+              aria-pressed={reportLanguage === 'en'}
+              onClick={() => setReportLanguage('en')}
+              className={`px-2 py-1.5 rounded text-xs font-medium transition-colors ${
+                reportLanguage === 'en'
+                  ? 'bg-primary text-primary-foreground'
+                  : 'text-foreground hover:bg-muted'
+              }`}
+            >
+              {t('common.english')}
+            </button>
+            <button
+              type="button"
+              aria-pressed={reportLanguage === 'ar'}
+              onClick={() => setReportLanguage('ar')}
+              className={`px-2 py-1.5 rounded text-xs font-medium transition-colors ${
+                reportLanguage === 'ar'
+                  ? 'bg-primary text-primary-foreground'
+                  : 'text-foreground hover:bg-muted'
+              }`}
+            >
+              {t('common.arabic')}
+            </button>
+          </div>
+          <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+            {exportAnnouncement}
+          </div>
           <DropdownMenu
+            triggerLabel={`${t('common.actions') || 'Export'} (${reportLanguage.toUpperCase()})`}
             trigger={
               <div
                 className={`flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-md ${isExporting ? 'opacity-50 cursor-not-allowed' : 'hover:bg-primary/90 cursor-pointer'}`}
               >
-                {isExporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+                {isExporting ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Download className="w-4 h-4" aria-hidden="true" />}
                 <span>{t('common.actions') || 'Export'}</span>
                 <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-primary-foreground/20">
                   {reportLanguage.toUpperCase()}
                 </span>
-                <ChevronDown className="w-4 h-4" />
+                <ChevronDown className="w-4 h-4" aria-hidden="true" />
               </div>
             }
             align="right"
           >
-            <div
-              className="px-3 py-2 border-b border-border"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="text-[11px] font-medium text-muted-foreground mb-1.5">
-                {t('common.reportLanguage')}
-              </div>
-              <div className="grid grid-cols-2 gap-1.5" role="group" aria-label={t('common.reportLanguage')}>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setReportLanguage('en');
-                  }}
-                  className={`px-2 py-1 rounded text-xs font-medium border transition-colors ${reportLanguage === 'en'
-                      ? 'bg-primary text-primary-foreground border-primary'
-                      : 'bg-background text-foreground border-border hover:bg-muted'
-                    }`}
-                >
-                  {t('common.english')}
-                </button>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setReportLanguage('ar');
-                  }}
-                  className={`px-2 py-1 rounded text-xs font-medium border transition-colors ${reportLanguage === 'ar'
-                      ? 'bg-primary text-primary-foreground border-primary'
-                      : 'bg-background text-foreground border-border hover:bg-muted'
-                    }`}
-                >
-                  {t('common.arabic')}
-                </button>
-              </div>
-            </div>
             <DropdownMenuItem
               disabled={isExporting}
               onClick={async () => {
                 if (!scanId || isExporting) return;
                 try {
                   setIsExporting(true);
+                  setExportAnnouncement(t('reportsCenter.generating') || 'Generating Executive PDF...');
                   const blob = await apiClient.exportPDF(scanId, reportLanguage, 'executive');
                   const url = window.URL.createObjectURL(blob);
                   const a = document.createElement('a');
@@ -1047,15 +1047,18 @@ export default function ScanDetailPage() {
                   a.click();
                   document.body.removeChild(a);
                   window.URL.revokeObjectURL(url);
+                  setExportAnnouncement(t('reportsCenter.downloadSuccess') || 'Executive PDF downloaded.');
                 } catch (err) {
-                  setError(err instanceof Error ? err.message : 'Failed to export Executive PDF');
+                  const msg = err instanceof Error ? err.message : 'Failed to export Executive PDF';
+                  setExportAnnouncement(msg);
+                  setError(msg);
                 } finally {
                   setIsExporting(false);
                 }
               }}
             >
               <div className="flex items-center gap-2">
-                <FileText className="w-4 h-4" />
+                <FileText className="w-4 h-4" aria-hidden="true" />
                 <span>{t('common.exportExecutivePDF')} ({reportLanguage.toUpperCase()})</span>
               </div>
             </DropdownMenuItem>
@@ -1065,6 +1068,7 @@ export default function ScanDetailPage() {
                 if (!scanId || isExporting) return;
                 try {
                   setIsExporting(true);
+                  setExportAnnouncement(t('reportsCenter.generating') || 'Generating Technical PDF...');
                   const blob = await apiClient.exportPDF(scanId, reportLanguage, 'technical');
                   const url = window.URL.createObjectURL(blob);
                   const a = document.createElement('a');
@@ -1074,15 +1078,18 @@ export default function ScanDetailPage() {
                   a.click();
                   document.body.removeChild(a);
                   window.URL.revokeObjectURL(url);
+                  setExportAnnouncement(t('reportsCenter.downloadSuccess') || 'Technical PDF downloaded.');
                 } catch (err) {
-                  setError(err instanceof Error ? err.message : 'Failed to export Technical PDF');
+                  const msg = err instanceof Error ? err.message : 'Failed to export Technical PDF';
+                  setExportAnnouncement(msg);
+                  setError(msg);
                 } finally {
                   setIsExporting(false);
                 }
               }}
             >
               <div className="flex items-center gap-2">
-                <FileText className="w-4 h-4" />
+                <FileText className="w-4 h-4" aria-hidden="true" />
                 <span>{t('common.exportTechnicalPDF')} ({reportLanguage.toUpperCase()})</span>
               </div>
             </DropdownMenuItem>
@@ -1093,6 +1100,7 @@ export default function ScanDetailPage() {
                 if (!scanId || isExporting) return;
                 try {
                   setIsExporting(true);
+                  setExportAnnouncement(t('reportsCenter.generating') || 'Generating Excel Workbook...');
                   const blob = await apiClient.exportExcel(scanId, reportLanguage);
                   const url = window.URL.createObjectURL(blob);
                   const a = document.createElement('a');
@@ -1102,15 +1110,18 @@ export default function ScanDetailPage() {
                   a.click();
                   document.body.removeChild(a);
                   window.URL.revokeObjectURL(url);
+                  setExportAnnouncement(t('reportsCenter.downloadSuccess') || 'Excel workbook downloaded.');
                 } catch (err) {
-                  setError(err instanceof Error ? err.message : 'Failed to export Excel');
+                  const msg = err instanceof Error ? err.message : 'Failed to export Excel';
+                  setExportAnnouncement(msg);
+                  setError(msg);
                 } finally {
                   setIsExporting(false);
                 }
               }}
             >
               <div className="flex items-center gap-2">
-                <FileText className="w-4 h-4" />
+                <FileText className="w-4 h-4" aria-hidden="true" />
                 <span>{t('common.exportExcel') || 'Download Excel Report'} ({reportLanguage.toUpperCase()})</span>
               </div>
             </DropdownMenuItem>
@@ -2448,76 +2459,68 @@ export default function ScanDetailPage() {
         </div>
       )}
 
-      {/* Image Viewer Modal */}
-      {selectedImage && (
-        <div
-          className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4"
-          onClick={() => {
-            setSelectedImage(null);
-            setSelectedImageError(null);
-            setSelectedHighlightBox(null);
-          }}
-        >
-          <div className="relative max-w-7xl max-h-[90vh]">
-            <button
-              onClick={() => {
-                setSelectedImage(null);
-                setSelectedHighlightBox(null);
-              }}
-              className="absolute -top-10 right-0 text-white hover:text-white/80 p-2"
-              aria-label="Close"
-            >
-              <X className="w-6 h-6" />
-            </button>
-            <div className="relative inline-block">
-              {selectedImage === 'error' || selectedImageError ? (
-                <div
-                  className="bg-card border border-border rounded-md p-8 text-center max-w-md space-y-2"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <ImageIcon className="w-8 h-8 text-muted-foreground mx-auto" />
-                  <p className="text-sm font-medium">{t('scanMonitor.failedLoadScreenshot')}</p>
-                  {selectedImageError && (
-                    <p className="text-xs text-muted-foreground" dir="ltr">{selectedImageError}</p>
-                  )}
-                </div>
-              ) : (
-                <>
-                  <img
-                    src={selectedImage}
-                    alt="Vision finding screenshot"
-                    className="max-w-full max-h-[85vh] w-auto h-auto rounded-md border border-border shadow-md block"
-                    onClick={(e) => e.stopPropagation()}
-                    onError={() => setSelectedImageError(t('scanMonitor.failedLoadScreenshot'))}
-                  />
-                  {selectedHighlightBox && (
-                    <div
-                      className="absolute border-2 border-red-600 bg-transparent pointer-events-none rounded-[2px] shadow-[0_0_0_1px_rgba(255,255,255,0.85)] transition-all"
-                      style={{
-                        left: `${selectedHighlightBox.x}%`,
-                        top: `${selectedHighlightBox.y}%`,
-                        width: `${selectedHighlightBox.width}%`,
-                        height: `${selectedHighlightBox.height}%`,
-                      }}
-                    >
-                      {selectedHighlightBox.label && (
-                        <span
-                          dir="ltr"
-                          className={`absolute ${selectedHighlightBox.y >= 4 ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
-                            } ${selectedHighlightBox.x > 75 ? 'right-0' : 'left-0'
-                            } whitespace-nowrap w-max bg-red-600 text-white text-[11px] font-semibold leading-tight px-2 py-0.5 rounded shadow-md`}
-                        >
-                          {selectedHighlightBox.label}
-                        </span>
-                      )}
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
+      {/* Image Viewer Modal (shared accessible Modal) */}
+      <Modal
+        open={Boolean(selectedImage)}
+        onClose={() => {
+          setSelectedImage(null);
+          setSelectedImageError(null);
+          setSelectedHighlightBox(null);
+        }}
+        title={
+          selectedHighlightBox?.label
+            ? `${t('findings.screenshotCrop') || 'Screenshot Evidence'} — ${selectedHighlightBox.label}`
+            : (t('findings.screenshotCrop') || 'Screenshot Evidence')
+        }
+        size="xl"
+      >
+        <div className="flex items-center justify-center">
+          <div className="relative inline-block">
+            {selectedImage === 'error' || selectedImageError ? (
+              <div className="bg-card border border-border rounded-md p-8 text-center max-w-md space-y-2">
+                <ImageIcon className="w-8 h-8 text-muted-foreground mx-auto" aria-hidden="true" />
+                <p className="text-sm font-medium">{t('scanMonitor.failedLoadScreenshot')}</p>
+                {selectedImageError && (
+                  <p className="text-xs text-muted-foreground" dir="ltr">{selectedImageError}</p>
+                )}
+              </div>
+            ) : selectedImage ? (
+              <>
+                <img
+                  src={selectedImage}
+                  alt="Vision finding screenshot"
+                  className="max-w-full max-h-[75vh] w-auto h-auto rounded-md border border-border shadow-md block"
+                  onError={() => setSelectedImageError(t('scanMonitor.failedLoadScreenshot'))}
+                />
+                {selectedHighlightBox && (
+                  <div
+                    role="img"
+                    aria-label={selectedHighlightBox.label || 'Affected element highlight'}
+                    className="absolute border-2 border-red-600 bg-transparent pointer-events-none rounded-[2px] shadow-[0_0_0_1px_rgba(255,255,255,0.85)] transition-all"
+                    style={{
+                      left: `${selectedHighlightBox.x}%`,
+                      top: `${selectedHighlightBox.y}%`,
+                      width: `${selectedHighlightBox.width}%`,
+                      height: `${selectedHighlightBox.height}%`,
+                    }}
+                  >
+                    {selectedHighlightBox.label && (
+                      <span
+                        dir="ltr"
+                        className={`absolute ${selectedHighlightBox.y >= 4 ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
+                          } ${selectedHighlightBox.x > 75 ? 'right-0' : 'left-0'
+                          } whitespace-nowrap w-max bg-red-600 text-white text-[11px] font-semibold leading-tight px-2 py-0.5 rounded shadow-md`}
+                      >
+                        {selectedHighlightBox.label}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </>
+            ) : null}
           </div>
         </div>
-      )}
+      </Modal>
     </div>
   );
 }

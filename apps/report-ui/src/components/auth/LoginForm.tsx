@@ -75,7 +75,7 @@ export default function LoginForm({ onSuccess }: LoginFormProps) {
         <button
           type="button"
           onClick={toggleLanguage}
-          aria-label={t('common.selectLanguage')}
+          aria-label={`${i18n.language === 'ar' ? t('common.english') : t('common.arabic')} — ${t('common.selectLanguage')}`}
           className="px-3 py-1.5 text-sm font-medium rounded-md border border-input bg-card hover:bg-accent focus:outline-none focus:ring-2 focus:ring-ring"
         >
           {i18n.language === 'ar' ? t('common.english') : t('common.arabic')}

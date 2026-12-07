@@ -1,0 +1,521 @@
+import { test, expect } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, join, resolve } from 'node:path';
+
+const DIST_DIR = resolve(process.cwd(), 'apps/report-ui/dist');
+const MIME_TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.json': 'application/json',
+};
+
+let server: ReturnType<typeof createServer>;
+let baseUrl = '';
+
+const NOW_ISO = '2026-12-07T02:00:00.000Z';
+
+async function mockAllApiRoutes(page: import('@playwright/test').Page) {
+  await page.route('**/api/**', async (route) => {
+    const url = new URL(route.request().url());
+    const path = url.pathname;
+
+    if (path === '/api/auth/me') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ user: { id: 'u1', email: 'admin@raawix.test', role: 'admin' } }),
+      });
+    }
+    if (path === '/api/analytics/enterprise') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          summary: {
+            registeredOrganizations: 2,
+            registeredWebsites: 3,
+            activeOrganizations: 2,
+            complianceScoreAvg: 84,
+            totalScans: 5,
+            openCriticalIssues: 4,
+            organizationsImproving: 1,
+            organizationsNeedingAttention: 1,
+          },
+          organizations: {
+            list: [
+              {
+                entityId: 'ent-1',
+                code: 'DGA-01',
+                nameEn: 'Digital Government Authority',
+                nameAr: 'هيئة الحكومة الرقمية',
+                type: 'government',
+                totalProperties: 2,
+                assessedProperties: 2,
+                assessmentCoveragePct: 100,
+                compositeScore: 88,
+                criticalCount: 1,
+                highCount: 2,
+                trendDeltaPp: 5.5,
+                attentionReasons: [],
+              },
+            ],
+            rankings: { highestPerforming: [], mostImproved: [], needsAttention: [] },
+          },
+          accessibility: {
+            wcagPrincipleBreakdown: [
+              { name: 'Perceivable', value: 12, color: '#059669' },
+              { name: 'Operable', value: 8, color: '#0284c7' },
+            ],
+            levelCompliance: [],
+          },
+          findings: {
+            severityDistribution: [
+              { name: 'Critical', value: 4, color: '#dc2626', filterKey: 'critical' },
+              { name: 'High', value: 6, color: '#d97706', filterKey: 'high' },
+            ],
+            topPatterns: [
+              { ruleId: 'wcag-1.1.1-img-alt', wcagId: '1.1.1', level: 'A', severity: 'critical', occurrences: 14, affectedScans: 3 },
+            ],
+          },
+          trends: {
+            scanVolumeSeries: [{ date: '2026-12-01', entityScans: 3, quickScans: 2, publicAssessments: 1 }],
+            scoreSeries: [{ date: '2026-12-01', avgScoreAA: 84, avgScoreA: 90 }],
+          },
+          externalAssessments: {
+            quickScans: { inPeriod: 2, uniqueDomains: 2 },
+            publicAssessments: { inPeriod: 1, completed: 1, failed: 0 },
+            prospects: [],
+          },
+          widget: {
+            summary: { totalEvents: 100, uniqueSessions: 40, activeSites: 2, assistiveMaps: 2 },
+            dailySeries: [{ date: '2026-12-01', events: 50, sessions: 20 }],
+            topCommands: [],
+          },
+          operations: {
+            reportOps: { publicPdfsReady: 1, publicExcelsReady: 1, publicEmailsDelivered: 1, publicEmailsFailed: 0 },
+            users: { total: 2, recentAccounts: [{ email: 'admin@raawix.test', role: 'admin' }] },
+          },
+        }),
+      });
+    }
+    if (path === '/api/entities') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          entities: [
+            {
+              id: 'ent-1',
+              nameEn: 'Digital Government Authority',
+              nameAr: 'هيئة الحكومة الرقمية',
+              code: 'DGA-01',
+              type: 'government',
+              status: 'active',
+              _count: { properties: 1, scans: 1 },
+            },
+          ],
+        }),
+      });
+    }
+    if (path === '/api/entities/ent-1') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          entity: {
+            id: 'ent-1',
+            nameEn: 'Digital Government Authority',
+            nameAr: 'هيئة الحكومة الرقمية',
+            code: 'DGA-01',
+            type: 'government',
+            status: 'active',
+            properties: [{ id: 'prop-1', domain: 'dga.gov.sa', displayNameEn: 'DGA Portal', displayNameAr: 'بوابة الهيئة' }],
+          },
+        }),
+      });
+    }
+    if (path === '/api/entities/ent-1/properties') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          properties: [{ id: 'prop-1', domain: 'dga.gov.sa', displayNameEn: 'DGA Portal', displayNameAr: 'بوابة الهيئة' }],
+        }),
+      });
+    }
+    if (path === '/api/sites' || path === '/api/dashboard/websites') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          sites: [{ id: 'site-1', domain: 'example.com', entityName: 'DGA', lastScanAt: NOW_ISO, scoreAA: 88, scanCount: 2 }],
+          websites: [{ id: 'site-1', domain: 'example.com', entityName: 'DGA', lastScanAt: NOW_ISO, scoreAA: 88, scanCount: 2 }],
+        }),
+      });
+    }
+    if (path.startsWith('/api/sites/site-1') || path.startsWith('/api/dashboard/websites/site-1')) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          site: { id: 'site-1', domain: 'example.com', scans: [] },
+          website: { id: 'site-1', domain: 'example.com', scans: [] },
+          scans: [],
+          comparison: null,
+        }),
+      });
+    }
+    if (path === '/api/scans') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          scans: [
+            {
+              scanId: 'scan-1',
+              name: 'Sample Scan',
+              seedUrl: 'https://example.com',
+              hostname: 'example.com',
+              status: 'completed',
+              startedAt: NOW_ISO,
+              completedAt: NOW_ISO,
+              summary: { totalPages: 2, aFailures: 1, aaFailures: 1 },
+            },
+          ],
+          total: 1,
+        }),
+      });
+    }
+    if (path.startsWith('/api/scans/scan-1')) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          scanId: 'scan-1',
+          name: 'Sample Scan',
+          seedUrl: 'https://example.com',
+          hostname: 'example.com',
+          status: 'completed',
+          auditMode: 'classic',
+          startedAt: NOW_ISO,
+          completedAt: NOW_ISO,
+          summary: { totalPages: 1, totalFindings: 1, aFailures: 1, aaFailures: 0, aaaFailures: 0 },
+          scores: { scoreA: 85, scoreAA: 88, scoreAAA: null, needsReviewRate: 0 },
+          pages: [{ pageNumber: 1, url: 'https://example.com', title: 'Home', status: 'completed' }],
+          findings: [],
+        }),
+      });
+    }
+    if (path.startsWith('/api/scans/scan-running')) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          scanId: 'scan-running',
+          name: 'Running Scan',
+          seedUrl: 'https://example.com',
+          hostname: 'example.com',
+          status: 'running',
+          auditMode: 'classic',
+          startedAt: NOW_ISO,
+          progress: {
+            phase: 'scanning',
+            sequence: 2,
+            discoveredPages: 5,
+            totalPages: 5,
+            completedPages: 2,
+            failedPages: 0,
+            skippedPages: 0,
+            activePages: 1,
+            queuedPages: 2,
+            progressPercent: 40,
+            estimatedRemainingSeconds: 30,
+          },
+          pages: [],
+          findings: [],
+        }),
+      });
+    }
+    if (path === '/api/findings') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          findings: [
+            {
+              id: 'f-1',
+              scanId: 'scan-1',
+              wcagId: '1.1.1',
+              level: 'A',
+              status: 'fail',
+              confidence: 'high',
+              message: 'Image missing alternative text',
+              selector: 'img.hero',
+              pageUrl: 'https://example.com',
+              createdAt: NOW_ISO,
+            },
+          ],
+          total: 1,
+        }),
+      });
+    }
+    if (path === '/api/reports' || path === '/api/reports/scans') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          scans: [
+            {
+              scanId: 'scan-1',
+              hostname: 'example.com',
+              seedUrl: 'https://example.com',
+              completedAt: NOW_ISO,
+              scoreAA: 88,
+              totalFindings: 1,
+              pagesScanned: 2,
+            },
+          ],
+        }),
+      });
+    }
+    if (path === '/api/admin/public-assessments') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          requests: [
+            {
+              id: 'req-1',
+              requestCode: 'BASIR-PUB-1',
+              fullName: 'Visitor',
+              email: 'visitor@example.com',
+              websiteUrl: 'https://example.com',
+              hostname: 'example.com',
+              locale: 'ar',
+              requestStatus: 'COMPLETED',
+              pdfStatus: 'READY',
+              excelStatus: 'READY',
+              emailStatus: 'DELIVERED',
+              createdAt: NOW_ISO,
+            },
+          ],
+          total: 1,
+          totalPages: 1,
+        }),
+      });
+    }
+    if (path === '/api/evidence/view') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          scan: { scanId: 'scan-1', hostname: 'example.com', seedUrl: 'https://example.com' },
+          occurrence: {
+            occurrenceId: 'OCC-001',
+            findingCode: 'F-001',
+            source: 'axe',
+            wcagId: '1.1.1',
+            ruleId: 'image-alt',
+            level: 'A',
+            status: 'fail',
+            severity: 'critical',
+            confidence: 'high',
+            pageNumber: 1,
+            pageUrl: 'https://example.com',
+            selector: 'img.hero',
+            titleEn: 'Images must have alternate text',
+            titleAr: 'يجب أن تحتوي الصور على نص بديل',
+            descriptionEn: 'Provide descriptive alt text.',
+            descriptionAr: 'توفير نص بديل وصفي.',
+            remediationEn: 'Add alt attribute to img element.',
+            remediationAr: 'أضف سمة alt إلى عنصر الصورة.',
+            boundingBox: null,
+            technicalEvidence: {
+              domEvidence: { renderedHtmlSnippet: '<img class="hero" src="/hero.jpg">' },
+            },
+          },
+          visualEvidence: { evidenceId: null, available: false, unavailableReason: null, screenshotUrl: null, bbox: null },
+          navigation: {
+            index: 0,
+            total: 1,
+            prevOccurrenceId: null,
+            nextOccurrenceId: null,
+            occurrences: [{ occurrenceId: 'OCC-001', pageNumber: 1, wcagId: '1.1.1', severity: 'critical' }],
+          },
+        }),
+      });
+    }
+    if (path === '/api/assistive-maps') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ maps: [] }) });
+    }
+    if (path === '/api/analytics/widget') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ summary: { totalEvents: 0, uniqueSessions: 0 }, events: [], daily: [] }),
+      });
+    }
+    if (path === '/api/users') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ users: [{ id: 'u1', email: 'admin@raawix.test', role: 'admin', createdAt: NOW_ISO }] }),
+      });
+    }
+    if (path === '/api/settings') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          maxPages: 500,
+          maxDepth: 10,
+          maxRuntimeMs: 3600000,
+          ttsProvider: 'CURRENT',
+          ttsStatus: { current: { available: true }, gemini: { available: false } },
+        }),
+      });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({}) });
+  });
+}
+
+test.beforeAll(async () => {
+  server = createServer(async (req, res) => {
+    const reqPath = (req.url || '/').split('?')[0];
+    const relPath = reqPath === '/' ? 'index.html' : reqPath.replace(/^\/+/, '');
+    const filePath = join(DIST_DIR, relPath);
+    try {
+      const content = await readFile(filePath);
+      res.writeHead(200, { 'Content-Type': MIME_TYPES[extname(filePath)] || 'application/octet-stream' });
+      res.end(content);
+    } catch {
+      const html = await readFile(join(DIST_DIR, 'index.html'));
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(html);
+    }
+  });
+
+  await new Promise<void>((resolveListen) => {
+    server.listen(0, '127.0.0.1', () => {
+      const addr = server.address() as { port: number };
+      baseUrl = `http://127.0.0.1:${addr.port}`;
+      resolveListen();
+    });
+  });
+});
+
+test.afterAll(async () => {
+  await new Promise<void>((resolveClose) => server.close(() => resolveClose()));
+});
+
+const PUBLIC_ROUTES = ['/login', '/forgot-password', '/reset-password', '/assess', '/public-assessment', '/evidence?token=test-token'];
+const AUTH_ROUTES = [
+  '/',
+  '/entities',
+  '/entities/ent-1',
+  '/sites',
+  '/sites/site-1',
+  '/sites/site-1/compare',
+  '/scans',
+  '/scans/new',
+  '/scans/scan-1',
+  '/public-assessments',
+  '/findings',
+  '/reports',
+  '/assistive-maps',
+  '/widget-analytics',
+  '/users',
+  '/settings',
+  '/legacy-scan',
+];
+
+for (const locale of ['en', 'ar-SA'] as const) {
+  test(`Workstream I: 23 routes pass Axe critical + serious (including color-contrast) in ${locale}`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await mockAllApiRoutes(page);
+
+    // Public routes (unauthenticated)
+    await page.addInitScript((loc) => {
+      localStorage.removeItem('raawix_token');
+      localStorage.setItem('raawix_lang', loc);
+    }, locale);
+
+    const allFailures: Array<{ route: string; violations: Array<{ id: string; impact?: string | null; targets: string[] }> }> = [];
+
+    for (const routePath of PUBLIC_ROUTES) {
+      await page.goto(`${baseUrl}${routePath}`, { waitUntil: 'networkidle' });
+      const results = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+      const severe = results.violations.filter((v) => v.impact === 'critical' || v.impact === 'serious');
+      if (severe.length > 0) {
+        allFailures.push({
+          route: routePath,
+          violations: severe.map((v) => ({ id: v.id, impact: v.impact, targets: v.nodes.map((n) => n.target.join(' ')) })),
+        });
+      }
+    }
+
+    // Authenticated routes
+    await page.addInitScript((loc) => {
+      localStorage.setItem('raawix_token', 'test-jwt-token');
+      localStorage.setItem('raawix_lang', loc);
+    }, locale);
+
+    for (const routePath of AUTH_ROUTES) {
+      await page.goto(`${baseUrl}${routePath}`, { waitUntil: 'networkidle' });
+      const results = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+      const severe = results.violations.filter((v) => v.impact === 'critical' || v.impact === 'serious');
+      if (severe.length > 0) {
+        allFailures.push({
+          route: routePath,
+          violations: severe.map((v) => ({ id: v.id, impact: v.impact, targets: v.nodes.map((n) => n.target.join(' ')) })),
+        });
+      }
+    }
+
+    expect(allFailures, `Axe critical/serious violations across 23 routes (${locale})`).toEqual([]);
+  });
+}
+
+test('Workstream I: Keyboard-only workflows 1-6 (Overview, Scan, Monitor, Findings, Evidence, Export)', async ({ page }) => {
+  await mockAllApiRoutes(page);
+  await page.addInitScript(() => {
+    localStorage.setItem('raawix_token', 'test-jwt-token');
+    localStorage.setItem('raawix_lang', 'en');
+  });
+
+  // Workflow 1: Overview tabs & accessible chart tables
+  await page.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
+  const overviewTab = page.getByRole('tab').first();
+  await overviewTab.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('tab').nth(1)).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tabpanel')).toBeVisible();
+  await expect(page.locator('#overview-filter-date-preset')).toHaveAttribute('aria-label');
+
+  // Workflow 3: ScanExecutionWorkspace progressbar & aria-current="step"
+  await page.goto(`${baseUrl}/scans/scan-running`, { waitUntil: 'networkidle' });
+  const progressbar = page.getByRole('progressbar');
+  await expect(progressbar).toHaveAttribute('aria-valuenow', '40');
+  await expect(progressbar).toHaveAttribute('aria-valuetext', /40%/);
+  await expect(page.locator('[aria-current="step"]')).toBeVisible();
+
+  // Workflow 4 & 6: ScanDetailPage export language segmented control & DropdownMenu
+  await page.goto(`${baseUrl}/scans/scan-1`, { waitUntil: 'networkidle' });
+  const arBtn = page.locator('button[aria-pressed]').filter({ hasText: /Arabic|العربية/i }).first();
+  await arBtn.click();
+  await expect(arBtn).toHaveAttribute('aria-pressed', 'true');
+
+  // Workflow 5: EvidenceViewerPage controls & descriptive alt
+  await page.goto(`${baseUrl}/evidence?token=test-token`, { waitUntil: 'networkidle' });
+  await expect(page.getByRole('button', { name: /Zoom out/i })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Zoom in/i })).toBeVisible();
+});

@@ -214,7 +214,7 @@ export default function FindingsPage() {
   const getConfidenceColor = (confidence: string) => {
     switch (confidence) {
       case 'high':
-        return 'text-green-600';
+        return 'text-emerald-700 dark:text-emerald-400';
       case 'medium':
         return 'text-yellow-600';
       case 'low':
@@ -399,19 +399,18 @@ export default function FindingsPage() {
               <table className="w-full">
                 <thead className="bg-muted">
                   <tr>
-                    <th className="px-6 py-3 text-left text-sm font-medium">{t('findings.wcagId')}</th>
-                    <th className="px-6 py-3 text-left text-sm font-medium">{t('findings.status')}</th>
-                    <th className="px-6 py-3 text-left text-sm font-medium">{t('findings.confidence')}</th>
-                    <th className="px-6 py-3 text-left text-sm font-medium">{t('findings.message')}</th>
-                    <th className="px-6 py-3 text-left text-sm font-medium">{t('common.actions')}</th>
+                    <th scope="col" className="px-6 py-3 text-start text-sm font-medium">{t('findings.wcagId')}</th>
+                    <th scope="col" className="px-6 py-3 text-start text-sm font-medium">{t('findings.status')}</th>
+                    <th scope="col" className="px-6 py-3 text-start text-sm font-medium">{t('findings.confidence')}</th>
+                    <th scope="col" className="px-6 py-3 text-start text-sm font-medium">{t('findings.message')}</th>
+                    <th scope="col" className="px-6 py-3 text-start text-sm font-medium">{t('common.actions')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {pagedFindings.map((finding) => (
                     <tr
                       key={finding.id}
-                      className={`hover:bg-muted/50 cursor-pointer ${selectedFinding?.id === finding.id ? 'bg-muted' : ''}`}
-                      onClick={() => setSelectedFinding(finding)}
+                      className={`hover:bg-muted/50 ${selectedFinding?.id === finding.id ? 'bg-muted' : ''}`}
                     >
                       <td className="px-6 py-4">
                         <div>
@@ -455,10 +454,9 @@ export default function FindingsPage() {
                       </td>
                       <td className="px-6 py-4">
                         <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedFinding(finding);
-                          }}
+                          type="button"
+                          onClick={() => setSelectedFinding(finding)}
+                          aria-label={`${t('common.view')} ${getLocalizedIssueTitle(finding, t, currentLanguage)}`}
                           className="text-primary hover:underline text-sm"
                         >
                           {t('common.view')}

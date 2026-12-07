@@ -272,11 +272,16 @@ export default function EvidenceViewerPage() {
     };
   }, [data?.visualEvidence?.screenshotUrl, data?.visualEvidence?.available, token]);
 
+  const [occurrenceAnnouncement, setOccurrenceAnnouncement] = useState('');
+
   const navigateToOccurrence = (targetOccId: string) => {
     const next = new URLSearchParams(searchParams);
     next.set('occ', targetOccId);
     next.set('lang', locale);
     setSearchParams(next);
+    setOccurrenceAnnouncement(
+      isRTL ? `تم الانتقال إلى الدليل ${targetOccId}` : `Navigated to evidence ${targetOccId}`
+    );
   };
 
   const toggleLocale = () => {
@@ -455,38 +460,48 @@ export default function EvidenceViewerPage() {
                 : `Original Page Screenshot · Page #${occurrence.pageNumber}`}
             </div>
             <div className="flex items-center gap-1.5">
+              <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+                {occurrenceAnnouncement}
+              </div>
               <button
+                type="button"
                 onClick={() => {
                   setFitToWidth(false);
                   setZoom((z) => Math.max(0.4, +(z - 0.2).toFixed(2)));
                 }}
+                aria-label={isRTL ? 'تصغير لقطة الشاشة' : 'Zoom out screenshot'}
                 title={isRTL ? 'تصغير' : 'Zoom out'}
                 className="p-1.5 rounded border border-slate-200 bg-white hover:bg-slate-100"
               >
-                <ZoomOut className="w-3.5 h-3.5" />
+                <ZoomOut className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
               <button
+                type="button"
                 onClick={() => {
                   setFitToWidth(true);
                   setZoom(1);
                 }}
                 className="px-2 py-1 rounded border border-slate-200 bg-white text-xs font-medium hover:bg-slate-100 inline-flex items-center gap-1"
               >
-                <Maximize2 className="w-3 h-3" />
+                <Maximize2 className="w-3 h-3" aria-hidden="true" />
                 <span>{isRTL ? 'ملاءمة' : 'Fit'}</span>
               </button>
               <button
+                type="button"
                 onClick={() => {
                   setFitToWidth(false);
                   setZoom((z) => Math.min(2.5, +(z + 0.2).toFixed(2)));
                 }}
+                aria-label={isRTL ? 'تكبير لقطة الشاشة' : 'Zoom in screenshot'}
                 title={isRTL ? 'تكبير' : 'Zoom in'}
                 className="p-1.5 rounded border border-slate-200 bg-white hover:bg-slate-100"
               >
-                <ZoomIn className="w-3.5 h-3.5" />
+                <ZoomIn className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
               {overlayBox && (
                 <button
+                  type="button"
+                  aria-pressed={showHighlight}
                   onClick={() => setShowHighlight((v) => !v)}
                   className={`px-2 py-1 rounded border text-xs font-medium inline-flex items-center gap-1 ${
                     showHighlight
@@ -494,7 +509,7 @@ export default function EvidenceViewerPage() {
                       : 'border-slate-200 bg-white text-slate-700'
                   }`}
                 >
-                  {showHighlight ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
+                  {showHighlight ? <Eye className="w-3 h-3" aria-hidden="true" /> : <EyeOff className="w-3 h-3" aria-hidden="true" />}
                   <span>{isRTL ? 'تمييز العنصر' : 'Highlight'}</span>
                 </button>
               )}
@@ -509,12 +524,17 @@ export default function EvidenceViewerPage() {
               >
                 <img
                   src={screenshotSrc}
-                  alt={occurrence.occurrenceId}
+                  alt={
+                    isRTL
+                      ? `${occurrence.titleAr || occurrence.titleEn || occurrence.wcagId || occurrence.occurrenceId} — لقطة الصفحة #${occurrence.pageNumber}`
+                      : `${occurrence.titleEn || occurrence.wcagId || occurrence.occurrenceId} — Page #${occurrence.pageNumber} screenshot`
+                  }
                   className="block w-full h-auto select-none"
                 />
                 {showHighlight && overlayBox && (
                   <div
-                    aria-label="Affected element highlight"
+                    role="img"
+                    aria-label={isRTL ? 'مربع تمييز العنصر المتأثر' : 'Affected element highlight'}
                     className="absolute border-2 border-red-600 bg-red-500/15 pointer-events-none"
                     style={{
                       left: `${overlayBox.leftPct}%`,
@@ -535,8 +555,8 @@ export default function EvidenceViewerPage() {
                 )}
               </div>
             ) : (
-              <div className="h-full min-h-[280px] flex flex-col items-center justify-center text-center p-6 text-slate-500 space-y-2">
-                <ImageOff className="w-8 h-8 text-slate-400" />
+              <div className="h-full min-h-[280px] flex flex-col items-center justify-center text-center p-6 text-slate-700 space-y-2">
+                <ImageOff className="w-8 h-8 text-slate-600" aria-hidden="true" />
                 <div className="text-sm font-medium text-slate-700">
                   {isRTL ? 'لقطة الشاشة غير متاحة لهذه الصفحة' : 'Screenshot unavailable for this page'}
                 </div>
@@ -561,7 +581,7 @@ export default function EvidenceViewerPage() {
                   ? 'إحداثيات التحديد غير متوفرة لهذا التكرار (ملاحظة على مستوى الصفحة).'
                   : 'Element bounding-box coordinates unavailable (page-level or unlocated finding).'}
             </span>
-            <span dir="ltr" className="text-slate-400">
+            <span dir="ltr" className="text-slate-600">
               {navigation.index} / {navigation.total}
             </span>
           </div>

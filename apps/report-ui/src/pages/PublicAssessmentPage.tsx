@@ -145,7 +145,7 @@ export default function PublicAssessmentPage() {
               type="button"
               onClick={toggleLanguage}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border bg-background hover:bg-muted text-xs font-medium transition-colors"
-              aria-label={t('common.switchLanguage')}
+              aria-label={language === 'ar' ? 'English — Switch language' : 'العربية — تبديل اللغة'}
             >
               <Globe className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
               <span>{language === 'ar' ? 'English' : 'العربية'}</span>

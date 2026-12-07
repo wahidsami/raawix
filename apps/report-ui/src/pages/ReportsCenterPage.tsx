@@ -204,6 +204,7 @@ export default function ReportsCenterPage() {
               type="button"
               disabled={anyBusy}
               onClick={() => handleGenerate(scan.scanId, 'executive')}
+              aria-label={`${t('reportsCenter.executivePdf')} — ${scan.hostname || scan.scanId}`}
               className="px-2.5 py-1.5 rounded-md border border-border bg-background hover:bg-muted text-xs font-medium inline-flex items-center gap-1.5 disabled:opacity-50 whitespace-nowrap"
             >
               {execBusy ? (
@@ -218,6 +219,7 @@ export default function ReportsCenterPage() {
               type="button"
               disabled={anyBusy}
               onClick={() => handleGenerate(scan.scanId, 'technical')}
+              aria-label={`${t('reportsCenter.technicalPdf')} — ${scan.hostname || scan.scanId}`}
               className="px-2.5 py-1.5 rounded-md border border-border bg-background hover:bg-muted text-xs font-medium inline-flex items-center gap-1.5 disabled:opacity-50 whitespace-nowrap"
             >
               {techBusy ? (
@@ -232,6 +234,7 @@ export default function ReportsCenterPage() {
               type="button"
               disabled={anyBusy}
               onClick={() => handleGenerate(scan.scanId, 'excel')}
+              aria-label={`${t('reportsCenter.excelWorkbook')} — ${scan.hostname || scan.scanId}`}
               className="px-2.5 py-1.5 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-medium inline-flex items-center gap-1.5 disabled:opacity-50 whitespace-nowrap"
             >
               {excelBusy ? (

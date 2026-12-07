@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { apiClient } from '../lib/api';
@@ -265,6 +265,65 @@ export function ScanExecutionWorkspace({
   const [rawEvents, setRawEvents] = useState<RawScanEventInput[]>([]);
   const [sseError, setSseError] = useState<string | null>(null);
   const [liveProgress, setLiveProgress] = useState<ScanProgressSnapshot | null>(scanDetail.progress ?? null);
+  const [politeAnnouncement, setPoliteAnnouncement] = useState('');
+  const [urgentAnnouncement, setUrgentAnnouncement] = useState('');
+  const lastAnnouncedRef = useRef<{ scanId: string; status: string; phase: string } | null>(null);
+
+  // Deduplicated native live announcements on meaningful SSE status/phase transitions
+  useEffect(() => {
+    const currentPhase = (liveProgress?.phase || status).toLowerCase();
+    const prev = lastAnnouncedRef.current;
+
+    if (!prev || prev.scanId !== scanDetail.scanId) {
+      lastAnnouncedRef.current = { scanId: scanDetail.scanId, status, phase: currentPhase };
+      if (['queued', 'discovering', 'running'].includes(status)) {
+        setPoliteAnnouncement(
+          isRTL ? 'بدأ الفحص بنجاح.' : 'Your scan has started successfully.'
+        );
+      }
+      return;
+    }
+
+    if (prev.status === status && prev.phase === currentPhase) {
+      return;
+    }
+
+    lastAnnouncedRef.current = { scanId: scanDetail.scanId, status, phase: currentPhase };
+
+    if (status === 'completed') {
+      setPoliteAnnouncement(
+        isRTL ? 'اكتمل الفحص بنجاح. التقرير جاهز.' : 'Your scan has completed successfully. The report is ready.'
+      );
+    } else if (status === 'failed') {
+      setUrgentAnnouncement(
+        isRTL
+          ? 'فشل الفحص. افتح تفاصيل الفحص لمعرفة سبب الخطأ.'
+          : 'Your scan has failed. Open scan details to understand the error.'
+      );
+    } else if (status === 'paused') {
+      setUrgentAnnouncement(
+        isRTL
+          ? 'الفحص بانتظار إجراء. يلزم إتمام المصادقة أو التحقق.'
+          : 'Your scan is waiting for an action. Authentication or verification is required.'
+      );
+    } else if (status === 'canceled') {
+      setPoliteAnnouncement(isRTL ? 'تم إلغاء الفحص.' : 'Your scan has been canceled.');
+    } else if (prev.phase !== currentPhase) {
+      const phaseLabel =
+        currentPhase === 'discovering'
+          ? isRTL ? 'اكتشاف الصفحات' : 'discovery'
+          : currentPhase === 'scanning' || currentPhase === 'running'
+            ? isRTL ? 'فحص الصفحات' : 'page scanning'
+            : currentPhase === 'evaluating'
+              ? isRTL ? 'تقييم المعايير' : 'evaluation'
+              : currentPhase === 'finalizing'
+                ? isRTL ? 'إعداد التقرير النهائي' : 'finalizing'
+                : currentPhase;
+      setPoliteAnnouncement(
+        isRTL ? `انتقل الفحص إلى مرحلة ${phaseLabel}.` : `Your scan has moved to the ${phaseLabel} phase.`
+      );
+    }
+  }, [scanDetail.scanId, status, liveProgress?.phase, isRTL]);
 
   // Hydrate / merge authoritative snapshot from polling detail API
   useEffect(() => {
@@ -511,7 +570,13 @@ export function ScanExecutionWorkspace({
     const isSelected = selectedPageUrl === node.url;
 
     return (
-      <div key={node.url} className="space-y-1">
+      <div
+        key={node.url}
+        role="treeitem"
+        aria-expanded={hasChildren ? isExpanded : undefined}
+        aria-selected={isSelected}
+        className="space-y-1"
+      >
         <div
           className={`flex items-center gap-2 p-2 rounded-md border transition-colors ${
             isSelected
@@ -526,6 +591,7 @@ export function ScanExecutionWorkspace({
               onClick={() =>
                 setExpandedUrls((prev) => ({ ...prev, [node.url]: !(prev[node.url] ?? true) }))
               }
+              aria-expanded={isExpanded}
               aria-label={isExpanded ? t('scanExecution.collapseAll') : t('scanExecution.expandAll')}
               className="p-0.5 rounded hover:bg-muted text-muted-foreground shrink-0"
             >
@@ -669,6 +735,14 @@ export function ScanExecutionWorkspace({
         }
       />
 
+      {/* Native Screen-Reader Live Regions for SSE Transitions */}
+      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        {politeAnnouncement}
+      </div>
+      <div role="alert" aria-live="assertive" aria-atomic="true" className="sr-only">
+        {urgentAnnouncement}
+      </div>
+
       {pollWarning && <AlertBanner variant="warning" message={t('scanExecution.pollWarning')} />}
 
       <AlertBanner
@@ -685,6 +759,7 @@ export function ScanExecutionWorkspace({
               key={step.id}
               data-stage-id={step.id}
               data-stage-state={step.state}
+              aria-current={step.state === 'current' ? 'step' : undefined}
               className={`p-3 rounded-md border flex items-center gap-2.5 ${
                 step.state === 'current'
                   ? 'border-primary bg-primary/10 text-foreground'
@@ -710,7 +785,10 @@ export function ScanExecutionWorkspace({
                   {index + 1}
                 </span>
               )}
-              <span className="text-sm font-medium truncate">{step.label}</span>
+              <span className="text-sm font-medium truncate">
+                {step.label}
+                <span className="sr-only"> ({step.state})</span>
+              </span>
             </div>
           ))}
         </div>
@@ -732,7 +810,7 @@ export function ScanExecutionWorkspace({
               </span>
             )}
           </div>
-          <div className="flex items-center gap-3 text-sm">
+          <div className="flex items-center gap-3 text-sm" id="scan-progress-summary">
             <span className="text-muted-foreground">
               {liveProgress?.totalPages !== null && liveProgress?.totalPages !== undefined
                 ? t('scanExecution.pagesOfTotal', {
@@ -752,9 +830,15 @@ export function ScanExecutionWorkspace({
         <div
           role="progressbar"
           aria-label={t('scanExecution.progressTitle')}
+          aria-describedby="scan-progress-summary"
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={effectivePercent ?? undefined}
+          aria-valuetext={
+            effectivePercent !== null
+              ? `${phaseDisplayLabel} — ${effectivePercent}%`
+              : `${phaseDisplayLabel} — ${t('scanExecution.pagesDiscoveredSoFar', { count: pagesDiscovered })}`
+          }
           className="w-full h-2.5 rounded-full bg-muted overflow-hidden"
         >
           {effectivePercent === null ? (
@@ -1003,7 +1087,11 @@ export function ScanExecutionWorkspace({
                   <span>{t('scanExecution.noPagesDiscoveredYet')}</span>
                 </div>
               ) : (
-                <div className="space-y-1 max-h-[420px] overflow-y-auto overflow-x-auto">
+                <div
+                  role="tree"
+                  aria-label={t('scanExecution.technicalView')}
+                  className="space-y-1 max-h-[420px] overflow-y-auto overflow-x-auto"
+                >
                   {pageTree.map((root) => renderTreeNode(root, 0))}
                 </div>
               )}

@@ -9,7 +9,7 @@ export default function LanguageSwitcher() {
         type="button"
         onClick={() => changeLanguage('en')}
         className={`px-3 py-1.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 ${language === 'en'
-          ? 'bg-green-600 text-white'
+          ? 'bg-emerald-700 text-white'
           : 'bg-transparent text-muted-foreground hover:bg-muted'
           }`}
         aria-label={isRTL ? 'EN — التبديل إلى الإنجليزية' : 'EN — Switch to English'}
@@ -22,7 +22,7 @@ export default function LanguageSwitcher() {
         type="button"
         onClick={() => changeLanguage('ar')}
         className={`px-3 py-1.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 ${language === 'ar'
-          ? 'bg-green-600 text-white'
+          ? 'bg-emerald-700 text-white'
           : 'bg-transparent text-muted-foreground hover:bg-muted'
           }`}
         aria-label={isRTL ? 'العربية — التبديل إلى العربية' : 'العربية — Switch to Arabic'}

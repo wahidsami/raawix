@@ -10,6 +10,7 @@ import { LoadingSkeleton } from '../components/ui/LoadingSkeleton';
 import { AlertBanner } from '../components/ui/AlertBanner';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { SeverityBadge } from '../components/ui/SeverityBadge';
+import { Tabs } from '../components/ui/Tabs';
 import {
   ANALYTICS_COPY,
   ANALYTICS_TABS,
@@ -236,11 +237,13 @@ export default function OverviewPage() {
       {/* Global Analytics Filter Bar */}
       <div className="bg-card border border-border rounded-lg p-3.5 mb-5 shadow-sm">
         <div className="flex flex-wrap items-center gap-3">
-          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-            <Filter className="w-3.5 h-3.5" />
+          <label htmlFor="overview-filter-date-preset" className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+            <Filter className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{copy.filters.dateRange}:</span>
-          </div>
+          </label>
           <select
+            id="overview-filter-date-preset"
+            aria-label={copy.filters.dateRange}
             value={filters.datePreset}
             onChange={(e) => setFilters((f) => ({ ...f, datePreset: e.target.value }))}
             className="px-2.5 py-1.5 rounded-md border border-input bg-background text-xs"
@@ -256,14 +259,24 @@ export default function OverviewPage() {
 
           {filters.datePreset === 'custom' && (
             <div className="flex items-center gap-2">
+              <label htmlFor="overview-filter-date-from" className="sr-only">
+                {isRTL ? 'من تاريخ' : 'From date'}
+              </label>
               <input
+                id="overview-filter-date-from"
                 type="date"
+                aria-label={isRTL ? 'من تاريخ' : 'From date'}
                 value={filters.dateFrom}
                 onChange={(e) => setFilters((f) => ({ ...f, dateFrom: e.target.value }))}
                 className="px-2 py-1 rounded-md border border-input bg-background text-xs"
               />
+              <label htmlFor="overview-filter-date-to" className="sr-only">
+                {isRTL ? 'إلى تاريخ' : 'To date'}
+              </label>
               <input
+                id="overview-filter-date-to"
                 type="date"
+                aria-label={isRTL ? 'إلى تاريخ' : 'To date'}
                 value={filters.dateTo}
                 onChange={(e) => setFilters((f) => ({ ...f, dateTo: e.target.value }))}
                 className="px-2 py-1 rounded-md border border-input bg-background text-xs"
@@ -271,7 +284,12 @@ export default function OverviewPage() {
             </div>
           )}
 
+          <label htmlFor="overview-filter-entity-type" className="sr-only">
+            {isRTL ? 'نوع الجهة' : 'Organization type'}
+          </label>
           <select
+            id="overview-filter-entity-type"
+            aria-label={isRTL ? 'نوع الجهة' : 'Organization type'}
             value={filters.entityType}
             onChange={(e) => setFilters((f) => ({ ...f, entityType: e.target.value }))}
             className="px-2.5 py-1.5 rounded-md border border-input bg-background text-xs"
@@ -281,7 +299,12 @@ export default function OverviewPage() {
             <option value="private">{copy.filters.private}</option>
           </select>
 
+          <label htmlFor="overview-filter-entity-id" className="sr-only">
+            {isRTL ? 'تصفية حسب الجهة' : 'Filter by organization'}
+          </label>
           <select
+            id="overview-filter-entity-id"
+            aria-label={isRTL ? 'تصفية حسب الجهة' : 'Filter by organization'}
             value={filters.entityId}
             onChange={(e) => setFilters((f) => ({ ...f, entityId: e.target.value }))}
             className="px-2.5 py-1.5 rounded-md border border-input bg-background text-xs max-w-[200px]"
@@ -294,7 +317,12 @@ export default function OverviewPage() {
             ))}
           </select>
 
+          <label htmlFor="overview-filter-wcag-level" className="sr-only">
+            {isRTL ? 'مستوى WCAG' : 'WCAG Level'}
+          </label>
           <select
+            id="overview-filter-wcag-level"
+            aria-label={isRTL ? 'مستوى WCAG' : 'WCAG Level'}
             value={filters.wcagLevel}
             onChange={(e) => setFilters((f) => ({ ...f, wcagLevel: e.target.value }))}
             className="px-2.5 py-1.5 rounded-md border border-input bg-background text-xs"
@@ -305,7 +333,12 @@ export default function OverviewPage() {
             <option value="AAA">WCAG AAA</option>
           </select>
 
+          <label htmlFor="overview-filter-severity" className="sr-only">
+            {isRTL ? 'شدة الخطورة' : 'Severity'}
+          </label>
           <select
+            id="overview-filter-severity"
+            aria-label={isRTL ? 'شدة الخطورة' : 'Severity'}
             value={filters.severity}
             onChange={(e) => setFilters((f) => ({ ...f, severity: e.target.value }))}
             className="px-2.5 py-1.5 rounded-md border border-input bg-background text-xs"
@@ -339,26 +372,26 @@ export default function OverviewPage() {
       </div>
 
       {/* 8-Tab Navigation */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-2 mb-6 border-b border-border">
-        {ANALYTICS_TABS.map((tabId) => {
-          const isActive = activeTab === tabId;
-          return (
-            <button
-              key={tabId}
-              type="button"
-              onClick={() => setTab(tabId)}
-              className={`px-3 py-2 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
-                isActive
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-              }`}
-            >
-              {copy.tabs[tabId]}
-            </button>
-          );
-        })}
+      <Tabs
+        items={ANALYTICS_TABS.map((tabId) => ({ id: tabId, label: copy.tabs[tabId] }))}
+        activeId={activeTab}
+        onChange={(id) => setTab(id as AnalyticsTabId)}
+        variant="pills"
+        idPrefix="overview"
+        ariaLabel={isRTL ? 'أقسام لوحة التحليلات' : 'Analytics sections'}
+        className="mb-6"
+      />
+      <div className="sr-only" aria-live="polite">
+        {copy.tabs[activeTab]}
       </div>
 
+      <div
+        role="tabpanel"
+        id={`overview-panel-${activeTab}`}
+        aria-labelledby={`overview-tab-${activeTab}`}
+        tabIndex={0}
+        className="focus:outline-none"
+      >
       {/* TAB 1: EXECUTIVE OVERVIEW */}
       {activeTab === 'overview' && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
@@ -564,9 +597,14 @@ export default function OverviewPage() {
           <div className="bg-card border border-border rounded-lg p-4 shadow-sm space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="relative flex-1 min-w-[220px] max-w-sm">
-                <Search className="w-4 h-4 text-muted-foreground absolute start-3 top-2.5" />
+                <Search className="w-4 h-4 text-muted-foreground absolute start-3 top-2.5" aria-hidden="true" />
+                <label htmlFor="overview-org-search" className="sr-only">
+                  {isRTL ? 'ابحث باسم الجهة أو الرمز' : 'Search organization name or code'}
+                </label>
                 <input
+                  id="overview-org-search"
                   type="text"
+                  aria-label={isRTL ? 'ابحث باسم الجهة أو الرمز' : 'Search organization name or code'}
                   value={orgSearch}
                   onChange={(e) => {
                     setOrgSearch(e.target.value);
@@ -576,7 +614,12 @@ export default function OverviewPage() {
                   className="w-full ps-9 pe-3 py-1.5 rounded-md border border-input bg-background text-xs"
                 />
               </div>
+              <label htmlFor="overview-org-sort" className="sr-only">
+                {isRTL ? 'ترتيب الجهات' : 'Sort organizations'}
+              </label>
               <select
+                id="overview-org-sort"
+                aria-label={isRTL ? 'ترتيب الجهات' : 'Sort organizations'}
                 value={orgSort}
                 onChange={(e) => setOrgSort(e.target.value as any)}
                 className="px-3 py-1.5 rounded-md border border-input bg-background text-xs"
@@ -593,14 +636,14 @@ export default function OverviewPage() {
               <table className="w-full text-xs">
                 <thead className="bg-muted/50 border-b border-border">
                   <tr>
-                    <th className="text-start p-2.5 font-semibold">{isRTL ? 'الجهة' : 'Organization'}</th>
-                    <th className="text-start p-2.5 font-semibold">{isRTL ? 'النوع' : 'Type'}</th>
-                    <th className="text-end p-2.5 font-semibold">{isRTL ? 'الأصول' : 'Websites'}</th>
-                    <th className="text-end p-2.5 font-semibold">{isRTL ? 'آخر درجة' : 'Latest Score'}</th>
-                    <th className="text-end p-2.5 font-semibold">{isRTL ? 'حرج' : 'Critical'}</th>
-                    <th className="text-end p-2.5 font-semibold">{isRTL ? 'مرتفع' : 'High'}</th>
-                    <th className="text-end p-2.5 font-semibold">{isRTL ? 'التحسن' : 'Trend'}</th>
-                    <th className="text-start p-2.5 font-semibold">{isRTL ? 'أسباب الانتباه' : 'Attention Signals'}</th>
+                    <th scope="col" className="text-start p-2.5 font-semibold">{isRTL ? 'الجهة' : 'Organization'}</th>
+                    <th scope="col" className="text-start p-2.5 font-semibold">{isRTL ? 'النوع' : 'Type'}</th>
+                    <th scope="col" className="text-end p-2.5 font-semibold">{isRTL ? 'الأصول' : 'Websites'}</th>
+                    <th scope="col" className="text-end p-2.5 font-semibold">{isRTL ? 'آخر درجة' : 'Latest Score'}</th>
+                    <th scope="col" className="text-end p-2.5 font-semibold">{isRTL ? 'حرج' : 'Critical'}</th>
+                    <th scope="col" className="text-end p-2.5 font-semibold">{isRTL ? 'مرتفع' : 'High'}</th>
+                    <th scope="col" className="text-end p-2.5 font-semibold">{isRTL ? 'التحسن' : 'Trend'}</th>
+                    <th scope="col" className="text-start p-2.5 font-semibold">{isRTL ? 'أسباب الانتباه' : 'Attention Signals'}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -740,26 +783,40 @@ export default function OverviewPage() {
           <div className="bg-card border border-border rounded-lg p-5 shadow-sm space-y-4">
             <SectionHeader title={isRTL ? 'مقارنة أداء جهتين' : 'Compare Two Organizations'} />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <select
-                value={compareOrgA}
-                onChange={(e) => setCompareOrgA(e.target.value)}
-                className="px-3 py-2 rounded-md border border-input bg-background text-xs"
-              >
-                <option value="">{isRTL ? 'اختر الجهة الأولى' : 'Select Organization A'}</option>
-                {orgEntitiesList.map((o) => (
-                  <option key={o.entityId} value={o.entityId}>{isRTL ? o.nameAr : o.nameEn}</option>
-                ))}
-              </select>
-              <select
-                value={compareOrgB}
-                onChange={(e) => setCompareOrgB(e.target.value)}
-                className="px-3 py-2 rounded-md border border-input bg-background text-xs"
-              >
-                <option value="">{isRTL ? 'اختر الجهة الثانية' : 'Select Organization B'}</option>
-                {orgEntitiesList.map((o) => (
-                  <option key={o.entityId} value={o.entityId}>{isRTL ? o.nameAr : o.nameEn}</option>
-                ))}
-              </select>
+              <div>
+                <label htmlFor="overview-compare-org-a" className="sr-only">
+                  {isRTL ? 'الجهة الأولى للمقارنة' : 'Organization A for comparison'}
+                </label>
+                <select
+                  id="overview-compare-org-a"
+                  aria-label={isRTL ? 'الجهة الأولى للمقارنة' : 'Organization A for comparison'}
+                  value={compareOrgA}
+                  onChange={(e) => setCompareOrgA(e.target.value)}
+                  className="w-full px-3 py-2 rounded-md border border-input bg-background text-xs"
+                >
+                  <option value="">{isRTL ? 'اختر الجهة الأولى' : 'Select Organization A'}</option>
+                  {orgEntitiesList.map((o) => (
+                    <option key={o.entityId} value={o.entityId}>{isRTL ? o.nameAr : o.nameEn}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="overview-compare-org-b" className="sr-only">
+                  {isRTL ? 'الجهة الثانية للمقارنة' : 'Organization B for comparison'}
+                </label>
+                <select
+                  id="overview-compare-org-b"
+                  aria-label={isRTL ? 'الجهة الثانية للمقارنة' : 'Organization B for comparison'}
+                  value={compareOrgB}
+                  onChange={(e) => setCompareOrgB(e.target.value)}
+                  className="w-full px-3 py-2 rounded-md border border-input bg-background text-xs"
+                >
+                  <option value="">{isRTL ? 'اختر الجهة الثانية' : 'Select Organization B'}</option>
+                  {orgEntitiesList.map((o) => (
+                    <option key={o.entityId} value={o.entityId}>{isRTL ? o.nameAr : o.nameEn}</option>
+                  ))}
+                </select>
+              </div>
             </div>
             {orgComparisonA && orgComparisonB && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
@@ -844,21 +901,25 @@ export default function OverviewPage() {
               <table className="w-full text-xs">
                 <thead className="bg-muted/50 border-b border-border">
                   <tr>
-                    <th className="text-start p-2.5">Rule / WCAG</th>
-                    <th className="text-start p-2.5">{isRTL ? 'المستوى' : 'Level'}</th>
-                    <th className="text-start p-2.5">{isRTL ? 'الشدة' : 'Severity'}</th>
-                    <th className="text-end p-2.5">{isRTL ? 'التكرارات' : 'Occurrences'}</th>
-                    <th className="text-end p-2.5">{isRTL ? 'الفحوصات المتأثرة' : 'Affected Scans'}</th>
+                    <th scope="col" className="text-start p-2.5">Rule / WCAG</th>
+                    <th scope="col" className="text-start p-2.5">{isRTL ? 'المستوى' : 'Level'}</th>
+                    <th scope="col" className="text-start p-2.5">{isRTL ? 'الشدة' : 'Severity'}</th>
+                    <th scope="col" className="text-end p-2.5">{isRTL ? 'التكرارات' : 'Occurrences'}</th>
+                    <th scope="col" className="text-end p-2.5">{isRTL ? 'الفحوصات المتأثرة' : 'Affected Scans'}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {(data?.findings?.topPatterns || []).map((p: any, idx: number) => (
-                    <tr
-                      key={idx}
-                      onClick={() => navigate(`/findings?wcagId=${encodeURIComponent(p.wcagId || p.ruleId)}`)}
-                      className="hover:bg-muted/40 cursor-pointer"
-                    >
-                      <td className="p-2.5 font-mono" dir="ltr">{p.wcagId || p.ruleId} ({p.ruleId})</td>
+                    <tr key={idx} className="hover:bg-muted/40">
+                      <td className="p-2.5 font-mono" dir="ltr">
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/findings?wcagId=${encodeURIComponent(p.wcagId || p.ruleId)}`)}
+                          className="text-primary hover:underline text-start font-mono"
+                        >
+                          {p.wcagId || p.ruleId} ({p.ruleId})
+                        </button>
+                      </td>
                       <td className="p-2.5">{p.level}</td>
                       <td className="p-2.5"><SeverityBadge severity={p.severity} /></td>
                       <td className="p-2.5 text-end font-semibold">{p.occurrences}</td>
@@ -961,12 +1022,12 @@ export default function OverviewPage() {
               <table className="w-full text-xs">
                 <thead className="bg-muted/50 border-b border-border">
                   <tr>
-                    <th className="text-start p-2.5">{isRTL ? 'الرمز' : 'Code'}</th>
-                    <th className="text-start p-2.5">{isRTL ? 'الاسم / الجهة' : 'Visitor / Organization'}</th>
-                    <th className="text-start p-2.5">{isRTL ? 'البريد' : 'Email'}</th>
-                    <th className="text-start p-2.5">{isRTL ? 'الموقع' : 'Website'}</th>
-                    <th className="text-start p-2.5">{isRTL ? 'الحالة' : 'Status'}</th>
-                    <th className="text-start p-2.5">{isRTL ? 'البريد' : 'Email Delivery'}</th>
+                    <th scope="col" className="text-start p-2.5">{isRTL ? 'الرمز' : 'Code'}</th>
+                    <th scope="col" className="text-start p-2.5">{isRTL ? 'الاسم / الجهة' : 'Visitor / Organization'}</th>
+                    <th scope="col" className="text-start p-2.5">{isRTL ? 'البريد' : 'Email'}</th>
+                    <th scope="col" className="text-start p-2.5">{isRTL ? 'الموقع' : 'Website'}</th>
+                    <th scope="col" className="text-start p-2.5">{isRTL ? 'الحالة' : 'Status'}</th>
+                    <th scope="col" className="text-start p-2.5">{isRTL ? 'البريد' : 'Email Delivery'}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -1077,6 +1138,7 @@ export default function OverviewPage() {
           </div>
         </div>
       )}
+      </div>
     </PageContainer>
   );
 }

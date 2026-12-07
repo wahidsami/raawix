@@ -235,7 +235,7 @@ export default function SiteComparePage() {
       case 'RESOLVED':
         return {
           label: t('compare.statusResolved'),
-          cls: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 ring-1 ring-emerald-500/30',
+          cls: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 ring-1 ring-emerald-500/30',
           icon: CheckCircle2,
         };
       case 'NEW':
@@ -371,7 +371,7 @@ export default function SiteComparePage() {
                       <span
                         className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium ${
                           scan.status === 'completed'
-                            ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
+                            ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300'
                             : scan.status === 'failed'
                               ? 'bg-red-500/15 text-red-600 dark:text-red-300'
                               : 'bg-sky-500/15 text-sky-600 dark:text-sky-300'
