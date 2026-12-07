@@ -5,14 +5,16 @@ import type {
 } from './operational-events';
 import type { SpokenFeedbackPreferences } from './user-preferences';
 
+export type AnnouncementPriority = OperationalPriority | 7;
+
 export interface QueuedAnnouncement {
   id: string;
   operationId: string;
-  priority: OperationalPriority;
+  priority: AnnouncementPriority;
   text: string;
   locale: 'en' | 'ar';
   createdAt: number;
-  kind: 'event' | 'progress_summary';
+  kind: 'event' | 'progress_summary' | 'focus_guidance';
 }
 
 export interface AnnouncementDeliveryTarget {
@@ -163,6 +165,7 @@ export class AnnouncementCoordinator {
   private progressTimerId: ReturnType<typeof setInterval> | null = null;
   private activeIntervalMinutes: number | null = null;
   private delivering = false;
+  private activeAnnouncementPriority: AnnouncementPriority | null = null;
   private paused = false;
   private disposed = false;
 
@@ -325,6 +328,44 @@ export class AnnouncementCoordinator {
   }
 
   /**
+   * Enqueue low-priority (7) focus/page guidance. Replaceable slot: cancels any queued or active
+   * priority-7 speech so rapid Tab movement never accumulates stale announcements, while never
+   * interrupting higher-priority operational events (1-6).
+   */
+  enqueueFocusGuidance(id: string, text: string, localeOverride?: 'en' | 'ar'): boolean {
+    if (
+      this.disposed ||
+      this.paused ||
+      !this.preferences.enabled ||
+      this.preferences.deliveryMode !== 'full_guidance'
+    ) {
+      return false;
+    }
+    const trimmed = text.trim();
+    if (!trimmed) return false;
+
+    // Replace any queued focus_guidance item (do not accumulate stale Tab presses)
+    this.queue = this.queue.filter((item) => item.kind !== 'focus_guidance');
+
+    // If focus guidance is currently speaking, stop it so the new focus target speaks immediately;
+    // if an operational event (priority 1-6) is speaking, let it finish first.
+    if (this.delivering && this.activeAnnouncementPriority === 7) {
+      this.deliveryTarget.stop?.();
+    }
+
+    this.enqueue({
+      id,
+      operationId: '__focus__',
+      priority: 7,
+      text: trimmed,
+      locale: localeOverride ?? this.resolveLocale(),
+      createdAt: Date.now(),
+      kind: 'focus_guidance',
+    });
+    return true;
+  }
+
+  /**
    * Deterministic entry point for triggering one scheduled progress summary cycle (also called by interval timer).
    */
   emitScheduledProgressSummary(): boolean {
@@ -448,9 +489,18 @@ export class AnnouncementCoordinator {
       this.queue.pop();
     }
 
-    // If critical priority 1 arrives while lower-priority speech is active, stop current playback
-    if (item.priority === 1 && this.delivering && !this.paused) {
+    // Operational events (1-6) interrupt active priority-7 focus guidance;
+    // critical priority-1 errors interrupt any lower-priority playback.
+    if (
+      this.delivering &&
+      !this.paused &&
+      ((item.priority <= 6 && this.activeAnnouncementPriority === 7) || item.priority === 1)
+    ) {
       this.deliveryTarget.stop?.();
+    }
+
+    if (item.priority <= 3) {
+      this.queue = this.queue.filter((q) => q.kind !== 'focus_guidance');
     }
 
     void this.flushNext();
@@ -464,10 +514,12 @@ export class AnnouncementCoordinator {
     if (!next) return;
 
     this.delivering = true;
+    this.activeAnnouncementPriority = next.priority;
     try {
       await this.deliveryTarget.deliver(next);
     } finally {
       this.delivering = false;
+      this.activeAnnouncementPriority = null;
       if (!this.disposed && !this.paused && this.queue.length > 0) {
         void this.flushNext();
       }

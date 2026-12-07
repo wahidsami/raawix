@@ -5,6 +5,7 @@ import { normalizeSseScanEvent, type MonitoredOperationState } from './operation
 import { DashboardSpeechService, hasVerifiedBrowserVoice } from './speech-service.js';
 import {
   clearUserPreferencesCache,
+  DEFAULT_VOICE_GUIDANCE_OPTIONS,
   getCachedUserPreferences,
   setCachedUserPreferences,
   type SpokenFeedbackPreferences,
@@ -12,6 +13,7 @@ import {
 
 const AGREED_PROFILE: SpokenFeedbackPreferences = {
   enabled: true,
+  deliveryMode: 'full_guidance',
   events: {
     start: true,
     progress: true,
@@ -19,6 +21,7 @@ const AGREED_PROFILE: SpokenFeedbackPreferences = {
     errors: true,
     export: true,
   },
+  guidance: { ...DEFAULT_VOICE_GUIDANCE_OPTIONS },
   progressIntervalMinutes: 5,
   detail: 'detailed',
   language: 'auto',

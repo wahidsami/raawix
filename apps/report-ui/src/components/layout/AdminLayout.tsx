@@ -7,6 +7,7 @@ import Header from './Header';
 import Sidebar from './Sidebar';
 import ErrorBoundary from '../ErrorBoundary';
 import { OperationalEventProvider } from '../../context/OperationalEventContext';
+import { DashboardVoiceGuidanceProvider } from '../../context/DashboardVoiceGuidanceContext';
 
 const SIDEBAR_STORAGE_KEY = 'raawix_sidebar_collapsed';
 
@@ -70,6 +71,7 @@ export default function AdminLayout() {
 
   return (
     <OperationalEventProvider>
+      <DashboardVoiceGuidanceProvider>
     <div className="min-h-screen bg-background flex overflow-x-hidden">
       <a
         href="#main-content"
@@ -110,6 +112,7 @@ export default function AdminLayout() {
         </main>
       </div>
     </div>
+      </DashboardVoiceGuidanceProvider>
     </OperationalEventProvider>
   );
 }

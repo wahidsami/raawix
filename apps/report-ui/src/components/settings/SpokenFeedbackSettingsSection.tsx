@@ -6,6 +6,7 @@ import {
   ALLOWED_PROGRESS_INTERVALS,
   DEFAULT_SPOKEN_FEEDBACK_PREFERENCES,
   type SpokenFeedbackPreferences,
+  type VoiceDeliveryMode,
 } from '../../services/user-preferences';
 
 export default function SpokenFeedbackSettingsSection() {
@@ -27,6 +28,33 @@ export default function SpokenFeedbackSettingsSection() {
 
   if (!op) return null;
 
+  const handleToggleMaster = () => {
+    setDraft((prev) => {
+      const nextEnabled = !prev.enabled;
+      return {
+        ...prev,
+        enabled: nextEnabled,
+        deliveryMode: nextEnabled
+          ? prev.deliveryMode === 'native'
+            ? 'full_guidance'
+            : prev.deliveryMode
+          : 'native',
+      };
+    });
+  };
+
+  const handleDeliveryModeChange = (mode: VoiceDeliveryMode) => {
+    setDraft((prev) => ({
+      ...prev,
+      deliveryMode: mode,
+      enabled: mode !== 'native',
+      guidance: {
+        ...prev.guidance,
+        focusedControls: mode === 'operational_only' ? false : prev.guidance.focusedControls || mode === 'full_guidance',
+      },
+    }));
+  };
+
   const handleSave = async () => {
     setSaving(true);
     setFeedback(null);
@@ -43,7 +71,10 @@ export default function SpokenFeedbackSettingsSection() {
 
   const handlePreview = async () => {
     setPreviewNotice(null);
-    const result = await op.previewSpeech();
+    const result = await op.previewSpeech(undefined, {
+      language: draft.language,
+      rate: draft.rate,
+    });
     if (result === 'unavailable' || result === 'failed') {
       setPreviewNotice(t('settings.spokenUnavailable'));
     }
@@ -64,7 +95,7 @@ export default function SpokenFeedbackSettingsSection() {
         </div>
       </div>
 
-      {/* General Enable Toggle */}
+      {/* Master Switch: Enable Voice Guidance */}
       <div className="flex items-center justify-between gap-4 p-4 rounded-md border border-border bg-background/50">
         <div>
           <label htmlFor="spoken-feedback-enabled" className="text-sm font-medium block cursor-pointer">
@@ -77,7 +108,7 @@ export default function SpokenFeedbackSettingsSection() {
           type="button"
           role="switch"
           aria-checked={draft.enabled}
-          onClick={() => setDraft((prev) => ({ ...prev, enabled: !prev.enabled }))}
+          onClick={handleToggleMaster}
           className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
             draft.enabled ? 'bg-primary' : 'bg-muted'
           }`}
@@ -91,7 +122,65 @@ export default function SpokenFeedbackSettingsSection() {
         </button>
       </div>
 
-      {/* Event Toggles */}
+      {/* Voice Delivery Mode */}
+      <fieldset className="space-y-2.5 border border-border rounded-md p-4">
+        <legend className="text-sm font-medium px-1">{t('settings.spokenDeliveryLegend')}</legend>
+        <div className="space-y-2">
+          {(
+            [
+              ['native', 'settings.spokenDeliveryNative'],
+              ['full_guidance', 'settings.spokenDeliveryFull'],
+              ['operational_only', 'settings.spokenDeliveryOperational'],
+            ] as const
+          ).map(([mode, labelKey]) => (
+            <label key={mode} className="flex items-center gap-2.5 text-sm cursor-pointer">
+              <input
+                type="radio"
+                name="spoken-delivery-mode"
+                value={mode}
+                checked={draft.deliveryMode === mode}
+                onChange={() => handleDeliveryModeChange(mode)}
+                className="h-4 w-4 text-primary focus:ring-ring"
+              />
+              <span>{t(labelKey)}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      {/* Voice Guidance Options */}
+      <fieldset className="space-y-2.5 border border-border rounded-md p-4">
+        <legend className="text-sm font-medium px-1">{t('settings.spokenGuidanceLegend')}</legend>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {(
+            [
+              ['pageEntry', 'settings.spokenGuidancePageEntry'],
+              ['focusedControls', 'settings.spokenGuidanceFocused'],
+              ['controlState', 'settings.spokenGuidanceState'],
+              ['formErrors', 'settings.spokenGuidanceForms'],
+              ['actionOutcomes', 'settings.spokenGuidanceOutcomes'],
+              ['tableContext', 'settings.spokenGuidanceTables'],
+            ] as const
+          ).map(([key, labelKey]) => (
+            <label key={key} className="inline-flex items-center gap-2.5 text-sm cursor-pointer">
+              <input
+                type="checkbox"
+                checked={draft.guidance[key]}
+                onChange={(e) =>
+                  setDraft((prev) => ({
+                    ...prev,
+                    guidance: { ...prev.guidance, [key]: e.target.checked },
+                  }))
+                }
+                className="h-4 w-4 rounded border-input text-primary focus:ring-ring"
+              />
+              <span>{t(labelKey)}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      {/* Operational Event Toggles */}
       <fieldset className="space-y-2.5 border border-border rounded-md p-4">
         <legend className="text-sm font-medium px-1">{t('settings.spokenEventsLegend')}</legend>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

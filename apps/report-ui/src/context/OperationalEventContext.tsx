@@ -71,7 +71,11 @@ export interface OperationalEventContextValue {
   togglePauseAnnouncements: () => void;
   toggleMute: () => void;
   stopSpeaking: () => void;
-  previewSpeech: (customText?: string) => Promise<'delivered' | 'muted' | 'unavailable' | 'failed'>;
+  announceFocusGuidance: (id: string, text: string, localeOverride?: 'en' | 'ar') => boolean;
+  previewSpeech: (
+    customText?: string,
+    overrideOptions?: { language?: 'auto' | 'en' | 'ar'; rate?: number }
+  ) => Promise<'delivered' | 'muted' | 'unavailable' | 'failed'>;
 }
 
 const OperationalEventContext = createContext<OperationalEventContextValue | null>(null);
@@ -555,19 +559,27 @@ export function OperationalEventProvider({ children }: { children: React.ReactNo
     dashboardSpeechService.stop();
   }, []);
 
+  const announceFocusGuidance = useCallback(
+    (id: string, text: string, localeOverride?: 'en' | 'ar') => {
+      return coordinatorRef.current?.enqueueFocusGuidance(id, text, localeOverride) ?? false;
+    },
+    []
+  );
+
   const previewSpeech = useCallback(
-    async (customText?: string) => {
-      const resolvedLocale: 'en' | 'ar' =
-        preferences.language === 'auto' ? dashboardLocale : preferences.language;
+    async (customText?: string, overrideOptions?: { language?: 'auto' | 'en' | 'ar'; rate?: number }) => {
+      const langPref = overrideOptions?.language ?? preferences.language;
+      const ratePref = overrideOptions?.rate ?? preferences.rate;
+      const resolvedLocale: 'en' | 'ar' = langPref === 'auto' ? dashboardLocale : langPref;
       const sample =
         customText ||
         (resolvedLocale === 'ar'
-          ? 'راوي إكس جاهز. الإشعارات الصوتية لإمكانية الوصول مفعلة وتعمل بنجاح.'
-          : 'Raawi X is ready. Spoken operational feedback is enabled and active.');
+          ? 'راوي إكس جاهز. التوجيه الصوتي لإمكانية الوصول مفعّل ويعمل بنجاح.'
+          : 'Raawi X is ready. Voice guidance is active.');
       setLastAnnouncement(sample);
       return dashboardSpeechService.speak(sample, {
         locale: resolvedLocale,
-        rate: preferences.rate,
+        rate: ratePref,
       });
     },
     [dashboardLocale, preferences.language, preferences.rate]
@@ -589,6 +601,7 @@ export function OperationalEventProvider({ children }: { children: React.ReactNo
     togglePauseAnnouncements,
     toggleMute,
     stopSpeaking,
+    announceFocusGuidance,
     previewSpeech,
   };
 

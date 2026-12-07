@@ -2,9 +2,20 @@ export const ALLOWED_PROGRESS_INTERVALS = [2, 5, 10, 15] as const;
 export type ProgressIntervalMinutes = (typeof ALLOWED_PROGRESS_INTERVALS)[number];
 export type AnnouncementDetail = 'concise' | 'detailed';
 export type SpokenFeedbackLanguage = 'auto' | 'en' | 'ar';
+export type VoiceDeliveryMode = 'native' | 'full_guidance' | 'operational_only';
+
+export interface VoiceGuidanceOptionsPreferences {
+  pageEntry: boolean;
+  focusedControls: boolean;
+  controlState: boolean;
+  formErrors: boolean;
+  actionOutcomes: boolean;
+  tableContext: boolean;
+}
 
 export interface SpokenFeedbackPreferences {
   enabled: boolean;
+  deliveryMode: VoiceDeliveryMode;
   events: {
     start: boolean;
     progress: boolean;
@@ -12,6 +23,7 @@ export interface SpokenFeedbackPreferences {
     errors: boolean;
     export: boolean;
   };
+  guidance: VoiceGuidanceOptionsPreferences;
   progressIntervalMinutes: ProgressIntervalMinutes;
   detail: AnnouncementDetail;
   language: SpokenFeedbackLanguage;
@@ -22,8 +34,18 @@ export interface UserPreferences {
   spokenFeedback: SpokenFeedbackPreferences;
 }
 
+export const DEFAULT_VOICE_GUIDANCE_OPTIONS: VoiceGuidanceOptionsPreferences = {
+  pageEntry: true,
+  focusedControls: true,
+  controlState: true,
+  formErrors: true,
+  actionOutcomes: true,
+  tableContext: true,
+};
+
 export const DEFAULT_SPOKEN_FEEDBACK_PREFERENCES: SpokenFeedbackPreferences = {
   enabled: false,
+  deliveryMode: 'native',
   events: {
     start: true,
     progress: true,
@@ -31,6 +53,7 @@ export const DEFAULT_SPOKEN_FEEDBACK_PREFERENCES: SpokenFeedbackPreferences = {
     errors: true,
     export: true,
   },
+  guidance: { ...DEFAULT_VOICE_GUIDANCE_OPTIONS },
   progressIntervalMinutes: 5,
   detail: 'detailed',
   language: 'auto',
@@ -61,6 +84,10 @@ export function normalizeClientPreferences(raw: unknown): UserPreferences {
     sf.events && typeof sf.events === 'object' && !Array.isArray(sf.events)
       ? (sf.events as Record<string, unknown>)
       : {};
+  const gd =
+    sf.guidance && typeof sf.guidance === 'object' && !Array.isArray(sf.guidance)
+      ? (sf.guidance as Record<string, unknown>)
+      : {};
 
   const interval =
     typeof sf.progressIntervalMinutes === 'number' &&
@@ -73,9 +100,29 @@ export function normalizeClientPreferences(raw: unknown): UserPreferences {
       ? Math.round(sf.rate * 100) / 100
       : DEFAULT_SPOKEN_FEEDBACK_PREFERENCES.rate;
 
+  const enabled = typeof sf.enabled === 'boolean' ? sf.enabled : DEFAULT_SPOKEN_FEEDBACK_PREFERENCES.enabled;
+  const guidance: VoiceGuidanceOptionsPreferences = {
+    pageEntry: typeof gd.pageEntry === 'boolean' ? gd.pageEntry : DEFAULT_VOICE_GUIDANCE_OPTIONS.pageEntry,
+    focusedControls:
+      typeof gd.focusedControls === 'boolean' ? gd.focusedControls : DEFAULT_VOICE_GUIDANCE_OPTIONS.focusedControls,
+    controlState: typeof gd.controlState === 'boolean' ? gd.controlState : DEFAULT_VOICE_GUIDANCE_OPTIONS.controlState,
+    formErrors: typeof gd.formErrors === 'boolean' ? gd.formErrors : DEFAULT_VOICE_GUIDANCE_OPTIONS.formErrors,
+    actionOutcomes:
+      typeof gd.actionOutcomes === 'boolean' ? gd.actionOutcomes : DEFAULT_VOICE_GUIDANCE_OPTIONS.actionOutcomes,
+    tableContext: typeof gd.tableContext === 'boolean' ? gd.tableContext : DEFAULT_VOICE_GUIDANCE_OPTIONS.tableContext,
+  };
+
+  let deliveryMode: VoiceDeliveryMode;
+  if (sf.deliveryMode === 'native' || sf.deliveryMode === 'full_guidance' || sf.deliveryMode === 'operational_only') {
+    deliveryMode = sf.deliveryMode;
+  } else {
+    deliveryMode = !enabled ? 'native' : guidance.focusedControls ? 'full_guidance' : 'operational_only';
+  }
+
   return {
     spokenFeedback: {
-      enabled: typeof sf.enabled === 'boolean' ? sf.enabled : DEFAULT_SPOKEN_FEEDBACK_PREFERENCES.enabled,
+      enabled,
+      deliveryMode,
       events: {
         start: typeof ev.start === 'boolean' ? ev.start : DEFAULT_SPOKEN_FEEDBACK_PREFERENCES.events.start,
         progress: typeof ev.progress === 'boolean' ? ev.progress : DEFAULT_SPOKEN_FEEDBACK_PREFERENCES.events.progress,
@@ -83,6 +130,7 @@ export function normalizeClientPreferences(raw: unknown): UserPreferences {
         errors: typeof ev.errors === 'boolean' ? ev.errors : DEFAULT_SPOKEN_FEEDBACK_PREFERENCES.events.errors,
         export: typeof ev.export === 'boolean' ? ev.export : DEFAULT_SPOKEN_FEEDBACK_PREFERENCES.events.export,
       },
+      guidance,
       progressIntervalMinutes: interval,
       detail: sf.detail === 'concise' || sf.detail === 'detailed' ? sf.detail : DEFAULT_SPOKEN_FEEDBACK_PREFERENCES.detail,
       language:

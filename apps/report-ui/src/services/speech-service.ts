@@ -1,4 +1,5 @@
 import { API_URL, apiClient } from '../lib/api';
+import { prepareArabicTextForSpeech, sanitizeTextForSpeech } from '@raawi-x/core';
 
 export type SpeechDeliveryState = 'idle' | 'speaking' | 'muted' | 'unavailable' | 'failed';
 
@@ -38,6 +39,48 @@ export function hasVerifiedBrowserVoice(
   const prefix = locale === 'ar' ? 'ar' : 'en';
   const exact = voices.find((v) => v.lang.toLowerCase().startsWith(prefix));
   return exact || null;
+}
+
+/**
+ * Waits briefly for asynchronous browser SpeechSynthesis voice population (`voiceschanged`)
+ * when `getVoices()` initially returns an empty array.
+ */
+export async function waitForBrowserVoices(
+  synthesis: SpeechSynthesis | null | undefined,
+  timeoutMs = 250
+): Promise<SpeechSynthesisVoice[]> {
+  if (!synthesis || typeof synthesis.getVoices !== 'function') {
+    return [];
+  }
+  const immediate = synthesis.getVoices();
+  if (Array.isArray(immediate) && immediate.length > 0) {
+    return immediate;
+  }
+  if (typeof synthesis.addEventListener !== 'function') {
+    return [];
+  }
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try {
+        synthesis.removeEventListener?.('voiceschanged', onVoicesChanged);
+      } catch {
+        // Ignore cleanup errors
+      }
+      const list = synthesis.getVoices();
+      resolve(Array.isArray(list) ? list : []);
+    };
+    const onVoicesChanged = () => finish();
+    const timer = setTimeout(finish, timeoutMs);
+    try {
+      synthesis.addEventListener('voiceschanged', onVoicesChanged, { once: true });
+    } catch {
+      finish();
+    }
+  });
 }
 
 /**
@@ -146,14 +189,19 @@ export class DashboardSpeechService {
     // Cancel any active speech to prevent overlapping playback
     this.stop();
 
+    const safeText = sanitizeTextForSpeech(trimmed);
+    const preparedText = options.locale === 'ar' ? prepareArabicTextForSpeech(safeText) : safeText;
     const rate = Math.min(1.5, Math.max(0.75, options.rate ?? 1.0));
     const synth = this.deps.getSpeechSynthesis();
+    if (synth && typeof synth.getVoices === 'function' && synth.getVoices().length === 0) {
+      await waitForBrowserVoices(synth);
+    }
     const browserVoice = hasVerifiedBrowserVoice(options.locale, synth);
 
     // For Arabic, prefer server-side Gemini TTS if browser lacks a verified Arabic voice;
     // if Gemini fails/unavailable, fall back ONLY to a verified browser voice.
     if (options.locale === 'ar' && !browserVoice) {
-      const cloudResult = await this.trySpeakViaGemini(trimmed, 'ar', rate);
+      const cloudResult = await this.trySpeakViaGemini(preparedText, 'ar', rate);
       if (cloudResult === 'delivered') {
         return 'delivered';
       }
@@ -162,14 +210,14 @@ export class DashboardSpeechService {
     }
 
     if (browserVoice && synth) {
-      const browserResult = await this.trySpeakViaBrowser(trimmed, options.locale, rate, browserVoice, synth);
+      const browserResult = await this.trySpeakViaBrowser(preparedText, options.locale, rate, browserVoice, synth);
       if (browserResult === 'delivered') {
         return 'delivered';
       }
     }
 
     // If browser speech was unavailable or failed, try Gemini cloud TTS if authenticated
-    const cloudFallback = await this.trySpeakViaGemini(trimmed, options.locale, rate);
+    const cloudFallback = await this.trySpeakViaGemini(preparedText, options.locale, rate);
     if (cloudFallback === 'delivered') {
       return 'delivered';
     }
