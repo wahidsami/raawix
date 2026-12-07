@@ -519,3 +519,146 @@ test('Workstream I: Keyboard-only workflows 1-6 (Overview, Scan, Monitor, Findin
   await expect(page.getByRole('button', { name: /Zoom out/i })).toBeVisible();
   await expect(page.getByRole('button', { name: /Zoom in/i })).toBeVisible();
 });
+
+test.describe('SPA Navigation Focus Management & Sidebar Escape', () => {
+  test('Desktop: Sidebar Enter moves focus to destination heading or main landmark, Tab enters content, Back/Forward & Skip link work', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await mockAllApiRoutes(page);
+    await page.addInitScript(() => {
+      localStorage.setItem('raawix_token', 'test-jwt-token');
+      localStorage.setItem('raawix_lang', 'en');
+    });
+
+    await page.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
+
+    // Skip link remains functional on initial load
+    await page.keyboard.press('Tab');
+    const skipLink = page.locator('a[href="#main-content"]');
+    await expect(skipLink).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#main-content')).toBeFocused();
+
+    // Internal page tabs must NOT trigger route-level focus hijack
+    const firstTab = page.getByRole('tab').first();
+    await firstTab.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('tab').nth(1)).toBeFocused();
+
+    // Navigate from desktop sidebar to /sites (no internal h1 -> #main-content fallback with aria-label)
+    const sitesLink = page.locator('aside[aria-label="Sidebar"] a[href="/sites"]');
+    await sitesLink.focus();
+    await expect(sitesLink).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/sites$/);
+
+    const mainContent = page.locator('#main-content');
+    await expect(mainContent).toBeFocused();
+    await expect(mainContent).toHaveAttribute('aria-label', 'Websites');
+
+    // Pressing Tab moves directly into the destination page's interactive content
+    await page.keyboard.press('Tab');
+    const inMainAfterTab = await page.evaluate(() => Boolean(document.activeElement?.closest('#main-content')));
+    expect(inMainAfterTab).toBe(true);
+
+    // Navigate from desktop sidebar to /settings
+    const settingsLink = page.locator('aside[aria-label="Sidebar"] a[href="/settings"]');
+    await settingsLink.focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/settings$/);
+
+    await expect(settingsLink).not.toBeFocused();
+    await expect(mainContent).toHaveAttribute('aria-label', 'Organization Settings');
+    const settingsFocusTarget = await page.evaluate(() => {
+      const a = document.activeElement;
+      return Boolean(a && (a.id === 'main-content' || (a.tagName === 'H1' && a.closest('#main-content'))));
+    });
+    expect(settingsFocusTarget).toBe(true);
+
+    await page.keyboard.press('Tab');
+    const inSettingsMainAfterTab = await page.evaluate(() => Boolean(document.activeElement?.closest('#main-content')));
+    expect(inSettingsMainAfterTab).toBe(true);
+
+    // Browser Back/Forward restores focus to the destination page heading/main
+    await page.goBack();
+    await expect(page).toHaveURL(/\/sites$/);
+    await expect(page.locator('#main-content')).toBeFocused();
+
+    await page.goForward();
+    await expect(page).toHaveURL(/\/settings$/);
+    const forwardFocusTarget = await page.evaluate(() => {
+      const a = document.activeElement;
+      return Boolean(a && (a.id === 'main-content' || (a.tagName === 'H1' && a.closest('#main-content'))));
+    });
+    expect(forwardFocusTarget).toBe(true);
+  });
+
+  test('Mobile: Drawer navigation closes drawer, releases focus trap, and moves focus into destination page; Escape restores trigger', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockAllApiRoutes(page);
+    await page.addInitScript(() => {
+      localStorage.setItem('raawix_token', 'test-jwt-token');
+      localStorage.setItem('raawix_lang', 'en');
+    });
+
+    await page.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
+
+    const openMenuBtn = page.locator('header button[aria-controls="mobile-sidebar-drawer"]');
+    await openMenuBtn.click();
+    const drawer = page.locator('#mobile-sidebar-drawer');
+    await expect(drawer).toBeVisible();
+
+    // Pressing Escape without navigating closes drawer and restores focus to menu button
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
+    await expect(openMenuBtn).toBeFocused();
+
+    // Re-open drawer, navigate to /settings via Enter
+    await openMenuBtn.click();
+    await expect(drawer).toBeVisible();
+    const mobileSettingsLink = drawer.locator('a[href="/settings"]');
+    await mobileSettingsLink.focus();
+    await page.keyboard.press('Enter');
+
+    await expect(page).toHaveURL(/\/settings$/);
+    await expect(drawer).toBeHidden();
+
+    // Focus must NOT be stolen back to the menu trigger button; it must land on #main-content or its h1
+    await expect(openMenuBtn).not.toBeFocused();
+    const mobileFocusTarget = await page.evaluate(() => {
+      const a = document.activeElement;
+      return Boolean(a && (a.id === 'main-content' || (a.tagName === 'H1' && a.closest('#main-content'))));
+    });
+    expect(mobileFocusTarget).toBe(true);
+
+    // Tab moves into page content without hitting any lingering drawer focus trap
+    await page.keyboard.press('Tab');
+    const inMainAfterTab = await page.evaluate(() => Boolean(document.activeElement?.closest('#main-content')));
+    expect(inMainAfterTab).toBe(true);
+  });
+
+  test('Arabic RTL (ar-SA): Sidebar navigation focuses localized main/heading and preserves logical Tab order', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await mockAllApiRoutes(page);
+    await page.addInitScript(() => {
+      localStorage.setItem('raawix_token', 'test-jwt-token');
+      localStorage.setItem('raawix_lang', 'ar-SA');
+    });
+
+    await page.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+
+    const sitesLink = page.locator('aside[aria-label="الشريط الجانبي"] a[href="/sites"]');
+    await sitesLink.focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/sites$/);
+
+    const mainContent = page.locator('#main-content');
+    await expect(mainContent).toBeFocused();
+    await expect(mainContent).toHaveAttribute('aria-label', 'المواقع الإلكترونية');
+    await expect(mainContent.locator('button, a[href], input, select').first()).toBeVisible();
+
+    await page.keyboard.press('Tab');
+    const inMainAfterTab = await page.evaluate(() => Boolean(document.activeElement?.closest('#main-content')));
+    expect(inMainAfterTab).toBe(true);
+  });
+});

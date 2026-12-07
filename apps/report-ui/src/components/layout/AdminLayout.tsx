@@ -1,6 +1,8 @@
-import { useState, useEffect } from 'react';
-import { Outlet } from 'react-router-dom';
+import { useState, useEffect, useRef } from 'react';
+import { Outlet, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { useLanguage } from '../../hooks/useLanguage';
+import { getRouteTitle } from '../../utils/route-titles';
 import Header from './Header';
 import Sidebar from './Sidebar';
 import ErrorBoundary from '../ErrorBoundary';
@@ -13,6 +15,10 @@ const SIDEBAR_STORAGE_KEY = 'raawix_sidebar_collapsed';
  */
 export default function AdminLayout() {
   const { t } = useTranslation();
+  const { language } = useLanguage();
+  const location = useLocation();
+  const mainRef = useRef<HTMLElement>(null);
+  const previousPathnameRef = useRef<string | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
     try {
       return localStorage.getItem(SIDEBAR_STORAGE_KEY) === 'true';
@@ -22,6 +28,8 @@ export default function AdminLayout() {
   });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  const sectionTitle = getRouteTitle(location.pathname, language === 'ar' ? 'ar' : 'en');
+
   useEffect(() => {
     try {
       localStorage.setItem(SIDEBAR_STORAGE_KEY, String(sidebarCollapsed));
@@ -29,6 +37,35 @@ export default function AdminLayout() {
       // Ignore storage errors in restricted contexts
     }
   }, [sidebarCollapsed]);
+
+  // Move focus to the destination page's primary heading (or <main> fallback) on genuine route transitions
+  useEffect(() => {
+    if (previousPathnameRef.current === null) {
+      previousPathnameRef.current = location.pathname;
+      return;
+    }
+    if (previousPathnameRef.current === location.pathname) {
+      return;
+    }
+    previousPathnameRef.current = location.pathname;
+
+    const mainEl = mainRef.current;
+    if (!mainEl) return;
+
+    mainEl.scrollTop = 0;
+
+    if (document.querySelector('[role="dialog"][aria-modal="true"]')) {
+      return;
+    }
+
+    const heading = mainEl.querySelector<HTMLElement>('h1');
+    const target = heading ?? mainEl;
+
+    if (heading && !heading.hasAttribute('tabindex')) {
+      heading.setAttribute('tabindex', '-1');
+    }
+    target.focus({ preventScroll: true });
+  }, [location.pathname]);
 
   return (
     <div className="min-h-screen bg-background flex overflow-x-hidden">
@@ -56,7 +93,13 @@ export default function AdminLayout() {
         />
 
         {/* Content area */}
-        <main id="main-content" tabIndex={-1} className="flex-1 overflow-x-hidden overflow-y-auto focus:outline-none">
+        <main
+          ref={mainRef}
+          id="main-content"
+          tabIndex={-1}
+          aria-label={sectionTitle}
+          className="flex-1 overflow-x-hidden overflow-y-auto focus:outline-none"
+        >
           <div className="p-4 sm:p-6 max-w-[1600px] mx-auto w-full min-w-0">
             <ErrorBoundary>
               <Outlet />

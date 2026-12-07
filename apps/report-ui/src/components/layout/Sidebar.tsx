@@ -60,11 +60,15 @@ export default function Sidebar({
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const mobileDrawerRef = useRef<HTMLElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const navigatingFromDrawerRef = useRef(false);
 
-  // Close mobile drawer on Escape, trap Tab focus, and restore focus on close
+  // Close mobile drawer on Escape, trap Tab focus, and restore focus on close (unless navigating)
   useEffect(() => {
     if (!mobileOpen) {
-      if (previousFocusRef.current) {
+      if (navigatingFromDrawerRef.current) {
+        navigatingFromDrawerRef.current = false;
+        previousFocusRef.current = null;
+      } else if (previousFocusRef.current) {
         previousFocusRef.current.focus();
         previousFocusRef.current = null;
       }
@@ -201,7 +205,10 @@ export default function Sidebar({
                       to={item.path}
                       end={item.end}
                       onClick={() => {
-                        if (isMobileDrawer) onCloseMobile();
+                        if (isMobileDrawer) {
+                          navigatingFromDrawerRef.current = true;
+                          onCloseMobile();
+                        }
                       }}
                       title={isCollapsedMode ? label : undefined}
                       aria-label={label}
@@ -329,7 +336,10 @@ export default function Sidebar({
             <div className="app-header-h flex items-center justify-between px-4 border-b border-border shrink-0">
               <NavLink
                 to="/"
-                onClick={onCloseMobile}
+                onClick={() => {
+                  navigatingFromDrawerRef.current = true;
+                  onCloseMobile();
+                }}
                 className="flex items-center gap-2 min-w-0"
               >
                 <img src="/dashboardlogo.svg" alt={t('auth.logoAlt')} className="h-9 w-auto" />
