@@ -381,7 +381,7 @@ export default function EvidenceViewerPage() {
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="font-bold text-emerald-800 text-sm">
-                  {isRTL ? 'عارض الأدلة الموحد — بصير' : 'Basir Evidence Viewer'}
+                  {isRTL ? 'عارض الأدلة الموحد — راوي إكس' : 'Raawi X Evidence Viewer'}
                 </span>
                 <span dir="ltr" className="text-xs font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-700">
                   {occurrence.occurrenceId}

@@ -36,6 +36,7 @@ export default function PublicAssessmentPage() {
   const [email, setEmail] = useState('');
   const [organization, setOrganization] = useState('');
   const [websiteUrl, setWebsiteUrl] = useState('');
+  const [reportLocale, setReportLocale] = useState<'ar' | 'en'>('ar');
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [idempotencyKey, setIdempotencyKey] = useState<string>(() => createIdempotencyKey());
 
@@ -47,6 +48,7 @@ export default function PublicAssessmentPage() {
     duplicate?: boolean;
     submittedEmail: string;
     submittedUrl: string;
+    submittedLocale: 'ar' | 'en';
   } | null>(null);
 
   const ArrowIcon = isRTL ? ArrowLeft : ArrowRight;
@@ -80,7 +82,7 @@ export default function PublicAssessmentPage() {
         organization: organization.trim() || undefined,
         websiteUrl: websiteUrl.trim(),
         consentAccepted: true,
-        locale: language,
+        locale: reportLocale,
         idempotencyKey,
       });
 
@@ -90,6 +92,7 @@ export default function PublicAssessmentPage() {
         duplicate: res.duplicate,
         submittedEmail: email.trim(),
         submittedUrl: websiteUrl.trim(),
+        submittedLocale: reportLocale,
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : t('publicPortal.submitError'));
@@ -105,6 +108,7 @@ export default function PublicAssessmentPage() {
     setEmail('');
     setOrganization('');
     setWebsiteUrl('');
+    setReportLocale('ar');
     setConsentAccepted(false);
     setIdempotencyKey(createIdempotencyKey());
   };
@@ -227,6 +231,14 @@ export default function PublicAssessmentPage() {
                           {confirmation.status}
                         </span>
                       </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-muted-foreground">{t('publicPortal.reportLanguageSelectedLabel')}</span>
+                        <span className="font-medium text-foreground">
+                          {confirmation.submittedLocale === 'ar'
+                            ? t('publicPortal.reportLanguageAr')
+                            : t('publicPortal.reportLanguageEn')}
+                        </span>
+                      </div>
                     </div>
 
                     <button
@@ -314,6 +326,59 @@ export default function PublicAssessmentPage() {
                         className="w-full px-3 py-2 border border-input rounded-md bg-background text-sm"
                       />
                     </div>
+
+                    <fieldset className="space-y-2">
+                      <legend className="block text-sm font-medium text-foreground">
+                        {t('publicPortal.reportLanguageLabel')} *
+                      </legend>
+                      <p id="pub-report-lang-hint" className="text-xs text-muted-foreground">
+                        {t('publicPortal.reportLanguageHint')}
+                      </p>
+                      <div
+                        className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-0.5"
+                        role="radiogroup"
+                        aria-describedby="pub-report-lang-hint"
+                      >
+                        <label
+                          htmlFor="pub-report-locale-ar"
+                          className={`flex items-center gap-2.5 px-3 py-2.5 rounded-md border text-sm font-medium cursor-pointer transition-colors ${
+                            reportLocale === 'ar'
+                              ? 'border-primary bg-primary/10 text-foreground ring-1 ring-primary'
+                              : 'border-input bg-background text-muted-foreground hover:bg-muted/50'
+                          }`}
+                        >
+                          <input
+                            id="pub-report-locale-ar"
+                            type="radio"
+                            name="reportLocale"
+                            value="ar"
+                            checked={reportLocale === 'ar'}
+                            onChange={() => setReportLocale('ar')}
+                            className="accent-primary"
+                          />
+                          <span>{t('publicPortal.reportLanguageAr')}</span>
+                        </label>
+                        <label
+                          htmlFor="pub-report-locale-en"
+                          className={`flex items-center gap-2.5 px-3 py-2.5 rounded-md border text-sm font-medium cursor-pointer transition-colors ${
+                            reportLocale === 'en'
+                              ? 'border-primary bg-primary/10 text-foreground ring-1 ring-primary'
+                              : 'border-input bg-background text-muted-foreground hover:bg-muted/50'
+                          }`}
+                        >
+                          <input
+                            id="pub-report-locale-en"
+                            type="radio"
+                            name="reportLocale"
+                            value="en"
+                            checked={reportLocale === 'en'}
+                            onChange={() => setReportLocale('en')}
+                            className="accent-primary"
+                          />
+                          <span>{t('publicPortal.reportLanguageEn')}</span>
+                        </label>
+                      </div>
+                    </fieldset>
 
                     <label className="flex items-start gap-2.5 pt-1 cursor-pointer text-xs text-muted-foreground leading-relaxed">
                       <input

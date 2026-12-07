@@ -847,8 +847,8 @@ export class PublicAssessmentService {
 
     const isArabic = request.locale === 'ar';
     const subject = isArabic
-      ? `تقرير تقييم إمكانية الوصول لموقع ${request.hostname} — بصير (${request.requestCode})`
-      : `Accessibility Assessment Report for ${request.hostname} — Basir (${request.requestCode})`;
+      ? `تقرير تقييم إمكانية الوصول لموقع ${request.hostname} — راوي إكس (${request.requestCode})`
+      : `Accessibility Assessment Report for ${request.hostname} — Raawi X (${request.requestCode})`;
 
     const basePublicApi = (config.publicAssessment.publicPortalUrl || config.reportUiOrigin).replace(/\/+$/, '');
     const pdfLink = downloadToken ? `${basePublicApi}/api/public/assessments/download/${downloadToken}?format=pdf` : '';
@@ -868,8 +868,8 @@ export class PublicAssessmentService {
                  </ul>`
               : `<p>تجد مرفقاً مع هذه الرسالة نسختي التقرير بصيغتي <strong>PDF</strong> و<strong>Excel</strong> متضمنتين النتائج والأدلة وتوصيات المعالجة.</p>`
           }
-          <p>للاستفسارات أو لبدء التكامل الكامل مع منصة بصير، يرجى الرد على هذه الرسالة.</p>
-          <p>مع التحية،<br/>فريق بصير</p>
+          <p>للاستفسارات أو لبدء التكامل الكامل مع منصة راوي إكس، يرجى الرد على هذه الرسالة.</p>
+          <p>مع التحية،<br/>فريق راوي إكس</p>
         </div>
       `
       : `
@@ -885,8 +885,8 @@ export class PublicAssessmentService {
                  </ul>`
               : `<p>Attached to this email are both your <strong>PDF</strong> and <strong>Excel</strong> accessibility assessment reports, including findings, WCAG references, evidence, and remediation guidance.</p>`
           }
-          <p>If you would like to discuss these findings or onboard your organization onto Basir, reply directly to this email.</p>
-          <p>Best regards,<br/>Basir Accessibility Team</p>
+          <p>If you would like to discuss these findings or onboard your organization onto Raawi X, reply directly to this email.</p>
+          <p>Best regards,<br/>Raawi X Accessibility Team</p>
         </div>
       `;
 
@@ -907,11 +907,11 @@ export class PublicAssessmentService {
               : {
                   attachments: [
                     {
-                      filename: `basir-assessment-${request.requestCode}.pdf`,
+                      filename: `raawi-x-assessment-${request.requestCode}.pdf`,
                       content: pdfBuffer,
                     },
                     {
-                      filename: `basir-assessment-${request.requestCode}.xlsx`,
+                      filename: `raawi-x-assessment-${request.requestCode}.xlsx`,
                       content: excelBuffer,
                     },
                   ],

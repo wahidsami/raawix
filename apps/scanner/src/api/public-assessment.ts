@@ -27,7 +27,7 @@ const publicSubmissionLimiter = rateLimit({
   },
 });
 
-const submitSchema = z.object({
+export const submitSchema = z.object({
   fullName: z.string().trim().min(2).max(150),
   email: z.string().trim().email().max(254),
   organization: z.string().trim().max(200).optional(),
@@ -119,7 +119,7 @@ router.get('/assessments/download/:token', async (req: Request, res: Response) =
     res.setHeader('Content-Type', artifact.contentType);
     res.setHeader(
       'Content-Disposition',
-      `attachment; filename="basir-assessment-${request.requestCode}.${format === 'excel' ? 'xlsx' : 'pdf'}"`
+      `attachment; filename="raawi-x-assessment-${request.requestCode}.${format === 'excel' ? 'xlsx' : 'pdf'}"`
     );
     res.setHeader('Content-Length', artifact.sizeBytes.toString());
     res.setHeader('Cache-Control', 'private, no-store');
@@ -210,7 +210,7 @@ router.get('/assessments/evidence/:token', async (req: Request, res: Response) =
     res.setHeader('Content-Type', 'image/png');
     res.setHeader(
       'Content-Disposition',
-      `inline; filename="basir-evidence-${request.requestCode}-page-${pageNumber}.png"`
+      `inline; filename="raawi-x-evidence-${request.requestCode}-page-${pageNumber}.png"`
     );
     res.setHeader('Content-Length', outputBuffer.length.toString());
     res.setHeader('Cache-Control', 'private, no-store');

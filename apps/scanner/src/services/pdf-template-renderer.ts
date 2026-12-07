@@ -290,7 +290,7 @@ export class PDFTemplateRenderer {
         ]);
         const fontReadyMs = Date.now() - fontStart;
 
-        const safeFooterMeta = String(data.footerText || data.reportTitle || 'Basir Accessibility Report')
+        const safeFooterMeta = String(data.footerText || data.reportTitle || 'Raawi X Accessibility Report')
           .replace(/&/g, '&amp;')
           .replace(/</g, '&lt;')
           .replace(/>/g, '&gt;');

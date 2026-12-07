@@ -1172,7 +1172,7 @@
     "pollStopped": "Stopped"
   },
   "publicPortal": {
-    "brandName": "Basir",
+    "brandName": "Raawi X",
     "navHowItWorks": "How It Works",
     "navReportContents": "What's Included",
     "navSampleReport": "Sample Report",
@@ -1194,6 +1194,11 @@
     "organizationLabel": "Organization / Company (optional)",
     "organizationPlaceholder": "Your organization name",
     "websiteUrlLabel": "Website URL",
+    "reportLanguageLabel": "Report Language",
+    "reportLanguageHint": "Select the language for your generated PDF, Excel workbook, and email.",
+    "reportLanguageAr": "العربية (Arabic)",
+    "reportLanguageEn": "English",
+    "reportLanguageSelectedLabel": "Report Language",
     "consentLabel": "I confirm that I am authorized to submit this public website for an automated accessibility assessment and consent to receiving the report by email.",
     "submitBtn": "Request Accessibility Assessment",
     "submittingBtn": "Submitting Request...",
@@ -1214,7 +1219,7 @@
     "step1Title": "Submit Your Website",
     "step1Desc": "Provide your name, business email, and public website URL.",
     "step2Title": "Automated WCAG Scan",
-    "step2Desc": "Basir evaluates representative public pages and captures visual evidence.",
+    "step2Desc": "Raawi X evaluates representative public pages and captures visual evidence.",
     "step3Title": "Receive PDF & Excel Reports",
     "step3Desc": "Both reports are generated and delivered automatically to your email.",
     "includedTitle": "What Your Report Includes",
@@ -1248,7 +1253,7 @@
     "ctaTitle": "Ready to Assess Your Website?",
     "ctaSubtitle": "Submit your public URL above to receive your initial accessibility assessment reports.",
     "ctaButton": "Start Free Assessment",
-    "footerCopy": "Basir Digital Accessibility Platform",
+    "footerCopy": "Raawi X Digital Accessibility Platform",
     "footerPrivacy": "Submitted data is used solely to process your requested assessment and deliver your reports."
   },
   "publicAssessmentsAdmin": {
