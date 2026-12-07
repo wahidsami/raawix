@@ -369,3 +369,22 @@ test('Consecutive interruptions recover without queue lock and stale callbacks d
   assert.equal(service.getState(), 'idle');
   coordinator.dispose();
 });
+
+test('AnnouncementCoordinator can resume after React Strict Mode effect cleanup', async () => {
+  const deliveredIds: string[] = [];
+  const coordinator = new AnnouncementCoordinator(FULL_GUIDANCE_PROFILE, {
+    deliver: (announcement) => {
+      deliveredIds.push(announcement.id);
+    },
+  });
+
+  coordinator.dispose();
+  assert.equal(coordinator.enqueueFocusGuidance('strict-before-resume', 'Ignored item'), false);
+
+  coordinator.resume();
+  assert.equal(coordinator.enqueueFocusGuidance('strict-after-resume', 'Focused item'), true);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+
+  assert.deepEqual(deliveredIds, ['strict-after-resume']);
+  coordinator.dispose();
+});

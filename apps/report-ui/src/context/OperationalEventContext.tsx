@@ -123,6 +123,7 @@ export function OperationalEventProvider({ children }: { children: React.ReactNo
 
   useEffect(() => {
     const unsubSpeech = dashboardSpeechService.subscribe(setSpeechState);
+    coordinatorRef.current?.resume();
     return () => {
       unsubSpeech();
       coordinatorRef.current?.dispose();

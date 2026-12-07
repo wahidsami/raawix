@@ -248,6 +248,12 @@ export class AnnouncementCoordinator {
     this.deliveryTarget.stop?.();
   }
 
+  resume(): void {
+    // React Strict Mode intentionally runs effect setup -> cleanup -> setup in the same mount.
+    // React effects may therefore dispose and immediately reuse this coordinator instance.
+    this.disposed = false;
+  }
+
   syncActiveOperations(operations: MonitoredOperationState[]): void {
     const nextMap = new Map<string, MonitoredOperationState>();
     for (const op of operations) {
