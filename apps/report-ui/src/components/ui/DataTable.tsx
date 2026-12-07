@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import TablePagination from '../TablePagination';
 import { LoadingSkeleton } from './LoadingSkeleton';
@@ -43,7 +44,7 @@ interface DataTableProps<T> {
   sortDirection?: 'asc' | 'desc';
   onSort?: (field: string) => void;
   pagination?: DataTablePaginationProps;
-  onRowClick?: (row: T) => void;
+  ariaLabel?: string;
   className?: string;
 }
 
@@ -60,9 +61,10 @@ export function DataTable<T>({
   sortDirection = 'asc',
   onSort,
   pagination,
-  onRowClick,
+  ariaLabel,
   className = '',
 }: DataTableProps<T>) {
+  const { t } = useTranslation();
   const alignClass = (align?: 'start' | 'center' | 'end') => {
     if (align === 'center') return 'text-center';
     if (align === 'end') return 'text-end';
@@ -95,7 +97,7 @@ export function DataTable<T>({
                 onClick={onRetry}
                 className="px-3 py-1.5 rounded-md bg-background border border-border text-xs font-medium text-foreground hover:bg-muted transition-colors"
               >
-                Retry
+                {t('common.retry', 'Retry')}
               </button>
             ) : undefined
           }
@@ -116,7 +118,10 @@ export function DataTable<T>({
       ) : (
         <div className="bg-card border border-border rounded-lg overflow-hidden shadow-sm">
           <div className="overflow-x-auto">
-            <table className="raawi-data-table w-full divide-y divide-border text-sm">
+            <table
+              aria-label={ariaLabel}
+              className="raawi-data-table w-full divide-y divide-border text-sm"
+            >
               <thead className="bg-muted/50">
                 <tr>
                   {columns.map((col) => {
@@ -162,10 +167,7 @@ export function DataTable<T>({
                 {data.map((row) => (
                   <tr
                     key={rowKey(row)}
-                    onClick={onRowClick ? () => onRowClick(row) : undefined}
-                    className={`${
-                      onRowClick ? 'cursor-pointer' : ''
-                    } hover:bg-muted/40 transition-colors`}
+                    className="hover:bg-muted/40 transition-colors"
                   >
                     {columns.map((col) => (
                       <td

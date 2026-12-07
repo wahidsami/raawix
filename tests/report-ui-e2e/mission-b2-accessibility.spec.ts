@@ -576,7 +576,8 @@ test.describe('SPA Navigation Focus Management & Sidebar Escape', () => {
     await expect(page).toHaveURL(/\/sites$/);
 
     const mainContent = page.locator('#main-content');
-    await expect(mainContent).toBeFocused();
+    const sitesHeading = page.locator('#main-content h1').first();
+    await expect(sitesHeading).toBeFocused();
     await expect(mainContent).toHaveAttribute('aria-label', 'Websites');
     await expect(mainContent.locator('button, a[href], input, select').first()).toBeVisible();
 
@@ -607,7 +608,7 @@ test.describe('SPA Navigation Focus Management & Sidebar Escape', () => {
     // Browser Back/Forward restores focus to the destination page heading/main
     await page.goBack();
     await expect(page).toHaveURL(/\/sites$/);
-    await expect(page.locator('#main-content')).toBeFocused();
+    await expect(page.locator('#main-content h1').first()).toBeFocused();
 
     await page.goForward();
     await expect(page).toHaveURL(/\/settings$/);
@@ -657,6 +658,7 @@ test.describe('SPA Navigation Focus Management & Sidebar Escape', () => {
     expect(mobileFocusTarget).toBe(true);
 
     // Tab moves into page content without hitting any lingering drawer focus trap
+    await expect(page.locator('#main-content').locator('button, a[href], input, select').first()).toBeVisible();
     await page.keyboard.press('Tab');
     const inMainAfterTab = await page.evaluate(() => Boolean(document.activeElement?.closest('#main-content')));
     expect(inMainAfterTab).toBe(true);
@@ -679,7 +681,7 @@ test.describe('SPA Navigation Focus Management & Sidebar Escape', () => {
     await expect(page).toHaveURL(/\/sites$/);
 
     const mainContent = page.locator('#main-content');
-    await expect(mainContent).toBeFocused();
+    await expect(page.locator('#main-content h1').first()).toBeFocused();
     await expect(mainContent).toHaveAttribute('aria-label', 'المواقع الإلكترونية');
     await expect(mainContent.locator('button, a[href], input, select').first()).toBeVisible();
 

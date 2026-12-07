@@ -10,6 +10,7 @@ interface PageHeaderProps {
   filters?: React.ReactNode;
   tabs?: React.ReactNode;
   badge?: React.ReactNode;
+  as?: 'h1' | 'h2';
   className?: string;
 }
 
@@ -25,8 +26,10 @@ export function PageHeader({
   filters,
   tabs,
   badge,
+  as = 'h1',
   className = '',
 }: PageHeaderProps) {
+  const HeadingTag = as;
   return (
     <div className={`space-y-4 ${className}`}>
       {breadcrumbs && breadcrumbs.length > 0 && <Breadcrumbs items={breadcrumbs} />}
@@ -34,7 +37,12 @@ export function PageHeader({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h2 className="text-2xl font-bold tracking-tight text-foreground truncate">{title}</h2>
+            <HeadingTag
+              tabIndex={HeadingTag === 'h1' ? -1 : undefined}
+              className="text-2xl font-bold tracking-tight text-foreground truncate focus:outline-none"
+            >
+              {title}
+            </HeadingTag>
             {badge}
           </div>
           {description && (

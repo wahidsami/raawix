@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useId, useRef } from 'react';
 import { useLanguage } from '../../hooks/useLanguage';
 
 export interface TabItem {
@@ -31,6 +31,8 @@ export function Tabs({
   className = '',
 }: TabsProps) {
   const { isRTL } = useLanguage();
+  const autoId = useId();
+  const effectiveIdPrefix = idPrefix || `tabs-${autoId.replace(/:/g, '')}`;
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const enabledItems = items.filter((item) => !item.disabled);
 
@@ -99,12 +101,12 @@ export function Tabs({
             ref={(el) => {
               tabRefs.current[idx] = el;
             }}
-            id={idPrefix ? `${idPrefix}-tab-${item.id}` : undefined}
+            id={`${effectiveIdPrefix}-tab-${item.id}`}
             type="button"
             role="tab"
             tabIndex={isFocusable && !item.disabled ? 0 : -1}
             aria-selected={isActive}
-            aria-controls={idPrefix ? `${idPrefix}-panel-${item.id}` : undefined}
+            aria-controls={`${effectiveIdPrefix}-panel-${item.id}`}
             disabled={item.disabled}
             onClick={() => onChange(item.id)}
             onKeyDown={(e) => handleKeyDown(e, idx)}
@@ -120,15 +122,19 @@ export function Tabs({
             )}
             <span>{item.label}</span>
             {typeof item.count === 'number' && (
-              <span
-                className={`px-1.5 py-0.5 rounded-full text-xs ${
-                  isActive
-                    ? 'bg-primary/15 text-emerald-800 dark:text-emerald-300 font-semibold'
-                    : 'bg-background/80 text-muted-foreground'
-                }`}
-              >
-                {item.count}
-              </span>
+              <>
+                <span className="sr-only"> ({item.count})</span>
+                <span
+                  aria-hidden="true"
+                  className={`px-1.5 py-0.5 rounded-full text-xs ${
+                    isActive
+                      ? 'bg-primary/15 text-emerald-800 dark:text-emerald-300 font-semibold'
+                      : 'bg-background/80 text-muted-foreground'
+                  }`}
+                >
+                  {item.count}
+                </span>
+              </>
             )}
           </button>
         );

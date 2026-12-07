@@ -156,20 +156,16 @@ export default function SitesPage() {
         <div className="flex items-center justify-end gap-3">
           <button
             type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              navigate(`/sites/${site.id}`);
-            }}
+            aria-label={`${t('sites.openDetails')} — ${site.domain}`}
+            onClick={() => navigate(`/sites/${site.id}`)}
             className="text-primary hover:underline text-sm font-medium whitespace-nowrap"
           >
             {t('sites.openDetails')}
           </button>
           <button
             type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              navigate(`/sites/${site.id}/compare`);
-            }}
+            aria-label={`${t('compare.compareScans')} — ${site.domain}`}
+            onClick={() => navigate(`/sites/${site.id}/compare`)}
             className="text-primary hover:underline text-sm inline-flex items-center gap-1 font-medium whitespace-nowrap"
           >
             <GitCompare className="w-3.5 h-3.5" aria-hidden="true" />
@@ -177,10 +173,8 @@ export default function SitesPage() {
           </button>
           <button
             type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              navigate(`/scans?hostname=${encodeURIComponent(site.domain)}`);
-            }}
+            aria-label={`${t('common.view')} ${t('nav.scans')} — ${site.domain}`}
+            onClick={() => navigate(`/scans?hostname=${encodeURIComponent(site.domain)}`)}
             className="text-muted-foreground hover:text-foreground hover:underline text-sm inline-flex items-center gap-1 whitespace-nowrap"
           >
             <span>{t('common.view')}</span>
@@ -208,7 +202,7 @@ export default function SitesPage() {
         loading={loading}
         error={error}
         onRetry={fetchSites}
-        onRowClick={(site) => navigate(`/sites/${site.id}`)}
+        ariaLabel={t('sites.title')}
         sortField={sortField}
         sortDirection={sortDirection}
         onSort={handleSort}
@@ -217,6 +211,7 @@ export default function SitesPage() {
             <TableToolbar
               searchValue={searchQuery}
               onSearchChange={setSearchQuery}
+              searchLabel={t('sites.search') || t('common.search')}
               searchPlaceholder={t('sites.search') || t('common.search')}
               activeFilterCount={searchQuery ? 1 : 0}
               onClearFilters={() => setSearchQuery('')}

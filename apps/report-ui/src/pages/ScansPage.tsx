@@ -417,6 +417,8 @@ export default function ScansPage() {
         }
         tabs={
           <Tabs
+            idPrefix="scans-status"
+            ariaLabel={t('scans.statusFilter', 'Scan status tabs')}
             activeId={statusTab}
             onChange={(id) => setStatusTab(id as typeof statusTab)}
             items={[
@@ -445,20 +447,27 @@ export default function ScansPage() {
 
       <GlobalEntityScopeBanner />
 
-      <DataTable
-        data={pagedScans}
-        columns={columns}
-        rowKey={(scan) => scan.scanId}
-        loading={loading}
-        error={error}
-        onRetry={fetchScans}
-        onRowClick={(scan) => navigate(`/scans/${scan.scanId}`)}
-        toolbar={
-          <div className="bg-card border border-border rounded-lg p-4">
-            <TableToolbar
-              searchValue={filters.domain}
-              onSearchChange={(val) => setFilters({ ...filters, domain: val })}
-              searchPlaceholder="example.com"
+      <div
+        role="tabpanel"
+        id={`scans-status-panel-${statusTab}`}
+        aria-labelledby={`scans-status-tab-${statusTab}`}
+        tabIndex={0}
+      >
+        <DataTable
+          ariaLabel={t('nav.scans')}
+          data={pagedScans}
+          columns={columns}
+          rowKey={(scan) => scan.scanId}
+          loading={loading}
+          error={error}
+          onRetry={fetchScans}
+          toolbar={
+            <div className="bg-card border border-border rounded-lg p-4">
+              <TableToolbar
+                searchValue={filters.domain}
+                onSearchChange={(val) => setFilters({ ...filters, domain: val })}
+                searchLabel={t('scans.searchByDomain', 'Search scans by domain or URL')}
+                searchPlaceholder="example.com"
               activeFilterCount={activeFilterCount}
               onClearFilters={clearFilters}
               filters={
@@ -514,6 +523,7 @@ export default function ScansPage() {
             : undefined
         }
       />
+      </div>
 
       {/* Start Scan Modal using shared Modal primitive */}
       <Modal

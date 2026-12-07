@@ -67,9 +67,9 @@ export default function Header({ onOpenMobileMenu, mobileMenuOpen }: HeaderProps
           </button>
 
           <div className="flex items-center gap-2.5 min-w-0">
-            <h1 className="text-lg sm:text-xl font-semibold text-foreground truncate">
+            <span className="text-lg sm:text-xl font-semibold text-foreground truncate">
               {sectionTitle}
-            </h1>
+            </span>
             {user && (
               <span className="hidden lg:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-muted text-muted-foreground border border-border shrink-0">
                 <Shield className="w-3 h-3" aria-hidden="true" />

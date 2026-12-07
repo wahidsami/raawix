@@ -344,6 +344,8 @@ export default function WebsiteDetailPage() {
         }
         tabs={
           <Tabs
+            idPrefix="website-detail"
+            ariaLabel={t('websiteDetail.title', 'Website details sections')}
             activeId={activeTab}
             onChange={setActiveTab}
             items={[
@@ -357,6 +359,12 @@ export default function WebsiteDetailPage() {
         }
       />
 
+      <div
+        role="tabpanel"
+        id={`website-detail-panel-${activeTab}`}
+        aria-labelledby={`website-detail-tab-${activeTab}`}
+        tabIndex={0}
+      >
       {activeTab === 'overview' && (
         <div className="space-y-6">
           {/* Accessibility Health & Scan Coverage Summary */}
@@ -629,10 +637,10 @@ export default function WebsiteDetailPage() {
 
       {activeTab === 'scans' && (
         <DataTable
+          ariaLabel={t('websiteDetail.scansTab')}
           data={scans}
           columns={scanColumns}
           rowKey={(row) => row.scanId}
-          onRowClick={(row) => navigate(`/scans/${row.scanId}`)}
           emptyState={{ icon: ScanSearch, title: t('websiteDetail.noScansYet') }}
         />
       )}
@@ -737,6 +745,7 @@ export default function WebsiteDetailPage() {
           </div>
         )
       )}
+      </div>
     </PageContainer>
   );
 }

@@ -758,6 +758,8 @@ export function ScanExecutionWorkspace({
         filters={
           <div className="flex items-center justify-between flex-wrap gap-3">
             <Tabs
+              idPrefix="scan-execution-view"
+              ariaLabel={isRTL ? 'عرض تنفيذ الفحص' : 'Scan execution views'}
               variant="pills"
               activeId={viewMode}
               onChange={(id) => setViewMode(id as 'simple' | 'technical')}
@@ -948,6 +950,12 @@ export function ScanExecutionWorkspace({
         </div>
       </div>
 
+      <div
+        role="tabpanel"
+        id={`scan-execution-view-panel-${viewMode}`}
+        aria-labelledby={`scan-execution-view-tab-${viewMode}`}
+        tabIndex={0}
+      >
       {viewMode === 'simple' ? (
         /* SIMPLE VIEW */
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -1291,6 +1299,7 @@ export function ScanExecutionWorkspace({
           </div>
         </div>
       )}
+      </div>
     </PageContainer>
   );
 }

@@ -14,6 +14,7 @@ import { PageContainer } from '../components/ui/PageContainer';
 import { PageHeader } from '../components/ui/PageHeader';
 import { LoadingSkeleton } from '../components/ui/LoadingSkeleton';
 import { AlertBanner } from '../components/ui/AlertBanner';
+import { Modal } from '../components/ui/Modal';
 
 interface Finding {
   id: string;
@@ -711,84 +712,72 @@ export default function FindingsPage() {
         )}
       </div>
 
-      {screenshotModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
-          onClick={() => setScreenshotModal(null)}
-        >
-          <div
-            className="relative max-w-5xl w-full max-h-[90vh] overflow-auto rounded-lg bg-card border border-border p-4 space-y-3"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between gap-4">
-              <div className="min-w-0">
-                <h3 className="font-semibold text-base truncate">
-                  {getLocalizedIssueTitle(screenshotModal.finding, t, currentLanguage)}
-                </h3>
-                {screenshotModal.finding.selector && (
-                  <code className="text-xs font-mono text-muted-foreground break-all">
-                    {screenshotModal.finding.selector}
-                  </code>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => setScreenshotModal(null)}
-                aria-label={t('common.close')}
-                className="p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="relative inline-block bg-muted/30 rounded overflow-visible">
-              <img
-                src={screenshotModal.url}
-                alt={screenshotModal.finding.selector || 'Screenshot evidence'}
-                className="max-w-full max-h-[75vh] w-auto h-auto block rounded"
-                onLoad={(e) => {
-                  const img = e.currentTarget;
-                  if (img.naturalWidth && img.naturalHeight) {
-                    setScreenshotModal((prev) =>
-                      prev
-                        ? { ...prev, naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight }
-                        : null
-                    );
-                  }
-                }}
-              />
-              {screenshotModal.finding.bbox && (() => {
-                const bbox = screenshotModal.finding.bbox;
-                const refW = bbox.screenshotWidth || screenshotModal.naturalWidth || 1280;
-                const refH = bbox.screenshotHeight || screenshotModal.naturalHeight || 720;
-                if (bbox.x < 0 || bbox.y < 0 || bbox.x + bbox.width > refW + 8 || bbox.y + bbox.height > refH + 8) {
-                  return null;
+      <Modal
+        open={Boolean(screenshotModal)}
+        onClose={() => setScreenshotModal(null)}
+        title={
+          screenshotModal
+            ? getLocalizedIssueTitle(screenshotModal.finding, t, currentLanguage)
+            : ''
+        }
+        description={screenshotModal?.finding.selector || undefined}
+        size="xl"
+      >
+        {screenshotModal && (
+          <div className="relative inline-block bg-muted/30 rounded overflow-visible">
+            <img
+              src={screenshotModal.url}
+              alt={
+                screenshotModal.finding.selector
+                  ? `${getLocalizedIssueTitle(screenshotModal.finding, t, currentLanguage)} (${screenshotModal.finding.selector})`
+                  : getLocalizedIssueTitle(screenshotModal.finding, t, currentLanguage)
+              }
+              className="max-w-full max-h-[75vh] w-auto h-auto block rounded"
+              onLoad={(e) => {
+                const img = e.currentTarget;
+                if (img.naturalWidth && img.naturalHeight) {
+                  setScreenshotModal((prev) =>
+                    prev
+                      ? { ...prev, naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight }
+                      : null
+                  );
                 }
-                const leftPct = Math.max(0, Math.min(95, (bbox.x / refW) * 100));
-                const topPct = Math.max(0, Math.min(95, (bbox.y / refH) * 100));
-                const labelText = `${screenshotModal.finding.wcagId ? `WCAG ${screenshotModal.finding.wcagId}` : screenshotModal.finding.ruleId}`;
-                return (
-                  <div
-                    className="pointer-events-none absolute border-2 border-red-600 bg-transparent rounded-[2px] shadow-[0_0_0_1px_rgba(255,255,255,0.85)]"
-                    style={{
-                      left: `${leftPct}%`,
-                      top: `${topPct}%`,
-                      width: `${Math.max(2, Math.min(100, (bbox.width / refW) * 100))}%`,
-                      height: `${Math.max(2, Math.min(100, (bbox.height / refH) * 100))}%`,
-                    }}
+              }}
+            />
+            {screenshotModal.finding.bbox && (() => {
+              const bbox = screenshotModal.finding.bbox;
+              const refW = bbox.screenshotWidth || screenshotModal.naturalWidth || 1280;
+              const refH = bbox.screenshotHeight || screenshotModal.naturalHeight || 720;
+              if (bbox.x < 0 || bbox.y < 0 || bbox.x + bbox.width > refW + 8 || bbox.y + bbox.height > refH + 8) {
+                return null;
+              }
+              const leftPct = Math.max(0, Math.min(95, (bbox.x / refW) * 100));
+              const topPct = Math.max(0, Math.min(95, (bbox.y / refH) * 100));
+              const labelText = `${screenshotModal.finding.wcagId ? `WCAG ${screenshotModal.finding.wcagId}` : screenshotModal.finding.ruleId}`;
+              return (
+                <div
+                  role="img"
+                  aria-label={labelText}
+                  className="pointer-events-none absolute border-2 border-red-600 bg-transparent rounded-[2px] shadow-[0_0_0_1px_rgba(255,255,255,0.85)]"
+                  style={{
+                    left: `${leftPct}%`,
+                    top: `${topPct}%`,
+                    width: `${Math.max(2, Math.min(100, (bbox.width / refW) * 100))}%`,
+                    height: `${Math.max(2, Math.min(100, (bbox.height / refH) * 100))}%`,
+                  }}
+                >
+                  <span
+                    dir="ltr"
+                    className={`absolute ${topPct >= 4 ? 'bottom-full mb-1.5' : 'top-full mt-1.5'} ${leftPct > 75 ? 'right-0' : 'left-0'} whitespace-nowrap w-max bg-red-600 text-white text-[11px] font-semibold leading-tight px-2 py-0.5 rounded shadow-md`}
                   >
-                    <span
-                      dir="ltr"
-                      className={`absolute ${topPct >= 4 ? 'bottom-full mb-1.5' : 'top-full mt-1.5'} ${leftPct > 75 ? 'right-0' : 'left-0'} whitespace-nowrap w-max bg-red-600 text-white text-[11px] font-semibold leading-tight px-2 py-0.5 rounded shadow-md`}
-                    >
-                      {labelText}
-                    </span>
-                  </div>
-                );
-              })()}
-            </div>
+                    {labelText}
+                  </span>
+                </div>
+              );
+            })()}
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
     </PageContainer>
   );
 }

@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { CLIENT_PAGE_SIZE_OPTIONS } from '../hooks/useClientPagination';
@@ -22,6 +23,7 @@ export default function TablePagination({
   className = '',
 }: Props) {
   const { t } = useTranslation();
+  const pageSizeId = useId();
   const from = totalItems === 0 ? 0 : (page - 1) * pageSize + 1;
   const to = Math.min(page * pageSize, totalItems);
 
@@ -33,13 +35,15 @@ export default function TablePagination({
     <div
       className={`flex flex-col gap-3 border-t border-border bg-muted/20 px-4 py-3 text-sm sm:flex-row sm:flex-wrap sm:items-center sm:justify-between ${className}`}
     >
-      <p className="text-muted-foreground">
+      <p className="text-muted-foreground" role="status" aria-live="polite">
         {t('common.paginationRange', { from, to, total: totalItems })}
       </p>
       <div className="flex flex-wrap items-center gap-3">
-        <label className="flex items-center gap-2 text-muted-foreground">
+        <label htmlFor={pageSizeId} className="flex items-center gap-2 text-muted-foreground">
           <span>{t('common.paginationPageSize')}</span>
           <select
+            id={pageSizeId}
+            aria-label={t('common.paginationPageSize')}
             value={pageSize}
             onChange={(e) => {
               onPageSizeChange(Number(e.target.value));
