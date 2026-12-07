@@ -33,6 +33,31 @@ export interface AccessibleDescriptionResult {
 }
 
 /**
+ * Extracts subtree text while excluding descendants hidden with aria-hidden="true".
+ * Note: explicit aria-labelledby references bypass this when resolving referenced IDs directly.
+ */
+function extractVisibleSubtreeText(root: Element): string {
+  const parts: string[] = [];
+  const walk = (node: Node) => {
+    if (node.nodeType === 3) {
+      if (node.textContent) parts.push(node.textContent);
+      return;
+    }
+    if (node.nodeType !== 1) return;
+    const el = node as Element;
+    if (el !== root && el.getAttribute('aria-hidden') === 'true') {
+      return;
+    }
+    const children = el.childNodes;
+    for (let i = 0; i < children.length; i++) {
+      walk(children[i]);
+    }
+  };
+  walk(root);
+  return parts.join('').replace(/\s+/g, ' ').trim();
+}
+
+/**
  * Computes the accessible name of an HTML element.
  */
 export function computeAccessibleName(
@@ -185,7 +210,7 @@ export function computeAccessibleName(
   ].includes(tagName);
 
   if (isNaturallySubtreeNamed) {
-    const text = (element.textContent || '').replace(/\s+/g, ' ').trim();
+    const text = extractVisibleSubtreeText(element);
     if (text) {
       return { name: text, source: 'subtree' };
     }
@@ -198,7 +223,7 @@ export function computeAccessibleName(
   }
 
   // 6. Generic subtree text fallback for non-container text nodes
-  const genericText = (element.textContent || '').replace(/\s+/g, ' ').trim();
+  const genericText = extractVisibleSubtreeText(element);
   if (genericText && ['P', 'SPAN', 'LI', 'BLOCKQUOTE', 'CITE', 'TIME', 'LABEL', 'B', 'STRONG', 'EM', 'I'].includes(tagName)) {
     return { name: genericText, source: 'subtree' };
   }

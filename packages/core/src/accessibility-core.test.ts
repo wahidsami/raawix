@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  computeAccessibleName,
   isArabicText,
   normalizeArabicNumerals,
   normalizeMixedLanguageTokens,
@@ -41,4 +42,45 @@ test('isSensitiveFormField detects passwords, OTPs, PINs, IDs, cards, tokens, an
 
   assert.equal(isSensitiveFormField({ type: 'search', name: 'domain_search', label: 'Search scans' }), false);
   assert.equal(isSensitiveFormField({ type: 'text', name: 'entity_name', label: 'Entity Name' }), false);
+});
+
+test('computeAccessibleName excludes aria-hidden="true" descendants while preserving explicit aria-labelledby', () => {
+  const makeNode = (
+    nodeType: number,
+    tagName: string,
+    attrs: Record<string, string>,
+    textContent: string | null,
+    childNodes: any[]
+  ) => ({
+    nodeType,
+    tagName,
+    textContent,
+    childNodes,
+    getAttribute: (k: string) => (k in attrs ? attrs[k] : null),
+    hasAttribute: (k: string) => k in attrs,
+    closest: () => null,
+  });
+
+  const srSpan = makeNode(1, 'SPAN', { class: 'sr-only' }, null, [makeNode(3, '', {}, ' (1)', [])]);
+  const hiddenBadge = makeNode(1, 'SPAN', { 'aria-hidden': 'true' }, null, [makeNode(3, '', {}, '1', [])]);
+  const labelSpan = makeNode(1, 'SPAN', {}, null, [makeNode(3, '', {}, 'On-the-fly Scans', [])]);
+  const tabButton = makeNode(1, 'BUTTON', { role: 'tab' }, 'On-the-fly Scans (1)1', [
+    labelSpan,
+    srSpan,
+    hiddenBadge,
+  ]);
+
+  const refTarget = makeNode(1, 'SPAN', { id: 'ref-id', 'aria-hidden': 'true' }, 'Referenced Title', []);
+  const labelledBtn = makeNode(1, 'BUTTON', { 'aria-labelledby': 'ref-id' }, 'Ignored', []);
+
+  const mockDoc = {
+    getElementById: (id: string) => (id === 'ref-id' ? refTarget : null),
+    querySelector: () => null,
+  } as unknown as Document;
+
+  const tabResult = computeAccessibleName(tabButton as unknown as HTMLElement, mockDoc);
+  assert.equal(tabResult.name, 'On-the-fly Scans (1)');
+
+  const labelledResult = computeAccessibleName(labelledBtn as unknown as HTMLElement, mockDoc);
+  assert.equal(labelledResult.name, 'Referenced Title');
 });

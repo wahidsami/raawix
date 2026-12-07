@@ -10,7 +10,7 @@ import {
   type RawSseScanEvent,
 } from '../services/operational-events';
 import { AnnouncementCoordinator } from '../services/announcement-coordinator';
-import { dashboardSpeechService, type SpeechDeliveryState } from '../services/speech-service';
+import { dashboardSpeechService, type SpeakResult, type SpeechDeliveryState } from '../services/speech-service';
 import {
   DEFAULT_SPOKEN_FEEDBACK_PREFERENCES,
   getCachedUserPreferences,
@@ -75,7 +75,7 @@ export interface OperationalEventContextValue {
   previewSpeech: (
     customText?: string,
     overrideOptions?: { language?: 'auto' | 'en' | 'ar'; rate?: number }
-  ) => Promise<'delivered' | 'muted' | 'unavailable' | 'failed'>;
+  ) => Promise<SpeakResult>;
 }
 
 const OperationalEventContext = createContext<OperationalEventContextValue | null>(null);

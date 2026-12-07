@@ -2,6 +2,7 @@ import { API_URL, apiClient } from '../lib/api';
 import { prepareArabicTextForSpeech, sanitizeTextForSpeech } from '@raawi-x/core';
 
 export type SpeechDeliveryState = 'idle' | 'speaking' | 'muted' | 'unavailable' | 'failed';
+export type SpeakResult = 'delivered' | 'cancelled' | 'muted' | 'unavailable' | 'failed';
 
 export interface SpeakOptions {
   locale: 'en' | 'ar';
@@ -94,6 +95,7 @@ export class DashboardSpeechService {
   private activeAudio: HTMLAudioElement | null = null;
   private activeObjectUrl: string | null = null;
   private activeAbortController: AbortController | null = null;
+  private currentRequestId = 0;
   private listeners = new Set<(state: SpeechDeliveryState) => void>();
   private deps: Required<SpeechProviderDeps>;
 
@@ -144,6 +146,7 @@ export class DashboardSpeechService {
   }
 
   stop(): void {
+    this.currentRequestId++;
     if (this.activeAbortController) {
       this.activeAbortController.abort();
       this.activeAbortController = null;
@@ -178,7 +181,7 @@ export class DashboardSpeechService {
     }
   }
 
-  async speak(text: string, options: SpeakOptions): Promise<'delivered' | 'muted' | 'unavailable' | 'failed'> {
+  async speak(text: string, options: SpeakOptions): Promise<SpeakResult> {
     const trimmed = text.trim();
     if (!trimmed) return 'unavailable';
     if (this.muted) {
@@ -186,8 +189,9 @@ export class DashboardSpeechService {
       return 'muted';
     }
 
-    // Cancel any active speech to prevent overlapping playback
+    // Cancel any active speech to prevent overlapping playback and invalidate stale callbacks
     this.stop();
+    const requestId = ++this.currentRequestId;
 
     const safeText = sanitizeTextForSpeech(trimmed);
     const preparedText = options.locale === 'ar' ? prepareArabicTextForSpeech(safeText) : safeText;
@@ -196,33 +200,51 @@ export class DashboardSpeechService {
     if (synth && typeof synth.getVoices === 'function' && synth.getVoices().length === 0) {
       await waitForBrowserVoices(synth);
     }
+    if (requestId !== this.currentRequestId || this.muted) {
+      return this.muted ? 'muted' : 'cancelled';
+    }
     const browserVoice = hasVerifiedBrowserVoice(options.locale, synth);
 
     // For Arabic, prefer server-side Gemini TTS if browser lacks a verified Arabic voice;
     // if Gemini fails/unavailable, fall back ONLY to a verified browser voice.
     if (options.locale === 'ar' && !browserVoice) {
-      const cloudResult = await this.trySpeakViaGemini(preparedText, 'ar', rate);
-      if (cloudResult === 'delivered') {
-        return 'delivered';
+      const cloudResult = await this.trySpeakViaGemini(preparedText, 'ar', rate, requestId);
+      if (cloudResult === 'delivered' || cloudResult === 'cancelled') {
+        return cloudResult;
       }
-      this.setState(cloudResult === 'failed' ? 'failed' : 'unavailable');
+      if (requestId === this.currentRequestId) {
+        this.setState(cloudResult === 'failed' ? 'failed' : 'unavailable');
+      }
       return cloudResult;
     }
 
     if (browserVoice && synth) {
-      const browserResult = await this.trySpeakViaBrowser(preparedText, options.locale, rate, browserVoice, synth);
+      const browserResult = await this.trySpeakViaBrowser(
+        preparedText,
+        options.locale,
+        rate,
+        browserVoice,
+        synth,
+        requestId
+      );
       if (browserResult === 'delivered') {
         return 'delivered';
       }
+      // Do NOT fall back to Gemini TTS when browser speech was intentionally interrupted or cancelled
+      if (browserResult === 'cancelled' || requestId !== this.currentRequestId) {
+        return 'cancelled';
+      }
     }
 
-    // If browser speech was unavailable or failed, try Gemini cloud TTS if authenticated
-    const cloudFallback = await this.trySpeakViaGemini(preparedText, options.locale, rate);
-    if (cloudFallback === 'delivered') {
-      return 'delivered';
+    // Only fall back to Gemini cloud TTS when browser speech is unavailable or genuinely failed
+    const cloudFallback = await this.trySpeakViaGemini(preparedText, options.locale, rate, requestId);
+    if (cloudFallback === 'delivered' || cloudFallback === 'cancelled') {
+      return cloudFallback;
     }
 
-    this.setState(cloudFallback === 'failed' ? 'failed' : 'unavailable');
+    if (requestId === this.currentRequestId) {
+      this.setState(cloudFallback === 'failed' ? 'failed' : 'unavailable');
+    }
     return cloudFallback;
   }
 
@@ -231,9 +253,17 @@ export class DashboardSpeechService {
     locale: 'en' | 'ar',
     rate: number,
     voice: SpeechSynthesisVoice,
-    synth: SpeechSynthesis
-  ): Promise<'delivered' | 'failed'> {
+    synth: SpeechSynthesis,
+    requestId: number
+  ): Promise<'delivered' | 'cancelled' | 'failed'> {
     return new Promise((resolve) => {
+      let settled = false;
+      const finish = (outcome: 'delivered' | 'cancelled' | 'failed') => {
+        if (settled) return;
+        settled = true;
+        resolve(outcome);
+      };
+
       try {
         const utterance = this.deps.createUtterance(text);
         utterance.lang = locale === 'ar' ? 'ar-SA' : 'en-US';
@@ -241,19 +271,42 @@ export class DashboardSpeechService {
         utterance.rate = rate;
 
         utterance.onend = () => {
+          if (requestId !== this.currentRequestId) {
+            finish('cancelled');
+            return;
+          }
           if (!this.muted) this.setState('idle');
-          resolve('delivered');
+          finish('delivered');
         };
-        utterance.onerror = () => {
-          if (!this.muted) this.setState('failed');
-          resolve('failed');
+        utterance.onerror = (event) => {
+          const errCode = ((event as { error?: string } | undefined)?.error || '').toLowerCase();
+          const isCancelled =
+            requestId !== this.currentRequestId ||
+            this.muted ||
+            errCode === 'interrupted' ||
+            errCode === 'canceled';
+
+          if (isCancelled) {
+            if (requestId === this.currentRequestId && !this.muted) {
+              this.setState('idle');
+            }
+            finish('cancelled');
+            return;
+          }
+
+          if (requestId === this.currentRequestId && !this.muted) {
+            this.setState('failed');
+          }
+          finish('failed');
         };
 
         this.setState('speaking');
         synth.speak(utterance);
       } catch {
-        this.setState('failed');
-        resolve('failed');
+        if (requestId === this.currentRequestId && !this.muted) {
+          this.setState('failed');
+        }
+        finish(requestId !== this.currentRequestId ? 'cancelled' : 'failed');
       }
     });
   }
@@ -261,8 +314,10 @@ export class DashboardSpeechService {
   private async trySpeakViaGemini(
     text: string,
     locale: 'en' | 'ar',
-    rate: number
-  ): Promise<'delivered' | 'unavailable' | 'failed'> {
+    rate: number,
+    requestId: number
+  ): Promise<'delivered' | 'cancelled' | 'unavailable' | 'failed'> {
+    if (requestId !== this.currentRequestId) return 'cancelled';
     const token = this.deps.getToken();
     if (!token) return 'unavailable';
 
@@ -282,13 +337,17 @@ export class DashboardSpeechService {
       });
       clearTimeout(timeoutHandle);
 
+      if (requestId !== this.currentRequestId || controller.signal.aborted) {
+        return 'cancelled';
+      }
+
       if (!res.ok) {
         return res.status === 503 ? 'unavailable' : 'failed';
       }
 
       const blob = await res.blob();
-      if (this.muted || controller.signal.aborted) {
-        return 'unavailable';
+      if (this.muted || controller.signal.aborted || requestId !== this.currentRequestId) {
+        return 'cancelled';
       }
 
       const objectUrl = this.deps.createObjectUrl(blob);
@@ -301,26 +360,41 @@ export class DashboardSpeechService {
         // Ignore unsupported playbackRate assignment in mock environments
       }
 
-      return await new Promise<'delivered' | 'failed'>((resolve) => {
+      return await new Promise<'delivered' | 'cancelled' | 'failed'>((resolve) => {
         audio.onended = () => {
           this.cleanupAudioOnly();
+          if (requestId !== this.currentRequestId) {
+            resolve('cancelled');
+            return;
+          }
           if (!this.muted) this.setState('idle');
           resolve('delivered');
         };
         audio.onerror = () => {
           this.cleanupAudioOnly();
-          if (!this.muted) this.setState('failed');
+          if (requestId !== this.currentRequestId || this.muted) {
+            resolve('cancelled');
+            return;
+          }
+          this.setState('failed');
           resolve('failed');
         };
         this.setState('speaking');
         void audio.play().catch(() => {
           this.cleanupAudioOnly();
-          if (!this.muted) this.setState('failed');
+          if (requestId !== this.currentRequestId || this.muted) {
+            resolve('cancelled');
+            return;
+          }
+          this.setState('failed');
           resolve('failed');
         });
       });
     } catch {
       clearTimeout(timeoutHandle);
+      if (requestId !== this.currentRequestId || controller.signal.aborted) {
+        return 'cancelled';
+      }
       return 'failed';
     } finally {
       if (this.activeAbortController === controller) {
