@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { apiClient } from '../lib/api';
 import { useLanguage } from '../hooks/useLanguage';
+import { useOptionalOperationalEvents } from '../context/OperationalEventContext';
 import { PageContainer } from './ui/PageContainer';
 import { PageHeader } from './ui/PageHeader';
 import { SectionHeader } from './ui/SectionHeader';
@@ -249,6 +250,8 @@ export function ScanExecutionWorkspace({
   const { isRTL, language } = useLanguage();
   const locale = language === 'ar' ? 'ar' : 'en';
   const navigate = useNavigate();
+  const operationalEvents = useOptionalOperationalEvents();
+  const centralStream = operationalEvents?.streamByScanId[scanDetail.scanId];
 
   const status = (scanDetail.status || 'queued').toLowerCase();
   const isActive = ['queued', 'discovering', 'running', 'paused'].includes(status);
@@ -258,13 +261,23 @@ export function ScanExecutionWorkspace({
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [canceling, setCanceling] = useState(false);
 
-  // Real SSE state & raw events
-  const [sseState, setSseState] = useState<'connecting' | 'connected' | 'reconnecting' | 'idle'>(
+  // Real SSE state & raw events (falls back to local state only when rendered outside OperationalEventProvider)
+  const [localSseState, setLocalSseState] = useState<'connecting' | 'connected' | 'reconnecting' | 'idle'>(
     isActive ? 'connecting' : 'idle'
   );
-  const [rawEvents, setRawEvents] = useState<RawScanEventInput[]>([]);
-  const [sseError, setSseError] = useState<string | null>(null);
-  const [liveProgress, setLiveProgress] = useState<ScanProgressSnapshot | null>(scanDetail.progress ?? null);
+  const [localRawEvents, setLocalRawEvents] = useState<RawScanEventInput[]>([]);
+  const [localSseError, setLocalSseError] = useState<string | null>(null);
+  const [localLiveProgress, setLocalLiveProgress] = useState<ScanProgressSnapshot | null>(scanDetail.progress ?? null);
+
+  const sseState = centralStream ? centralStream.sseState : localSseState;
+  const rawEvents = centralStream ? (centralStream.rawEvents as RawScanEventInput[]) : localRawEvents;
+  const sseError = centralStream ? centralStream.sseError : localSseError;
+  const liveProgress = centralStream?.liveProgress ?? localLiveProgress;
+  const setLiveProgress = setLocalLiveProgress;
+  const setSseState = setLocalSseState;
+  const setRawEvents = setLocalRawEvents;
+  const setSseError = setLocalSseError;
+  const lastCentralEventCountRef = useRef(0);
   const [politeAnnouncement, setPoliteAnnouncement] = useState('');
   const [urgentAnnouncement, setUrgentAnnouncement] = useState('');
   const lastAnnouncedRef = useRef<{ scanId: string; status: string; phase: string } | null>(null);
@@ -343,8 +356,30 @@ export function ScanExecutionWorkspace({
     return () => window.clearInterval(timer);
   }, [isActive]);
 
-  // Subscribe to existing SSE /api/scans/:scanId/events stream when active
+  // Trigger detail refresh when centralized stream delivers page/terminal events
   useEffect(() => {
+    if (!centralStream) return;
+    const events = centralStream.rawEvents;
+    if (events.length <= lastCentralEventCountRef.current) {
+      lastCentralEventCountRef.current = events.length;
+      return;
+    }
+    const newEvents = events.slice(lastCentralEventCountRef.current);
+    lastCentralEventCountRef.current = events.length;
+    if (
+      newEvents.some((ev) =>
+        ['error', 'page_done', 'screenshot_ready', 'scan_done', 'scan_canceled', 'manual_checkpoint'].includes(ev.type)
+      )
+    ) {
+      void onRefreshDetail();
+    }
+  }, [centralStream, onRefreshDetail]);
+
+  // Subscribe to existing SSE /api/scans/:scanId/events stream ONLY if outside OperationalEventProvider
+  useEffect(() => {
+    if (operationalEvents) {
+      return;
+    }
     if (!isActive || !scanDetail.scanId) {
       setSseState('idle');
       return;
@@ -406,7 +441,7 @@ export function ScanExecutionWorkspace({
     return () => {
       es?.close();
     };
-  }, [isActive, scanDetail.scanId]);
+  }, [isActive, scanDetail.scanId, operationalEvents]);
 
   // Derive discovery tree and counters strictly from real SSE events + persisted pages
   const pageTree = useMemo(

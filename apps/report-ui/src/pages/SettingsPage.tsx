@@ -4,6 +4,7 @@ import { useLanguage } from '../hooks/useLanguage';
 import { useAuth } from '../hooks/useAuth';
 import { Globe, ScanSearch, AlertCircle, Volume2, ShieldAlert, Play } from 'lucide-react';
 import { apiClient } from '../lib/api';
+import SpokenFeedbackSettingsSection from '../components/settings/SpokenFeedbackSettingsSection';
 
 const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:3001').replace(/\/+$/, '');
 
@@ -97,6 +98,9 @@ export default function SettingsPage() {
       const updated = await apiClient.put<any>('/api/settings', payload);
       if (updated?.ttsStatus) {
         setTtsStatus(updated.ttsStatus);
+      }
+      if (settings.language !== language) {
+        changeLanguage(settings.language as 'en' | 'ar');
       }
 
       setSaveMessage({ type: 'success', text: t('settings.saveSuccess') || 'Settings saved successfully!' });
@@ -441,6 +445,9 @@ export default function SettingsPage() {
           </div>
         </div>
 
+        {/* Accessibility & Spoken Feedback (Per-User Preferences) */}
+        <SpokenFeedbackSettingsSection />
+
         {/* Language Settings */}
         <div className="bg-card border border-border rounded-lg p-6">
           <div className="flex items-center gap-3 mb-4">
@@ -456,7 +463,6 @@ export default function SettingsPage() {
                 onChange={(e) => {
                   const newLang = e.target.value as 'en' | 'ar';
                   setSettings({ ...settings, language: newLang });
-                  changeLanguage(newLang);
                 }}
                 className="w-full px-3 py-2 border border-input rounded-md bg-background"
               >

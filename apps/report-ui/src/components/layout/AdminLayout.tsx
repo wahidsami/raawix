@@ -6,6 +6,7 @@ import { getRouteTitle } from '../../utils/route-titles';
 import Header from './Header';
 import Sidebar from './Sidebar';
 import ErrorBoundary from '../ErrorBoundary';
+import { OperationalEventProvider } from '../../context/OperationalEventContext';
 
 const SIDEBAR_STORAGE_KEY = 'raawix_sidebar_collapsed';
 
@@ -68,6 +69,7 @@ export default function AdminLayout() {
   }, [location.pathname]);
 
   return (
+    <OperationalEventProvider>
     <div className="min-h-screen bg-background flex overflow-x-hidden">
       <a
         href="#main-content"
@@ -108,5 +110,6 @@ export default function AdminLayout() {
         </main>
       </div>
     </div>
+    </OperationalEventProvider>
   );
 }

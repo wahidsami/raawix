@@ -12,7 +12,8 @@ import {
   DropdownMenuHeader,
   DropdownMenuSeparator,
 } from '../ui/dropdown-menu';
-import { User, Settings, LogOut, Menu, Search, Shield } from 'lucide-react';
+import { User, Settings, LogOut, Menu, Search, Shield, Volume2, VolumeX } from 'lucide-react';
+import { useOptionalOperationalEvents } from '../../context/OperationalEventContext';
 
 interface HeaderProps {
   onOpenMobileMenu: () => void;
@@ -25,6 +26,7 @@ export default function Header({ onOpenMobileMenu, mobileMenuOpen }: HeaderProps
   const { isRTL, language } = useLanguage();
   const location = useLocation();
   const navigate = useNavigate();
+  const operationalEvents = useOptionalOperationalEvents();
   const [searchTerm, setSearchTerm] = useState('');
 
   // Get section title from route
@@ -107,6 +109,31 @@ export default function Header({ onOpenMobileMenu, mobileMenuOpen }: HeaderProps
           </div>
 
           <ThemeToggle />
+
+          {operationalEvents && operationalEvents.preferences.enabled && (
+            <button
+              type="button"
+              onClick={operationalEvents.toggleMute}
+              aria-pressed={operationalEvents.muted}
+              aria-label={
+                operationalEvents.muted
+                  ? isRTL
+                    ? 'إلغاء كتم الإشعارات الصوتية'
+                    : 'Unmute spoken operational feedback'
+                  : isRTL
+                    ? 'كتم الإشعارات الصوتية'
+                    : 'Mute spoken operational feedback'
+              }
+              title={operationalEvents.muted ? t('settings.spokenUnmuteBtn') : t('settings.spokenMuteBtn')}
+              className="p-2 rounded-md border border-border bg-background hover:bg-muted text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {operationalEvents.muted ? (
+                <VolumeX className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
+              ) : (
+                <Volume2 className="w-4 h-4 text-primary" aria-hidden="true" />
+              )}
+            </button>
+          )}
 
           <LanguageSwitcher />
 

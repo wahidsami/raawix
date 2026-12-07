@@ -1,4 +1,7 @@
 // API client for dashboard
+import { operationalEventBus, type NormalizedOperationalEventType } from '../services/operational-events';
+import { clearUserPreferencesCache } from '../services/user-preferences';
+
 export const API_URL =
   (import.meta as { env?: { VITE_API_URL?: string } }).env?.VITE_API_URL ||
   'http://localhost:3001';
@@ -166,13 +169,85 @@ class ApiClient {
 
     if (!response.ok) {
       const error = await response.json().catch(() => ({ error: 'Unknown error' }));
+      if (response.status === 401 && token && !endpoint.startsWith('/api/auth/login')) {
+        operationalEventBus.emit({
+          id: `auth.expired:${Date.now()}`,
+          type: 'auth.expired',
+          operationId: 'auth',
+          source: 'api',
+          timestamp: new Date().toISOString(),
+          priority: 1,
+          messageKey: 'op.auth.expired',
+          params: {},
+          summarizable: false,
+          requiresIntervention: true,
+        });
+      } else if (response.status === 403) {
+        operationalEventBus.emit({
+          id: `permission.denied:${endpoint}:${Date.now()}`,
+          type: 'permission.denied',
+          operationId: endpoint,
+          source: 'api',
+          timestamp: new Date().toISOString(),
+          priority: 1,
+          messageKey: 'op.permission.denied',
+          params: {},
+          summarizable: false,
+          requiresIntervention: false,
+        });
+      } else if (response.status === 422) {
+        operationalEventBus.emit({
+          id: `validation.failed:${endpoint}:${Date.now()}`,
+          type: 'validation.failed',
+          operationId: endpoint,
+          source: 'api',
+          timestamp: new Date().toISOString(),
+          priority: 1,
+          messageKey: 'op.validation.failed',
+          params: {},
+          summarizable: false,
+          requiresIntervention: false,
+        });
+      }
       throw new Error(error.error || `HTTP ${response.status}`);
     }
 
     if (response.status === 204) {
       return undefined as T;
     }
-    return response.json();
+    const json = await response.json();
+    if (
+      (options.method || 'GET').toUpperCase() === 'POST' &&
+      endpoint === '/api/scan' &&
+      json &&
+      typeof json === 'object' &&
+      'scanId' in json &&
+      typeof (json as { scanId?: unknown }).scanId === 'string'
+    ) {
+      const createdScanId = (json as { scanId: string }).scanId;
+      let scanLabel = createdScanId;
+      try {
+        const parsedBody = typeof options.body === 'string' ? JSON.parse(options.body) : null;
+        if (parsedBody?.seedUrl || parsedBody?.url) {
+          scanLabel = String(parsedBody.seedUrl || parsedBody.url);
+        }
+      } catch {
+        // Fallback to scanId
+      }
+      operationalEventBus.emit({
+        id: `${createdScanId}:scan.started:created`,
+        type: 'scan.started',
+        operationId: createdScanId,
+        source: 'api',
+        timestamp: new Date().toISOString(),
+        priority: 4,
+        messageKey: 'op.scan.started',
+        params: { scanId: createdScanId, scanLabel, phase: 'queued' },
+        summarizable: false,
+        requiresIntervention: false,
+      });
+    }
+    return json;
   }
 
   async login(email: string, password: string): Promise<LoginResponse> {
@@ -190,6 +265,12 @@ class ApiClient {
 
   logout() {
     this.setToken(null);
+    clearUserPreferencesCache();
+    try {
+      sessionStorage.removeItem('raawix_op_recon_v1');
+    } catch {
+      // Ignore storage errors
+    }
   }
 
   // User management (admin only)
@@ -345,55 +426,97 @@ class ApiClient {
     });
   }
 
+  private emitExportLifecycle(
+    type: Extract<NormalizedOperationalEventType, 'export.started' | 'export.completed' | 'export.failed'>,
+    operationId: string,
+    fileType: 'executive_pdf' | 'technical_pdf' | 'excel' | 'csv',
+    scanLabel?: string
+  ) {
+    operationalEventBus.emit({
+      id: `${operationId}:${type}:${fileType}:${Date.now()}`,
+      type,
+      operationId,
+      source: 'export',
+      timestamp: new Date().toISOString(),
+      priority: type === 'export.failed' ? 1 : type === 'export.completed' ? 2 : 4,
+      messageKey: `op.${type}`,
+      params: {
+        scanId: operationId,
+        scanLabel: scanLabel || operationId,
+        fileType,
+      },
+      summarizable: false,
+      requiresIntervention: false,
+      terminalState: type === 'export.completed' ? 'completed' : type === 'export.failed' ? 'failed' : undefined,
+    });
+  }
+
   async exportPDF(
     scanId: string,
     locale: 'en' | 'ar' = 'en',
     profile: 'executive' | 'technical' = 'technical'
   ): Promise<Blob> {
-    const token = this.getToken();
-    const headers: HeadersInit = {
-      'Content-Type': 'application/json',
-    };
+    const fileType = profile === 'executive' ? 'executive_pdf' : 'technical_pdf';
+    this.emitExportLifecycle('export.started', scanId, fileType);
+    try {
+      const token = this.getToken();
+      const headers: HeadersInit = {
+        'Content-Type': 'application/json',
+      };
 
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+
+      const response = await fetch(`${API_URL}/api/reports/export`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ scanId, format: 'pdf', locale, includeScreenshots: true, profile }),
+      });
+
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({ error: 'Unknown error' }));
+        throw new Error(error.error || `HTTP ${response.status}`);
+      }
+
+      const blob = await response.blob();
+      this.emitExportLifecycle('export.completed', scanId, fileType);
+      return blob;
+    } catch (err) {
+      this.emitExportLifecycle('export.failed', scanId, fileType);
+      throw err;
     }
-
-    const response = await fetch(`${API_URL}/api/reports/export`, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ scanId, format: 'pdf', locale, includeScreenshots: true, profile }),
-    });
-
-    if (!response.ok) {
-      const error = await response.json().catch(() => ({ error: 'Unknown error' }));
-      throw new Error(error.error || `HTTP ${response.status}`);
-    }
-
-    return response.blob();
   }
 
   async exportExcel(scanId: string, locale: 'en' | 'ar' = 'en'): Promise<Blob> {
-    const token = this.getToken();
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json'
-    };
+    this.emitExportLifecycle('export.started', scanId, 'excel');
+    try {
+      const token = this.getToken();
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json'
+      };
 
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+
+      const response = await fetch(`${API_URL}/api/scans/${scanId}/export/excel?locale=${locale}`, {
+        method: 'POST',
+        headers,
+      });
+
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({ error: 'Unknown error' }));
+        throw new Error(error.error || `HTTP ${response.status}`);
+      }
+
+      const blob = await response.blob();
+      this.emitExportLifecycle('export.completed', scanId, 'excel');
+      return blob;
+    } catch (err) {
+      this.emitExportLifecycle('export.failed', scanId, 'excel');
+      throw err;
     }
-
-    const response = await fetch(`${API_URL}/api/scans/${scanId}/export/excel?locale=${locale}`, {
-      method: 'POST',
-      headers,
-    });
-
-    if (!response.ok) {
-      const error = await response.json().catch(() => ({ error: 'Unknown error' }));
-      throw new Error(error.error || `HTTP ${response.status}`);
-    }
-
-    return response.blob();
   }
 
   async getComplianceScores(level: 'scan' | 'property' | 'entity', id: string): Promise<any> {
@@ -520,20 +643,28 @@ class ApiClient {
   }
 
   async downloadOrganizationRankingsCsv(filters: Record<string, string | number | undefined>): Promise<Blob> {
-    const qs = new URLSearchParams();
-    Object.entries(filters).forEach(([k, v]) => {
-      if (v !== undefined && v !== '' && v !== 'all') {
-        qs.set(k, String(v));
+    this.emitExportLifecycle('export.started', 'org-rankings', 'csv', 'Organization Rankings');
+    try {
+      const qs = new URLSearchParams();
+      Object.entries(filters).forEach(([k, v]) => {
+        if (v !== undefined && v !== '' && v !== 'all') {
+          qs.set(k, String(v));
+        }
+      });
+      const token = this.getToken();
+      const res = await fetch(`${API_URL}/api/analytics/export/organizations.csv?${qs.toString()}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
       }
-    });
-    const token = this.getToken();
-    const res = await fetch(`${API_URL}/api/analytics/export/organizations.csv?${qs.toString()}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      this.emitExportLifecycle('export.completed', 'org-rankings', 'csv', 'Organization Rankings');
+      return blob;
+    } catch (err) {
+      this.emitExportLifecycle('export.failed', 'org-rankings', 'csv', 'Organization Rankings');
+      throw err;
     }
-    return res.blob();
   }
 
   async getWidgetAnalytics(): Promise<{
@@ -1039,16 +1170,25 @@ class ApiClient {
   }
 
   async downloadPublicAssessmentReport(id: string, format: 'pdf' | 'excel'): Promise<Blob> {
-    const token = this.getToken();
-    const response = await fetch(`${API_URL}/api/admin/public-assessments/${id}/reports/${format}`, {
-      method: 'GET',
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
-    if (!response.ok) {
-      const err = await response.json().catch(() => ({ error: response.statusText }));
-      throw new Error(err.error || 'Failed to download report');
+    const fileType = format === 'excel' ? 'excel' : 'executive_pdf';
+    this.emitExportLifecycle('export.started', id, fileType);
+    try {
+      const token = this.getToken();
+      const response = await fetch(`${API_URL}/api/admin/public-assessments/${id}/reports/${format}`, {
+        method: 'GET',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!response.ok) {
+        const err = await response.json().catch(() => ({ error: response.statusText }));
+        throw new Error(err.error || 'Failed to download report');
+      }
+      const blob = await response.blob();
+      this.emitExportLifecycle('export.completed', id, fileType);
+      return blob;
+    } catch (err) {
+      this.emitExportLifecycle('export.failed', id, fileType);
+      throw err;
     }
-    return response.blob();
   }
 
   async retryPublicAssessmentReports(id: string): Promise<{ ok: boolean; pdfReady: boolean; excelReady: boolean }> {
