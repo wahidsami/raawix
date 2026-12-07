@@ -1,16 +1,33 @@
-import { useState, useRef, useEffect } from 'react';
-import { useLanguage } from '../../hooks/useLanguage';
+import { useState, useRef, useEffect, useId, createContext, useContext } from 'react';
+
+interface DropdownMenuContextValue {
+  closeMenu: (restoreFocus?: boolean) => void;
+}
+
+const DropdownMenuContext = createContext<DropdownMenuContextValue>({
+  closeMenu: () => {},
+});
 
 interface DropdownMenuProps {
   trigger: React.ReactNode;
+  triggerLabel?: string;
   children: React.ReactNode;
   align?: 'left' | 'right';
 }
 
-export function DropdownMenu({ trigger, children, align = 'right' }: DropdownMenuProps) {
+export function DropdownMenu({ trigger, triggerLabel, children, align = 'right' }: DropdownMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const { isRTL } = useLanguage();
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+
+  const closeMenu = (restoreFocus = false) => {
+    setIsOpen(false);
+    if (restoreFocus) {
+      window.setTimeout(() => triggerRef.current?.focus(), 0);
+    }
+  };
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -26,41 +43,88 @@ export function DropdownMenu({ trigger, children, align = 'right' }: DropdownMen
   }, [isOpen]);
 
   useEffect(() => {
-    function handleEscape(event: KeyboardEvent) {
+    if (!isOpen) return;
+
+    const focusTimer = window.setTimeout(() => {
+      const items = menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not([disabled])');
+      if (items && items.length > 0) {
+        items[0].focus();
+      }
+    }, 0);
+
+    function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
-        setIsOpen(false);
+        event.preventDefault();
+        closeMenu(true);
+        return;
+      }
+
+      if (!menuRef.current) return;
+      const items = Array.from(
+        menuRef.current.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not([disabled])')
+      );
+      if (items.length === 0) return;
+
+      const currentIdx = items.indexOf(document.activeElement as HTMLButtonElement);
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        items[(currentIdx + 1) % items.length].focus();
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        items[(currentIdx - 1 + items.length) % items.length].focus();
+      } else if (event.key === 'Home') {
+        event.preventDefault();
+        items[0].focus();
+      } else if (event.key === 'End') {
+        event.preventDefault();
+        items[items.length - 1].focus();
       }
     }
 
-    if (isOpen) {
-      document.addEventListener('keydown', handleEscape);
-      return () => document.removeEventListener('keydown', handleEscape);
-    }
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.clearTimeout(focusTimer);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, [isOpen]);
 
-  const alignment = isRTL ? (align === 'right' ? 'left' : 'right') : align;
+  const handleTriggerKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      setIsOpen(true);
+    }
+  };
 
   return (
-    <div className="relative" ref={dropdownRef}>
-      <button
-        onClick={() => setIsOpen(!isOpen)}
-        className="focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded-md"
-        aria-expanded={isOpen}
-        aria-haspopup="true"
-      >
-        {trigger}
-      </button>
-      {isOpen && (
-        <div
-          className={`absolute z-50 mt-2 w-56 rounded-md bg-card border border-border shadow-md ${
-            alignment === 'right' ? 'right-0' : 'left-0'
-          }`}
-          role="menu"
+    <DropdownMenuContext.Provider value={{ closeMenu }}>
+      <div className="relative" ref={dropdownRef}>
+        <button
+          ref={triggerRef}
+          type="button"
+          onClick={() => setIsOpen((prev) => !prev)}
+          onKeyDown={handleTriggerKeyDown}
+          className="focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded-md"
+          aria-label={triggerLabel}
+          aria-expanded={isOpen}
+          aria-haspopup="menu"
+          aria-controls={isOpen ? menuId : undefined}
         >
-          {children}
-        </div>
-      )}
-    </div>
+          {trigger}
+        </button>
+        {isOpen && (
+          <div
+            id={menuId}
+            ref={menuRef}
+            className={`absolute z-50 mt-2 w-56 rounded-md bg-card border border-border shadow-md ${
+              align === 'right' ? 'end-0' : 'start-0'
+            }`}
+            role="menu"
+          >
+            {children}
+          </div>
+        )}
+      </div>
+    </DropdownMenuContext.Provider>
   );
 }
 
@@ -72,18 +136,17 @@ interface DropdownMenuItemProps {
 }
 
 export function DropdownMenuItem({ children, onClick, className = '', disabled }: DropdownMenuItemProps) {
+  const { closeMenu } = useContext(DropdownMenuContext);
+
   return (
     <button
+      type="button"
       disabled={disabled}
       onClick={() => {
         onClick?.();
-      // Close dropdown after click
-        setTimeout(() => {
-          const event = new MouseEvent('mousedown', { bubbles: true });
-          document.dispatchEvent(event);
-        }, 0);
+        closeMenu(true);
       }}
-      className={`w-full text-left px-4 py-2 text-sm text-foreground hover:bg-muted transition-colors first:rounded-t-md last:rounded-b-md ${className}`}
+      className={`w-full text-start px-4 py-2 text-sm text-foreground hover:bg-muted focus-visible:bg-muted focus-visible:outline-none transition-colors first:rounded-t-md last:rounded-b-md ${className}`}
       role="menuitem"
     >
       {children}

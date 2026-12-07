@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { apiClient } from '../lib/api';
@@ -57,6 +57,9 @@ export default function ScansPage() {
   const [scans, setScans] = useState<Scan[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
+  const [submittingScan, setSubmittingScan] = useState(false);
+  const modalSeedUrlRef = useRef<HTMLInputElement>(null);
 
   const [filters, setFilters] = useState({
     status: searchParams.get('status') || '',
@@ -163,9 +166,27 @@ export default function ScansPage() {
 
   const handleStartScan = async (e: React.FormEvent) => {
     e.preventDefault();
+    setModalError(null);
+
+    const trimmedUrl = scanFormData.seedUrl.trim();
+    let validUrl = false;
     try {
+      const parsed = new URL(trimmedUrl);
+      validUrl = parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    } catch {
+      validUrl = false;
+    }
+
+    if (!validUrl) {
+      setModalError(t('newScanWizard.launchError') || 'Please enter a valid http:// or https:// URL.');
+      modalSeedUrlRef.current?.focus();
+      return;
+    }
+
+    try {
+      setSubmittingScan(true);
       await apiClient.startScan({
-        seedUrl: scanFormData.seedUrl,
+        seedUrl: trimmedUrl,
         maxPages: scanFormData.maxPages,
         maxDepth: scanFormData.maxDepth,
         scanPipeline: {
@@ -177,6 +198,7 @@ export default function ScansPage() {
         },
       });
       setShowStartScanModal(false);
+      setModalError(null);
       setScanFormData({
         entityId: '',
         propertyId: '',
@@ -184,9 +206,14 @@ export default function ScansPage() {
         maxPages: 25,
         maxDepth: 2,
       });
+      showToast(t('newScanWizard.launchSuccess') || 'Scan started', 'success');
       fetchScans();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to start scan');
+      const msg = err instanceof Error ? err.message : 'Failed to start scan';
+      setModalError(msg);
+      showToast(msg, 'error');
+    } finally {
+      setSubmittingScan(false);
     }
   };
 
@@ -491,122 +518,150 @@ export default function ScansPage() {
       {/* Start Scan Modal using shared Modal primitive */}
       <Modal
         open={showStartScanModal}
-        onClose={() => setShowStartScanModal(false)}
+        onClose={() => {
+          setShowStartScanModal(false);
+          setModalError(null);
+        }}
         title={t('dashboard.newScan')}
         size="md"
       >
-        <form id="start-scan-modal-form" onSubmit={handleStartScan} className="space-y-4">
-          <div>
-            <label htmlFor="start-scan-entity" className="block text-sm font-medium mb-1">
-              {t('entities.title')} ({t('common.optional')})
-            </label>
-            <select
-              id="start-scan-entity"
-              value={scanFormData.entityId}
-              onChange={(e) => {
-                setScanFormData({ ...scanFormData, entityId: e.target.value, propertyId: '' });
-              }}
-              className="w-full px-3 py-2 border border-input rounded-md bg-background"
+        <form id="start-scan-modal-form" onSubmit={handleStartScan} noValidate className="space-y-4">
+          {modalError && (
+            <div
+              id="start-scan-modal-error"
+              role="alert"
+              className="p-3 rounded-md border border-status-danger-border bg-status-danger-bg text-status-danger-fg text-sm"
             >
-              <option value="">{t('common.select') || 'Select entity...'}</option>
-              {availableEntities.map((entity) => (
-                <option key={entity.id} value={entity.id}>
-                  {entity.nameEn}
-                </option>
-              ))}
-            </select>
-          </div>
+              {modalError}
+            </div>
+          )}
 
-          {scanFormData.entityId && availableProperties.length > 0 && (
+          <fieldset className="space-y-4">
+            <legend className="sr-only">{t('dashboard.newScan')}</legend>
             <div>
-              <label htmlFor="start-scan-property" className="block text-sm font-medium mb-1">
-                {t('entities.properties')} ({t('common.optional')})
+              <label htmlFor="start-scan-entity" className="block text-sm font-medium mb-1">
+                {t('entities.title')} ({t('common.optional')})
               </label>
               <select
-                id="start-scan-property"
-                value={scanFormData.propertyId}
+                id="start-scan-entity"
+                value={scanFormData.entityId}
                 onChange={(e) => {
-                  const selectedProp = availableProperties.find((p) => p.id === e.target.value);
-                  setScanFormData({
-                    ...scanFormData,
-                    propertyId: e.target.value,
-                    seedUrl: selectedProp ? `https://${selectedProp.domain}` : scanFormData.seedUrl,
-                  });
+                  setScanFormData({ ...scanFormData, entityId: e.target.value, propertyId: '' });
                 }}
                 className="w-full px-3 py-2 border border-input rounded-md bg-background"
               >
-                <option value="">{t('common.select') || 'Select property...'}</option>
-                {availableProperties.map((prop) => (
-                  <option key={prop.id} value={prop.id}>
-                    {prop.displayNameEn || prop.domain}
+                <option value="">{t('common.select') || 'Select entity...'}</option>
+                {availableEntities.map((entity) => (
+                  <option key={entity.id} value={entity.id}>
+                    {entity.nameEn}
                   </option>
                 ))}
               </select>
             </div>
-          )}
 
-          <div>
-            <label htmlFor="start-scan-seed-url" className="block text-sm font-medium mb-1">
-              Seed URL *
-            </label>
-            <input
-              id="start-scan-seed-url"
-              type="url"
-              required
-              value={scanFormData.seedUrl}
-              onChange={(e) => setScanFormData({ ...scanFormData, seedUrl: e.target.value })}
-              placeholder="https://example.com"
-              className="w-full px-3 py-2 border border-input rounded-md bg-background"
-              dir="ltr"
-            />
-          </div>
+            {scanFormData.entityId && availableProperties.length > 0 && (
+              <div>
+                <label htmlFor="start-scan-property" className="block text-sm font-medium mb-1">
+                  {t('entities.properties')} ({t('common.optional')})
+                </label>
+                <select
+                  id="start-scan-property"
+                  value={scanFormData.propertyId}
+                  onChange={(e) => {
+                    const selectedProp = availableProperties.find((p) => p.id === e.target.value);
+                    setScanFormData({
+                      ...scanFormData,
+                      propertyId: e.target.value,
+                      seedUrl: selectedProp ? `https://${selectedProp.domain}` : scanFormData.seedUrl,
+                    });
+                  }}
+                  className="w-full px-3 py-2 border border-input rounded-md bg-background"
+                >
+                  <option value="">{t('common.select') || 'Select property...'}</option>
+                  {availableProperties.map((prop) => (
+                    <option key={prop.id} value={prop.id}>
+                      {prop.displayNameEn || prop.domain}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
-          <div className="grid grid-cols-2 gap-4">
             <div>
-              <label htmlFor="start-scan-max-pages" className="block text-sm font-medium mb-1">
-                Max Pages
+              <label htmlFor="start-scan-seed-url" className="block text-sm font-medium mb-1">
+                Seed URL *
               </label>
               <input
-                id="start-scan-max-pages"
-                type="number"
-                min="1"
-                max="100"
-                value={scanFormData.maxPages}
-                onChange={(e) =>
-                  setScanFormData({ ...scanFormData, maxPages: parseInt(e.target.value, 10) || 25 })
-                }
+                ref={modalSeedUrlRef}
+                id="start-scan-seed-url"
+                type="url"
+                required
+                aria-required="true"
+                aria-invalid={!!modalError}
+                aria-describedby={modalError ? 'start-scan-modal-error' : undefined}
+                value={scanFormData.seedUrl}
+                onChange={(e) => {
+                  setScanFormData({ ...scanFormData, seedUrl: e.target.value });
+                  if (modalError) setModalError(null);
+                }}
+                placeholder="https://example.com"
                 className="w-full px-3 py-2 border border-input rounded-md bg-background"
+                dir="ltr"
               />
             </div>
-            <div>
-              <label htmlFor="start-scan-max-depth" className="block text-sm font-medium mb-1">
-                Max Depth
-              </label>
-              <input
-                id="start-scan-max-depth"
-                type="number"
-                min="0"
-                max="5"
-                value={scanFormData.maxDepth}
-                onChange={(e) =>
-                  setScanFormData({ ...scanFormData, maxDepth: parseInt(e.target.value, 10) || 2 })
-                }
-                className="w-full px-3 py-2 border border-input rounded-md bg-background"
-              />
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label htmlFor="start-scan-max-pages" className="block text-sm font-medium mb-1">
+                  Max Pages
+                </label>
+                <input
+                  id="start-scan-max-pages"
+                  type="number"
+                  min="1"
+                  max="100"
+                  value={scanFormData.maxPages}
+                  onChange={(e) =>
+                    setScanFormData({ ...scanFormData, maxPages: parseInt(e.target.value, 10) || 25 })
+                  }
+                  className="w-full px-3 py-2 border border-input rounded-md bg-background"
+                />
+              </div>
+              <div>
+                <label htmlFor="start-scan-max-depth" className="block text-sm font-medium mb-1">
+                  Max Depth
+                </label>
+                <input
+                  id="start-scan-max-depth"
+                  type="number"
+                  min="0"
+                  max="5"
+                  value={scanFormData.maxDepth}
+                  onChange={(e) =>
+                    setScanFormData({ ...scanFormData, maxDepth: parseInt(e.target.value, 10) || 2 })
+                  }
+                  className="w-full px-3 py-2 border border-input rounded-md bg-background"
+                />
+              </div>
             </div>
-          </div>
+          </fieldset>
 
           <div className="flex gap-2 justify-end pt-4">
             <button
               type="button"
-              onClick={() => setShowStartScanModal(false)}
+              onClick={() => {
+                setShowStartScanModal(false);
+                setModalError(null);
+              }}
               className="px-4 py-2 border border-border rounded-md hover:bg-muted"
             >
               {t('common.cancel')}
             </button>
             <button
               type="submit"
-              className="px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90"
+              disabled={submittingScan}
+              aria-busy={submittingScan}
+              className="px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 disabled:opacity-50"
             >
               {t('dashboard.newScan')}
             </button>

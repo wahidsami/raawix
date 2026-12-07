@@ -56,7 +56,7 @@ export default function AdminLayout() {
         />
 
         {/* Content area */}
-        <main id="main-content" className="flex-1 overflow-x-hidden overflow-y-auto">
+        <main id="main-content" tabIndex={-1} className="flex-1 overflow-x-hidden overflow-y-auto focus:outline-none">
           <div className="p-4 sm:p-6 max-w-[1600px] mx-auto w-full min-w-0">
             <ErrorBoundary>
               <Outlet />

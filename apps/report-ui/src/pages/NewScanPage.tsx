@@ -1,10 +1,9 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { apiClient } from '../lib/api';
 import { PageContainer } from '../components/ui/PageContainer';
 import { PageHeader } from '../components/ui/PageHeader';
-import { SectionHeader } from '../components/ui/SectionHeader';
 import { AlertBanner } from '../components/ui/AlertBanner';
 import { useToast } from '../components/ui/Toast';
 import { Play, ChevronDown, ChevronUp } from 'lucide-react';
@@ -32,15 +31,36 @@ export default function NewScanPage() {
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [urlError, setUrlError] = useState<string | null>(null);
+  const seedUrlRef = useRef<HTMLInputElement>(null);
 
   const handleLaunch = async (e: React.FormEvent) => {
     e.preventDefault();
+    setUrlError(null);
+    setError(null);
+
+    const trimmedUrl = seedUrl.trim();
+    let isValidUrl = false;
+    try {
+      const parsed = new URL(trimmedUrl);
+      isValidUrl = parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    } catch {
+      isValidUrl = false;
+    }
+
+    if (!isValidUrl) {
+      const invalidMsg = t('newScanWizard.launchError') || 'Please enter a valid http/https URL.';
+      setUrlError(invalidMsg);
+      setError(invalidMsg);
+      seedUrlRef.current?.focus();
+      return;
+    }
+
     try {
       setSubmitting(true);
-      setError(null);
       const res = await apiClient.startScan({
         name: scanName.trim() || undefined,
-        seedUrl,
+        seedUrl: trimmedUrl,
         maxPages,
         maxDepth,
         scanPipeline: {
@@ -78,25 +98,39 @@ export default function NewScanPage() {
 
       {error && <AlertBanner variant="error" message={error} onDismiss={() => setError(null)} />}
 
-      <form onSubmit={handleLaunch} className="max-w-3xl space-y-6">
+      <form onSubmit={handleLaunch} noValidate className="max-w-3xl space-y-6">
         {/* Step 1: Target Website */}
-        <div className="bg-card border border-border rounded-lg p-6 space-y-4">
-          <SectionHeader title={`1. ${t('newScanWizard.stepTarget')}`} />
+        <fieldset className="bg-card border border-border rounded-lg p-6 space-y-4">
+          <legend className="text-lg font-semibold text-foreground px-1">
+            {`1. ${t('newScanWizard.stepTarget')}`}
+          </legend>
 
           <div>
             <label htmlFor="wizard-seed-url" className="block text-sm font-medium mb-1">
               {t('newScanWizard.targetUrlLabel')} *
             </label>
             <input
+              ref={seedUrlRef}
               id="wizard-seed-url"
               type="url"
               required
+              aria-required="true"
+              aria-invalid={!!urlError}
+              aria-describedby={urlError ? 'wizard-seed-url-error' : undefined}
               value={seedUrl}
-              onChange={(e) => setSeedUrl(e.target.value)}
+              onChange={(e) => {
+                setSeedUrl(e.target.value);
+                if (urlError) setUrlError(null);
+              }}
               placeholder="https://example.com"
               dir="ltr"
               className="w-full px-3 py-2 border border-input rounded-md bg-background text-sm"
             />
+            {urlError && (
+              <p id="wizard-seed-url-error" role="alert" className="text-xs text-destructive mt-1">
+                {urlError}
+              </p>
+            )}
           </div>
 
           <div>
@@ -113,11 +147,13 @@ export default function NewScanPage() {
               className="w-full px-3 py-2 border border-input rounded-md bg-background text-sm"
             />
           </div>
-        </div>
+        </fieldset>
 
         {/* Step 2: Crawl Scope & Depth */}
-        <div className="bg-card border border-border rounded-lg p-6 space-y-4">
-          <SectionHeader title={`2. ${t('newScanWizard.stepScope')}`} />
+        <fieldset className="bg-card border border-border rounded-lg p-6 space-y-4">
+          <legend className="text-lg font-semibold text-foreground px-1">
+            {`2. ${t('newScanWizard.stepScope')}`}
+          </legend>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="wizard-max-pages" className="block text-sm font-medium mb-1">
@@ -148,12 +184,15 @@ export default function NewScanPage() {
               />
             </div>
           </div>
-        </div>
+        </fieldset>
 
         {/* Step 3: Progressive Advanced Options */}
-        <div className="bg-card border border-border rounded-lg p-6 space-y-4">
+        <fieldset className="bg-card border border-border rounded-lg p-6 space-y-4">
+          <legend className="sr-only">{`3. ${t('newScanWizard.advancedOptions')}`}</legend>
           <button
             type="button"
+            aria-expanded={showAdvanced}
+            aria-controls="wizard-advanced-options"
             onClick={() => setShowAdvanced((prev) => !prev)}
             className="w-full flex items-center justify-between text-start font-semibold text-base"
           >
@@ -166,7 +205,7 @@ export default function NewScanPage() {
           </button>
 
           {showAdvanced && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+            <div id="wizard-advanced-options" className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
               {[
                 { key: 'layer1' as const, label: t('newScanWizard.includeLayer1') },
                 { key: 'layer2' as const, label: t('newScanWizard.includeLayer2') },
@@ -187,7 +226,7 @@ export default function NewScanPage() {
               ))}
             </div>
           )}
-        </div>
+        </fieldset>
 
         {/* Actions */}
         <div className="flex items-center justify-end gap-3">
@@ -201,6 +240,7 @@ export default function NewScanPage() {
           <button
             type="submit"
             disabled={submitting || !seedUrl}
+            aria-busy={submitting}
             className="bg-primary text-primary-foreground px-5 py-2 rounded-md hover:bg-primary/90 inline-flex items-center gap-2 text-sm font-medium disabled:opacity-50"
           >
             <Play className="w-4 h-4" aria-hidden="true" />

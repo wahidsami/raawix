@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useLanguage } from '../../hooks/useLanguage';
 import { useAuth } from '../../hooks/useAuth';
@@ -55,16 +55,47 @@ export default function Sidebar({
   const { t } = useTranslation();
   const { isRTL } = useLanguage();
   const { user } = useAuth();
+  const location = useLocation();
   const isAdmin = user?.role === 'admin';
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const mobileDrawerRef = useRef<HTMLElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
-  // Close mobile drawer on Escape and manage initial focus
+  // Close mobile drawer on Escape, trap Tab focus, and restore focus on close
   useEffect(() => {
-    if (!mobileOpen) return;
+    if (!mobileOpen) {
+      if (previousFocusRef.current) {
+        previousFocusRef.current.focus();
+        previousFocusRef.current = null;
+      }
+      return;
+    }
+
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
     closeButtonRef.current?.focus();
+
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        e.stopPropagation();
         onCloseMobile();
+        return;
+      }
+      if (e.key === 'Tab' && mobileDrawerRef.current) {
+        const focusables = Array.from(
+          mobileDrawerRef.current.querySelectorAll<HTMLElement>(
+            'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        ).filter((el) => el.offsetParent !== null);
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -134,9 +165,19 @@ export default function Sidebar({
       ? PanelRightClose
       : PanelLeftClose;
 
+  const isItemActive = (item: SidebarItem, routerIsActive: boolean) => {
+    if (item.path === '/findings?status=needs_review') {
+      return location.pathname === '/findings' && location.search.includes('status=needs_review');
+    }
+    if (item.path === '/findings') {
+      return location.pathname === '/findings' && !location.search.includes('status=needs_review');
+    }
+    return routerIsActive;
+  };
+
   const renderNavLinks = (isCollapsedMode: boolean, isMobileDrawer: boolean) => (
     <nav
-      aria-label={t('nav.sectionCore')}
+      aria-label={isRTL ? 'التنقل الرئيسي' : 'Primary navigation'}
       className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-4 space-y-5"
     >
       {sections.map((section) => {
@@ -150,46 +191,56 @@ export default function Sidebar({
             ) : (
               <div className="my-2 mx-2 border-t border-border/60" aria-hidden="true" />
             )}
-            <div className="space-y-1">
+            <ul className="space-y-1">
               {section.items.map((item) => {
                 const Icon = item.icon;
                 const label = t(item.labelKey);
                 return (
-                  <NavLink
-                    key={item.path}
-                    to={item.path}
-                    end={item.end}
-                    onClick={() => {
-                      if (isMobileDrawer) onCloseMobile();
-                    }}
-                    title={isCollapsedMode ? label : undefined}
-                    aria-label={label}
-                    className={({ isActive }) =>
-                      `group relative flex items-center ${
-                        isCollapsedMode ? 'justify-center px-2' : 'gap-3 px-3'
-                      } py-2.5 rounded-md text-sm font-medium transition-colors ${
-                        isActive
-                          ? 'bg-primary text-primary-foreground shadow-sm'
-                          : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                      }`
-                    }
-                  >
-                    <Icon className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
-                    {!isCollapsedMode && <span className="truncate">{label}</span>}
-                    {isCollapsedMode && (
-                      <span
-                        role="tooltip"
-                        className={`pointer-events-none absolute top-1/2 -translate-y-1/2 z-50 whitespace-nowrap rounded-md bg-popover px-2.5 py-1 text-xs font-medium text-popover-foreground shadow-md border border-border opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity ${
-                          isRTL ? 'right-full mr-2' : 'left-full ml-2'
-                        }`}
-                      >
-                        {label}
-                      </span>
-                    )}
-                  </NavLink>
+                  <li key={item.path}>
+                    <NavLink
+                      to={item.path}
+                      end={item.end}
+                      onClick={() => {
+                        if (isMobileDrawer) onCloseMobile();
+                      }}
+                      title={isCollapsedMode ? label : undefined}
+                      aria-label={label}
+                      className={({ isActive }) => {
+                        const active = isItemActive(item, isActive);
+                        return `group relative flex items-center ${
+                          isCollapsedMode ? 'justify-center px-2' : 'gap-3 px-3'
+                        } py-2.5 rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                          active
+                            ? 'bg-primary text-primary-foreground shadow-sm'
+                            : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                        }`;
+                      }}
+                    >
+                      {({ isActive }) => {
+                        const active = isItemActive(item, isActive);
+                        return (
+                          <>
+                            <Icon className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
+                            {!isCollapsedMode && <span className="truncate">{label}</span>}
+                            {isCollapsedMode && (
+                              <span
+                                role="tooltip"
+                                className={`pointer-events-none absolute top-1/2 -translate-y-1/2 z-50 whitespace-nowrap rounded-md bg-popover px-2.5 py-1 text-xs font-medium text-popover-foreground shadow-md border border-border opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity ${
+                                  isRTL ? 'right-full mr-2' : 'left-full ml-2'
+                                }`}
+                              >
+                                {label}
+                              </span>
+                            )}
+                            {active && <span className="sr-only"> ({isRTL ? 'الصفحة الحالية' : 'current page'})</span>}
+                          </>
+                        );
+                      }}
+                    </NavLink>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           </div>
         );
       })}
@@ -200,6 +251,7 @@ export default function Sidebar({
     <>
       {/* Desktop / Tablet Collapsible Sidebar */}
       <aside
+        aria-label={isRTL ? 'الشريط الجانبي' : 'Sidebar'}
         className={`hidden md:flex flex-col shrink-0 h-screen sticky top-0 bg-card border-border ${
           isRTL ? 'border-l' : 'border-r'
         } transition-all duration-200 ease-in-out z-30 ${collapsed ? 'w-[72px]' : 'w-64'}`}
@@ -253,6 +305,7 @@ export default function Sidebar({
       {/* Mobile Slide-Over Drawer */}
       {mobileOpen && (
         <div
+          id="mobile-sidebar-drawer"
           className="fixed inset-0 z-50 md:hidden flex"
           role="dialog"
           aria-modal="true"
@@ -267,6 +320,8 @@ export default function Sidebar({
 
           {/* Drawer Panel (hugs inline-start: left in LTR, right in RTL) */}
           <aside
+            ref={mobileDrawerRef}
+            aria-label={t('shell.openNavigation')}
             className={`relative z-10 flex flex-col w-72 max-w-[85vw] h-full bg-card border-border shadow-xl me-auto ${
               isRTL ? 'border-l' : 'border-r'
             }`}

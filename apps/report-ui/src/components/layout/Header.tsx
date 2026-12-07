@@ -58,7 +58,8 @@ export default function Header({ onOpenMobileMenu, mobileMenuOpen }: HeaderProps
             onClick={onOpenMobileMenu}
             aria-label={t('shell.openNavigation')}
             aria-expanded={mobileMenuOpen}
-            className="md:hidden p-2 -ms-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+            aria-controls="mobile-sidebar-drawer"
+            className="md:hidden p-2 -ms-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Menu className="w-5 h-5" aria-hidden="true" />
           </button>
@@ -112,17 +113,15 @@ export default function Header({ onOpenMobileMenu, mobileMenuOpen }: HeaderProps
           {/* User avatar dropdown */}
           {user && (
             <DropdownMenu
+              triggerLabel={user.email}
               trigger={
-                <div
-                  className="flex items-center gap-2 cursor-pointer hover:opacity-80 transition-opacity"
-                  aria-label={user.email}
-                >
+                <div className="flex items-center gap-2 cursor-pointer hover:opacity-80 transition-opacity">
                   <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-sm font-medium">
                     {user.email.charAt(0).toUpperCase()}
                   </div>
                 </div>
               }
-              align={isRTL ? 'left' : 'right'}
+              align="right"
             >
               <DropdownMenuHeader>
                 <div className="space-y-0.5">

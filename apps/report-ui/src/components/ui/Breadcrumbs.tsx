@@ -19,7 +19,7 @@ export function Breadcrumbs({ items, className = '' }: BreadcrumbsProps) {
   if (!items || items.length === 0) return null;
 
   return (
-    <nav aria-label="Breadcrumb" className={`flex items-center text-sm text-muted-foreground ${className}`}>
+    <nav aria-label={isRTL ? 'مسار التنقل' : 'Breadcrumb'} className={`flex items-center text-sm text-muted-foreground ${className}`}>
       <ol className="flex flex-wrap items-center gap-1.5">
         {items.map((item, idx) => {
           const isLast = idx === items.length - 1;

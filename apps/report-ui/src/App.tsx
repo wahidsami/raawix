@@ -1,5 +1,8 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from './hooks/useAuth';
+import { useLanguage } from './hooks/useLanguage';
+import { getDocumentTitle } from './utils/route-titles';
 import ProtectedRoute from './components/ProtectedRoute';
 import AdminLayout from './components/layout/AdminLayout';
 import LoginForm from './components/auth/LoginForm';
@@ -27,12 +30,24 @@ import PublicAssessmentPage from './pages/PublicAssessmentPage';
 import PublicAssessmentsPage from './pages/PublicAssessmentsPage';
 import EvidenceViewerPage from './pages/EvidenceViewerPage';
 
+function DocumentTitleAndLocaleSync() {
+  const location = useLocation();
+  const { language } = useLanguage();
+
+  useEffect(() => {
+    document.title = getDocumentTitle(location.pathname, language);
+  }, [location.pathname, language]);
+
+  return null;
+}
+
 function App() {
   const { isAuthenticated, loading } = useAuth();
+  useLanguage();
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="min-h-screen flex items-center justify-center" role="status" aria-live="polite">
         <div className="text-muted-foreground">Loading...</div>
       </div>
     );
@@ -41,6 +56,7 @@ function App() {
   return (
     <ToastProvider>
       <BrowserRouter>
+      <DocumentTitleAndLocaleSync />
       <Routes>
         <Route path="/login" element={isAuthenticated ? <Navigate to="/" replace /> : <LoginForm />} />
         <Route path="/forgot-password" element={isAuthenticated ? <Navigate to="/" replace /> : <ForgotPasswordPage />} />
