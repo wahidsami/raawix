@@ -108,6 +108,30 @@ export function normalizeSseScanEvent(
   const timestamp = ev.timestamp || new Date().toISOString();
   if (!scanId) return null;
 
+  if (ev.type === 'discovery_done' || ev.type === 'discovery_completed_state') {
+    return null;
+  }
+
+  if (ev.type === 'discovery_failed') {
+    return {
+      id: `${scanId}:${ev.type}:${timestamp}`,
+      type: 'scan.failed',
+      operationId: scanId,
+      source: 'sse',
+      timestamp,
+      priority: 1,
+      messageKey: 'op.scan.failed',
+      params: { scanId, scanLabel, message: ev.message || '' },
+      summarizable: false,
+      requiresIntervention: false,
+      terminalState: 'failed',
+    };
+  }
+
+  if (ev.type === 'discovery_expired') {
+    return null;
+  }
+
   if (ev.type === 'scan_progress' && ev.progress) {
     const snap = ev.progress;
     if (snap.phase === 'completed') {
@@ -223,7 +247,7 @@ export function normalizeSseScanEvent(
     };
   }
 
-  if (ev.type === 'scan_done') {
+  if (ev.type === 'scan_done' && !(ev as RawSseScanEvent & { discoveredUrls?: string[] }).discoveredUrls) {
     return {
       id: `${scanId}:scan.completed:event:${timestamp}`,
       type: 'scan.completed',

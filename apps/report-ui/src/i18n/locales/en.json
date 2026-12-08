@@ -224,6 +224,8 @@
     "failed": "Failed",
     "canceled": "Canceled",
     "discovering": "Discovering",
+    "awaiting_selection": "Awaiting page selection",
+    "expired": "Expired",
     "statusMap": {
       "queued": "Queued",
       "discovering": "Discovering",

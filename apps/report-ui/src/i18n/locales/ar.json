@@ -224,6 +224,8 @@
     "failed": "فشلت",
     "canceled": "ملغى",
     "discovering": "جاري الاستكشاف",
+    "awaiting_selection": "بانتظار اختيار الصفحات",
+    "expired": "منتهي الصلاحية",
     "statusMap": {
       "queued": "في قائمة الانتظار",
       "discovering": "جاري الاستكشاف",

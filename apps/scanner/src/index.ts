@@ -303,10 +303,14 @@ app.post('/api/scans/start', requireAuth, validateScanRequest, async (req, res) 
           return;
         }
 
+        if (!['awaiting_selection', 'queued'].includes(existingScan.status)) {
+          res.status(409).json({ error: `Scan cannot be started from status ${existingScan.status}.` });
+          return;
+        }
+
         await prisma.scan.update({
           where: { scanId },
           data: {
-            status: 'queued',
             auditMode: requestBody.auditMode === 'raawi-agent' ? 'raawi-agent' : 'classic',
             ...(typeof requestBody.name === 'string' && requestBody.name.trim()
               ? { name: requestBody.name.trim() }
@@ -611,10 +615,14 @@ app.post('/api/entities/:id/properties/:propertyId/scans/start', requireAuth, va
         return;
       }
 
+      if (!['awaiting_selection', 'queued'].includes(existingScan.status)) {
+        res.status(409).json({ error: `Scan cannot be started from status ${existingScan.status}.` });
+        return;
+      }
+
       await prisma!.scan.update({
         where: { scanId },
         data: {
-          status: 'queued',
           auditMode: requestBody.auditMode === 'raawi-agent' ? 'raawi-agent' : 'classic',
           ...(typeof requestBody.name === 'string' && requestBody.name.trim()
             ? { name: requestBody.name.trim() }
@@ -687,17 +695,36 @@ app.post('/api/scans/:scanId/discover', requireAuth, async (req, res) => {
       includePatterns,
       excludePatterns,
       scanId,
-      scanMode as 'domain' | 'single' // Pass scan mode to discovery
+      scanMode as 'domain' | 'single',
+      config.quotas.maxRuntimeMs
     );
 
     // Start discovery in background (non-blocking)
     // IMPORTANT: This does NOT create a scan job - it only discovers pages
-    discovery.discover().catch((error) => {
-      console.error(`[DISCOVERY] Discovery failed for ${scanId}:`, error);
-      scanEventEmitter.emitEvent(scanId, {
-        type: 'error',
+    void discovery.discover().then(async () => {
+       scanEventEmitter.emitEvent(scanId, {
+        type: 'discovery_completed_state',
         scanId,
-        message: `Discovery failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        status: 'awaiting_selection',
+        timestamp: new Date().toISOString(),
+      });
+    }).catch(async (error) => {
+      console.error(`[DISCOVERY] Discovery failed for ${scanId}:`, error);
+      const expired = error instanceof Error && error.name === 'DiscoveryExpiredError';
+      if (expired) {
+        const prisma = await getPrismaClient();
+        await prisma?.scan.updateMany({
+          where: { scanId, status: 'discovering' },
+          data: { status: 'expired', updatedAt: new Date() },
+        });
+      } else {
+        const { failDiscovery } = await import('./services/discovery-lifecycle.js');
+        await failDiscovery(scanId);
+      }
+      scanEventEmitter.emitEvent(scanId, {
+        type: expired ? 'discovery_expired' : 'discovery_failed',
+        scanId,
+        message: `Discovery ${expired ? 'expired' : 'failed'}: ${error instanceof Error ? error.message : 'Unknown error'}`,
         timestamp: new Date().toISOString(),
       });
     });
@@ -1769,13 +1796,19 @@ const server = app.listen(config.port, () => {
   console.log(`Scan retention: ${config.retention.enabled ? `${config.retention.days} days` : 'disabled'}`);
   console.log(`Database: ${config.database.enabled ? 'enabled' : 'disabled'}`);
 
+  void import('./services/discovery-lifecycle.js').then(({ startDiscoveryReconciliation }) => {
+    startDiscoveryReconciliation();
+  }).catch((error) => {
+    console.error('Error starting discovery reconciliation:', error);
+  });
+
   // Run initial retention cleanup on startup
   if (config.retention.enabled) {
     retentionManager.cleanupOldScans().catch((error) => {
       console.error('Initial retention cleanup failed:', error);
     });
   }
-});
+ });
 
 // Graceful shutdown
 let isShuttingDown = false;
@@ -1786,6 +1819,9 @@ const shutdown = async (signal: string) => {
   console.log(`\nReceived ${signal}. Shutting down gracefully...`);
 
   try {
+    await import('./services/discovery-lifecycle.js').then(({ stopDiscoveryReconciliation }) => {
+      stopDiscoveryReconciliation();
+    });
     // Stop accepting new HTTP requests
     await new Promise<void>((resolve) => {
       server.close((err) => {

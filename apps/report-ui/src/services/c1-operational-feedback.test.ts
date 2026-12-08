@@ -308,3 +308,31 @@ test('Client user preference cache clears cleanly on sign-out', () => {
   clearUserPreferencesCache();
   assert.equal(getCachedUserPreferences(), null);
 });
+
+test('Coordinator removes queued progress summaries when authoritative active operations become empty', async () => {
+  const delivered: QueuedAnnouncement[] = [];
+  const coordinator = new AnnouncementCoordinator(AGREED_PROFILE, { deliver: (a) => { delivered.push(a); } });
+  coordinator.syncActiveOperations([{ scanId: 'stale', label: 'old.example', status: 'discovering', phase: 'discovering', sequence: 0, progressPercent: null, completedPages: 0, totalPages: null, discoveredPages: 0, requiresIntervention: false, hasError: false, updatedAt: '2026-12-01T00:00:00Z' }]);
+  coordinator.emitScheduledProgressSummary();
+  coordinator.syncActiveOperations([]);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(coordinator.getQueueLength(), 0);
+  coordinator.dispose();
+});
+
+test('Operational summaries use neutral wording and never imply user ownership', async () => {
+  const delivered: QueuedAnnouncement[] = [];
+  const coordinator = new AnnouncementCoordinator(AGREED_PROFILE, { deliver: (a) => { delivered.push(a); } });
+  coordinator.syncActiveOperations([{ scanId: 'entity-scan', label: 'entity.example', status: 'running', phase: 'scanning', sequence: 1, progressPercent: 25, completedPages: 1, totalPages: 4, discoveredPages: 4, requiresIntervention: false, hasError: false, updatedAt: new Date().toISOString() }]);
+  coordinator.emitScheduledProgressSummary();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.match(delivered[0].text, /The scan for entity\.example is running/);
+  assert.doesNotMatch(delivered[0].text, /Your scan/);
+  coordinator.dispose();
+});
+
+test('Discovery lifecycle SSE events never normalize to completed accessibility scans', () => {
+  assert.equal(normalizeSseScanEvent({ type: 'discovery_done', scanId: 'discovery-1', totals: { pages: 3 }, timestamp: '2026-12-08T00:00:00Z' }, 'example.com'), null);
+  assert.equal(normalizeSseScanEvent({ type: 'discovery_completed_state', scanId: 'discovery-1', timestamp: '2026-12-08T00:00:00Z' }, 'example.com'), null);
+  assert.equal(normalizeSseScanEvent({ type: 'scan_done', scanId: 'discovery-1', totals: { pages: 3 }, discoveredUrls: ['https://example.com'] as never, timestamp: '2026-12-08T00:00:00Z' } as any, 'example.com'), null);
+});

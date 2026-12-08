@@ -11,6 +11,7 @@ import { requireAuth } from '../middleware/auth.js';
 import { dbScanToApiResponse } from './db-adapter.js';
 import { calculateComplianceScores, aggregateScores, type ComplianceScores } from '../utils/compliance-scoring.js';
 import { normalizeArtifactRelativePath } from '../utils/artifact-path.js';
+import { reconcileStaleDiscoveries } from '../services/discovery-lifecycle.js';
 
 const router: Router = Router();
 
@@ -21,6 +22,7 @@ const router: Router = Router();
  */
 router.get('/scans', requireAuth, async (req: Request, res: Response) => {
   try {
+    await reconcileStaleDiscoveries();
     const prisma = await getPrismaClient();
     if (!prisma) {
       return res.status(503).json({ error: 'Database not available' });
@@ -37,7 +39,11 @@ router.get('/scans', requireAuth, async (req: Request, res: Response) => {
 
     const where: any = {};
 
-    if (status) {
+    if (req.query.active === 'true') {
+      where.status = { in: ['queued', 'running', 'paused', 'discovering'] };
+    }
+
+    if (status && req.query.active !== 'true') {
       where.status = status;
     }
 
@@ -151,6 +157,7 @@ router.get('/scans', requireAuth, async (req: Request, res: Response) => {
           status: scan.status,
           startedAt: scan.startedAt.toISOString(),
           completedAt: scan.completedAt?.toISOString(),
+          updatedAt: scan.updatedAt.toISOString(),
           hostname: scan.hostname,
           entityId: scan.entityId,
           propertyId: scan.propertyId,

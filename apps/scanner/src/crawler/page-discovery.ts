@@ -6,6 +6,7 @@
 import { extractLinks, normalizeUrl, getHostname, isSameHostname, shouldIncludeUrl } from './url-utils.js';
 import { fetchHtmlForDiscovery } from './discovery-http-fetch.js';
 import { scanEventEmitter } from '../events/scan-events.js';
+import { touchDiscovery, completeDiscovery } from '../services/discovery-lifecycle.js';
 import type { Browser, Page } from 'playwright';
 import { launchChromium } from './browser-launch.js';
 
@@ -43,7 +44,8 @@ export class PageDiscovery {
   private scanMode: 'domain' | 'single';
   private readonly primaryNavTimeoutMs = 30000;
   private readonly fallbackNavTimeoutMs = 15000;
-  private readonly httpFallbackTimeoutMs = 20000;
+  private httpFallbackTimeoutMs = 20000;
+  private readonly deadlineAtMs?: number;
 
   constructor(
     seedUrl: string,
@@ -52,7 +54,8 @@ export class PageDiscovery {
     includePatterns?: string[],
     excludePatterns?: string[],
     scanId?: string,
-    scanMode: 'domain' | 'single' = 'domain'
+    scanMode: 'domain' | 'single' = 'domain',
+    maxDurationMs?: number
   ) {
     this.scanId = scanId;
     this.maxPages = maxPages;
@@ -62,6 +65,7 @@ export class PageDiscovery {
     this.includePatterns = includePatterns;
     this.excludePatterns = excludePatterns;
     this.scanMode = scanMode;
+    this.deadlineAtMs = maxDurationMs ? Date.now() + maxDurationMs : undefined;
     
     console.log(`[DISCOVERY] Initialized with mode: ${scanMode}, seedUrl: ${seedUrl}`);
   }
@@ -97,6 +101,12 @@ export class PageDiscovery {
 
     // Quick BFS to discover all pages
     while (queue.length > 0 && discoveredUrls.length < this.maxPages) {
+      if (this.deadlineAtMs && Date.now() >= this.deadlineAtMs) {
+        const error = new Error('Discovery exceeded its authoritative runtime limit');
+        error.name = 'DiscoveryExpiredError';
+        await this.close();
+        throw error;
+      }
       const item = queue.shift()!;
 
       if (item.depth > this.maxDepth) {
@@ -187,6 +197,7 @@ export class PageDiscovery {
 
             // Emit discovery event
             if (this.scanId) {
+              void touchDiscovery(this.scanId);
               scanEventEmitter.emitEvent(this.scanId, {
                 type: 'crawl_discovered',
                 scanId: this.scanId,
@@ -255,6 +266,7 @@ export class PageDiscovery {
             addedCount++;
 
             if (this.scanId) {
+              void touchDiscovery(this.scanId);
               scanEventEmitter.emitEvent(this.scanId, {
                 type: 'crawl_discovered',
                 scanId: this.scanId,
@@ -282,8 +294,9 @@ export class PageDiscovery {
     
     // Emit discovery_done event with full list of URLs
     if (this.scanId) {
+      await completeDiscovery(this.scanId);
       const event = {
-        type: 'scan_done', // Reuse scan_done but with discovery flag
+        type: 'discovery_done',
         scanId: this.scanId,
         totals: {
           pages: discoveredUrls.length,
@@ -298,6 +311,7 @@ export class PageDiscovery {
       
       console.log(`[DISCOVERY] Emitting scan_done event with ${discoveredUrls.length} URLs`);
       scanEventEmitter.emitEvent(this.scanId, event);
+      scanEventEmitter.emitEvent(this.scanId, { ...event, type: 'scan_done' });
     }
 
     return {

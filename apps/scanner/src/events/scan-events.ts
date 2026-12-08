@@ -8,6 +8,10 @@ export type ScanEventType =
   | 'layer_status'
   | 'page_done'
   | 'scan_progress'
+  | 'discovery_done'
+  | 'discovery_completed_state'
+  | 'discovery_failed'
+  | 'discovery_expired'
   | 'scan_done'
   | 'scan_canceled'
   | 'agent_started'
@@ -196,6 +200,28 @@ export interface ScanProgressEvent {
   timestamp: string;
 }
 
+export interface DiscoveryDoneEvent {
+  type: 'discovery_done';
+  scanId: string;
+  totals: ScanDoneEvent['totals'];
+  discoveredUrls: string[];
+  timestamp: string;
+}
+
+export interface DiscoveryFailedEvent {
+  type: 'discovery_failed' | 'discovery_expired';
+  scanId: string;
+  message: string;
+  timestamp: string;
+}
+
+export interface DiscoveryStateEvent {
+  type: 'discovery_completed_state';
+  scanId: string;
+  status: 'awaiting_selection';
+  timestamp: string;
+}
+
 export type ScanEvent =
   | CrawlDiscoveredEvent
   | PageStartedEvent
@@ -204,6 +230,9 @@ export type ScanEvent =
   | PageDoneEvent
   | ScanProgressEvent
   | ScanDoneEvent
+  | DiscoveryDoneEvent
+  | DiscoveryFailedEvent
+  | DiscoveryStateEvent
   | ScanCanceledEvent
   | AgentStartedEvent
   | AgentProgressEvent

@@ -338,6 +338,7 @@ class ApiClient {
       entityId?: string | null;
       propertyId?: string | null;
       scanContext?: 'ON_THE_FLY' | 'ENTITY_PROPERTY' | 'LEGACY_UNCLASSIFIED';
+      scanOrigin?: 'USER_DASHBOARD' | 'API_LEGACY' | 'PUBLIC_ASSESSMENT';
       summary: {
         totalPages: number;
         aFailures: number;

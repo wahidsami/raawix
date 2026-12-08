@@ -22,7 +22,7 @@ interface Scan {
   scanId: string;
   name?: string | null;
   seedUrl: string;
-  status: 'queued' | 'running' | 'paused' | 'completed' | 'failed' | 'canceled' | 'discovering';
+  status: 'queued' | 'running' | 'paused' | 'completed' | 'failed' | 'canceled' | 'discovering' | 'awaiting_selection' | 'expired';
   startedAt: string;
   completedAt?: string;
   hostname: string;
@@ -481,11 +481,13 @@ export default function ScansPage() {
                     options={[
                       { value: 'queued', label: t('scans.queued') },
                       { value: 'discovering', label: t('scans.discovering') },
+                      { value: 'awaiting_selection', label: t('scans.awaiting_selection') },
                       { value: 'running', label: t('scans.running') },
                       { value: 'paused', label: t('scans.paused') },
                       { value: 'completed', label: t('scans.completed') },
                       { value: 'failed', label: t('scans.failed') },
                       { value: 'canceled', label: t('scans.canceled') },
+                      { value: 'expired', label: t('scans.expired') },
                     ]}
                   />
                   <FilterDateInput

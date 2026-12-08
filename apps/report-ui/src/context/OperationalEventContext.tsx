@@ -364,11 +364,19 @@ export function OperationalEventProvider({ children }: { children: React.ReactNo
           status: string;
           startedAt?: string;
           completedAt?: string | null;
+          updatedAt?: string | null;
+          scanContext?: 'ON_THE_FLY' | 'ENTITY_PROPERTY' | 'LEGACY_UNCLASSIFIED';
+          scanOrigin?: 'USER_DASHBOARD' | 'API_LEGACY' | 'PUBLIC_ASSESSMENT';
         }>;
-      }>('/api/scans?limit=25');
+      }>('/api/scans?limit=100');
 
       const scans = data.scans || [];
       const nextOps: Record<string, MonitoredOperationState> = {};
+      const activeIds = new Set(scans.map((scan) => scan.scanId));
+
+      for (const scanId of Array.from(eventSourcesRef.current.keys())) {
+        if (!activeIds.has(scanId)) closeStreamForScan(scanId);
+      }
 
       for (const scan of scans) {
         const label = scan.name || scan.hostname || scan.seedUrl || scan.scanId;
@@ -388,7 +396,7 @@ export function OperationalEventProvider({ children }: { children: React.ReactNo
             discoveredPages: 0,
             requiresIntervention: scan.status === 'paused',
             hasError: false,
-            updatedAt: scan.startedAt || new Date().toISOString(),
+            updatedAt: scan.updatedAt || scan.startedAt || new Date().toISOString(),
           };
           // Seed reconciliation record on initial discovery so historical scans don't re-announce start after refresh
           if (!recon) {
@@ -400,11 +408,11 @@ export function OperationalEventProvider({ children }: { children: React.ReactNo
           }
           ensureStreamForScan(scan.scanId, label);
         } else {
-          // Scan is terminal on authoritative backend: close any open stream
+          // Scan is terminal or non-running (awaiting selection/expired) on authoritative backend.
           closeStreamForScan(scan.scanId);
 
           // If this browser session was previously tracking this scan as active and it finished offline, announce once
-          if (recon && !recon.announcedTerminal) {
+          if (recon && !recon.announcedTerminal && scan.status !== 'awaiting_selection' && scan.status !== 'expired') {
             persistRecon(scan.scanId, { announcedTerminal: true });
             const terminalType =
               scan.status === 'failed'
@@ -426,6 +434,8 @@ export function OperationalEventProvider({ children }: { children: React.ReactNo
               terminalState:
                 scan.status === 'failed' ? 'failed' : scan.status === 'canceled' ? 'canceled' : 'completed',
             });
+          } else if (recon && (scan.status === 'awaiting_selection' || scan.status === 'expired')) {
+            persistRecon(scan.scanId, { announcedTerminal: true });
           } else if (!recon) {
             // Historical completed scan discovered on startup: mark silently as known terminal
             coordinatorRef.current?.markOperationKnownState(scan.scanId, scan.status, true);

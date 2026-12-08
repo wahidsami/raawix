@@ -430,11 +430,18 @@ export class JobQueue {
     // Submit to BullMQ
     try {
       await scanQueueApi.submitScanJob(scanId, normalizedRequest);
+      const prisma = await (await import('./db/client.js')).getPrismaClient();
+      await prisma?.scan.updateMany({
+        where: { scanId, status: 'awaiting_selection' },
+        data: { status: 'queued', updatedAt: new Date() },
+      });
     } catch (error) {
-      // If queue submission fails, leave a clean terminal state
-      logger.error('Failed to submit job to queue', { scanId, error: error instanceof Error ? error.message : 'Unknown' });
-      await scanRepository.updateScanStatus(scanId, 'failed');
-      throw new Error(`Failed to queue scan job: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      const prisma = await (await import('./db/client.js')).getPrismaClient();
+      await prisma?.scan.updateMany({
+        where: { scanId, status: 'queued' },
+        data: { status: 'awaiting_selection', updatedAt: new Date() },
+      });
+      throw error;
     }
 
     // Also add to legacy memory queue for now so status endpoints don't crash
@@ -543,8 +550,33 @@ export class JobQueue {
 
     const logger = new StructuredLogger(scanId);
 
+    const prisma = await (await import('./db/client.js')).getPrismaClient();
+    const persisted = prisma ? await prisma.scan.findUnique({ where: { scanId }, select: { status: true } }) : null;
+    if (persisted && ['expired', 'failed', 'canceled', 'completed'].includes(persisted.status)) {
+      throw new Error(`Cannot start accessibility scanning from terminal discovery status: ${persisted.status}`);
+    }
+    if (persisted?.status === 'discovering') {
+      throw new Error('Discovery must complete before accessibility scanning can start.');
+    }
+    await prisma?.scan.updateMany({
+      where: { scanId, status: 'awaiting_selection' },
+      data: { status: 'queued', updatedAt: new Date() },
+    });
+
     // Create job with existing scanId in BullMQ
-    await scanQueueApi.submitScanJob(scanId, normalizedRequest, true);
+    try {
+      await scanQueueApi.submitScanJob(scanId, normalizedRequest, true);
+      await prisma?.scan.updateMany({
+        where: { scanId, status: 'awaiting_selection' },
+        data: { status: 'queued', updatedAt: new Date() },
+      });
+    } catch (error) {
+      await prisma?.scan.updateMany({
+        where: { scanId, status: 'queued' },
+        data: { status: 'awaiting_selection', updatedAt: new Date() },
+      });
+      throw error;
+    }
 
     const job: Job = {
       id: scanId,

@@ -263,6 +263,10 @@ export class AnnouncementCoordinator {
       }
     }
     this.activeOperations = nextMap;
+    this.queue = this.queue.filter((item) => item.kind !== 'progress_summary');
+    if (this.delivering && this.activeAnnouncementPriority === 6) {
+      this.deliveryTarget.stop?.();
+    }
     this.syncProgressScheduler();
   }
 
@@ -403,7 +407,7 @@ export class AnnouncementCoordinator {
         text =
           locale === 'ar'
             ? `الفحص للموقع ${op.label} ما زال قيد التشغيل، ولم يتم تسجيل تقدم جديد بعد. لم يكتمل الفحص حتى الآن.`
-            : `Your scan for ${op.label} is still running, but no new progress has been reported. No completion has been detected.`;
+            : `The scan for ${op.label} is still running, but no new progress has been reported. No completion has been detected.`;
       } else {
         const phase = phaseLabel(op.phase || op.status, locale);
         const pctPart =
@@ -416,10 +420,10 @@ export class AnnouncementCoordinator {
           locale === 'ar'
             ? op.requiresIntervention
               ? `الفحص للموقع ${op.label} متوقف في مرحلة ${phase} وبانتظار تدخل المستخدم.`
-              : `الفحص للموقع ${op.label} ما زال قيد التشغيل في مرحلة ${phase}${pctPart}. لا يلزم أي إجراء.`
+              : `فحص الموقع ${op.label} قيد التشغيل في مرحلة ${phase}${pctPart}. لا يلزم أي إجراء.`
             : op.requiresIntervention
-              ? `Your scan for ${op.label} is paused in the ${phase} phase and requires intervention.`
-              : `Your scan for ${op.label} is still running. Current phase: ${phase}${pctPart}. No action is required.`;
+              ? `The scan for ${op.label} is paused in the ${phase} phase and requires intervention.`
+              : `The scan for ${op.label} is running. Current phase: ${phase}${pctPart}. No action is required.`;
       }
     } else {
       let progressingCount = 0;

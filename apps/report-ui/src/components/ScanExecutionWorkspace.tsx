@@ -368,7 +368,7 @@ export function ScanExecutionWorkspace({
     lastCentralEventCountRef.current = events.length;
     if (
       newEvents.some((ev) =>
-        ['error', 'page_done', 'screenshot_ready', 'scan_done', 'scan_canceled', 'manual_checkpoint'].includes(ev.type)
+        ['error', 'page_done', 'screenshot_ready', 'scan_done', 'scan_canceled', 'manual_checkpoint', 'discovery_done', 'discovery_failed', 'discovery_expired', 'discovery_completed_state'].includes(ev.type)
       )
     ) {
       void onRefreshDetail();
@@ -422,7 +422,11 @@ export function ScanExecutionWorkspace({
             ev.type === 'screenshot_ready' ||
             ev.type === 'scan_done' ||
             ev.type === 'scan_canceled' ||
-            ev.type === 'manual_checkpoint'
+            ev.type === 'manual_checkpoint' ||
+            ev.type === 'discovery_done' ||
+            ev.type === 'discovery_failed' ||
+            ev.type === 'discovery_expired' ||
+            ev.type === 'discovery_completed_state'
           ) {
             void onRefreshDetail();
           }

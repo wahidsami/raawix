@@ -730,7 +730,7 @@ export function computeEnterpriseAnalyticsFromData(
         totalScansAllTime: dataset.scans.length,
         scansInPeriod: scansInWindow.length,
         completedScansInPeriod: completedInWindow.length,
-        runningScans: dataset.scans.filter((s) => ['running', 'queued', 'discovering'].includes(s.status)).length,
+        runningScans: dataset.scans.filter((s) => ['running', 'queued', 'paused', 'discovering'].includes(s.status)).length,
         failedScansInPeriod: scansInWindow.filter((s) => s.status === 'failed').length,
         totalPagesAssessedInPeriod: scansInWindow.reduce((sum, s) => sum + s.pagesCount, 0),
         publicRequestsInPeriod: publicInWindow.length,
@@ -836,7 +836,7 @@ export function computeEnterpriseAnalyticsFromData(
         inPeriod: quickScansInWindow.length,
         completed: quickScansInWindow.filter((s) => s.status === 'completed').length,
         failed: quickScansInWindow.filter((s) => s.status === 'failed').length,
-        running: quickScansInWindow.filter((s) => ['running', 'queued', 'discovering'].includes(s.status)).length,
+        running: quickScansInWindow.filter((s) => ['running', 'queued', 'paused', 'discovering'].includes(s.status)).length,
         uniqueDomains: quickScanDomains.size,
         pagesAssessed: quickScansInWindow.reduce((sum, s) => sum + s.pagesCount, 0),
         topDomains: Array.from(quickScanDomains.entries())
@@ -872,7 +872,7 @@ export function computeEnterpriseAnalyticsFromData(
       scanOps: {
         totalScansAllTime: dataset.scans.length,
         scansInPeriod: scansInWindow.length,
-        running: dataset.scans.filter((s) => ['running', 'queued', 'discovering'].includes(s.status)).length,
+        running: dataset.scans.filter((s) => ['running', 'queued', 'paused', 'discovering'].includes(s.status)).length,
         completed: completedInWindow.length,
         failed: scansInWindow.filter((s) => s.status === 'failed').length,
         canceled: scansInWindow.filter((s) => s.status === 'canceled').length,
@@ -912,6 +912,8 @@ export async function getEnterpriseAnalytics(
   prisma: PrismaClient,
   filters: AnalyticsFilterParams
 ) {
+  const { reconcileStaleDiscoveries } = await import('./discovery-lifecycle.js');
+  await reconcileStaleDiscoveries();
   const cacheKey = JSON.stringify(filters);
   const hit = analyticsCache.get(cacheKey);
   if (hit && hit.expiresAt > Date.now()) {

@@ -132,7 +132,7 @@ export class ScanRepository {
    */
   async updateScanStatus(
     scanId: string,
-    status: 'queued' | 'running' | 'paused' | 'completed' | 'failed' | 'canceled' | 'discovering',
+    status: 'queued' | 'running' | 'paused' | 'completed' | 'failed' | 'canceled' | 'discovering' | 'awaiting_selection' | 'expired',
     completedAt?: Date
   ): Promise<void> {
     const prisma = await getPrismaClient();
@@ -141,14 +141,14 @@ export class ScanRepository {
     }
 
     try {
-      const isTerminal = ['completed', 'failed', 'canceled'].includes(status);
+      const isTerminal = ['completed', 'failed', 'canceled', 'expired'].includes(status);
       
       const result = await prisma.scan.updateMany({
         where: { 
           scanId,
           // NEVER overwrite an existing terminal state (prevents late workers from overwriting a cancellation)
           status: {
-            notIn: ['completed', 'failed', 'canceled']
+            notIn: ['completed', 'failed', 'canceled', 'expired']
           }
         },
         data: {

@@ -1002,6 +1002,15 @@ export default function ScanMonitorModal({ scanId, seedUrl, scanMode = 'domain',
       case 'scan_done':
         handleScanDone(event);
         break;
+      case 'discovery_done':
+        handleScanDone({ ...event, type: 'scan_done' });
+        break;
+      case 'discovery_failed':
+      case 'discovery_expired':
+        setIsScanning(false);
+        setBanner({ tone: 'error', message: event.message || 'Discovery did not complete.' });
+        setConnectionStatus('error');
+        break;
       case 'manual_checkpoint': {
         addDebugLog('warning', `Manual checkpoint detected on ${event.url ? friendlyUrlPath(event.url) : 'current page'}`);
         freezeElapsedTimer();
