@@ -322,6 +322,48 @@ export function extractReadableTables(root: ParentNode, locale: ReaderLocale = '
   });
 }
 
+export function eligibleReadableTables(tables: ReadableTable[]): ReadableTable[] {
+  const withRecords = tables.filter((table) => table.element.isConnected && table.rowCount > 0 && table.columnCount > 0);
+  const visible = withRecords.filter((table) => !table.hiddenAlternative);
+  const hidden = withRecords.filter((table) => table.hiddenAlternative && Boolean(table.caption || table.name));
+  const fingerprint = (table: ReadableTable) => table.rows.slice(0, 5).map((row) => row.map((cell) => `${cell.header}:${cell.value}`).join('|')).join('||');
+  return [
+    ...visible,
+    ...hidden.filter((alternative) => !visible.some((table) =>
+      (table.caption && alternative.caption && table.caption === alternative.caption)
+      || fingerprint(table) === fingerprint(alternative)
+    )),
+  ];
+}
+
+export function formatTableSummary(table: ReadableTable, locale: ReaderLocale): string {
+  if (locale === 'ar') return `${table.name}. ${table.rowCount === 1 ? 'سجل واحد' : `${table.rowCount} سجلات`}.`;
+  return `${table.name}. ${table.rowCount === 1 ? '1 record' : `${table.rowCount} records`}.`;
+}
+
+export function formatTableChoice(table: ReadableTable, locale: ReaderLocale): string {
+  if (locale === 'ar') return `${table.name}، ${table.rowCount} سجلات و${table.columnCount} أعمدة`;
+  return `${table.name}, ${table.rowCount} ${table.rowCount === 1 ? 'record' : 'records'} and ${table.columnCount} columns`;
+}
+
+export function formatTableField(
+  table: ReadableTable,
+  rowIndex: number,
+  columnIndex: number,
+  locale: ReaderLocale
+): string {
+  const cell = table.rows[rowIndex]?.find((candidate) => candidate.columnIndex === columnIndex);
+  if (!cell) return '';
+  const value = cell.value || (cell.actionLabels.length ? '' : locale === 'ar' ? 'فارغ' : 'empty');
+  const status = cell.status && !value.includes(cell.status) ? ` ${cell.status}` : '';
+  const actions = cell.actionLabels.length
+    ? locale === 'ar'
+      ? ` الإجراء المتاح: ${cell.actionLabels.join('، ')}.`
+      : ` Available action${cell.actionLabels.length > 1 ? 's' : ''}: ${cell.actionLabels.join(', ')}.`
+    : '';
+  return `${cell.header ? `${cell.header}: ` : ''}${value}${status}.${actions}`.replace(/\.\./g, '.').trim();
+}
+
 export function formatTableIntroduction(table: ReadableTable, locale: ReaderLocale): string {
   return locale === 'ar'
     ? `${table.name}. ${table.rowCount} صفوف و${table.columnCount} أعمدة.${table.headers.length ? ` العناوين: ${table.headers.join('، ')}.` : ''}`

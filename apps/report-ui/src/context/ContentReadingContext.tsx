@@ -5,9 +5,11 @@ import { useOptionalOperationalEvents } from './OperationalEventContext';
 import {
   extractReadableBlocks,
   extractReadableTables,
-  formatTableCell,
-  formatTableIntroduction,
+  eligibleReadableTables,
+  formatTableField,
   formatTableRow,
+  formatTableSummary,
+  formatTableChoice,
   sectionBlocks,
   type ReadableBlock,
   type ReadableTable,
@@ -22,6 +24,9 @@ export interface ContentReadingContextValue {
   blockIndex: number;
   blockCount: number;
   table: ReadableTable | null;
+  availableTables: ReadableTable[];
+  tableAvailabilitySettled: boolean;
+  tableScope: 'page' | 'section';
   tableRow: number;
   tableColumn: number;
   readPage: () => void;
@@ -38,6 +43,7 @@ export interface ContentReadingContextValue {
   resume: () => void;
   stop: () => void;
   repeat: () => void;
+  selectTable: (tableId: string) => void;
 }
 
 const ContentReadingContext = createContext<ContentReadingContextValue | null>(null);
@@ -80,6 +86,10 @@ export function ContentReadingProvider({ children }: { children: React.ReactNode
   const [blocks, setBlocks] = useState<ReadableBlock[]>([]);
   const [blockIndex, setBlockIndex] = useState(0);
   const [table, setTable] = useState<ReadableTable | null>(null);
+  const [availableTables, setAvailableTables] = useState<ReadableTable[]>([]);
+  const [tableAvailabilitySettled, setTableAvailabilitySettled] = useState(false);
+  const [tableScope, setTableScope] = useState<'page' | 'section'>('page');
+  const scopeRef = useRef<HTMLElement | null>(null);
   const [tableRow, setTableRow] = useState(0);
   const [tableColumn, setTableColumn] = useState(0);
   const [mode, setMode] = useState<'idle' | 'content' | 'table'>('idle');
@@ -192,6 +202,8 @@ export function ContentReadingProvider({ children }: { children: React.ReactNode
   }, [locale, reveal, speak]);
 
   const readPage = useCallback(() => {
+    scopeRef.current = null;
+    setTableScope('page');
     const nextBlocks = extractReadableBlocks(readerRoot(), locale);
     if (!nextBlocks.length) return;
     op?.stopSpeaking();
@@ -204,8 +216,11 @@ export function ContentReadingProvider({ children }: { children: React.ReactNode
   }, [locale, op, speakBlock]);
 
   const readSection = useCallback(() => {
+    const section = nearestSection();
+    scopeRef.current = section;
+    setTableScope('section');
     const all = extractReadableBlocks(readerRoot(), locale);
-    const selected = sectionBlocks(all, nearestSection());
+    const selected = sectionBlocks(all, section);
     if (!selected.length) return;
     op?.stopSpeaking();
     setBlocks(selected);
@@ -237,7 +252,7 @@ export function ContentReadingProvider({ children }: { children: React.ReactNode
   const announceCell = useCallback(async (targetTable: ReadableTable, row: number, column: number) => {
     const cell = targetTable.rows[row]?.find((candidate) => candidate.columnIndex === column);
     if (!cell || cell.hidden) return;
-    const text = formatTableCell(targetTable, row, column, locale);
+    const text = formatTableField(targetTable, row, column, locale);
     if (!text) return;
     const runId = ++runIdRef.current;
     tableSpeechRef.current = 'cell';
@@ -250,35 +265,36 @@ export function ContentReadingProvider({ children }: { children: React.ReactNode
     await speakChunks(text, runId);
   }, [locale, markTableSelection, speakChunks]);
 
+  const announceRow = useCallback(async (targetTable: ReadableTable, row: number, column: number) => {
+    const text = formatTableRow(targetTable, row, locale);
+    if (!text) return;
+    const runId = ++runIdRef.current;
+    tableSpeechRef.current = 'row';
+    selectedRowIdRef.current = targetTable.records[row]?.id || null;
+    setTableRow(row);
+    setTableColumn(column);
+    setStatus(locale === 'ar'
+      ? `الصف ${row + 1} من ${targetTable.rowCount}.`
+      : `Row ${row + 1} of ${targetTable.rowCount}.`);
+    markTableSelection(targetTable, row, column);
+    await speakChunks(text, runId);
+  }, [locale, markTableSelection, speakChunks]);
+
   const readRow = useCallback(() => {
     const activeTable = tableRef.current;
     if (!activeTable || modeRef.current !== 'table' || !activeTable.element.isConnected) {
       stop();
       return;
     }
-    const text = formatTableRow(activeTable, tableRow, locale);
-    if (!text) return;
-    const runId = ++runIdRef.current;
-    tableSpeechRef.current = 'row';
     op?.stopSpeaking();
     setPaused(false);
-    setStatus(locale === 'ar'
-      ? `قراءة الصف ${tableRow + 1} من ${activeTable.rowCount} كاملاً.`
-      : `Reading row ${tableRow + 1} of ${activeTable.rowCount} completely.`);
-    markTableSelection(activeTable, tableRow, tableColumn);
-    void speakChunks(text, runId);
-  }, [locale, markTableSelection, op, speakChunks, stop, tableColumn, tableRow]);
+    void announceRow(activeTable, tableRow, tableColumn);
+  }, [announceRow, op, stop, tableColumn, tableRow]);
 
-  const readTable = useCallback((explicitTable?: HTMLElement | null) => {
-    const extracted = extractReadableTables(readerRoot(), locale);
-    const active = explicitTable || (document.activeElement instanceof HTMLElement
-      ? document.activeElement.closest<HTMLElement>('table, [role="table"]')
-      : null);
-    const selected = (active && extracted.find((candidate) => candidate.element === active))
-      || extracted.find((candidate) => !candidate.hiddenAlternative && candidate.element.isConnected && candidate.rowCount > 0)
-      || extracted.find((candidate) => candidate.element.isConnected && candidate.rowCount > 0);
-    if (!selected) return;
-    tableOriginRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const enterTable = useCallback((selected: ReadableTable) => {
+    if (!selected.element.isConnected || selected.rowCount === 0) return;
+    tableOriginRef.current = document.querySelector<HTMLElement>('[data-content-reader-toolbar] [data-reader-table]')
+      || (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     const firstColumn = selected.rows[0]?.find((cell) => !cell.hidden)?.columnIndex ?? 0;
     op?.stopSpeaking();
     setTable(selected);
@@ -287,16 +303,42 @@ export function ContentReadingProvider({ children }: { children: React.ReactNode
     selectedRowIdRef.current = selected.records[0]?.id || null;
     setMode('table');
     setPaused(false);
-    tableSpeechRef.current = 'cell';
+    tableSpeechRef.current = 'row';
     const runId = ++runIdRef.current;
     const commands = locale === 'ar'
-      ? 'استخدم السهمين لأعلى ولأسفل للتنقل بين الصفوف، والسهمين لليمين ولليسار بين الخلايا. اضغط Enter لقراءة الصف كاملاً، أو Tab للوصول إلى الإجراءات، وEscape للخروج.'
-      : 'Use Up and Down to move between rows, Left and Right to move between cells. Press Enter to read the complete row, Tab to reach actions, or Escape to exit.';
-    const introduction = `${formatTableIntroduction(selected, locale)} ${commands}`;
-    setStatus(introduction);
+      ? 'استخدم السهمين لأعلى ولأسفل للتنقل بين السجلات، والسهمين لليمين ولليسار بين الخلايا. اضغط Enter لقراءة السجل كاملاً، أو Tab للوصول إلى الإجراءات، وEscape للخروج.'
+      : 'Use Up and Down to move between records, Left and Right to move between cells. Press Enter to read the complete record, Tab to reach actions, or Escape to exit.';
+    const introduction = `${formatTableSummary(selected, locale)} ${commands}`;
+    setStatus(formatTableSummary(selected, locale));
     markTableSelection(selected, 0, firstColumn);
-    void speakChunks(introduction, runId);
+    void speakChunks(`${introduction} ${formatTableRow(selected, 0, locale)}`, runId);
   }, [locale, markTableSelection, op, speakChunks]);
+
+  const selectTable = useCallback((tableId: string) => {
+    const selected = availableTables.find((candidate) => candidate.id === tableId);
+    if (selected) enterTable(selected);
+  }, [availableTables, enterTable]);
+
+  const readTable = useCallback((explicitTable?: HTMLElement | null) => {
+    const active = explicitTable || (document.activeElement instanceof HTMLElement
+      ? document.activeElement.closest<HTMLElement>('table, [role="table"]')
+      : null);
+    const activeTable = active && availableTables.find((candidate) => candidate.element === active);
+    if (activeTable || availableTables.length === 1) {
+      enterTable(activeTable || availableTables[0]);
+      return;
+    }
+    if (availableTables.length > 1) {
+      const runId = ++runIdRef.current;
+      const choices = availableTables.map((candidate) => formatTableChoice(candidate, locale)).join('; ');
+      const message = locale === 'ar'
+        ? `${availableTables.length} جداول متاحة: ${choices}. اختر الجدول من أدوات القارئ.`
+        : `${availableTables.length} tables are available: ${choices}. Choose a table from the reader controls.`;
+      setStatus(message);
+      op?.stopSpeaking();
+      void speakChunks(message, runId);
+    }
+  }, [availableTables, enterTable, locale, op, speakChunks]);
 
   const currentTable = useCallback(() => {
     const active = tableRef.current;
@@ -333,8 +375,8 @@ export function ContentReadingProvider({ children }: { children: React.ReactNode
     setPaused(false);
     const column = activeTable.rows[row]?.find((cell) => !cell.hidden && cell.columnIndex === tableColumn)?.columnIndex
       ?? activeTable.rows[row]?.find((cell) => !cell.hidden)?.columnIndex ?? 0;
-    void announceCell(activeTable, row, column);
-  }, [announceCell, currentTable, op, tableColumn, tableRow]);
+    void announceRow(activeTable, row, column);
+  }, [announceRow, currentTable, op, tableColumn, tableRow]);
 
   const previousRow = useCallback(() => {
     const activeTable = currentTable();
@@ -347,8 +389,8 @@ export function ContentReadingProvider({ children }: { children: React.ReactNode
     setPaused(false);
     const column = activeTable.rows[row]?.find((cell) => !cell.hidden && cell.columnIndex === tableColumn)?.columnIndex
       ?? activeTable.rows[row]?.find((cell) => !cell.hidden)?.columnIndex ?? 0;
-    void announceCell(activeTable, row, column);
-  }, [announceCell, currentTable, op, tableColumn, tableRow]);
+    void announceRow(activeTable, row, column);
+  }, [announceRow, currentTable, op, tableColumn, tableRow]);
 
   const moveCell = useCallback((delta: number) => {
     const activeTable = currentTable();
@@ -377,12 +419,16 @@ export function ContentReadingProvider({ children }: { children: React.ReactNode
 
   const exitTableMode = useCallback(() => {
     const origin = tableOriginRef.current;
+    const destination = isConnectedElement(origin)
+      ? origin
+      : document.querySelector<HTMLElement>('[data-content-reader-toolbar] [data-reader-table]');
     stop();
-    if (isConnectedElement(origin)) {
-      requestAnimationFrame(() => {
-        if (origin.isConnected) origin.focus({ preventScroll: false });
-      });
-    }
+    destination?.focus({ preventScroll: false });
+    requestAnimationFrame(() => {
+      const restored = document.querySelector<HTMLElement>('[data-content-reader-toolbar] [data-reader-table]');
+      restored?.focus({ preventScroll: false });
+      window.setTimeout(() => document.querySelector<HTMLElement>('[data-content-reader-toolbar] [data-reader-table]')?.focus({ preventScroll: false }), 75);
+    });
   }, [stop]);
 
   const resume = useCallback(() => {
@@ -406,16 +452,58 @@ export function ContentReadingProvider({ children }: { children: React.ReactNode
     }
   }, [announceCell, blockIndex, mode, readRow, speakBlock, table, tableColumn, tableRow]);
 
+  const refreshTableAvailability = useCallback(() => {
+    const scope = tableScope === 'section' && scopeRef.current?.isConnected ? scopeRef.current : readerRoot();
+    const loading = scope.querySelector('[aria-busy="true"], [role="progressbar"]');
+    if (loading) {
+      setAvailableTables([]);
+      setTableAvailabilitySettled(false);
+      return;
+    }
+    const eligible = eligibleReadableTables(extractReadableTables(scope, locale));
+    setAvailableTables(eligible);
+    setTableAvailabilitySettled(true);
+    if (modeRef.current === 'table' && table && !table.element.isConnected) stop();
+  }, [locale, stop, table, tableScope]);
+
+  useEffect(() => {
+    const root = readerRoot();
+    let frame = 0;
+    const schedule = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(refreshTableAvailability);
+    };
+    const observer = new MutationObserver(schedule);
+    observer.observe(root, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['hidden', 'aria-hidden', 'aria-busy', 'class', 'style'],
+    });
+    refreshTableAvailability();
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, [refreshTableAvailability, location.pathname]);
+
+  useEffect(() => {
+    setTableAvailabilitySettled(false);
+    requestAnimationFrame(refreshTableAvailability);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.pathname]);
+
   const stopRef = useRef(stop);
   stopRef.current = stop;
   useEffect(() => {
+    scopeRef.current = null;
+    setTableScope('page');
     stopRef.current();
   }, [location.pathname]);
 
   useEffect(() => {
-    if (!activeMode(mode)) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.repeat) return;
+      if (!activeMode(modeRef.current) || event.defaultPrevented || event.repeat) return;
       if (event.key === 'Escape' && modeRef.current === 'table') {
         event.preventDefault();
         event.stopPropagation();
@@ -453,7 +541,7 @@ export function ContentReadingProvider({ children }: { children: React.ReactNode
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [exitTableMode, locale, mode, moveCell, next, nextRow, pause, previous, previousRow, readRow, resume, stop]);
+  }, [exitTableMode, locale, moveCell, next, nextRow, pause, previous, previousRow, readRow, resume, stop]);
 
   const active = activeMode(mode);
   const value = useMemo<ContentReadingContextValue>(() => ({
@@ -464,11 +552,15 @@ export function ContentReadingProvider({ children }: { children: React.ReactNode
     blockIndex,
     blockCount: blocks.length,
     table,
+    availableTables,
+    tableAvailabilitySettled,
+    tableScope,
     tableRow,
     tableColumn,
     readPage,
     readSection,
     readTable,
+    selectTable,
     readRow,
     next,
     previous,
@@ -480,7 +572,7 @@ export function ContentReadingProvider({ children }: { children: React.ReactNode
     repeat,
     nextCell,
     previousCell,
-  }), [active, blockIndex, blocks.length, mode, next, nextCell, nextRow, pause, paused, previous, previousCell, previousRow, readPage, readRow, readSection, readTable, repeat, resume, status, stop, table, tableColumn, tableRow]);
+  }), [active, availableTables, blockIndex, blocks.length, mode, next, nextCell, nextRow, pause, paused, previous, previousCell, previousRow, readPage, readRow, readSection, readTable, repeat, resume, selectTable, status, stop, table, tableAvailabilitySettled, tableColumn, tableRow, tableScope]);
 
   return <ContentReadingContext.Provider value={value}>{children}</ContentReadingContext.Provider>;
 }

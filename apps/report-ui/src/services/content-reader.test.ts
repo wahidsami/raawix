@@ -4,7 +4,10 @@ import { JSDOM } from 'jsdom';
 import {
   extractReadableBlocks,
   extractReadableTables,
+  eligibleReadableTables,
   formatTableCell,
+  formatTableField,
+  formatTableSummary,
   formatTableRow,
   sectionBlocks,
 } from './content-reader.js';
@@ -113,4 +116,20 @@ test('tracks stable row identities across reordered data snapshots', () => {
   tbody.insertBefore(tbody.lastElementChild!, tbody.firstElementChild);
   [table] = extractReadableTables(page.window.document.querySelector('main')!, 'en');
   assert.deepEqual(table.records.map((row) => row.id), ['B', 'A']);
+});
+
+test('formats concise table summaries and natural field announcements', () => {
+  const page = dom(`<main><table aria-label="Public Assessment Requests"><thead><tr><th>Request ID</th><th>Visitor</th></tr></thead><tbody><tr><td>BASIR-1</td><td>Waheed Sami</td></tr><tr><td>BASIR-2</td><td>Ali</td></tr></tbody></table></main>`);
+  installGlobals(page.window as unknown as Window);
+  const [table] = extractReadableTables(page.window.document.querySelector('main')!, 'en');
+  assert.equal(formatTableSummary(table, 'en'), 'Public Assessment Requests. 2 records.');
+  assert.equal(formatTableField(table, 0, 1, 'en'), 'Visitor: Waheed Sami.');
+  assert.doesNotMatch(formatTableField(table, 0, 1, 'en'), /column/i);
+});
+
+test('deduplicates an explicitly named chart alternative against equivalent visible data', () => {
+  const page = dom(`<main><table aria-label="Visible chart data"><tbody><tr><td>Open</td><td>3</td></tr></tbody></table><div class="sr-only"><table><caption>Visible chart data</caption><tbody><tr><td>Open</td><td>3</td></tr></tbody></table></div><div class="sr-only"><table><caption>Unique alternative</caption><tbody><tr><td>Closed</td><td>2</td></tr></tbody></table></div></main>`);
+  installGlobals(page.window as unknown as Window);
+  const eligible = eligibleReadableTables(extractReadableTables(page.window.document.querySelector('main')!, 'en'));
+  assert.deepEqual(eligible.map((table) => table.name), ['Visible chart data', 'Unique alternative']);
 });

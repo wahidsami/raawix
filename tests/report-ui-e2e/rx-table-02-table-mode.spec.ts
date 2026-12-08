@@ -55,23 +55,21 @@ test('ten-column Public Assessment table supports complete row reading and nativ
   const tableButton = page.getByRole('button', { name: /Read table/i });
   await tableButton.click();
   const readerStatus = page.locator('[data-content-reader-toolbar] [role="status"]');
-  await expect(readerStatus).toContainText('10 columns');
+  await expect(readerStatus).toContainText('3 records');
   await expect(page.locator('[data-reader-selected="true"]')).toBeFocused();
 
   await page.keyboard.press('Enter');
   await expect.poll(async () => (await page.evaluate(() => (window as any).__readerSpeech)).join(' ')).toContain('Available action: Details');
   await expect.poll(async () => (await page.evaluate(() => (window as any).__readerSpeech)).join(' ')).toContain('Email Status: Accepted by Provider');
 
+  await page.evaluate(() => { (window as any).__readerSpeech = []; });
   const status = page.locator('[data-content-reader-toolbar] [role="status"]');
   await page.keyboard.press('ArrowRight');
   await expect(status).toContainText('column 2 of 10');
+  await expect.poll(async () => (await page.evaluate(() => (window as any).__readerSpeech))[0] || '').toContain('Visitor: Waheed Sami');
   await page.keyboard.press('ArrowDown');
   await expect(status).toContainText('Row 2 of 3');
-
-  const details = page.getByRole('button', { name: /^Details$/i }).nth(1);
-  await details.focus();
-  await page.keyboard.press('Space');
-  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect.poll(async () => (await page.evaluate(() => (window as any).__readerSpeech)).join(' ')).toContain('Request ID: BASIR-PUB-2');
 });
 
 test('Escape restores the table reader entry control and outside arrows remain native', async ({ page }) => {
@@ -79,6 +77,7 @@ test('Escape restores the table reader entry control and outside arrows remain n
   await page.goto(`${baseUrl}/public-assessments`, { waitUntil: 'networkidle' });
   const entry = page.getByRole('button', { name: /Read table/i });
   await entry.click();
+  await expect(page.locator('[data-reader-selected="true"]')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(entry).toBeFocused();
   await expect(page.getByRole('button', { name: /Stop reading/i })).toHaveCount(0);

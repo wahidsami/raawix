@@ -512,6 +512,7 @@
     "readPage": "Read page",
     "readSection": "Read section",
     "readTable": "Read table",
+    "chooseTable": "Choose a table",
     "previous": "Previous content block",
     "next": "Next content block",
     "previousRow": "Previous table row",

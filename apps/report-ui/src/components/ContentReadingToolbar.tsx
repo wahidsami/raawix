@@ -34,14 +34,32 @@ export default function ContentReadingToolbar() {
       >
         {t('reader.readSection')}
       </button>
-      <button
-        type="button"
-        className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm font-medium hover:bg-muted"
-        onClick={() => reader.readTable()}
-      >
-        <Table2 className="h-4 w-4" aria-hidden />
-        {t('reader.readTable')}
-      </button>
+      {reader.tableAvailabilitySettled && reader.availableTables.length > 0 && (
+        <button
+          type="button"
+          data-reader-table
+          className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm font-medium hover:bg-muted"
+          onClick={() => reader.readTable()}
+        >
+          <Table2 className="h-4 w-4" aria-hidden />
+          {t('reader.readTable')}
+        </button>
+      )}
+      {reader.availableTables.length > 1 && (
+        <label className="text-xs text-muted-foreground">
+          <span className="sr-only">{t('reader.chooseTable')}</span>
+          <select
+            className="rounded-md border border-border bg-background px-2 py-1 text-sm text-foreground"
+            value={reader.table?.id || ''}
+            onChange={(event) => reader.selectTable(event.target.value)}
+          >
+            <option value="" disabled>{t('reader.chooseTable')}</option>
+            {reader.availableTables.map((table) => (
+              <option key={table.id} value={table.id}>{table.name} ({table.rowCount})</option>
+            ))}
+          </select>
+        </label>
+      )}
 
       {reader.active && (
         <>
