@@ -74,7 +74,8 @@ export class BrowserSpeechRecognitionProvider implements SpeechRecognitionProvid
     const recognition = new Constructor();
     this.requestedLocale = locale;
     const browserLanguages = this.windowRef.navigator?.languages || [];
-    const preferredAutoLocale = [this.windowRef.document.documentElement.lang, ...browserLanguages]
+    const documentLanguage = this.windowRef.document?.documentElement?.lang || '';
+    const preferredAutoLocale = [documentLanguage, ...browserLanguages]
       .find((value) => /^(ar|en)/i.test(value || ''))?.toLowerCase().startsWith('ar') ? 'ar' : 'en';
     this.locale = locale === 'ar' ? 'ar' : locale === 'en' ? 'en' : preferredAutoLocale;
     recognition.continuous = false;
@@ -135,7 +136,7 @@ export class BrowserSpeechRecognitionProvider implements SpeechRecognitionProvid
   }
 
   async stop(): Promise<RecognitionResult | null> {
-    if this.timeout) {
+    if (this.timeout) {
       clearTimeout(this.timeout);
       this.timeout = null;
     }
