@@ -45,13 +45,19 @@ test('RX-NAV-01: buttons and shortcuts focus sidebar, main heading, and reader e
   await page.goto(`${baseUrl}/findings`, { waitUntil: 'networkidle' });
   await page.evaluate(() => { (window as any).__navSpeech = []; });
 
-  await page.keyboard.press('Control+Alt+Shift+1');
+  await page.keyboard.press('Control+Shift+Space');
+  await page.keyboard.press('1');
   await expect(page.getByRole('link', { name: /Findings Workspace/i }).first()).toBeFocused();
-  await expect.poll(async () => (await page.evaluate(() => (window as any).__navSpeech)).length).toBe(1);
+  await expect.poll(async () => (await page.evaluate(() => (window as any).__navSpeech)).length).toBe(2);
+  const speech = await page.evaluate(() => (window as any).__navSpeech as string[]);
+  expect(speech[0]).toMatch(/Quick Navigation activated/i);
+  expect(speech[1]).toMatch(/Sidebar navigation/i);
 
-  await page.keyboard.press('Control+Alt+Shift+2');
+  await page.keyboard.press('Control+Shift+Space');
+  await page.keyboard.press('2');
   await expect(page.getByRole('heading', { level: 1, name: /Findings Workspace/i })).toBeFocused();
-  await page.keyboard.press('Control+Alt+Shift+3');
+  await page.keyboard.press('Control+Shift+Space');
+  await page.keyboard.press('3');
   await expect(page.getByRole('button', { name: /Read page/i })).toBeFocused();
 
   await page.getByRole('button', { name: /Jump to Sidebar/i }).click();
@@ -63,7 +69,8 @@ test('RX-NAV-01: shortcuts are ignored while typing and inside modal dialogs', a
   await page.goto(`${baseUrl}/scans/new`, { waitUntil: 'networkidle' });
   const url = page.locator('#wizard-seed-url');
   await url.focus();
-  await page.keyboard.press('Control+Alt+Shift+3');
+  await page.keyboard.press('Control+Shift+Space');
+  await page.keyboard.press('3');
   await expect(url).toBeFocused();
 
   await page.evaluate(() => {
@@ -77,7 +84,8 @@ test('RX-NAV-01: shortcuts are ignored while typing and inside modal dialogs', a
     button.focus();
     (window as any).__modalButton = button;
   });
-  await page.keyboard.press('Control+Alt+Shift+2');
+  await page.keyboard.press('Control+Shift+Space');
+  await page.keyboard.press('2');
   await expect.poll(() => page.evaluate(() => document.activeElement === (window as any).__modalButton)).toBe(true);
 });
 
@@ -85,7 +93,8 @@ test('RX-NAV-01: mobile sidebar shortcut opens the drawer and focuses its active
   await page.setViewportSize({ width: 390, height: 844 });
   await setup(page);
   await page.goto(`${baseUrl}/findings`, { waitUntil: 'networkidle' });
-  await page.keyboard.press('Control+Alt+Shift+1');
+  await page.keyboard.press('Control+Shift+Space');
+  await page.keyboard.press('1');
   await expect(page.locator('#mobile-sidebar-drawer')).toBeVisible();
   await expect(page.locator('#mobile-sidebar-drawer a[href="/findings"]')).toBeFocused();
 });
@@ -93,7 +102,26 @@ test('RX-NAV-01: mobile sidebar shortcut opens the drawer and focuses its active
 test('RX-NAV-01: Arabic shortcuts preserve RTL route behavior and destination focus', async ({ page }) => {
   await setup(page, 'ar');
   await page.goto(`${baseUrl}/findings`, { waitUntil: 'networkidle' });
-  await page.keyboard.press('Control+Alt+Shift+2');
+  await page.keyboard.press('Control+Shift+Space');
+  await page.keyboard.press('2');
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+});
+
+test('RX-NAV-02: activation mode exits with Escape and supports numpad digits', async ({ page }) => {
+  await setup(page);
+  await page.goto(`${baseUrl}/findings`, { waitUntil: 'networkidle' });
+
+  await page.keyboard.press('Control+Shift+Space');
+  await expect(page.getByText(/Quick Navigation active/i)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByText(/Quick Navigation active/i)).toHaveCount(0);
+
+  await page.keyboard.press('Control+Shift+Space');
+  await page.keyboard.press('Numpad2');
+  await expect(page.getByRole('heading', { level: 1, name: /Findings Workspace/i })).toBeFocused();
+
+  const before = await page.evaluate(() => document.activeElement?.tagName);
+  await page.keyboard.press('3');
+  expect(await page.evaluate(() => document.activeElement?.tagName)).toBe(before);
 });

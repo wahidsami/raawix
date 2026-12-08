@@ -8,23 +8,26 @@ interface QuickNavigationProps {
 
 export default function QuickNavigation({ openMobileSidebar }: QuickNavigationProps) {
   const { t } = useTranslation();
-  const { jump } = useQuickNavigation(openMobileSidebar);
+  const { jump, modeActive } = useQuickNavigation(openMobileSidebar);
   const actions = [
-    { target: 'sidebar' as const, icon: PanelLeft, label: t('quickNav.sidebar'), shortcut: 'Ctrl+Alt+Shift+1' },
-    { target: 'main' as const, icon: LayoutDashboard, label: t('quickNav.main'), shortcut: 'Ctrl+Alt+Shift+2' },
-    { target: 'reader' as const, icon: BookOpen, label: t('quickNav.reader'), shortcut: 'Ctrl+Alt+Shift+3' },
+    { target: 'sidebar' as const, icon: PanelLeft, label: t('quickNav.sidebar'), shortcut: '1' },
+    { target: 'main' as const, icon: LayoutDashboard, label: t('quickNav.main'), shortcut: '2' },
+    { target: 'reader' as const, icon: BookOpen, label: t('quickNav.reader'), shortcut: '3' },
   ];
 
   return (
     <div role="group" aria-label={t('quickNav.label')} className="flex flex-wrap items-center gap-2">
+      <span className={`text-xs px-2 py-1 rounded border ${modeActive ? 'bg-primary/10 text-primary border-primary/30' : 'text-muted-foreground border-border'}`}>
+        {modeActive ? t('quickNav.modeActive') : t('quickNav.activationHint')}
+      </span>
       {actions.map(({ target, icon: Icon, label, shortcut }) => (
         <button
           key={target}
           type="button"
           onClick={() => jump(target)}
-          aria-keyshortcuts={shortcut}
+          aria-keyshortcuts={`Control+Shift+Space ${shortcut}`}
           className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm font-medium hover:bg-muted"
-          title={`${label} (${shortcut})`}
+          title={`${label} (${t('quickNav.activationHint')}, ${shortcut})`}
         >
           <Icon className="h-4 w-4" aria-hidden />
           <span>{label}</span>

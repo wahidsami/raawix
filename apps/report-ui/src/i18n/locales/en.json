@@ -501,7 +501,11 @@
     "readerControls": "Reader controls",
     "sidebarAnnouncement": "Sidebar navigation. Current section: {{section}}.",
     "mainAnnouncement": "Main content. {{title}}.",
-    "readerAnnouncement": "Content Reader controls. Read page, read section, read table."
+    "readerAnnouncement": "Content Reader controls. Read page, read section, read table.",
+    "activationHint": "Ctrl+Shift+Space to activate",
+    "modeActive": "Quick Navigation active: press 1, 2, 3, or Escape",
+    "activated": "Quick Navigation activated. Press 1 for Sidebar, 2 for Main Content, or 3 for Content Reader.",
+    "closed": "Quick Navigation closed."
   },
   "reader": {
     "toolbarLabel": "Content reading tools",
@@ -682,8 +686,6 @@
     "pagesWithRaawiTrace": "Pages with Raawi trace",
     "accessibilityOutcomes": "Accessibility Outcomes",
     "raawiFindings": "Raawi findings",
-    "pass": "Pass",
-    "notPass": "Not pass",
     "domScanVsRaawiAgent": "DOM scan vs Raawi agent",
     "manualContinuationTimeline": "Manual continuation timeline",
     "time": "Time",
@@ -732,7 +734,6 @@
     "inactiveAuthProfile": "Inactive auth profile",
     "unsupportedAuthProfile": "Unsupported auth profile",
     "technicalEvidenceIntro": "These DOM/WCAG and vision tables support the Raawi agent assessment. They are not the primary Raawi result, but they explain what the technical layers observed.",
-    "notRun": "Not run",
     "pausedForCode": "Paused for code entry",
     "resumed": "Resumed",
     "resumeFailed": "Resume failed"

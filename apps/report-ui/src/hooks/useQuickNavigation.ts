@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 import { useLanguage } from './useLanguage';
@@ -51,6 +51,8 @@ export function useQuickNavigation(openMobileSidebar: () => void) {
   const { language } = useLanguage();
   const op = useOptionalOperationalEvents();
   const locale: 'en' | 'ar' = language === 'ar' ? 'ar' : 'en';
+  const [modeActive, setModeActive] = useState(false);
+  const modeActiveRef = useRef(false);
 
   const announce = useCallback((target: QuickNavigationTarget, label: string) => {
     const message = target === 'sidebar'
@@ -98,25 +100,53 @@ export function useQuickNavigation(openMobileSidebar: () => void) {
     announce('reader', t('quickNav.readerControls'));
   }, [announce, location.pathname, location.search, openMobileSidebar, t]);
 
+  const exitMode = useCallback(() => {
+    modeActiveRef.current = false;
+    setModeActive(false);
+  }, []);
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!event.ctrlKey || !event.altKey || !event.shiftKey || event.metaKey || event.defaultPrevented || event.repeat) return;
-      if (isEditableTarget(event.target) || hasModalDialog()) return;
-      const target: QuickNavigationTarget | null = event.key === '1'
+      if (event.defaultPrevented || event.repeat || isEditableTarget(event.target) || hasModalDialog()) return;
+
+      const activating = event.ctrlKey && event.shiftKey &&
+        !event.altKey && !event.metaKey && event.code === 'Space' &&
+        !event.getModifierState?.('AltGraph');
+      if (activating) {
+        event.preventDefault();
+        event.stopPropagation();
+        modeActiveRef.current = true;
+        setModeActive(true);
+        op?.announceFocusGuidance(`quick-nav:activated:${Date.now()}`, t('quickNav.activated'), locale);
+        return;
+      }
+
+      if (!modeActiveRef.current) return;
+      if (event.key === 'Escape' || event.code === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        exitMode();
+        op?.announceFocusGuidance(`quick-nav:closed:${Date.now()}`, t('quickNav.closed'), locale);
+        return;
+      }
+
+      if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+      const target: QuickNavigationTarget | null = event.code === 'Digit1' || event.code === 'Numpad1'
         ? 'sidebar'
-        : event.key === '2'
+        : event.code === 'Digit2' || event.code === 'Numpad2'
           ? 'main'
-          : event.key === '3'
+          : event.code === 'Digit3' || event.code === 'Numpad3'
             ? 'reader'
             : null;
       if (!target) return;
       event.preventDefault();
       event.stopPropagation();
+      exitMode();
       jump(target);
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [jump]);
+  }, [exitMode, jump, locale, op, t]);
 
-  return { jump };
+  return { jump, modeActive };
 }
