@@ -5,6 +5,7 @@ import { useAuth } from '../hooks/useAuth';
 import { Globe, ScanSearch, AlertCircle, Volume2, ShieldAlert, Play } from 'lucide-react';
 import { apiClient } from '../lib/api';
 import SpokenFeedbackSettingsSection from '../components/settings/SpokenFeedbackSettingsSection';
+import VoiceAssistantSettingsSection from '../components/settings/VoiceAssistantSettingsSection';
 
 const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:3001').replace(/\/+$/, '');
 
@@ -447,6 +448,8 @@ export default function SettingsPage() {
 
         {/* Accessibility & Spoken Feedback (Per-User Preferences) */}
         <SpokenFeedbackSettingsSection />
+
+        <VoiceAssistantSettingsSection />
 
         {/* Language Settings */}
         <div className="bg-card border border-border rounded-lg p-6">

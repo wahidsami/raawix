@@ -30,8 +30,16 @@ export interface SpokenFeedbackPreferences {
   rate: number;
 }
 
+export type VoiceAssistantLanguage = 'auto' | 'en' | 'ar';
+export interface VoiceAssistantPreferences {
+  enabled: boolean;
+  language: VoiceAssistantLanguage;
+  pushToTalkCode: string;
+}
+
 export interface UserPreferences {
   spokenFeedback: SpokenFeedbackPreferences;
+  voiceAssistant?: VoiceAssistantPreferences;
 }
 
 export const DEFAULT_VOICE_GUIDANCE_OPTIONS: VoiceGuidanceOptionsPreferences = {
@@ -58,6 +66,12 @@ export const DEFAULT_SPOKEN_FEEDBACK_PREFERENCES: SpokenFeedbackPreferences = {
   detail: 'detailed',
   language: 'auto',
   rate: 1.0,
+};
+
+export const DEFAULT_VOICE_ASSISTANT_PREFERENCES: VoiceAssistantPreferences = {
+  enabled: false,
+  language: 'auto',
+  pushToTalkCode: 'F8',
 };
 
 let cachedUserPreferences: UserPreferences | null = null;
@@ -87,6 +101,10 @@ export function normalizeClientPreferences(raw: unknown): UserPreferences {
   const gd =
     sf.guidance && typeof sf.guidance === 'object' && !Array.isArray(sf.guidance)
       ? (sf.guidance as Record<string, unknown>)
+      : {};
+  const va =
+    root.voiceAssistant && typeof root.voiceAssistant === 'object' && !Array.isArray(root.voiceAssistant)
+      ? (root.voiceAssistant as Record<string, unknown>)
       : {};
 
   const interval =
@@ -120,6 +138,17 @@ export function normalizeClientPreferences(raw: unknown): UserPreferences {
   }
 
   return {
+    voiceAssistant: {
+      enabled: typeof va.enabled === 'boolean' ? va.enabled : DEFAULT_VOICE_ASSISTANT_PREFERENCES.enabled,
+      language:
+        va.language === 'en' || va.language === 'ar' || va.language === 'auto'
+          ? va.language
+          : DEFAULT_VOICE_ASSISTANT_PREFERENCES.language,
+      pushToTalkCode:
+        typeof va.pushToTalkCode === 'string' && /^(F[6-9]|F1[0-2]|Key[VNRM])$/.test(va.pushToTalkCode)
+          ? va.pushToTalkCode
+          : DEFAULT_VOICE_ASSISTANT_PREFERENCES.pushToTalkCode,
+    },
     spokenFeedback: {
       enabled,
       deliveryMode,

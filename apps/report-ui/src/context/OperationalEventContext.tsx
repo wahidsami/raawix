@@ -13,10 +13,12 @@ import { AnnouncementCoordinator } from '../services/announcement-coordinator';
 import { dashboardSpeechService, type SpeakResult, type SpeechDeliveryState } from '../services/speech-service';
 import {
   DEFAULT_SPOKEN_FEEDBACK_PREFERENCES,
+  DEFAULT_VOICE_ASSISTANT_PREFERENCES,
   getCachedUserPreferences,
   normalizeClientPreferences,
   setCachedUserPreferences,
   type SpokenFeedbackPreferences,
+  type VoiceAssistantPreferences,
 } from '../services/user-preferences';
 
 const RECONCILIATION_STORAGE_KEY = 'raawix_op_recon_v1';
@@ -60,6 +62,7 @@ export interface OperationalEventContextValue {
   activeOperations: MonitoredOperationState[];
   streamByScanId: Record<string, ScanStreamState>;
   preferences: SpokenFeedbackPreferences;
+  voiceAssistant: VoiceAssistantPreferences;
   preferencesLoading: boolean;
   speechState: SpeechDeliveryState;
   lastAnnouncement: string;
@@ -68,6 +71,7 @@ export interface OperationalEventContextValue {
   refreshActiveScans: () => Promise<void>;
   notifyScanCreated: (scanId: string, label?: string) => void;
   updatePreferences: (next: SpokenFeedbackPreferences) => Promise<SpokenFeedbackPreferences>;
+  updateVoiceAssistant: (next: VoiceAssistantPreferences) => Promise<VoiceAssistantPreferences>;
   togglePauseAnnouncements: () => void;
   toggleMute: () => void;
   stopSpeaking: () => void;
@@ -95,6 +99,9 @@ export function OperationalEventProvider({ children }: { children: React.ReactNo
   const [lastAnnouncement, setLastAnnouncement] = useState('');
   const [paused, setPaused] = useState(false);
   const [muted, setMuted] = useState(() => dashboardSpeechService.isMuted());
+  const [voiceAssistant, setVoiceAssistant] = useState<VoiceAssistantPreferences>(
+    () => getCachedUserPreferences()?.voiceAssistant ?? DEFAULT_VOICE_ASSISTANT_PREFERENCES
+  );
 
   const eventSourcesRef = useRef<Map<string, EventSource>>(new Map());
   const reconnectTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
@@ -165,6 +172,7 @@ export function OperationalEventProvider({ children }: { children: React.ReactNo
         setCachedUserPreferences(normalized);
         if (mounted) {
           setPreferences(normalized.spokenFeedback);
+          setVoiceAssistant(normalized.voiceAssistant ?? DEFAULT_VOICE_ASSISTANT_PREFERENCES);
         }
       } catch {
         // Keep default disabled preferences if unavailable
@@ -551,6 +559,19 @@ export function OperationalEventProvider({ children }: { children: React.ReactNo
     return normalized.spokenFeedback;
   }, []);
 
+  const updateVoiceAssistant = useCallback(async (next: VoiceAssistantPreferences) => {
+    const res = await apiClient.put<{ voiceAssistant: VoiceAssistantPreferences }>('/api/auth/me/preferences', {
+      spokenFeedback: preferencesRef.current,
+      voiceAssistant: next,
+    });
+    const normalized = normalizeClientPreferences(res);
+    setCachedUserPreferences(normalized);
+    setPreferences(normalized.spokenFeedback);
+    const saved = normalized.voiceAssistant ?? DEFAULT_VOICE_ASSISTANT_PREFERENCES;
+    setVoiceAssistant(saved);
+    return saved;
+  }, []);
+
   const togglePauseAnnouncements = useCallback(() => {
     setPaused((prev) => {
       const next = !prev;
@@ -609,6 +630,7 @@ export function OperationalEventProvider({ children }: { children: React.ReactNo
     activeOperations,
     streamByScanId,
     preferences,
+    voiceAssistant,
     preferencesLoading,
     speechState,
     lastAnnouncement,
@@ -617,6 +639,7 @@ export function OperationalEventProvider({ children }: { children: React.ReactNo
     refreshActiveScans,
     notifyScanCreated,
     updatePreferences,
+    updateVoiceAssistant,
     togglePauseAnnouncements,
     toggleMute,
     stopSpeaking,

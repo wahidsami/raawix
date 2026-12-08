@@ -34,8 +34,15 @@ export interface SpokenFeedbackPreferences {
   rate: number;
 }
 
+export interface VoiceAssistantPreferences {
+  enabled: boolean;
+  language: SpokenFeedbackLanguage;
+  pushToTalkCode: string;
+}
+
 export interface UserPreferences {
   spokenFeedback: SpokenFeedbackPreferences;
+  voiceAssistant: VoiceAssistantPreferences;
 }
 
 export const DEFAULT_VOICE_GUIDANCE_OPTIONS: VoiceGuidanceOptionsPreferences = {
@@ -62,6 +69,12 @@ export const DEFAULT_SPOKEN_FEEDBACK_PREFERENCES: SpokenFeedbackPreferences = {
   detail: 'detailed',
   language: 'auto',
   rate: 1.0,
+};
+
+export const DEFAULT_VOICE_ASSISTANT_PREFERENCES: VoiceAssistantPreferences = {
+  enabled: false,
+  language: 'auto',
+  pushToTalkCode: 'F8',
 };
 
 export const spokenFeedbackEventsSchema = z
@@ -106,6 +119,14 @@ export const spokenFeedbackPreferencesSchema = z
 export const userPreferencesUpdateSchema = z
   .object({
     spokenFeedback: spokenFeedbackPreferencesSchema,
+    voiceAssistant: z
+      .object({
+        enabled: z.boolean(),
+        language: z.enum(['auto', 'en', 'ar']),
+        pushToTalkCode: z.string().regex(/^(F[6-9]|F1[0-2]|Key[VNRM])$/),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 
@@ -125,6 +146,10 @@ export function normalizeUserPreferences(raw: unknown): UserPreferences {
   const guidanceRaw =
     sfRaw.guidance && typeof sfRaw.guidance === 'object' && !Array.isArray(sfRaw.guidance)
       ? (sfRaw.guidance as Record<string, unknown>)
+      : {};
+  const vaRaw =
+    root.voiceAssistant && typeof root.voiceAssistant === 'object' && !Array.isArray(root.voiceAssistant)
+      ? (root.voiceAssistant as Record<string, unknown>)
       : {};
 
   const interval =
@@ -186,6 +211,17 @@ export function normalizeUserPreferences(raw: unknown): UserPreferences {
   }
 
   return {
+    voiceAssistant: {
+      enabled: typeof vaRaw.enabled === 'boolean' ? vaRaw.enabled : DEFAULT_VOICE_ASSISTANT_PREFERENCES.enabled,
+      language:
+        vaRaw.language === 'auto' || vaRaw.language === 'en' || vaRaw.language === 'ar'
+          ? vaRaw.language
+          : DEFAULT_VOICE_ASSISTANT_PREFERENCES.language,
+      pushToTalkCode:
+        typeof vaRaw.pushToTalkCode === 'string' && /^(F[6-9]|F1[0-2]|Key[VNRM])$/.test(vaRaw.pushToTalkCode)
+          ? vaRaw.pushToTalkCode
+          : DEFAULT_VOICE_ASSISTANT_PREFERENCES.pushToTalkCode,
+    },
     spokenFeedback: {
       enabled,
       deliveryMode,

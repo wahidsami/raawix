@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_SPOKEN_FEEDBACK_PREFERENCES,
+  DEFAULT_VOICE_ASSISTANT_PREFERENCES,
   normalizeUserPreferences,
   userPreferencesUpdateSchema,
 } from './user-preferences.js';
@@ -10,6 +11,7 @@ test('normalizeUserPreferences defaults spoken feedback to disabled for null and
   assert.deepEqual(normalizeUserPreferences(null).spokenFeedback, DEFAULT_SPOKEN_FEEDBACK_PREFERENCES);
   assert.deepEqual(normalizeUserPreferences(undefined).spokenFeedback, DEFAULT_SPOKEN_FEEDBACK_PREFERENCES);
   assert.deepEqual(normalizeUserPreferences({}).spokenFeedback, DEFAULT_SPOKEN_FEEDBACK_PREFERENCES);
+  assert.deepEqual(normalizeUserPreferences(null).voiceAssistant, DEFAULT_VOICE_ASSISTANT_PREFERENCES);
 
   const partial = normalizeUserPreferences({
     spokenFeedback: { enabled: true, progressIntervalMinutes: 10 },
@@ -73,4 +75,17 @@ test('userPreferencesUpdateSchema rejects unsupported intervals, rates, language
     apiKey: 'secret',
   });
   assert.equal(extraField.success, false);
+});
+
+test('voice assistant preferences are independent and validate allowed push-to-talk codes', () => {
+  const parsed = userPreferencesUpdateSchema.parse({
+    spokenFeedback: DEFAULT_SPOKEN_FEEDBACK_PREFERENCES,
+    voiceAssistant: { enabled: true, language: 'ar', pushToTalkCode: 'F8' },
+  });
+  assert.equal(parsed.voiceAssistant?.enabled, true);
+  assert.equal(normalizeUserPreferences(parsed).voiceAssistant.language, 'ar');
+  assert.equal(userPreferencesUpdateSchema.safeParse({
+    spokenFeedback: DEFAULT_SPOKEN_FEEDBACK_PREFERENCES,
+    voiceAssistant: { enabled: true, language: 'auto', pushToTalkCode: 'ControlLeft' },
+  }).success, false);
 });

@@ -1429,5 +1429,35 @@
       "PROVIDER_WEBHOOK": "Resend Webhook",
       "STAFF": "Staff"
     }
+  },
+  "voiceAssistant": {
+    "title": "Raawi Voice Assistant",
+    "description": "Control the dashboard using push-to-talk voice commands.",
+    "enable": "Enable Voice Commands",
+    "enableDescription": "Hold the configured key to record one request, then release to process it.",
+    "recognitionLanguage": "Recognition language",
+    "pushToTalk": "Push-to-talk key",
+    "auto": "Automatic (English or Arabic)",
+    "privacyTitle": "Microphone privacy",
+    "privacyDescription": "The microphone activates only while the push-to-talk key is held. Raw recordings are not stored by Raawi X. Browser speech recognition may use the browser vendor’s speech service.",
+    "availability": "Assistant availability",
+    "available": "Available in this browser",
+    "unavailable": "Unavailable in this browser",
+    "microphonePermission": "Microphone permission",
+    "save": "Save Voice Assistant preferences",
+    "saved": "Voice Assistant preferences saved.",
+    "saveFailed": "Failed to save Voice Assistant preferences.",
+    "listening": "Listening. Release the key to process.",
+    "readingPaused": "Reading paused.",
+    "readingStopped": "Reading stopped.",
+    "clarify": "Please clarify which dashboard action you want.",
+    "notUnderstood": "I did not understand. Please repeat your request.",
+    "scanConfirmation": "Would you like to start an accessibility scan for {{url}}? Review the draft before confirming.",
+    "opening": {
+      "/": "Opening Overview.",
+      "/reports": "Opening Reports.",
+      "/findings": "Opening Findings.",
+      "/settings": "Opening Settings."
+    }
   }
 }

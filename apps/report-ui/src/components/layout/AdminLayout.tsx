@@ -9,6 +9,7 @@ import ErrorBoundary from '../ErrorBoundary';
 import { OperationalEventProvider } from '../../context/OperationalEventContext';
 import { DashboardVoiceGuidanceProvider } from '../../context/DashboardVoiceGuidanceContext';
 import { ContentReadingProvider } from '../../context/ContentReadingContext';
+import { VoiceAssistantProvider } from '../../context/VoiceAssistantContext';
 import ContentReadingToolbar from '../ContentReadingToolbar';
 import QuickNavigation from '../QuickNavigation';
 
@@ -133,51 +134,53 @@ export default function AdminLayout() {
     <OperationalEventProvider>
       <DashboardVoiceGuidanceProvider>
         <ContentReadingProvider>
-          <div className="min-h-screen bg-background flex overflow-x-hidden">
-            <a
-              href="#main-content"
-              className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-50 focus:px-4 focus:py-2 focus:rounded-md focus:bg-primary focus:text-primary-foreground focus:shadow-lg"
-            >
-              {t('common.skipToContent')}
-            </a>
+          <VoiceAssistantProvider>
+            <div className="min-h-screen bg-background flex overflow-x-hidden">
+              <a
+                href="#main-content"
+                className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-50 focus:px-4 focus:py-2 focus:rounded-md focus:bg-primary focus:text-primary-foreground focus:shadow-lg"
+              >
+                {t('common.skipToContent')}
+              </a>
 
-            {/* Sidebar - Desktop collapsible + Mobile drawer */}
-            <Sidebar
-              collapsed={sidebarCollapsed}
-              onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
-              mobileOpen={mobileMenuOpen}
-              onCloseMobile={() => setMobileMenuOpen(false)}
-              onNavigate={handleSidebarNavigate}
-            />
-
-            {/* Main content area */}
-            <div className="flex-1 flex flex-col min-w-0">
-              {/* Top Header */}
-              <Header
-                mobileMenuOpen={mobileMenuOpen}
-                onOpenMobileMenu={() => setMobileMenuOpen(true)}
+              {/* Sidebar - Desktop collapsible + Mobile drawer */}
+              <Sidebar
+                collapsed={sidebarCollapsed}
+                onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
+                mobileOpen={mobileMenuOpen}
+                onCloseMobile={() => setMobileMenuOpen(false)}
+                onNavigate={handleSidebarNavigate}
               />
 
-              {/* Content area */}
-              <main
-                ref={mainRef}
-                id="main-content"
-                tabIndex={-1}
-                aria-label={sectionTitle}
-                className="flex-1 overflow-x-hidden overflow-y-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-              >
-                <div className="p-4 sm:p-6 max-w-[1600px] mx-auto w-full min-w-0">
-                  <div className="mb-4 space-y-2">
-                    <QuickNavigation openMobileSidebar={() => setMobileMenuOpen(true)} />
-                    <ContentReadingToolbar />
+              {/* Main content area */}
+              <div className="flex-1 flex flex-col min-w-0">
+                {/* Top Header */}
+                <Header
+                  mobileMenuOpen={mobileMenuOpen}
+                  onOpenMobileMenu={() => setMobileMenuOpen(true)}
+                />
+
+                {/* Content area */}
+                <main
+                  ref={mainRef}
+                  id="main-content"
+                  tabIndex={-1}
+                  aria-label={sectionTitle}
+                  className="flex-1 overflow-x-hidden overflow-y-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                >
+                  <div className="p-4 sm:p-6 max-w-[1600px] mx-auto w-full min-w-0">
+                    <div className="mb-4 space-y-2">
+                      <QuickNavigation openMobileSidebar={() => setMobileMenuOpen(true)} />
+                      <ContentReadingToolbar />
+                    </div>
+                    <ErrorBoundary>
+                      <Outlet />
+                    </ErrorBoundary>
                   </div>
-                  <ErrorBoundary>
-                    <Outlet />
-                  </ErrorBoundary>
-                </div>
-              </main>
+                </main>
+              </div>
             </div>
-          </div>
+          </VoiceAssistantProvider>
         </ContentReadingProvider>
       </DashboardVoiceGuidanceProvider>
     </OperationalEventProvider>

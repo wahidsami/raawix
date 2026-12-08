@@ -144,8 +144,16 @@ export function useQuickNavigation(openMobileSidebar: () => void) {
       exitMode();
       jump(target);
     };
+    const onVoiceCommand = (event: Event) => {
+      const target = (event as CustomEvent<{ type?: string; target?: QuickNavigationTarget }>).detail?.target;
+      if (target === 'sidebar' || target === 'main' || target === 'reader') jump(target);
+    };
     window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
+    window.addEventListener('raawix:voice-command', onVoiceCommand);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('raawix:voice-command', onVoiceCommand);
+    };
   }, [exitMode, jump, locale, op, t]);
 
   return { jump, modeActive };
