@@ -360,7 +360,7 @@ export default function PublicAssessmentsPage() {
               </thead>
               <tbody className="divide-y divide-border">
                 {requests.map((r) => (
-                  <tr key={r.id} className="hover:bg-muted/30">
+                  <tr key={r.id} data-reader-row-id={r.id} className="hover:bg-muted/30">
                     <td className="py-3 px-4 font-mono text-xs font-medium" dir="ltr">{r.requestCode}</td>
                     <td className="py-3 px-4">
                       <div className="font-medium">{r.fullName}</div>

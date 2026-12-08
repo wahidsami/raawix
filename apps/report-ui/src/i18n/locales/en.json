@@ -516,6 +516,7 @@
     "next": "Next content block",
     "previousRow": "Previous table row",
     "nextRow": "Next table row",
+    "readRow": "Read complete row",
     "previousCell": "Previous cell",
     "nextCell": "Next cell",
     "repeat": "Repeat current content",

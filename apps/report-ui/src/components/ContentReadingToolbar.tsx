@@ -67,6 +67,13 @@ export default function ContentReadingToolbar() {
               <button
                 type="button"
                 className="rounded-md border border-border px-2 py-1 text-xs hover:bg-muted"
+                onClick={reader.readRow}
+              >
+                {t('reader.readRow')}
+              </button>
+              <button
+                type="button"
+                className="rounded-md border border-border px-2 py-1 text-xs hover:bg-muted"
                 onClick={reader.previousCell}
               >
                 {t('reader.previousCell')}

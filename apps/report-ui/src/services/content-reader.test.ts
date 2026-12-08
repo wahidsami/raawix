@@ -68,3 +68,49 @@ test('supports Arabic table narration and RTL technical terminology', () => {
   assert.match(formatTableCell(table, 0, 0, 'ar'), /معيار WCAG: 4\.1\.2 A/);
   assert.match(formatTableCell(table, 0, 1, 'ar'), /الحالة: فشل/);
 });
+
+test('models a ten-column public assessment row and complete action context', () => {
+  const headers = ['Request ID', 'Visitor', 'Email', 'Website', 'Submitted', 'Scan Status', 'PDF', 'Excel', 'Email Status', 'Actions'];
+  const values = ['BASIR-PUB-1', 'Waheed Sami', 'person@example.test', 'example.test', 'Dec 7, 2026', 'Completed', 'Ready', 'Ready', 'Accepted by Provider'];
+  const page = dom(`<main><table aria-label="Public assessment requests"><thead><tr>${headers.map((header) => `<th scope="col">${header}</th>`).join('')}</tr></thead><tbody><tr>${values.map((value) => `<td>${value}</td>`).join('')}<td><button aria-label="Details for request BASIR-PUB-1">Details</button></td></tr></tbody></table></main>`);
+  installGlobals(page.window as unknown as Window);
+  const [table] = extractReadableTables(page.window.document.querySelector('main')!, 'en');
+  assert.equal(table.rowCount, 1);
+  assert.equal(table.columnCount, 10);
+  assert.equal(table.rows[0].length, 10);
+  const row = formatTableRow(table, 0, 'en');
+  assert.match(row, /Request ID: BASIR-PUB-1/);
+  assert.match(row, /Email Status: Accepted by Provider/);
+  assert.match(row, /Actions: Details\. Available action: Details for request BASIR-PUB-1/i);
+});
+
+test('normalizes colspan, rowspan, headers, and logical column positions', () => {
+  const page = dom(`<main><table><caption>Spanning records</caption><thead><tr><th id="name" colspan="2" scope="col">Identity</th><th id="state" scope="col">State</th></tr></thead><tbody><tr><th id="account" rowspan="2" scope="row">Account A</th><td headers="name">Primary</td><td headers="state">Active</td></tr><tr><td headers="name">Secondary</td><td headers="state">Paused</td></tr></tbody></table></main>`);
+  installGlobals(page.window as unknown as Window);
+  const [table] = extractReadableTables(page.window.document.querySelector('main')!, 'en');
+  assert.equal(table.columnCount, 3);
+  assert.deepEqual(table.rows[0].map((cell) => cell.columnIndex), [0, 1, 2]);
+  assert.deepEqual(table.rows[1].map((cell) => cell.columnIndex), [0, 1, 2]);
+  assert.equal(table.rows[1][0].value, 'Account A');
+  assert.match(formatTableRow(table, 1, 'en'), /Account A/);
+});
+
+test('distinguishes hidden alternative tables without losing explicit access', () => {
+  const page = dom(`<main><div class="sr-only"><table><caption>Chart data</caption><tbody><tr><td>One</td></tr></tbody></table></div><table aria-label="Visible records"><tbody><tr><td>Record A</td></tr></tbody></table></main>`);
+  installGlobals(page.window as unknown as Window);
+  const tables = extractReadableTables(page.window.document.querySelector('main')!, 'en');
+  assert.equal(tables.length, 2);
+  assert.equal(tables[0].hiddenAlternative, true);
+  assert.equal(tables[1].hiddenAlternative, false);
+});
+
+test('tracks stable row identities across reordered data snapshots', () => {
+  const page = dom(`<main><table><tbody><tr data-row-id="A"><td>A</td></tr><tr data-row-id="B"><td>B</td></tr></tbody></table></main>`);
+  installGlobals(page.window as unknown as Window);
+  let [table] = extractReadableTables(page.window.document.querySelector('main')!, 'en');
+  assert.deepEqual(table.records.map((row) => row.id), ['A', 'B']);
+  const tbody = page.window.document.querySelector('tbody')!;
+  tbody.insertBefore(tbody.lastElementChild!, tbody.firstElementChild);
+  [table] = extractReadableTables(page.window.document.querySelector('main')!, 'en');
+  assert.deepEqual(table.records.map((row) => row.id), ['B', 'A']);
+});

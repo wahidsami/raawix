@@ -15,23 +15,51 @@ export interface ReadableBlock {
   columnIndex?: number;
 }
 
+export interface ReadableTableAction {
+  id: string;
+  label: string;
+  kind: 'link' | 'button';
+  element: HTMLElement;
+}
+
 export interface ReadableTableCell {
+  id: string;
+  rowId: string;
   rowIndex: number;
   columnIndex: number;
+  renderedColumnIndex: number;
   header: string;
+  headerIds: string[];
   value: string;
+  status: string;
   actionLabels: string[];
+  actions: ReadableTableAction[];
   element: HTMLElement;
+  rowSpan: number;
+  colSpan: number;
+  hidden: boolean;
+}
+
+export interface ReadableTableRow {
+  id: string;
+  index: number;
+  label: string;
+  element: HTMLElement;
+  cells: ReadableTableCell[];
 }
 
 export interface ReadableTable {
   id: string;
   element: HTMLElement;
   name: string;
+  caption: string;
   rowCount: number;
   columnCount: number;
+  renderedColumnCount: number;
   headers: string[];
   rows: ReadableTableCell[][];
+  records: ReadableTableRow[];
+  hiddenAlternative: boolean;
 }
 
 const EXCLUDED_SELECTOR = [
@@ -120,68 +148,176 @@ function tableCells(row: HTMLElement): HTMLElement[] {
   );
 }
 
-function tableName(table: HTMLElement, index: number, locale: ReaderLocale): string {
-  const caption = table.querySelector<HTMLElement>('caption');
-  return normalizeWhitespace(
-    caption?.textContent ||
-    table.getAttribute('aria-label') ||
-    table.getAttribute('aria-labelledby')?.split(/\s+/).map((id) => document.getElementById(id)?.textContent || '').join(' ') ||
-    localizedTableFallback(index, locale)
-  );
+function tableCaption(table: HTMLElement): string {
+  return normalizeWhitespace(table.querySelector<HTMLElement>('caption')?.textContent || '');
 }
 
-function actionLabels(cell: HTMLElement): string[] {
+function tableName(table: HTMLElement, index: number, locale: ReaderLocale): string {
+  const labelledBy = table.getAttribute('aria-labelledby')?.split(/\s+/)
+    .map((id) => document.getElementById(id)?.textContent || '')
+    .join(' ');
+  return normalizeWhitespace(tableCaption(table) || table.getAttribute('aria-label') || labelledBy || localizedTableFallback(index, locale));
+}
+
+function isVisuallyHidden(element: HTMLElement): boolean {
+  return Boolean(element.closest('.sr-only, [data-reader-hidden-alternative]'));
+}
+
+function actionElements(cell: HTMLElement): ReadableTableAction[] {
   return Array.from(cell.querySelectorAll<HTMLElement>('button, a[href], [role="button"]'))
     .filter(isRendered)
-    .map((action) => normalizeWhitespace(action.getAttribute('aria-label') || action.textContent || ''))
-    .filter(Boolean);
+    .map((element, index) => ({
+      id: element.id || `action-${index}`,
+      label: normalizeWhitespace(element.getAttribute('aria-label') || element.textContent || ''),
+      kind: element.matches('a[href]') ? 'link' as const : 'button' as const,
+      element,
+    }))
+    .filter((action) => Boolean(action.label));
 }
 
 function cellValue(cell: HTMLElement): string {
   const clone = cell.cloneNode(true) as HTMLElement;
-  clone.querySelectorAll('button, a, [role="button"], [aria-hidden="true"]').forEach((node) => node.remove());
+  clone.querySelectorAll('[aria-hidden="true"], [data-reader-ignore]').forEach((node) => node.remove());
+  for (const action of clone.querySelectorAll<HTMLElement>('button, a, [role="button"]')) {
+    action.replaceWith(action.textContent || action.getAttribute('aria-label') || '');
+  }
   return normalizeWhitespace(clone.textContent || '');
 }
 
-export function extractReadableTables(root: ParentNode, locale: ReaderLocale = 'en'): ReadableTable[] {
-  const tables = Array.from(root.querySelectorAll<HTMLElement>('table, [role="table"]'));
-  return tables.filter(isRendered).map((table, tableIndex) => {
-    const nativeHeaderRows = Array.from(table.querySelectorAll<HTMLElement>('thead tr'));
-    const explicitHeaderCells = nativeHeaderRows.flatMap((row) => tableCells(row));
-    const roleHeaderCells = Array.from(table.querySelectorAll<HTMLElement>('[role="columnheader"]'));
-    const headerCells = explicitHeaderCells.length ? explicitHeaderCells : roleHeaderCells;
-    const headers = headerCells.map((cell) => normalizeWhitespace(cell.textContent || ''));
-    const bodyRows = tableRows(table);
-    const rows = bodyRows.map((row, rowIndex) => {
-      const cells = tableCells(row);
-      const rowHeader = cells.find((cell) => cell.tagName === 'TH' || cell.getAttribute('scope') === 'row');
-      const rowHeaderText = rowHeader ? normalizeWhitespace(rowHeader.textContent || '') : '';
-      return cells.map((cell, columnIndex) => {
-        const referenced = (cell.getAttribute('headers') || '')
-          .split(/\s+/)
-          .map((id) => document.getElementById(id)?.textContent || '')
-          .map(normalizeWhitespace)
-          .filter(Boolean);
-        const columnHeader = headers[columnIndex] || referenced.join(', ');
-        const header = normalizeWhitespace([rowHeaderText, columnHeader, ...referenced].filter(Boolean).join('. '));
-        return {
-          rowIndex,
-          columnIndex,
-          header,
-          value: cellValue(cell),
-          actionLabels: actionLabels(cell),
-          element: cell,
-        };
+function cellStatus(cell: HTMLElement): string {
+  const statusNodes = Array.from(cell.querySelectorAll<HTMLElement>('[role="status"], [data-status], [aria-label]'))
+    .filter((node) => !node.matches('button, a[href], [role="button"]') && isRendered(node));
+  return normalizeWhitespace(statusNodes.map((node) => node.getAttribute('aria-label') || node.textContent || '').filter(Boolean).join(' '));
+}
+
+interface GridHeaderCell { column: number; colSpan: number; row: number; scope: string; text: string; id: string }
+
+function headerGrid(table: HTMLElement): { headers: string[]; cells: GridHeaderCell[]; columnCount: number } {
+  const grid: GridHeaderCell[] = [];
+  const occupied = new Map<string, boolean>();
+  let columnCount = 0;
+  const nativeRows = Array.from(table.querySelectorAll<HTMLElement>('thead tr'));
+  const roleRows = Array.from(table.querySelectorAll<HTMLElement>('[role="row"]')).filter((row) => row.querySelector('[role="columnheader"]'));
+  const rows = Array.from(new Set([...nativeRows, ...roleRows]));
+  rows.forEach((row, rowIndex) => {
+    let column = 0;
+    for (const cell of tableCells(row)) {
+      while (occupied.get(`${rowIndex}:${column}`)) column += 1;
+      const colSpan = Math.max(1, Number(cell.getAttribute('colspan') || cell.getAttribute('aria-colspan')) || 1);
+      const rowSpan = Math.max(1, Number(cell.getAttribute('rowspan') || cell.getAttribute('aria-rowspan')) || 1);
+      grid.push({
+        column,
+        colSpan,
+        row: rowIndex,
+        scope: cell.getAttribute('scope') || 'col',
+        text: normalizeWhitespace(cell.getAttribute('aria-label') || cell.textContent || ''),
+        id: cell.id,
       });
+      for (let r = rowIndex; r < rowIndex + rowSpan; r += 1) {
+        for (let c = column; c < column + colSpan; c += 1) occupied.set(`${r}:${c}`, true);
+      }
+      column += colSpan;
+    }
+    columnCount = Math.max(columnCount, column);
+  });
+  const headers = Array.from({ length: columnCount }, (_, column) =>
+    Array.from(new Set(grid.filter((cell) => column >= cell.column && column < cell.column + cell.colSpan && cell.scope !== 'row').map((cell) => cell.text).filter(Boolean))).join(' — ')
+  );
+  return { headers, cells: grid, columnCount };
+}
+
+function stableRowId(row: HTMLElement, fallback: string): string {
+  const explicit = row.id || row.getAttribute('data-row-id') || row.querySelector<HTMLElement>('[data-reader-row-id]')?.getAttribute('data-reader-row-id') || row.querySelector<HTMLElement>('td, th')?.id;
+  if (explicit) return explicit;
+  const source = normalizeWhitespace(row.textContent || '');
+  let hash = 2166136261;
+  for (let index = 0; index < source.length; index += 1) hash = Math.imul(hash ^ source.charCodeAt(index), 16777619);
+  return `${fallback}-${(hash >>> 0).toString(36)}`;
+}
+
+export function extractReadableTables(root: ParentNode, locale: ReaderLocale = 'en'): ReadableTable[] {
+  const tables = Array.from(root.querySelectorAll<HTMLElement>('table, [role="table"]'))
+    .filter((table) => table.parentElement?.closest('table, [role="table"]') === null);
+  return tables.filter((table) => isRendered(table) || isVisuallyHidden(table)).map((table, tableIndex) => {
+    const header = headerGrid(table);
+    const bodyRows = tableRows(table);
+    const rowSpans = new Map<number, { cell: HTMLElement; remaining: number; logicalColumn: number; sourceRowIndex: number }>();
+    let logicalColumnCount = header.columnCount;
+    const rows = bodyRows.map((row, rowIndex) => {
+      const sourceCells = tableCells(row);
+      const rowHeader = sourceCells.find((cell) => cell.tagName === 'TH' && (cell.getAttribute('scope') === 'row' || !cell.getAttribute('scope')));
+      const rowHeaderText = rowHeader ? normalizeWhitespace(rowHeader.textContent || '') : '';
+      let column = 0;
+      const cells: ReadableTableCell[] = [];
+      const rowId = stableRowId(row, `${tableIndex}-row-${rowIndex}`);
+      const appendCell = (source: HTMLElement, logicalColumn: number, renderedColumnIndex: number, inherited = false) => {
+        const colSpan = Math.max(1, Number(source.getAttribute('colspan') || source.getAttribute('aria-colspan')) || 1);
+        const referenced = (source.getAttribute('headers') || '').split(/\s+/).map((id) => document.getElementById(id)?.textContent || '').map(normalizeWhitespace).filter(Boolean);
+        const scopedHeaders = header.cells.filter((candidate) => logicalColumn >= candidate.column && logicalColumn < candidate.column + candidate.colSpan).map((candidate) => candidate.text);
+        const labels = Array.from(new Set([...referenced, ...scopedHeaders, header.headers[logicalColumn] || '']));
+        const actions = inherited ? [] : actionElements(source);
+        cells.push({
+          id: `${source.id || `${rowId}-cell-${logicalColumn}`}${inherited ? `-span-${rowIndex}` : ''}`,
+          rowId,
+          rowIndex,
+          columnIndex: logicalColumn,
+          renderedColumnIndex,
+          header: normalizeWhitespace([rowHeaderText, ...labels].filter(Boolean).join('. ')),
+          headerIds: referenced,
+          value: cellValue(source),
+          status: cellStatus(source),
+          actionLabels: actions.map((action) => action.label),
+          actions,
+          element: source,
+          rowSpan: Math.max(1, Number(source.getAttribute('rowspan') || source.getAttribute('aria-rowspan')) || 1),
+          colSpan,
+          hidden: !inherited && !isRendered(source),
+        });
+      };
+      for (const source of sourceCells) {
+        while (rowSpans.get(column)) {
+          appendCell(rowSpans.get(column)!.cell, column, cells.length, true);
+          column += 1;
+        }
+        appendCell(source, column, cells.length);
+        const colSpan = Math.max(1, Number(source.getAttribute('colspan') || source.getAttribute('aria-colspan')) || 1);
+        const rowSpan = Math.max(1, Number(source.getAttribute('rowspan') || source.getAttribute('aria-rowspan')) || 1);
+        if (rowSpan > 1) {
+          for (let offset = 0; offset < colSpan; offset += 1) rowSpans.set(column + offset, { cell: source, remaining: rowSpan - 1, logicalColumn: column + offset, sourceRowIndex: rowIndex });
+        }
+        column += colSpan;
+      }
+      while (rowSpans.get(column)) {
+        appendCell(rowSpans.get(column)!.cell, column, cells.length, true);
+        column += 1;
+      }
+      logicalColumnCount = Math.max(logicalColumnCount, column);
+      for (const [key, span] of Array.from(rowSpans.entries())) {
+        if (span.sourceRowIndex >= rowIndex) continue;
+        span.remaining -= 1;
+        if (span.remaining <= 0) rowSpans.delete(key);
+      }
+      return cells;
     });
+    const records = rows.map((cells, rowIndex) => ({
+      id: stableRowId(bodyRows[rowIndex], `${tableIndex}-row-${rowIndex}`),
+      index: rowIndex,
+      label: normalizeWhitespace(cells[0]?.value || cells[0]?.actionLabels.join(', ') || ''),
+      element: bodyRows[rowIndex],
+      cells,
+    }));
     return {
-      id: `table-${tableIndex}`,
+      id: table.id || table.getAttribute('data-table-id') || `table-${tableIndex}`,
       element: table,
       name: tableName(table, tableIndex, locale),
+      caption: tableCaption(table),
       rowCount: rows.length,
-      columnCount: Math.max(headers.length, ...rows.map((row) => row.length), 0),
-      headers,
+      columnCount: logicalColumnCount,
+      renderedColumnCount: Math.max(...rows.map((row) => row.filter((cell) => !cell.hidden).length), header.headers.length, 0),
+      headers: Array.from({ length: logicalColumnCount }, (_, index) => header.headers[index] || ''),
       rows,
+      records,
+      hiddenAlternative: isVisuallyHidden(table),
     };
   });
 }
@@ -198,7 +334,7 @@ export function formatTableCell(
   columnIndex: number,
   locale: ReaderLocale
 ): string {
-  const cell = table.rows[rowIndex]?.[columnIndex];
+  const cell = table.rows[rowIndex]?.find((candidate) => candidate.columnIndex === columnIndex);
   if (!cell) return '';
   const rowLabel = locale === 'ar'
     ? `الصف ${rowIndex + 1} من ${table.rowCount}. العمود ${columnIndex + 1} من ${table.columnCount}.`
@@ -218,11 +354,17 @@ export function formatTableRow(table: ReadableTable, rowIndex: number, locale: R
   const intro = locale === 'ar'
     ? `${table.name}. الصف ${rowIndex + 1} من ${table.rowCount}.`
     : `${table.name}. Row ${rowIndex + 1} of ${table.rowCount}.`;
-  const values = row.map((cell) => {
-    const value = cell.value || cell.actionLabels.join(', ') || (locale === 'ar' ? 'فارغ' : 'empty');
-    return `${cell.header ? `${cell.header}: ` : ''}${value}`;
+  const values = row.filter((cell) => !cell.hidden).map((cell) => {
+    const value = cell.value || (locale === 'ar' ? 'فارغ' : 'empty');
+    const status = cell.status && !value.includes(cell.status) ? ` ${cell.status}` : '';
+    const actions = cell.actionLabels.length
+      ? locale === 'ar'
+        ? ` الإجراء المتاح: ${cell.actionLabels.join('، ')}`
+        : ` Available action${cell.actionLabels.length > 1 ? 's' : ''}: ${cell.actionLabels.join(', ')}`
+      : '';
+    return `${cell.header ? `${cell.header}: ` : ''}${value}${status}.${actions}`.replace(/\.\./g, '.').trim();
   });
-  return `${intro} ${values.join('. ')}.`;
+  return `${intro} ${values.join(' ')}`.trim();
 }
 
 function makeBlock(element: HTMLElement, index: number): ReadableBlock | null {

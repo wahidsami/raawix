@@ -167,6 +167,7 @@ export function DataTable<T>({
                 {data.map((row) => (
                   <tr
                     key={rowKey(row)}
+                    data-reader-row-id={rowKey(row)}
                     className="hover:bg-muted/40 transition-colors"
                   >
                     {columns.map((col) => (
