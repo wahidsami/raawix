@@ -489,6 +489,22 @@
     "spokenSaveError": "Failed to save spoken feedback preferences.",
     "spokenUnavailable": "No compatible speech voice is available; announcements remain accessible in text."
   },
+  "reader": {
+    "toolbarLabel": "Content reading tools",
+    "readPage": "Read page",
+    "readSection": "Read section",
+    "readTable": "Read table",
+    "previous": "Previous content block",
+    "next": "Next content block",
+    "previousRow": "Previous table row",
+    "nextRow": "Next table row",
+    "previousCell": "Previous cell",
+    "nextCell": "Next cell",
+    "repeat": "Repeat current content",
+    "pause": "Pause reading",
+    "resume": "Resume reading",
+    "stop": "Stop reading"
+  },
   "widget": {
     "uniqueSessions": "Unique Sessions",
     "widgetOpens": "Widget Opens",

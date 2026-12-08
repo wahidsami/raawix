@@ -397,7 +397,7 @@ export default function FindingsPage() {
             </div>
           ) : (
             <div className="bg-card border border-border rounded-lg overflow-hidden">
-              <table className="w-full">
+              <table className="w-full" aria-label={t('unifiedReport.findingsWorkspaceTitle')}>
                 <thead className="bg-muted">
                   <tr>
                     <th scope="col" className="px-6 py-3 text-start text-sm font-medium">{t('findings.wcagId')}</th>

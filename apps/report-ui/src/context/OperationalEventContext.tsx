@@ -72,6 +72,7 @@ export interface OperationalEventContextValue {
   toggleMute: () => void;
   stopSpeaking: () => void;
   announceFocusGuidance: (id: string, text: string, localeOverride?: 'en' | 'ar') => boolean;
+  speakReader: (text: string, localeOverride: 'en' | 'ar') => Promise<SpeakResult>;
   previewSpeech: (
     customText?: string,
     overrideOptions?: { language?: 'auto' | 'en' | 'ar'; rate?: number }
@@ -567,6 +568,13 @@ export function OperationalEventProvider({ children }: { children: React.ReactNo
     []
   );
 
+  const speakReader = useCallback(async (text: string, localeOverride: 'en' | 'ar') => {
+    return dashboardSpeechService.speak(text, {
+      locale: localeOverride,
+      rate: preferencesRef.current.rate,
+    });
+  }, []);
+
   const previewSpeech = useCallback(
     async (customText?: string, overrideOptions?: { language?: 'auto' | 'en' | 'ar'; rate?: number }) => {
       const langPref = overrideOptions?.language ?? preferences.language;
@@ -603,6 +611,7 @@ export function OperationalEventProvider({ children }: { children: React.ReactNo
     toggleMute,
     stopSpeaking,
     announceFocusGuidance,
+    speakReader,
     previewSpeech,
   };
 

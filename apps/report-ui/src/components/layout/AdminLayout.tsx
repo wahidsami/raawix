@@ -8,6 +8,8 @@ import Sidebar from './Sidebar';
 import ErrorBoundary from '../ErrorBoundary';
 import { OperationalEventProvider } from '../../context/OperationalEventContext';
 import { DashboardVoiceGuidanceProvider } from '../../context/DashboardVoiceGuidanceContext';
+import { ContentReadingProvider } from '../../context/ContentReadingContext';
+import ContentReadingToolbar from '../ContentReadingToolbar';
 
 const SIDEBAR_STORAGE_KEY = 'raawix_sidebar_collapsed';
 
@@ -129,47 +131,52 @@ export default function AdminLayout() {
   return (
     <OperationalEventProvider>
       <DashboardVoiceGuidanceProvider>
-    <div className="min-h-screen bg-background flex overflow-x-hidden">
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-50 focus:px-4 focus:py-2 focus:rounded-md focus:bg-primary focus:text-primary-foreground focus:shadow-lg"
-      >
-        {t('common.skipToContent')}
-      </a>
+        <ContentReadingProvider>
+          <div className="min-h-screen bg-background flex overflow-x-hidden">
+            <a
+              href="#main-content"
+              className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-50 focus:px-4 focus:py-2 focus:rounded-md focus:bg-primary focus:text-primary-foreground focus:shadow-lg"
+            >
+              {t('common.skipToContent')}
+            </a>
 
-      {/* Sidebar - Desktop collapsible + Mobile drawer */}
-      <Sidebar
-        collapsed={sidebarCollapsed}
-        onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
-        mobileOpen={mobileMenuOpen}
-        onCloseMobile={() => setMobileMenuOpen(false)}
-        onNavigate={handleSidebarNavigate}
-      />
+            {/* Sidebar - Desktop collapsible + Mobile drawer */}
+            <Sidebar
+              collapsed={sidebarCollapsed}
+              onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
+              mobileOpen={mobileMenuOpen}
+              onCloseMobile={() => setMobileMenuOpen(false)}
+              onNavigate={handleSidebarNavigate}
+            />
 
-      {/* Main content area */}
-      <div className="flex-1 flex flex-col min-w-0">
-        {/* Top Header */}
-        <Header
-          mobileMenuOpen={mobileMenuOpen}
-          onOpenMobileMenu={() => setMobileMenuOpen(true)}
-        />
+            {/* Main content area */}
+            <div className="flex-1 flex flex-col min-w-0">
+              {/* Top Header */}
+              <Header
+                mobileMenuOpen={mobileMenuOpen}
+                onOpenMobileMenu={() => setMobileMenuOpen(true)}
+              />
 
-        {/* Content area */}
-        <main
-          ref={mainRef}
-          id="main-content"
-          tabIndex={-1}
-          aria-label={sectionTitle}
-          className="flex-1 overflow-x-hidden overflow-y-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-        >
-          <div className="p-4 sm:p-6 max-w-[1600px] mx-auto w-full min-w-0">
-            <ErrorBoundary>
-              <Outlet />
-            </ErrorBoundary>
+              {/* Content area */}
+              <main
+                ref={mainRef}
+                id="main-content"
+                tabIndex={-1}
+                aria-label={sectionTitle}
+                className="flex-1 overflow-x-hidden overflow-y-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              >
+                <div className="p-4 sm:p-6 max-w-[1600px] mx-auto w-full min-w-0">
+                  <div className="mb-4">
+                    <ContentReadingToolbar />
+                  </div>
+                  <ErrorBoundary>
+                    <Outlet />
+                  </ErrorBoundary>
+                </div>
+              </main>
+            </div>
           </div>
-        </main>
-      </div>
-    </div>
+        </ContentReadingProvider>
       </DashboardVoiceGuidanceProvider>
     </OperationalEventProvider>
   );
