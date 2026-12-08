@@ -261,6 +261,7 @@ export default function Sidebar({
     <>
       {/* Desktop / Tablet Collapsible Sidebar */}
       <aside
+        data-sidebar-desktop
         aria-label={isRTL ? 'الشريط الجانبي' : 'Sidebar'}
         className={`hidden md:flex flex-col shrink-0 h-screen sticky top-0 bg-card border-border ${
           isRTL ? 'border-l' : 'border-r'
@@ -331,6 +332,7 @@ export default function Sidebar({
 
           {/* Drawer Panel (hugs inline-start: left in LTR, right in RTL) */}
           <aside
+            data-sidebar-mobile
             ref={mobileDrawerRef}
             aria-label={t('shell.openNavigation')}
             className={`relative z-10 flex flex-col w-72 max-w-[85vw] h-full bg-card border-border shadow-xl me-auto ${

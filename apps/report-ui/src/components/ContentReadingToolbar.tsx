@@ -19,6 +19,7 @@ export default function ContentReadingToolbar() {
       aria-label={t('reader.toolbarLabel')}
     >
       <button
+        data-reader-primary
         type="button"
         className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm font-medium hover:bg-muted"
         onClick={reader.readPage}

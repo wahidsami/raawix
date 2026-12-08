@@ -491,6 +491,18 @@
     "spokenSaveError": "Failed to save spoken feedback preferences.",
     "spokenUnavailable": "No compatible speech voice is available; announcements remain accessible in text."
   },
+  "quickNav": {
+    "label": "Quick navigation",
+    "sidebar": "Jump to Sidebar",
+    "main": "Jump to Main Content",
+    "reader": "Jump to Content Reader",
+    "navigation": "Navigation",
+    "mainContent": "Main content",
+    "readerControls": "Reader controls",
+    "sidebarAnnouncement": "Sidebar navigation. Current section: {{section}}.",
+    "mainAnnouncement": "Main content. {{title}}.",
+    "readerAnnouncement": "Content Reader controls. Read page, read section, read table."
+  },
   "reader": {
     "toolbarLabel": "Content reading tools",
     "readPage": "Read page",

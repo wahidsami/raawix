@@ -10,6 +10,7 @@ import { OperationalEventProvider } from '../../context/OperationalEventContext'
 import { DashboardVoiceGuidanceProvider } from '../../context/DashboardVoiceGuidanceContext';
 import { ContentReadingProvider } from '../../context/ContentReadingContext';
 import ContentReadingToolbar from '../ContentReadingToolbar';
+import QuickNavigation from '../QuickNavigation';
 
 const SIDEBAR_STORAGE_KEY = 'raawix_sidebar_collapsed';
 
@@ -166,7 +167,8 @@ export default function AdminLayout() {
                 className="flex-1 overflow-x-hidden overflow-y-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               >
                 <div className="p-4 sm:p-6 max-w-[1600px] mx-auto w-full min-w-0">
-                  <div className="mb-4">
+                  <div className="mb-4 space-y-2">
+                    <QuickNavigation openMobileSidebar={() => setMobileMenuOpen(true)} />
                     <ContentReadingToolbar />
                   </div>
                   <ErrorBoundary>
