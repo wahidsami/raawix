@@ -149,6 +149,65 @@ export class ConversationalService {
     this.customProviderCall = fn;
   }
 
+  public async completeConstrainedJson(
+    systemPrompt: string,
+    userPrompt: string,
+    tenantId: string,
+  ): Promise<string> {
+    const startTime = Date.now();
+    const activeProvider = this.resolveProvider();
+    if (!activeProvider && !this.customProviderCall) throw new Error('AI provider unavailable');
+
+    const providerName: 'openai' | 'gemini' | 'local' = activeProvider || 'local';
+    const activeModel = this.resolveActiveModel(providerName);
+    const estimatedInputTokens = Math.ceil((systemPrompt.length + userPrompt.length) / 3.5);
+    const budgetCheck = this.budgetManager.checkAndReserve({
+      tenantId,
+      estimatedInputTokens,
+      model: activeModel,
+      allowUnassigned: false,
+    });
+    if (!budgetCheck.allowed) {
+      this.usageTracker.recordUsage({
+        tenantId,
+        provider: providerName,
+        model: activeModel,
+        inputTokens: 0,
+        outputTokens: 0,
+        outcome: 'budget_exhausted',
+        durationMs: Date.now() - startTime,
+      });
+      throw new Error('AI usage budget exhausted');
+    }
+
+    try {
+      const result = this.customProviderCall
+        ? await this.customProviderCall(providerName, systemPrompt, userPrompt)
+        : providerName === 'openai'
+          ? await this.callOpenAI(systemPrompt, userPrompt)
+          : await this.callGemini(systemPrompt, userPrompt);
+      this.budgetManager.reconcile({
+        reservationId: budgetCheck.reservationId,
+        actualInputTokens: result.inputTokens,
+        actualOutputTokens: result.outputTokens,
+        provider: providerName,
+        outcome: 'success',
+        durationMs: Date.now() - startTime,
+      });
+      return result.rawText;
+    } catch (error) {
+      this.budgetManager.reconcile({
+        reservationId: budgetCheck.reservationId,
+        actualInputTokens: 0,
+        actualOutputTokens: 0,
+        provider: providerName,
+        outcome: 'error',
+        durationMs: Date.now() - startTime,
+      });
+      throw error;
+    }
+  }
+
   public static isEnabled(): boolean {
     const isGemini = config.gemini.enabled && !!config.gemini.apiKey;
     const isOpenAI = config.openai.enabled && !!config.openai.apiKey;

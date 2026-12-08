@@ -1,8 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { BrowserSpeechRecognitionProvider, type RecognitionStatus } from '../services/speech-recognition';
 import { interpretVoiceCommand } from '../services/voice-command-interpreter';
+import { interpretVoiceIntent } from '../services/voice-intent-client';
 import { useOptionalOperationalEvents } from './OperationalEventContext';
 import { useOptionalContentReading } from './ContentReadingContext';
 import { DEFAULT_VOICE_ASSISTANT_PREFERENCES, type VoiceAssistantPreferences } from '../services/user-preferences';
@@ -34,6 +35,7 @@ function dialogOpen(): boolean {
 export function VoiceAssistantProvider({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const location = useLocation();
   const op = useOptionalOperationalEvents();
   const reader = useOptionalContentReading();
   const [preferences, setPreferences] = useState(op?.voiceAssistant ?? DEFAULT_VOICE_ASSISTANT_PREFERENCES);
@@ -128,13 +130,54 @@ export function VoiceAssistantProvider({ children }: { children: React.ReactNode
       navigate(`/scans/new?domain=${encodeURIComponent(command.url)}`);
       return;
     }
+
+    const pageId = location.pathname === '/' ? 'overview' : location.pathname.split('/').filter(Boolean)[0] || 'overview';
+    const aiIntent = await interpretVoiceIntent(text, detectedLocale, pageId);
+    if (requestId !== requestRef.current) return;
+    if (aiIntent?.type === 'action') {
+      const action = aiIntent.action;
+      setMessage(aiIntent.responseText);
+      if (action.type === 'navigate') {
+        const route = action.target === 'reports' ? '/reports'
+          : action.target === 'findings' ? '/findings'
+          : action.target === 'settings' ? '/settings'
+          : '/';
+        navigate(route);
+        setStatus('success');
+        await op?.speakReader(aiIntent.responseText, aiIntent.language);
+        return;
+      }
+      if (action.type === 'quick_navigation') {
+        const target = action.target === 'sidebar' ? 'sidebar'
+          : action.target === 'content_reader' ? 'reader'
+          : 'main';
+        window.dispatchEvent(new CustomEvent('raawix:voice-command', { detail: { type: 'quick_nav', target } }));
+        setStatus('success');
+        return;
+      }
+      if (action.type === 'reader') {
+        if (action.target === 'read_page') reader?.readPage();
+        else if (action.target === 'read_section') reader?.readSection();
+        else if (action.target === 'pause') reader?.pause();
+        else if (action.target === 'resume') reader?.resume();
+        else if (action.target === 'stop') reader?.stop();
+        setStatus('success');
+        return;
+      }
+    }
+    if (aiIntent && (aiIntent.type === 'clarification' || aiIntent.type === 'unsupported')) {
+      setStatus('clarification');
+      setMessage(aiIntent.responseText);
+      await op?.speakReader(aiIntent.responseText, aiIntent.language);
+      return;
+    }
     setStatus('clarification');
     const response = command.reason === 'ambiguous' || command.reason === 'confirmation_required'
       ? t('voiceAssistant.clarify')
       : t('voiceAssistant.notUnderstood');
     setMessage(response);
     await op?.speakReader(response, detectedLocale);
-  }, [navigate, op, reader, t]);
+  }, [location.pathname, navigate, op, reader, t]);
 
   const finishRecording = useCallback(async () => {
     if (!recordingRef.current) return;

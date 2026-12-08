@@ -46,6 +46,7 @@ import { disconnectPrisma, getPrismaClient } from './db/client.js';
 import { dbScanToApiResponse } from './api/db-adapter.js';
 import { GeminiTranslator } from './api/gemini-translator.js';
 import { conversationalService } from './api/conversational-service.js';
+import { DashboardVoiceIntentService, voiceIntentRequestSchema } from './api/voice-intent.js';
 import { translationCache } from './api/translation-cache.js';
 import { scanEventEmitter } from './events/scan-events.js';
 import { appendWidgetFeedbackEvent } from './utils/widget-feedback-log.js';
@@ -54,6 +55,10 @@ import type { ScanRun } from '@raawi-x/core';
 
 const app = express();
 export const jobQueue = new JobQueue();
+
+const voiceIntentService = new DashboardVoiceIntentService(async (systemPrompt, userPrompt, tenantId) =>
+  conversationalService.completeConstrainedJson(systemPrompt, userPrompt, tenantId),
+);
 
 import { createWorker } from './queue/scan-worker.js';
 const worker = createWorker();
@@ -1186,6 +1191,21 @@ app.post('/api/widget/translate', translationLimiter, async (req, res) => {
       message: error instanceof Error ? error.message : 'Unknown error'
     });
   }
+});
+
+// POST /api/voice/interpret
+app.post('/api/voice/interpret', conversationalLimiter, requireAuth, async (req: any, res) => {
+  const parsed = voiceIntentRequestSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid voice interpretation request' });
+    return;
+  }
+  const tenantId = String(req.user?.userId || '').trim();
+  if (!tenantId) {
+    res.status(401).json({ error: 'No token provided' });
+    return;
+  }
+  res.json(await voiceIntentService.interpret(parsed.data, `user:${tenantId}`));
 });
 
 // POST /api/widget/converse
