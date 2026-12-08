@@ -1,6 +1,7 @@
 import { BookOpen, LayoutDashboard, PanelLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useQuickNavigation } from '../hooks/useQuickNavigation';
+import { useOptionalOperationalEvents } from '../context/OperationalEventContext';
 
 interface QuickNavigationProps {
   openMobileSidebar: () => void;
@@ -9,6 +10,8 @@ interface QuickNavigationProps {
 export default function QuickNavigation({ openMobileSidebar }: QuickNavigationProps) {
   const { t } = useTranslation();
   const { jump, modeActive } = useQuickNavigation(openMobileSidebar);
+  const op = useOptionalOperationalEvents();
+  if (!op?.accessibilityModeEnabled) return null;
   const actions = [
     { target: 'sidebar' as const, icon: PanelLeft, label: t('quickNav.sidebar'), shortcut: '1' },
     { target: 'main' as const, icon: LayoutDashboard, label: t('quickNav.main'), shortcut: '2' },

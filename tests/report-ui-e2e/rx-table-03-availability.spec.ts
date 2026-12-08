@@ -16,7 +16,7 @@ async function installBase(page: Page) {
   await page.route('**/api/**', (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/api/auth/me') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user: { id: 'u1', email: 'table@test', role: 'admin' } }) });
-    if (path === '/api/auth/me/preferences') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ spokenFeedback: { enabled: false }, voiceAssistant: { enabled: false } }) });
+    if (path === '/api/auth/me/preferences') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ accessibilityModeEnabled: true, spokenFeedback: { enabled: false }, voiceAssistant: { enabled: false } }) });
     return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
   });
 }
@@ -76,4 +76,30 @@ test('hidden chart alternatives remain available only when explicitly named and 
   await expect(page.getByRole('button', { name: /Read table/i })).toBeVisible();
   await page.getByRole('button', { name: /Read table/i }).click();
   await expect(page.locator('[data-reader-selected="true"]')).toBeFocused();
+});
+
+test('RX-TABLE-03 availability fixtures enable master mode', async ({ page }) => {
+  await installBase(page);
+  await page.goto(`${baseUrl}/settings`, { waitUntil: 'networkidle' });
+  await page.locator('main').evaluate((main) => {
+    main.insertAdjacentHTML('beforeend', '<section id="table-fixture" aria-busy="true"><h2>Fixture</h2></section>');
+  });
+  await expect(page.getByRole('button', { name: /Read table/i })).toHaveCount(0);
+  await page.locator('#table-fixture').evaluate((section) => {
+    section.removeAttribute('aria-busy');
+    section.insertAdjacentHTML('beforeend', '<table aria-label="Records"><thead><tr><th>A</th><th>B</th></tr></thead><tbody><tr><td>One</td><td>Value</td></tr></tbody></table>');
+  });
+  await expect(page.getByRole('button', { name: /Read table/i })).toBeVisible();
+
+  await page.locator('#table-fixture').evaluate((section) => {
+    section.insertAdjacentHTML('beforeend', '<table aria-label="Other records"><thead><tr><th>C</th></tr></thead><tbody><tr><td>Two</td></tr></tbody></table>');
+  });
+  await expect(page.getByLabel(/Choose a table/i)).toBeVisible();
+  await page.getByLabel(/Choose a table/i).selectOption({ label: 'Other records (1)' });
+  await expect(page.locator('[data-reader-selected="true"]')).toBeFocused();
+
+  await page.locator('#table-fixture tbody tr').first().evaluate((row) => row.remove());
+  await expect(page.getByRole('button', { name: /Read table/i })).toBeVisible();
+  await page.locator('#table-fixture table').evaluateAll((tables) => tables.forEach((table) => table.remove()));
+  await expect(page.getByRole('button', { name: /Read table/i })).toHaveCount(0);
 });

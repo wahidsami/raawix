@@ -39,6 +39,7 @@ export function VoiceAssistantProvider({ children }: { children: React.ReactNode
   const op = useOptionalOperationalEvents();
   const reader = useOptionalContentReading();
   const [preferences, setPreferences] = useState(op?.voiceAssistant ?? DEFAULT_VOICE_ASSISTANT_PREFERENCES);
+  const assistantEnabled = Boolean(op?.accessibilityModeEnabled);
   const [status, setStatus] = useState<AssistantStatus>(() => op?.voiceAssistant.enabled ? 'idle' : 'disabled');
   const [transcript, setTranscript] = useState('');
   const [message, setMessage] = useState('');
@@ -61,15 +62,15 @@ export function VoiceAssistantProvider({ children }: { children: React.ReactNode
   }, []);
 
   useEffect(() => {
-    if (preferences.enabled) {
+    if (assistantEnabled) {
       setStatus('idle');
     } else {
       requestRef.current += 1;
       recordingRef.current = false;
       providerRef.current?.abort();
-      setStatus('disabled');
+      setStatus(assistantEnabled ? 'idle' : 'disabled');
     }
-  }, [preferences.enabled]);
+  }, [assistantEnabled]);
 
   useEffect(() => {
     if (!navigator.permissions?.query) return;
@@ -194,7 +195,7 @@ export function VoiceAssistantProvider({ children }: { children: React.ReactNode
   }, [executeTranscript]);
 
   const startRecording = useCallback(async () => {
-    if (!preferences.enabled || recordingRef.current || !providerRef.current?.available || dialogOpen()) return;
+    if (!assistantEnabled || recordingRef.current || !providerRef.current?.available || dialogOpen()) return;
     recordingRef.current = true;
     requestRef.current += 1;
     setTranscript('');
@@ -206,26 +207,31 @@ export function VoiceAssistantProvider({ children }: { children: React.ReactNode
       recordingRef.current = false;
       setStatus('denied');
     }
-  }, [op, preferences.enabled, preferences.language, providerRef, t]);
+  }, [assistantEnabled, op, preferences.language, providerRef, t]);
 
   const cancel = useCallback(() => {
     requestRef.current += 1;
     recordingRef.current = false;
     providerRef.current?.abort();
-    setStatus(preferences.enabled ? 'idle' : 'disabled');
-  }, [preferences.enabled]);
+    setStatus(assistantEnabled ? 'idle' : 'disabled');
+  }, [assistantEnabled]);
+
+  const startRecordingRef = useRef(startRecording);
+  const finishRecordingRef = useRef(finishRecording);
+  startRecordingRef.current = startRecording;
+  finishRecordingRef.current = finishRecording;
 
   useEffect(() => {
-    if (!preferences.enabled) return;
+    if (!assistantEnabled) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.code !== preferences.pushToTalkCode || event.repeat || editable(event.target) || dialogOpen()) return;
       event.preventDefault();
-      void startRecording();
+      void startRecordingRef.current();
     };
     const onKeyUp = (event: KeyboardEvent) => {
       if (event.code !== preferences.pushToTalkCode) return;
       event.preventDefault();
-      void finishRecording();
+      void finishRecordingRef.current();
     };
     window.addEventListener('keydown', onKeyDown, true);
     window.addEventListener('keyup', onKeyUp, true);
@@ -239,7 +245,7 @@ export function VoiceAssistantProvider({ children }: { children: React.ReactNode
       document.removeEventListener('visibilitychange', onVisibility);
       cancel();
     };
-  }, [cancel, finishRecording, preferences.enabled, preferences.pushToTalkCode, startRecording]);
+  }, [assistantEnabled, cancel, preferences.pushToTalkCode]);
 
   const updatePreferences = useCallback(async (next: VoiceAssistantPreferences) => {
     if (!op) return;

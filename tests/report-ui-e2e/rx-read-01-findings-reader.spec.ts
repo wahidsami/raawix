@@ -43,7 +43,7 @@ async function mockApi(page: import('@playwright/test').Page) {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user: { id: 'u1', email: 'reader@test', role: 'admin' } }) });
     }
     if (path === '/api/auth/me/preferences') {
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ spokenFeedback: { enabled: true, deliveryMode: 'full_guidance', events: { start: true, progress: true, complete: true, errors: true, export: true }, guidance: { pageEntry: true, focusedControls: true, controlState: true, formErrors: true, actionOutcomes: true, tableContext: true }, progressIntervalMinutes: 5, detail: 'detailed', language: 'en', rate: 1 } }) });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ accessibilityModeEnabled: true, spokenFeedback: { enabled: true, deliveryMode: 'full_guidance', events: { start: true, progress: true, complete: true, errors: true, export: true }, guidance: { pageEntry: true, focusedControls: true, controlState: true, formErrors: true, actionOutcomes: true, tableContext: true }, progressIntervalMinutes: 5, detail: 'detailed', language: 'en', rate: 1 } }) });
     }
     if (path === '/api/findings') {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ findings: [finding], total: 1, limit: 500, offset: 0 }) });

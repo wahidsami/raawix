@@ -81,6 +81,7 @@ export function ContentReadingProvider({ children }: { children: React.ReactNode
   const location = useLocation();
   const { language } = useLanguage();
   const op = useOptionalOperationalEvents();
+  const accessibilityModeEnabled = op?.accessibilityModeEnabled ?? false;
   const locale: ReaderLocale = language === 'ar' ? 'ar' : 'en';
 
   const [blocks, setBlocks] = useState<ReadableBlock[]>([]);
@@ -467,6 +468,11 @@ export function ContentReadingProvider({ children }: { children: React.ReactNode
   }, [locale, stop, table, tableScope]);
 
   useEffect(() => {
+    if (!accessibilityModeEnabled) {
+      setAvailableTables([]);
+      setTableAvailabilitySettled(true);
+      return;
+    }
     const root = readerRoot();
     let frame = 0;
     const schedule = () => {
@@ -485,7 +491,7 @@ export function ContentReadingProvider({ children }: { children: React.ReactNode
       cancelAnimationFrame(frame);
       observer.disconnect();
     };
-  }, [refreshTableAvailability, location.pathname]);
+  }, [accessibilityModeEnabled, refreshTableAvailability, location.pathname]);
 
   useEffect(() => {
     setTableAvailabilitySettled(false);
@@ -496,12 +502,17 @@ export function ContentReadingProvider({ children }: { children: React.ReactNode
   const stopRef = useRef(stop);
   stopRef.current = stop;
   useEffect(() => {
+    if (!accessibilityModeEnabled) stopRef.current();
+  }, [accessibilityModeEnabled]);
+
+  useEffect(() => {
     scopeRef.current = null;
     setTableScope('page');
     stopRef.current();
   }, [location.pathname]);
 
   useEffect(() => {
+    if (!accessibilityModeEnabled) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (!activeMode(modeRef.current) || event.defaultPrevented || event.repeat) return;
       if (event.key === 'Escape' && modeRef.current === 'table') {
@@ -541,7 +552,7 @@ export function ContentReadingProvider({ children }: { children: React.ReactNode
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [exitTableMode, locale, moveCell, next, nextRow, pause, previous, previousRow, readRow, resume, stop]);
+  }, [accessibilityModeEnabled, exitTableMode, locale, moveCell, next, nextRow, pause, previous, previousRow, readRow, resume, stop]);
 
   const active = activeMode(mode);
   const value = useMemo<ContentReadingContextValue>(() => ({

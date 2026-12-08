@@ -1417,7 +1417,7 @@
       "EMAIL_PROVIDER_SENT": "أرسلت Resend الرسالة",
       "EMAIL_RECONCILIATION_REQUIRED": "يتطلب مطابقة يدوية بعد انتهاء نافذة 24 ساعة",
       "EMAIL_RETRY_REQUESTED": "تم طلب إعادة محاولة الإرسال",
-      "REPORT_RETRIEVAL_FAILED": "تعذر استرجاع التقرير المتحقق منه من التخزين الدائم"
+      "REPORT_RETRIEVAL_FAILED": "فشل استرجاع التقرير المتحقق منه من التخزين الدائم"
     },
     "failureCodes": {
       "REPORT_GENERATION_FAILED": "فشل إنشاء التقرير",
@@ -1436,7 +1436,8 @@
     "title": "مساعد راوي الصوتي",
     "description": "تحكم في لوحة المعلومات بأوامر صوتية تعمل بالضغط للتحدث.",
     "enable": "تفعيل الأوامر الصوتية",
-    "enableDescription": "اضغط مع الاستمرار على المفتاح ثم حرره لمعالجة طلب واحد.",
+    "enableDescription": "اضغط مطولاً على المفتاح المحدد لتسجيل طلب واحد، ثم حرره لمعالجته.",
+    "masterModeNotice": "يتم تفعيل الأوامر الصوتية من خلال وضع إمكانية الوصول. ويتم الاحتفاظ بإعدادات اللغة والاختصار هنا.",
     "recognitionLanguage": "لغة التعرف على الكلام",
     "pushToTalk": "مفتاح الضغط للتحدث",
     "auto": "تلقائي (العربية أو الإنجليزية)",
@@ -1461,5 +1462,14 @@
       "/findings": "فتح النتائج.",
       "/settings": "فتح الإعدادات."
     }
-  }
+  },
+  "accessibilityModeTitle": "وضع إمكانية الوصول",
+  "accessibilityModeDescription": "تفعيل أدوات إمكانية الوصول الإضافية والإرشاد الصوتي والتنقل المنطوق والمساعدة بلوحة المفاتيح في راوي إكس.",
+  "accessibilityModeOn": "مفعّل",
+  "accessibilityModeOff": "غير مفعّل",
+  "accessibilityModeActive": "مجموعة أدوات إمكانية الوصول مفعّلة.",
+  "accessibilityModeInactive": "أدوات راوي إكس المساعدة الإضافية متوقفة.",
+  "accessibilityModeEnabled": "تم تفعيل وضع إمكانية الوصول.",
+  "accessibilityModeDisabled": "تم إيقاف وضع إمكانية الوصول.",
+  "accessibilityModeSaveError": "تعذر حفظ وضع إمكانية الوصول."
 }

@@ -62,6 +62,7 @@ async function mockApi(
   }
 ) {
   let prefs = {
+    accessibilityModeEnabled: true,
     spokenFeedback: {
       enabled: initialPrefs.enabled,
       deliveryMode: initialPrefs.deliveryMode,
@@ -269,6 +270,7 @@ test('C1.5b: Settings Preview uses unsaved draft language and rate before Save, 
 test('RX-AUDIO-04: Settings supports 180-minute runtime, separates Save Scanner Settings from Save spoken feedback preferences, and persists voice prefs across reload', async ({ page }) => {
   await installSpeechMock(page);
   let persistedPrefs = {
+    accessibilityModeEnabled: false,
     spokenFeedback: {
       enabled: false,
       deliveryMode: 'native',

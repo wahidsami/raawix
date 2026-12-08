@@ -18,6 +18,7 @@ import {
   normalizeClientPreferences,
   setCachedUserPreferences,
   type SpokenFeedbackPreferences,
+  type UserPreferences,
   type VoiceAssistantPreferences,
 } from '../services/user-preferences';
 
@@ -58,6 +59,7 @@ export interface ScanStreamState {
 }
 
 export interface OperationalEventContextValue {
+  accessibilityModeEnabled: boolean;
   operations: MonitoredOperationState[];
   activeOperations: MonitoredOperationState[];
   streamByScanId: Record<string, ScanStreamState>;
@@ -81,6 +83,7 @@ export interface OperationalEventContextValue {
     customText?: string,
     overrideOptions?: { language?: 'auto' | 'en' | 'ar'; rate?: number }
   ) => Promise<SpeakResult>;
+  updateAccessibilityMode: (enabled: boolean) => Promise<boolean>;
 }
 
 const OperationalEventContext = createContext<OperationalEventContextValue | null>(null);
@@ -93,6 +96,9 @@ export function OperationalEventProvider({ children }: { children: React.ReactNo
     () => getCachedUserPreferences()?.spokenFeedback ?? DEFAULT_SPOKEN_FEEDBACK_PREFERENCES
   );
   const [preferencesLoading, setPreferencesLoading] = useState(true);
+  const [accessibilityModeEnabled, setAccessibilityModeEnabled] = useState(
+    () => getCachedUserPreferences()?.accessibilityModeEnabled ?? false
+  );
   const [operationsMap, setOperationsMap] = useState<Record<string, MonitoredOperationState>>({});
   const [streamByScanId, setStreamByScanId] = useState<Record<string, ScanStreamState>>({});
   const [speechState, setSpeechState] = useState<SpeechDeliveryState>(() => dashboardSpeechService.getState());
@@ -173,6 +179,7 @@ export function OperationalEventProvider({ children }: { children: React.ReactNo
         if (mounted) {
           setPreferences(normalized.spokenFeedback);
           setVoiceAssistant(normalized.voiceAssistant ?? DEFAULT_VOICE_ASSISTANT_PREFERENCES);
+          setAccessibilityModeEnabled(normalized.accessibilityModeEnabled);
         }
       } catch {
         // Keep default disabled preferences if unavailable
@@ -549,18 +556,9 @@ export function OperationalEventProvider({ children }: { children: React.ReactNo
     [ensureStreamForScan, persistRecon]
   );
 
-  const updatePreferences = useCallback(async (next: SpokenFeedbackPreferences) => {
-    const res = await apiClient.put<{ spokenFeedback: SpokenFeedbackPreferences }>('/api/auth/me/preferences', {
-      spokenFeedback: next,
-    });
-    const normalized = normalizeClientPreferences(res);
-    setCachedUserPreferences(normalized);
-    setPreferences(normalized.spokenFeedback);
-    return normalized.spokenFeedback;
-  }, []);
-
   const updateVoiceAssistant = useCallback(async (next: VoiceAssistantPreferences) => {
     const res = await apiClient.put<{ voiceAssistant: VoiceAssistantPreferences }>('/api/auth/me/preferences', {
+      accessibilityModeEnabled,
       spokenFeedback: preferencesRef.current,
       voiceAssistant: next,
     });
@@ -570,7 +568,33 @@ export function OperationalEventProvider({ children }: { children: React.ReactNo
     const saved = normalized.voiceAssistant ?? DEFAULT_VOICE_ASSISTANT_PREFERENCES;
     setVoiceAssistant(saved);
     return saved;
-  }, []);
+  }, [accessibilityModeEnabled]);
+
+  const updateAccessibilityMode = useCallback(async (enabled: boolean) => {
+    const res = await apiClient.put<UserPreferences>('/api/auth/me/preferences', {
+      accessibilityModeEnabled: enabled,
+      spokenFeedback: preferencesRef.current,
+      voiceAssistant,
+    });
+    const normalized = normalizeClientPreferences(res);
+    setCachedUserPreferences(normalized);
+    setAccessibilityModeEnabled(normalized.accessibilityModeEnabled);
+    setPreferences(normalized.spokenFeedback);
+    setVoiceAssistant(normalized.voiceAssistant ?? DEFAULT_VOICE_ASSISTANT_PREFERENCES);
+    if (!normalized.accessibilityModeEnabled) dashboardSpeechService.stop();
+    return normalized.accessibilityModeEnabled;
+  }, [voiceAssistant]);
+
+  const updatePreferences = useCallback(async (next: SpokenFeedbackPreferences) => {
+    const res = await apiClient.put<{ spokenFeedback: SpokenFeedbackPreferences }>('/api/auth/me/preferences', {
+      accessibilityModeEnabled,
+      spokenFeedback: next,
+    });
+    const normalized = normalizeClientPreferences(res);
+    setCachedUserPreferences(normalized);
+    setPreferences(normalized.spokenFeedback);
+    return normalized.spokenFeedback;
+  }, [accessibilityModeEnabled]);
 
   const togglePauseAnnouncements = useCallback(() => {
     setPaused((prev) => {
@@ -594,17 +618,19 @@ export function OperationalEventProvider({ children }: { children: React.ReactNo
 
   const announceFocusGuidance = useCallback(
     (id: string, text: string, localeOverride?: 'en' | 'ar') => {
+      if (!accessibilityModeEnabled) return false;
       return coordinatorRef.current?.enqueueFocusGuidance(id, text, localeOverride) ?? false;
     },
-    []
+    [accessibilityModeEnabled]
   );
 
   const speakReader = useCallback(async (text: string, localeOverride: 'en' | 'ar') => {
+    if (!accessibilityModeEnabled) return 'cancelled';
     return dashboardSpeechService.speak(text, {
       locale: localeOverride,
       rate: preferencesRef.current.rate,
     });
-  }, []);
+  }, [accessibilityModeEnabled]);
 
   const previewSpeech = useCallback(
     async (customText?: string, overrideOptions?: { language?: 'auto' | 'en' | 'ar'; rate?: number }) => {
@@ -626,6 +652,7 @@ export function OperationalEventProvider({ children }: { children: React.ReactNo
   );
 
   const value: OperationalEventContextValue = {
+    accessibilityModeEnabled,
     operations,
     activeOperations,
     streamByScanId,
@@ -639,6 +666,7 @@ export function OperationalEventProvider({ children }: { children: React.ReactNo
     refreshActiveScans,
     notifyScanCreated,
     updatePreferences,
+    updateAccessibilityMode,
     updateVoiceAssistant,
     togglePauseAnnouncements,
     toggleMute,

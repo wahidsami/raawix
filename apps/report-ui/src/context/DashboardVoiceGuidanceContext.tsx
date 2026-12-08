@@ -37,7 +37,7 @@ export function DashboardVoiceGuidanceProvider({ children }: { children: React.R
   const preferences = op?.preferences;
   const muted = op?.muted ?? false;
   const isVoiceGuidanceActive = Boolean(
-    preferences?.enabled && preferences?.deliveryMode === 'full_guidance' && !muted
+    op?.accessibilityModeEnabled && preferences?.enabled && preferences?.deliveryMode === 'full_guidance' && !muted
   );
 
   const opRef = useRef(op);
@@ -97,6 +97,7 @@ export function DashboardVoiceGuidanceProvider({ children }: { children: React.R
 
   // Centralized document-level focusin, change, pointerdown, and keydown listeners
   useEffect(() => {
+    if (!isVoiceGuidanceActive) return;
     const handlePointerDown = () => {
       lastPointerDownAtRef.current = Date.now();
     };
@@ -214,10 +215,12 @@ export function DashboardVoiceGuidanceProvider({ children }: { children: React.R
       document.removeEventListener('focusin', handleFocusIn, true);
       document.removeEventListener('change', handleChange, true);
     };
-  }, []);
+  }, [isVoiceGuidanceActive]);
 
   return (
-    <DashboardVoiceGuidanceContext.Provider value={{ isVoiceGuidanceActive }}>
+    <DashboardVoiceGuidanceContext.Provider
+      value={{ isVoiceGuidanceActive }}
+    >
       {children}
     </DashboardVoiceGuidanceContext.Provider>
   );

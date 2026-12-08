@@ -1,11 +1,13 @@
 import { BookOpen, ChevronLeft, ChevronRight, Pause, Play, RotateCcw, Square, Table2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useOptionalContentReading } from '../context/ContentReadingContext';
+import { useOptionalOperationalEvents } from '../context/OperationalEventContext';
 
 export default function ContentReadingToolbar() {
   const { t } = useTranslation();
   const reader = useOptionalContentReading();
-  if (!reader) return null;
+  const op = useOptionalOperationalEvents();
+  if (!reader || !op?.accessibilityModeEnabled) return null;
 
   const previousLabel = t('reader.previous', 'Previous');
   const nextLabel = t('reader.next', 'Next');

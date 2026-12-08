@@ -29,7 +29,7 @@ async function install(page: Page) {
   await page.route('**/api/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/api/auth/me') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user: { id: 'u1', email: 'table@test', role: 'admin' } }) });
-    if (path === '/api/auth/me/preferences') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ spokenFeedback: { enabled: false }, voiceAssistant: { enabled: false } }) });
+    if (path === '/api/auth/me/preferences') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ accessibilityModeEnabled: true, spokenFeedback: { enabled: false }, voiceAssistant: { enabled: false } }) });
     if (path.includes('/public-assessment') && /\/r[123]$/.test(path)) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ request: { ...request, websiteUrl: 'https://example.test', auditEvents: [] } }) });
     if (path.includes('/public-assessment')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ requests: [request, { ...request, id: 'r2', requestCode: 'BASIR-PUB-2' }, { ...request, id: 'r3', requestCode: 'BASIR-PUB-3' }], total: 3, page: 0, limit: 20 }) });
     return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });

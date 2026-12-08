@@ -38,6 +38,7 @@ export interface VoiceAssistantPreferences {
 }
 
 export interface UserPreferences {
+  accessibilityModeEnabled: boolean;
   spokenFeedback: SpokenFeedbackPreferences;
   voiceAssistant?: VoiceAssistantPreferences;
 }
@@ -138,6 +139,7 @@ export function normalizeClientPreferences(raw: unknown): UserPreferences {
   }
 
   return {
+    accessibilityModeEnabled: root.accessibilityModeEnabled === true,
     voiceAssistant: {
       enabled: typeof va.enabled === 'boolean' ? va.enabled : DEFAULT_VOICE_ASSISTANT_PREFERENCES.enabled,
       language:

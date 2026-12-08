@@ -303,7 +303,7 @@ test('DashboardSpeechService never uses English voice for Arabic and falls back 
 });
 
 test('Client user preference cache clears cleanly on sign-out', () => {
-  setCachedUserPreferences({ spokenFeedback: AGREED_PROFILE });
+  setCachedUserPreferences({ accessibilityModeEnabled: false, spokenFeedback: AGREED_PROFILE });
   assert.equal(getCachedUserPreferences()?.spokenFeedback.enabled, true);
   clearUserPreferencesCache();
   assert.equal(getCachedUserPreferences(), null);

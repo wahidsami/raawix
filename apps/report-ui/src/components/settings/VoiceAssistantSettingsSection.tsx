@@ -42,21 +42,8 @@ export default function VoiceAssistantSettingsSection() {
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-4 rounded-md border border-border p-4">
-        <div>
-          <label htmlFor="voice-assistant-enabled" className="font-medium text-sm">{t('voiceAssistant.enable')}</label>
-          <p className="text-xs text-muted-foreground mt-1">{t('voiceAssistant.enableDescription')}</p>
-        </div>
-        <button
-          id="voice-assistant-enabled"
-          type="button"
-          role="switch"
-          aria-checked={draft.enabled}
-          onClick={() => setDraft((prev) => prev && ({ ...prev, enabled: !prev.enabled }))}
-          className={`relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 border-transparent ${draft.enabled ? 'bg-primary' : 'bg-muted'}`}
-        >
-          <span className={`h-5 w-5 rounded-full bg-background transition-transform ${draft.enabled ? 'ltr:translate-x-5 rtl:-translate-x-5' : ''}`} aria-hidden />
-        </button>
+      <div className="rounded-md border border-border bg-muted/30 p-3 text-xs text-muted-foreground">
+        {t('voiceAssistant.masterModeNotice')}
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">

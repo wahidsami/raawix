@@ -89,3 +89,20 @@ test('voice assistant preferences are independent and validate allowed push-to-t
     voiceAssistant: { enabled: true, language: 'auto', pushToTalkCode: 'ControlLeft' },
   }).success, false);
 });
+
+test('accessibility mode defaults off and persists independently', () => {
+  assert.equal(normalizeUserPreferences(null).accessibilityModeEnabled, false);
+  assert.equal(normalizeUserPreferences({}).accessibilityModeEnabled, false);
+  const normalized = normalizeUserPreferences({
+    accessibilityModeEnabled: true,
+    voiceAssistant: { enabled: true, language: 'ar', pushToTalkCode: 'KeyV' },
+  });
+  assert.equal(normalized.accessibilityModeEnabled, true);
+  assert.deepEqual(normalized.voiceAssistant, { enabled: true, language: 'ar', pushToTalkCode: 'KeyV' });
+  const parsed = userPreferencesUpdateSchema.parse({
+    accessibilityModeEnabled: true,
+    spokenFeedback: DEFAULT_SPOKEN_FEEDBACK_PREFERENCES,
+    voiceAssistant: normalized.voiceAssistant,
+  });
+  assert.equal(parsed.accessibilityModeEnabled, true);
+});

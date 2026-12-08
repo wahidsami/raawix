@@ -106,6 +106,10 @@ export function useQuickNavigation(openMobileSidebar: () => void) {
   }, []);
 
   useEffect(() => {
+    if (!op?.accessibilityModeEnabled) {
+      exitMode();
+      return;
+    }
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.repeat || isEditableTarget(event.target) || hasModalDialog()) return;
 

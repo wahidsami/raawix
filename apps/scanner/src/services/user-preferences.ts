@@ -41,6 +41,7 @@ export interface VoiceAssistantPreferences {
 }
 
 export interface UserPreferences {
+  accessibilityModeEnabled: boolean;
   spokenFeedback: SpokenFeedbackPreferences;
   voiceAssistant: VoiceAssistantPreferences;
 }
@@ -118,6 +119,7 @@ export const spokenFeedbackPreferencesSchema = z
 
 export const userPreferencesUpdateSchema = z
   .object({
+    accessibilityModeEnabled: z.boolean().optional(),
     spokenFeedback: spokenFeedbackPreferencesSchema,
     voiceAssistant: z
       .object({
@@ -211,6 +213,7 @@ export function normalizeUserPreferences(raw: unknown): UserPreferences {
   }
 
   return {
+    accessibilityModeEnabled: root.accessibilityModeEnabled === true,
     voiceAssistant: {
       enabled: typeof vaRaw.enabled === 'boolean' ? vaRaw.enabled : DEFAULT_VOICE_ASSISTANT_PREFERENCES.enabled,
       language:

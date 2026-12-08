@@ -207,6 +207,7 @@ router.put('/me/preferences', requireAuth, async (req: AuthRequest, res: Respons
 
     const nextStored = {
       ...prevObj,
+      ...(validated.accessibilityModeEnabled !== undefined ? { accessibilityModeEnabled: validated.accessibilityModeEnabled } : {}),
       spokenFeedback: validated.spokenFeedback,
       ...(validated.voiceAssistant ? { voiceAssistant: validated.voiceAssistant } : {}),
     };

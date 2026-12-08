@@ -489,7 +489,16 @@
     "saveScannerScopeNote": "Saves scanner limits, central voice provider, and dashboard language.",
     "spokenSaved": "Spoken feedback preferences saved.",
     "spokenSaveError": "Failed to save spoken feedback preferences.",
-    "spokenUnavailable": "No compatible speech voice is available; announcements remain accessible in text."
+    "spokenUnavailable": "No compatible speech voice is available; announcements remain accessible in text.",
+    "accessibilityModeTitle": "Accessibility Mode",
+    "accessibilityModeDescription": "Enable additional accessibility tools, voice guidance, spoken navigation and keyboard assistance throughout Raawi X.",
+    "accessibilityModeOn": "ON",
+    "accessibilityModeOff": "OFF",
+    "accessibilityModeActive": "The accessibility suite is active.",
+    "accessibilityModeInactive": "Additional Raawi X assistive controls are disabled.",
+    "accessibilityModeEnabled": "Accessibility Mode enabled.",
+    "accessibilityModeDisabled": "Accessibility Mode disabled.",
+    "accessibilityModeSaveError": "Could not save Accessibility Mode."
   },
   "quickNav": {
     "label": "Quick navigation",
@@ -1437,6 +1446,7 @@
     "description": "Control the dashboard using push-to-talk voice commands.",
     "enable": "Enable Voice Commands",
     "enableDescription": "Hold the configured key to record one request, then release to process it.",
+    "masterModeNotice": "Voice Commands are activated by Accessibility Mode. Language and shortcut settings are preserved here.",
     "recognitionLanguage": "Recognition language",
     "pushToTalk": "Push-to-talk key",
     "auto": "Automatic (English or Arabic)",

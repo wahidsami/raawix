@@ -6,6 +6,7 @@ import { Globe, ScanSearch, AlertCircle, Volume2, ShieldAlert, Play } from 'luci
 import { apiClient } from '../lib/api';
 import SpokenFeedbackSettingsSection from '../components/settings/SpokenFeedbackSettingsSection';
 import VoiceAssistantSettingsSection from '../components/settings/VoiceAssistantSettingsSection';
+import AccessibilityModeSettingsSection from '../components/settings/AccessibilityModeSettingsSection';
 
 const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:3001').replace(/\/+$/, '');
 
@@ -446,7 +447,9 @@ export default function SettingsPage() {
           </div>
         </div>
 
-        {/* Accessibility & Spoken Feedback (Per-User Preferences) */}
+        {/* Accessibility Mode & Spoken Feedback (Per-User Preferences) */}
+        <AccessibilityModeSettingsSection />
+
         <SpokenFeedbackSettingsSection />
 
         <VoiceAssistantSettingsSection />
